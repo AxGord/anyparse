@@ -53,10 +53,12 @@ using StringTools;
 		+ '"lineEnds":{"emptyCurly":"noBreak"},'
 		+ '"sameLine":{"ifBody":"fitLine","forBody":"fitLine","whileBody":"fitLine",'
 		+ '"functionBody":"fitLine","expressionIf":"next","comprehensionFor":"fitLine"}}';
+
 	private static final SOLE_ARRAY_SECTION: String = '"maxLineLength":140,"soleItemCuddledBrackets":true,"arrayWrap":'
 		+ '{"defaultWrap":"ignore","rules":[{"conditions":[{"cond":"complexItemCount >= n","value":2}'
 		+ ',{"cond":"totalItemLength >= n","value":100}],"type":"onePerLine"},{"conditions":[{"cond":"exceedsMaxLineLength","value":0}],'
 		+ '"type":"noWrap"},{"conditions":[{"cond":"exceedsMaxLineLength","value":1}],"type":"packedOrOnePerLine"}]},';
+
 	private static final EXPR_WRAP_SECTION: String = '"expressionWrapping":{"defaultWrap":"fillLineWithLeadingBreak",'
 		+ '"rules":[{"conditions":[{"cond":"exceedsMaxLineLength","value":0}],"type":"noWrap"}]},';
 

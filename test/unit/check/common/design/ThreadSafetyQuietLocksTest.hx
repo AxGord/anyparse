@@ -9,6 +9,7 @@ class ThreadSafetyQuietLocksTest extends Test {
 	private static inline final CONFIG: String = '{"rules":{"thread-safety":{"sinks":["Shared.lock","Shared.lockShared","Mutex.acquire",'
 		+ '"Sys.sleep"],"spawns":["Runner.create"],"lockPairs":["Shared.lock/unlock","Shared.lockShared/unlockShared","Mutex.acquire/release"],'
 		+ '"sharedLocks":["Shared.lockShared"]}}}';
+
 	private static inline final SHARED: String = 'class Shared { public function new() {} public function lock():Void {}'
 		+ ' public function unlock():Void {} public function lockShared():Void {} public function unlockShared():Void {} }';
 

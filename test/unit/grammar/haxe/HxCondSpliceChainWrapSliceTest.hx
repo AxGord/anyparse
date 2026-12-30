@@ -51,6 +51,7 @@ import utest.Test;
 			]
 		};
 	});
+
 	private static final CANONICAL: String = 'class C {\n\tpublic function render():String {\n'
 		+ '\t\treturn "AlphaObject" + "nl" + "{" + head() + "  aa: " + aa + "nl" + "  bbbbb: " + bbbbb + "nl" + "  ccccccc: " + ccccccc + '
 		+ '"nl"\n\t\t\t+ "  ddddddddd: " + ddddddddd + "nl"\n\t\t\t+ #if flag "  eeeeeeeeee: " + eeeeeeeeee + "nl" + "  ffffffffffffff: " '

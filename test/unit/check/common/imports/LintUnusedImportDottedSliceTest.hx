@@ -33,7 +33,6 @@ class LintUnusedImportDottedSliceTest extends Test {
 	/** A bare (unqualified) use is what the import is FOR — never flagged. */
 	public function testBareUseKeepsImport(): Void {
 		final use: String = 'package pkg;\n\nimport a.b.Ctx;\n\nclass C {\n\tpublic function f(c: Ctx): Void {}\n}';
-
 		Assert.equals(0, run(use).length);
 	}
 
@@ -45,14 +44,12 @@ class LintUnusedImportDottedSliceTest extends Test {
 	public function testRangeOperatorTailIsNotQualification(): Void {
 		final use: String =
 			'package pkg;\n\nimport a.b.Limit;\n\nclass C {\n\tpublic function f(): Void {\n\t\tfor (i in 0...Limit.MAX) trace(i);\n\t}\n}';
-
 		Assert.equals(0, run(use).length);
 	}
 
 	/** The rest-argument spread spells the same three dots and must read the same way. */
 	public function testRestSpreadTailIsNotQualification(): Void {
 		final use: String = 'package pkg;\n\nimport a.b.Limit;\n\nclass C {\n\tpublic function f(): Void {\n\t\tg(...Limit.all());\n\t}\n}';
-
 		Assert.equals(0, run(use).length);
 	}
 
@@ -65,7 +62,6 @@ class LintUnusedImportDottedSliceTest extends Test {
 	public function testCommentPeriodIsNotQualification(): Void {
 		final use: String = 'package pkg;\n\nimport a.b.Limit;\n\nclass C {\n\tpublic function f(): Void {\n\t\t// Flush the queue first.\n'
 			+ '\t\tLimit.drain();\n\t}\n}';
-
 		Assert.equals(0, run(use).length);
 	}
 
@@ -119,7 +115,6 @@ class LintUnusedImportDottedSliceTest extends Test {
 	/** The ROOT of a path is not dot-preceded — `Mod.VALUE` is exactly what the import provides. */
 	public function testPathRootStillCountsAsUse(): Void {
 		final use: String = 'package pkg;\n\nimport a.b.Mod;\n\nclass C {\n\tpublic var x: Int = Mod.VALUE;\n}';
-
 		Assert.equals(0, run(use).length);
 	}
 

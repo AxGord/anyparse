@@ -13,6 +13,7 @@ import utest.Test;
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final OFF: String = '$BASE, "sameLine": {"expressionIf": "next"}}';
 	private static final ON: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true}}';
+
 	private static final LADDER: String = 'class C {\n\tfunction test() {\n\t\tmodules.sort((a, b) ->\n\t\t\tif (a < b)\n\t\t\t\t-1\n'
 		+ '\t\t\telse if (a > b)\n\t\t\t\t1\n\t\t\telse\n\t\t\t\t0\n\t\t);\n\t}\n}';
 

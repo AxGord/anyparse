@@ -62,8 +62,10 @@ private typedef ExecFixture = {
 	private static final WORKER: String = '.claude/workflows/slice-worker.yaml';
 	private static final LANDS: String = 'look_route';
 	private static final REVIEWED: String = 'review';
+
 	private static final DOCS: String =
 		'1. [docs] name the flag in README.md\n2. [docs] docs/guide/a.md: say what it skips,\n   with an example';
+
 	private static final REPORT: String = '1. [report] the report names the wrong count';
 	private static final WITH_TEST: String = '1. [docs] name the flag in README.md\n2. add a test for the flag';
 	private static final CODE: String = 'src/Main.hx';

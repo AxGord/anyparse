@@ -121,6 +121,7 @@ final class UnnecessarySwitch extends RuleBase {
 
 	private static final MESSAGE: String =
 		'this switch has a single unconditional catch-all arm — it decides nothing; use the arm\'s body directly';
+
 	private static final RULE_ID: String = 'unnecessary-switch';
 
 	public function new() {

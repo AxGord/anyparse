@@ -14,29 +14,42 @@ import unit.grammar.haxe.HxWriteFixture;
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '
 		+ '"value": 0}], "type": "noWrap"}, {"conditions": [{"cond": "itemCount <= n", "value": 1}, {"cond": "totalItemLength <= n", '
 		+ '"value": 100}], "type": "noWrap"}]}}}';
+
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}}';
+
 	private static final FIELDS: String =
 		'Iddddddddddddddddddddd: u.iddddddddddddddddddd, Nameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee, Emaaaaaaaaail: u.emaaaaaaaail';
+
 	private static final MULTI_ARG: String = 'var q = foo(0, u -> {$FIELDS});';
+
 	private static final MULTI_ARG_HUGGED: String = 'var q = foo(0, u -> {\n\t\t\tIddddddddddddddddddddd: u.iddddddddddddddddddd,\n'
 		+ '\t\t\tNameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee,\n\t\t\tEmaaaaaaaaail: u.emaaaaaaaail\n\t\t});';
+
 	private static final ARRAY: String = 'var p = [u -> {$FIELDS}];';
+
 	private static final ARRAY_BROKEN: String = 'var p = [\n\t\t\tu -> {\n\t\t\t\tIddddddddddddddddddddd: u.iddddddddddddddddddd,\n'
 		+ '\t\t\t\tNameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee,\n\t\t\t\tEmaaaaaaaaail: u.emaaaaaaaail\n\t\t\t}\n\t\t];';
+
 	private static final ARRAY_LAST: String = 'var b = [aaaa, bbbb, u -> {$FIELDS}];';
+
 	private static final ARRAY_LAST_BROKEN: String = 'var b = [\n\t\t\taaaa,\n\t\t\tbbbb,\n\t\t\tu -> {\n'
 		+ '\t\t\t\tIddddddddddddddddddddd: u.iddddddddddddddddddd,\n\t\t\t\tNameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee,\n'
 		+ '\t\t\t\tEmaaaaaaaaail: u.emaaaaaaaail\n\t\t\t}\n\t\t];';
+
 	private static final OBJECT_FIELD: String = 'var c = {a: 1, bbbbbbbbbbbbbbbbbbbb: () -> {'
 		+ 'Iddddddddddddddddddddd: u.iddddddddddddddddddd, Nameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee, Emaaail: 1}};';
+
 	private static final OBJECT_FIELD_BROKEN: String = 'var c = {\n\t\t\ta: 1,\n\t\t\tbbbbbbbbbbbbbbbbbbbb: () -> {\n'
 		+ '\t\t\t\tIddddddddddddddddddddd: u.iddddddddddddddddddd,\n\t\t\t\tNameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee,\n'
 		+ '\t\t\t\tEmaaail: 1\n\t\t\t}\n\t\t};';
+
 	private static final BESIDE_BROKEN: String = 'always(() -> for (dir in [cache, first.dir, first.probe, second.dir, second.probe, '
 		+ 'third.dir, third.probe, edited.dir, edited.probe, other]) removeDir(dir), () -> {trace(1); trace(2);});';
+
 	private static final BESIDE_BROKEN_GLUED: String = 'always(() -> for (dir in [\n\t\t\tcache,\n\t\t\tfirst.dir,\n\t\t\tfirst.probe,\n'
 		+ '\t\t\tsecond.dir,\n\t\t\tsecond.probe,\n\t\t\tthird.dir,\n\t\t\tthird.probe,\n\t\t\tedited.dir,\n\t\t\tedited.probe,\n'
 		+ '\t\t\tother\n\t\t]) removeDir(dir), () -> {\n\t\t\ttrace(1);\n\t\t\ttrace(2);\n\t\t});';
+
 	private static final PLAIN_BODY: String = 'var t = foo(0, u -> u.iddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd '
 		+ '+ u.nameeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee);';
 

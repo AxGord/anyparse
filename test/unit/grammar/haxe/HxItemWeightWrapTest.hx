@@ -22,8 +22,10 @@ using StringTools;
 	private static final HEAVY_CALL: String = '\t\tfoo(\n\t\t\tg(a),\n\t\t\tb + 1\n\t\t);\n';
 
 	private static final HEAVY_OBJECT: String = '\t\tvar q = {\n\t\t\ta: f(),\n\t\t\tb: x + 1\n\t\t};\n';
+
 	private static final BROKEN_PATTERN: String = '\t\tswitch x {\n\t\t\tcase [\n\t\t\t\tSome(\n\t\t\t\t\ta\n\t\t\t\t),\n'
 		+ '\t\t\t\tSome(\n\t\t\t\t\tb\n\t\t\t\t)\n\t\t\t]:\n\t\t}\n\t}\n}';
+
 	private static final FLAT_PATTERN: String = '\t\tswitch x {\n\t\t\tcase [Some(a), Some(b)]:\n\t\t}\n\t}\n}';
 
 	/** The lists with a call among their items break; `foo(a, b + 1)` and `{a: 1, b: x + 1}` stay on one line. */

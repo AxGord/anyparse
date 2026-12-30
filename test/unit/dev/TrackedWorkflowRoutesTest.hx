@@ -28,23 +28,32 @@ using StringTools;
 
 	private static inline final HAND_LANDED: String = 'the parent landed it by hand out of triage: the table of the land that did not end 0 is '
 		+ 'empty, and the reader prints it or falls back';
+
 	private static inline final LOCK_MODE_KEPT: String =
 		'the command of review_lock is `true`: its error route exists only because the engine requires one, and keeps the mode already set';
+
 	private static inline final FLAGS_ACCUMULATE: String = 'an accumulator: a failed round reads the flags an earlier round or the parent left; '
 		+ 'worker_end sets them from a finished worker only';
+
 	private static inline final DESIGN_MARKER_ONLY: String = 'reads the verdict only for a `design=yes` marker, which the recorded verdict '
 		+ 'never carries: a stale value from an earlier round answers the same';
+
 	private static inline final LAST_REPORT: String =
 		'prints the last successful sync report; the failure prompts carry the live output of the failing step as {{stdout}}';
+
 	private static inline final CAME_FROM_TEXT: String =
 		'names where the worker came from in a prompt; stale or empty after a failed step, part of the sync_from defect below';
+
 	private static inline final RESUME_ROUTES_BY_STALE_KEY: String =
 		'DEFECT, own queue line: sync_resume routes the resumed worker by sync_from, which a failed or conflicting step never sets';
+
 	private static inline final SPLITTER_DELIVERS: String =
 		'the design route passes split_design or split_retry, whose splitter delivers split_lines by its own context_set';
+
 	private static inline final LAND_OWNED_ROUND: String = 'land_red_owner writes a fix round\'s keys only on the route that skips the '
 		+ 'parent; on its failure route triage reaches fixes only through the parent, whose answer names the fix list and clears '
 		+ 'fmt_race_files itself, as before the route existed';
+
 	private static final ROOT: String = '.claude/workflows';
 	private static final PIPELINE: String = '$ROOT/slice-pipeline.yaml';
 	private static final COMMIT_MODE: String = '--commit';

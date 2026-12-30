@@ -73,6 +73,7 @@ import utest.Test;
 			}]
 		};
 	});
+
 	private static final HEAD: String = 'class Sample {\n\tprivate function query():Void {\n\t\ttry {\n';
 	private static final TAIL: String = "\t\t} catch (exception:Exception) {\n\t\t\tlog('boom');\n\t\t}\n\t}\n}";
 	private static final TERNARY: String = "(bucket ? '1 AND bucket_entry_id = $entryId' : '0 AND entry_id = $entryId')";

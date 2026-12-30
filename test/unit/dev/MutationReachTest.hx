@@ -25,6 +25,7 @@ using StringTools;
 
 	private static final WHOLE: String =
 		'package a;\n\nclass C {\n\n\tpublic function new() {}\n\n\tpublic function a(): Int {\n\t\treturn 3;\n\t}\n}\n';
+
 	private static final ONE: String = 'package a;\n\nclass Built {\n\n\tpublic function m(): Void {}\n}\n';
 
 	@:pin('control')

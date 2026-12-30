@@ -16,8 +16,10 @@ class RedundantLambdaWrapperScopeCheckTest extends Test {
 
 	private static final FW: String = 'class Fw {\n\tpublic function new() {}\n\tpublic function abs(x:Int):Int return x;\n}\n';
 	private static final FW_STATIC: String = 'class Fw {\n\tpublic static function keep(x:Int):Int return x;\n}\n';
+
 	private static final HOST: String = 'class B {\n\tpublic final fw:Fw;\n\tpublic function new() {\n\t\tfw = new Fw();\n\t}\n'
 		+ '\tfunction f(xs:Array<Int>):Void {\n\t\txs.map(x -> fw.abs(x));\n\t\txs.map(x -> this.fw.abs(x));\n\t}\n}\n';
+
 	private static final STATIC_HOST: String = 'class B {\n\tfunction f(xs:Array<Int>):Void {\n\t\txs.map(x -> Fw.keep(x));\n\t}\n}\n';
 
 	@:pin('control')

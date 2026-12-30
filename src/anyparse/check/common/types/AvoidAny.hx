@@ -25,6 +25,7 @@ import anyparse.query.SymbolIndex;
 final class AvoidAny extends RuleBase implements ConfigAware implements NoAutofix implements DefaultOff implements OptionKeyed {
 
 	private static inline final RULE_ID: String = 'avoid-any';
+
 	private static inline final ADVICE: String = ' — name the narrower type; a value read from a JSON document is read through a '
 		+ 'schema typedef of the JSON grammar and its generated parser';
 

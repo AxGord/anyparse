@@ -17,6 +17,7 @@ using StringTools;
 final class HxIntersectionTypeOpTest extends Test {
 
 	private static final DEFAULTS: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {});
+
 	private static final NO_SPACE_AFTER: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited ->
 		edited.typedefIntersection = WhitespacePolicy.None
 	);

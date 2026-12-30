@@ -161,6 +161,7 @@ final class NodeKindLiteral extends RuleBase implements DefaultOff implements Co
 
 	private static final DECLINE_NO_CONSTANT: String = 'no single readable immutable constant of the configured owners holds this kind';
 	private static final DECLINE_NO_SET: String = 'no single set of the configured owners holds exactly these kinds';
+
 	private static final DECLINE_SHARED: String =
 		'an owner set holds these kinds, but this array is a value of its own: a reference would share one array';
 

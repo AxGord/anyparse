@@ -392,6 +392,85 @@ there a `static` and an instance function count as one kind, as they do for `bet
 { "emptyLines": { "classEmptyLines": { "betweenSingleLineFunctions": 0 } } }
 ```
 
+## A member of several lines is set off: `emptyLines.aroundMultilineFields`
+
+`aroundMultilineFields` (an Int, `0` by default) is the number of blank lines written before and after a type member
+that comes out on more than one line; one-line members next to each other stay tight. It is what separates a one-line
+constant from a map literal of several lines. `emptyLines.maxAnywhereInFile`, `1` by default, caps every run of blank
+lines in the file, so a count above 1 takes effect only when that key is at least as large. With
+`"aroundMultilineFields": 1`:
+
+```haxe
+class TextTools {
+	private static final MAX_NAMED:Int = 2;
+
+	private static final ENTITIES:Map<String, String> = [
+		// the names XML itself defines
+		'&lt;' => '<',
+		'&gt;' => '>'
+	];
+
+	private static final SPACE:String = ' ';
+	private static final DASH:String = '-';
+}
+```
+
+It governs the bodies of classes, interfaces, abstracts and `enum abstract`s; enums and typedefs do not read it. "Several
+lines" is what the writer produces, not what the source had, and metadata on its own line or a `#if` region counts too.
+The count fills only a gap that has no blank line yet: a gap that another key gives one, such as the gap between two
+functions, keeps that key's count, and a gap that has one in the source stays as written, even when the count is larger.
+`0` removes nothing: such gaps are left to the other keys (haxe-formatter has no such key).
+
+```json
+{ "emptyLines": { "aroundMultilineFields": 1 } }
+```
+
+## Symmetric blank lines in a body: `emptyLines.uniformStatementBlanks`
+
+`"keep"` (the default) leaves the blank lines between the statements of a block as written. `"collapse"` removes them
+when they are symmetric blank lines, one in every gap of the block: blanks that separate everything separate nothing.
+With `"collapse"` this body
+
+```haxe
+function next():Void {
+	month++;
+
+	refresh();
+
+	notify();
+}
+```
+
+becomes
+
+```haxe
+function next():Void {
+	month++;
+	refresh();
+	notify();
+}
+```
+
+A selective mix marks groups, so it stays as written:
+
+```haxe
+function previous():Void {
+	month--;
+
+	refresh();
+	notify();
+}
+```
+
+A comment between two statements also keeps every blank line of its block; a comment above the first statement does not.
+Each block is judged on its own, so a nested block may keep its groups while the outer one collapses. The key governs
+array literals the same way, by the gaps between their elements. It does not reach the body of a `case`, the statements
+inside a `#if` region, the fields of an object literal or the members of a type (haxe-formatter has no such key).
+
+```json
+{ "emptyLines": { "uniformStatementBlanks": "collapse" } }
+```
+
 ## An `enum abstract` with more than values: `emptyLines.enumAbstractEmptyLines.abstractRulesUnlessValueList`
 
 `false` by default. Set, an `enum abstract` body holding a method, a property, a `static` member or a `//` comment in

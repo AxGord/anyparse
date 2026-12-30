@@ -81,8 +81,10 @@ private typedef Match = { var span: Span; var edits: Null<Array<FixEdit>>; var n
 
 	private static final MESSAGE: String = 'these loops wrap a value into [0, N) one step at a time: v %= N; if (v < 0) v += N; does it';
 	private static final COMMENT_NOTE: String = ' (comment inside - merge by hand)';
+
 	private static final TYPE_NOTE: String = ' (v is not declared Int, or is a Float not wrapped upper loop first by a whole-number N: the '
 		+ 'rewrite would end otherwise - merge by hand)';
+
 	private static final INT_TYPE: String = 'Int';
 	private static final FLOAT_TYPE: String = 'Float';
 

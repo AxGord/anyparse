@@ -41,6 +41,7 @@ import unit.CheckFixture;
 
 	private static final ABSTRACT: String = 'package b;\n\nabstract U(Int) from Int to Int {\n'
 		+ '\t@:op(A + B) static function add(a: U, b: U): U return a;\n\n\t@:arrayAccess function get(i: Int): String return "";\n}\n';
+
 	private static final TWINS: Array<{ file: String, source: String }> = [{
 		file: 't/T.hx',
 		source: 'package t;\n\n#if a\nclass T {}\n#else\nclass T {}\n#end\n'

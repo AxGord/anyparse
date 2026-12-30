@@ -30,8 +30,11 @@ using StringTools;
 	private final _trees: Map<String, AstDumpJson> = [];
 	private final _index: Map<String, Map<String, Array<Candidate>>> = [];
 	private final _lines: Map<String, Array<String>> = [];
+
 	private final _bareDecl: EReg = ~/^(var|final)\s+[A-Za-z_]\w*\s*(:\s*[^=]+?)?\s*(=\s*(-?[A-Za-z_][\w.]*|-?\d[\w.]*|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\[\]|\{\}))?\s*;?\s*$/s;
+
 	private final _bareAssign: EReg = ~/^[A-Za-z_][\w.]*\s*=\s*(-?[A-Za-z_][\w.]*|-?\d[\w.]*|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\[\]|\{\})\s*;?\s*$/s;
+
 	private final _label: String;
 	private final _root: String;
 	private final _cache: Null<String>;

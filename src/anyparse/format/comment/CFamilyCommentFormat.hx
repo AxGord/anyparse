@@ -56,6 +56,7 @@ using StringTools;
 	public var floatLiteral(default, null): EReg = ~/^/;
 	public var boolLiterals(default, null): Null<BoolLiterals> = null;
 	public var nullLiteral(default, null): Null<String> = null;
+
 	public var defaultWriteOptions(default, null): WriteOptions = {
 		indentChar: Tab,
 		indentSize: 4,

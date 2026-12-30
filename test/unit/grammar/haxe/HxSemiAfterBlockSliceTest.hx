@@ -13,6 +13,7 @@ import utest.Test;
 @:nullSafety(Strict) final class HxSemiAfterBlockSliceTest extends Test {
 
 	private static final DEFAULT: HxModuleWriteOptions = HaxeFormatConfigLoader.loadHxFormatJson('{}');
+
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.dropSingleStmtBraces = true;
 		edited.singleStmtBraceSymmetry = true;

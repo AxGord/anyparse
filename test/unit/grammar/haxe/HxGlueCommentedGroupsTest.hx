@@ -13,6 +13,7 @@ final class HxGlueCommentedGroupsTest extends Test {
 
 	private static final CLASS_ON: String =
 		'{"emptyLines":{"beforeCommentedFields":1,"glueCommentedGroups":true,"classEmptyLines":{"betweenVars":1}}}';
+
 	private static final CLASS_OFF: String = '{"emptyLines":{"beforeCommentedFields":1,"classEmptyLines":{"betweenVars":1}}}';
 	private static final COLOURS: String = 'class C {\n\tvar x:Int;\n\t// colours\n\tvar r:Int;\n\tvar g:Int;\n\tvar b:Int;\n}';
 	private static final COLOURS_GLUED: String = 'class C {\n\tvar x:Int;\n\n\t// colours\n\tvar r:Int;\n\tvar g:Int;\n\tvar b:Int;\n}';

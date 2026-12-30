@@ -21,8 +21,10 @@ using StringTools;
 class CallGraphStoreTest extends Test {
 
 	private static final FOO: String = 'package a;\n\nclass Foo {\n\n\tpublic static function bar(): Int {\n\t\treturn 1;\n\t}\n\n}\n';
+
 	private static final USER: String = 'package b;\n\nimport lib.Foo;\n\nclass User extends Base {\n\n'
 		+ '\toverride public function run(): Int {\n\t\treturn Foo.bar() + a.Foo.bar() + unknown.go() + super.run();\n\t}\n\n}\n';
+
 	private static final BASE: String = 'package b;\n\nclass Base {\n\n\tpublic function run(): Int {\n\t\treturn helper();\n\t}\n\n'
 		+ '\tfunction helper(): Int {\n\t\treturn 0;\n\t}\n\n}\n';
 

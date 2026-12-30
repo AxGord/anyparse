@@ -57,6 +57,7 @@ class BuiltinFixClassCensusTest extends Test {
 
 	private static final LOST_HINT: String = 'builtins lost from registration ('
 		+ 'fix the registration, or delete the name from the census file by hand; a loss is never recorded): ';
+
 	private static final ADDED_HINT: String = 'builtins missing from the census file ('
 		+ 'record with `APQ_CENSUS_RECORD=1 APQ_TEST=unit.check.BuiltinFixClassCensusTest node '
 		+ 'bin/test.js`, then state which fix-class list the rule joins): ';

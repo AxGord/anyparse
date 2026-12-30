@@ -22,8 +22,10 @@ final class RegistryFragmentFollowTest extends Test {
 		replace: 'replace',
 		opaque: ['force']
 	};
+
 	private static final BEFORE: String =
 		'package p;\n\nclass C {\n\tfunction f(a: Bool, b: Bool, c: Bool): Bool {\n\t\treturn a && b || c;\n\t}\n}\n';
+
 	private static final AFTER: String =
 		'package p;\n\nclass C {\n\tfunction f(a: Bool, b: Bool, c: Bool): Bool {\n\t\treturn (a && b) || c;\n\t}\n}\n';
 

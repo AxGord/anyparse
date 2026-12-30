@@ -11,13 +11,17 @@ import utest.Test;
 @:nullSafety(Strict) final class HxValueIfFitWidthBlockBranchTest extends Test {
 
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
+
 	private static final WIDTH8: String = '$BASE, "sameLine": {'
 		+ '"expressionIf": "next", "expressionIfFit": true, "expressionIfFitMaxBranches": 3, "expressionIfFitMaxValueWidth": 8}}';
+
 	private static final NO_WIDTH: String =
 		'$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true, "expressionIfFitMaxBranches": 3}}';
+
 	private static final THEN_SWITCH: String = 'class C {\n\tfunction f(a:Bool, b:Int, d:String):String {\n'
 		+ '\t\tfinal v:String = if (a) switch b {\n\t\t\tcase 0: \'zero\';\n\t\t\tcase _: \'other\';\n'
 		+ '\t\t} else d;\n\t\treturn v;\n\t}\n}';
+
 	private static final ELSE_SWITCH: String = 'class C {\n\tfunction g(s:String):String {\n\t\treturn if (s.length == 2) describe(s) '
 		+ 'else switch s {\n\t\t\tcase \'x\': \'X\';\n\t\t\tcase _: \'Y\';\n\t\t};\n\t}\n}';
 

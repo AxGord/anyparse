@@ -69,6 +69,7 @@ import utest.Test;
 			}]
 		};
 	});
+
 	private static final EXPLODED: String = 'class C {\n\tfunction f() {\n\t\trunWith((alphaArg:AlphaType, betaArg:BetaType) ->\n'
 		+ '\t\t\tif (\n\t\t\t\tfoundId == -1 && (excludeId == -1 || betaArg.id != excludeId)\n'
 		+ '\t\t\t\t&& (betaArg.title == nameNoExt || alphaArg.file + alphaArg.ext == fileName)\n'

@@ -19,6 +19,7 @@ import unit.cli.CliFixture;
 	private static final ITEM_SOURCE: String = "package g; enum Item { @:trail(';') Word(s: Atom); Open(open: g.Open); }\n";
 
 	private static final SHARED: String = "siblingShare('anyparse.format.SiblingShare.decide', 'k')";
+
 	private static final SLOT: String =
 		"siblingSlot('anyparse.format.SiblingShare.bodySlot', 'anyparse.format.SiblingShare.fitLineSlot', 'k')";
 

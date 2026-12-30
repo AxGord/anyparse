@@ -13,6 +13,7 @@ final class HxSingleLineFunctionsSourceBlankTest extends Test {
 
 	private static final TIGHT: String =
 		'{"sameLine":{"functionBody":"same"},"emptyLines":{"classEmptyLines":{"betweenSingleLineFunctions":0}}}';
+
 	private static final UNSET: String = '{"sameLine":{"functionBody":"same"}}';
 
 	public function new(): Void {

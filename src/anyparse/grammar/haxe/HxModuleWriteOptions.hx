@@ -103,10 +103,13 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	public var methodChainCuddledLinks: Bool = false;
 	public var ternaryCuddledBraces: Bool = false;
 	public var maxConsecutiveBlanks: Int = 1;
+
 	public var blockCommentAdapter: Null<(String, WriteOptions) -> Doc> =
 		anyparse.format.comment.BlockCommentNormalizer.processCapturedBlockComment;
+
 	public var lineCommentAdapter: Null<(Array<String>, Int, WriteOptions) -> String> =
 		anyparse.format.comment.LineCommentNormalizer.normalizeLineComment;
+
 	public var betweenImportsPathDiffers: Null<(String, String, Int) -> Bool> = HxBetweenImportsLevel.pathDiffers;
 	public var sameLineElse: SameLinePolicy = SameLinePolicy.Same;
 	public var sameLineCatch: SameLinePolicy = SameLinePolicy.Same;
@@ -629,7 +632,8 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 	public var objectLiteralWrap: WrapRules = HaxeFormat.defaultObjectLiteralWrap();
 	public var callParameterWrap: WrapRules = HaxeFormat.defaultCallParameterWrap();
 	public var arrayLiteralWrap: WrapRules = HaxeFormat.defaultArrayLiteralWrap();
-	// A grid array literal (rows in the source) goes on one line only when this cascade answers `noWrap` and the line fits.
+
+	/** A grid array literal (rows in the source) goes on one line only when this cascade answers `noWrap` and the line fits. */
 	public var arrayMatrixCollapse: WrapRules = {
 		rules: [
 			{ mode: WrapMode.OnePerLine, conditions: [{ cond: WrapConditionType.HasMultilineItems, value: 1 }] },
@@ -644,6 +648,7 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 		],
 		defaultMode: WrapMode.OnePerLine
 	};
+
 	// A MAP literal (`[k => v, …]`) reads its own cascade, the way the fork
 	// splits `mapLiteralWrapping` off `arrayLiteralWrapping`. The fork's
 	// `wrapping.mapWrap` DEFAULT is character-for-character its `arrayWrap`
@@ -799,7 +804,7 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
 
 	/**
 	 * Blank lines forced into the gap between two adjacent type members when either renders across more than one line.
-	 * `0` (default) leaves every gap to the source-driven `existingBetweenFields` path. No `hxformat.json` key feeds it.
+	 * `0` (default) leaves every gap to the source-driven `existingBetweenFields` path. Read from `emptyLines.aroundMultilineFields`.
 	 */
 	public var aroundMultilineFields: Int = 0;
 

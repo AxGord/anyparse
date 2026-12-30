@@ -14,8 +14,10 @@ final class HxCondMarkerGapsStatementsTest extends Test {
 	private static final COUNTS: String = '"afterIf":1,"beforeElse":1,"afterElse":1,"beforeEnd":1,"multilineOnly":true';
 	private static final EVERYWHERE: String = '{"emptyLines":{"conditionalsEmptyLines":{$COUNTS}}}';
 	private static final MEMBERS_ONLY: String = '{"emptyLines":{"conditionalsEmptyLines":{$COUNTS,"membersOnly":true}}}';
+
 	private static final TIGHT_STATEMENTS: String =
 		'\tfunction f() {\n\t\t#if a\n\t\tx();\n\t\ty();\n\t\t#elseif b\n\t\tz();\n\t\t#else\n\t\tv();\n\t\tw();\n\t\t#end\n\t}\n';
+
 	private static final SPACED_STATEMENTS: String = '\tfunction f() {\n\t\t#if a\n\n\t\tx();\n\t\ty();\n\n\t\t#elseif b\n\n\t\tz();\n\n'
 		+ '\t\t#else\n\n\t\tv();\n\t\tw();\n\n\t\t#end\n\t}\n';
 

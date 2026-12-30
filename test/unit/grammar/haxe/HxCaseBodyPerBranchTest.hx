@@ -61,12 +61,15 @@ import utest.Test;
 
 	private static final DEFAULT_MULTI_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tvar v = switch (x) {\n'
 		+ '\t\t\tcase 1: aa(bb);\n\t\t\tdefault:\n\t\t\t\tfinal t:Int = k();\n\t\t\t\tt;\n\t\t};\n\t}\n}\n';
+
 	private static final GLUED_BESIDE_MULTI_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tvar v = switch (x) {\n'
 		+ '\t\t\tcase 1: (a, b) -> {\n\t\t\t\tfinal t:Int = k(a, b);\n\t\t\t\tt;\n\t\t\t}\n\t\t\tcase 2:\n'
 		+ '\t\t\t\tfinal u:Int = m();\n\t\t\t\tu;\n\t\t};\n\t}\n}\n';
+
 	private static final GLUED_BESIDE_WIDE_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tvar v = switch (x) {\n'
 		+ '\t\t\tcase 1: (a, b) -> {\n\t\t\t\tfinal t:Int = k(a, b);\n\t\t\t\tt;\n\t\t\t}\n'
 		+ '\t\t\tcase 2: cc(ddddddddddddddd);\n\t\t};\n\t}\n}\n';
+
 	private static final COND_MULTI_SRC: String = 'class M {\n\tfunction f():Void {\n\t\tvar v = switch (x) {\n'
 		+ '\t\t\tcase 1: aa(bb);\n#if js\n\t\t\tcase 2:\n\t\t\t\tfinal t:Int = k();\n\t\t\t\tt;\n#end\n\t\t};\n\t}\n}\n';
 

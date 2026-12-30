@@ -27,6 +27,7 @@ class ParseDiskCacheTest extends Test {
 	private static final SOURCE: String = 'package disk.cache;\n\nimport disk.Other.Kept as Alias;\n\nclass Holder<T> {\n\n'
 		+ '\tvar items: Array<Int> = [];\n\n\tpublic function pick<U>(source: Map<String, T>, key: '
 		+ 'String): Null<U> {\n\t\tfinal made = new Map<String, Int>();\n\t\treturn null;\n\t}\n\n}\n';
+
 	private static final OTHER: String = 'package disk.cache;\n\nclass Holder {\n\n\tpublic function new() {}\n\n}\n';
 
 	/**

@@ -1,6 +1,7 @@
 abstract W(Int) from Int to Int {
 
 	public function new(v: Int) this = v;
+
 	#if !nothing_defined
 	@:op(A * B)
 	static function mulA(a: W, b: W): W return new W((a: Int) * (b: Int));
@@ -14,6 +15,7 @@ abstract W(Int) from Int to Int {
 abstract V(Array<Int>) {
 
 	public function new() this = [];
+
 	#if !nothing_defined
 	@:arrayAccess
 	function geta(i: Int): String return "a";

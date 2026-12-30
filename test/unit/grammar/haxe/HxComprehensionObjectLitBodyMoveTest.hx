@@ -14,6 +14,7 @@ import utest.Test;
 
 	private static final LITERAL: String =
 		"{span: c.removeSpan, text: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', other: c.otherrrrrrrrrrrrrrrrr}";
+
 	private static final CFG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140, "callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": ['
 		+ '{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"},{"conditions": ['

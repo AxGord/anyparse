@@ -24,6 +24,7 @@ class ApqMatcherSequenceTest extends Test {
 			if (m != null) n(4);
 		}
 	}';
+
 	private static final SEQUENCE: String = 'final $$l:$$t = $$f; if ($$l != null) $$l($$a);';
 
 	@:pin('control')

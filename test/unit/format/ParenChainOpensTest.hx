@@ -14,15 +14,19 @@ import unit.grammar.haxe.HxWriteOptionsKit;
 	private static final CONDITION_CONFIG: String = '{"wrapping": {"maxLineLength": 40, "conditionWrapping": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['
 		+ '{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}}';
+
 	private static final OBJECT_CONFIG: String = '{"wrapping": {"maxLineLength": 40, "objectLiteral": {"defaultWrap": "noWrap", "rules": '
 		+ '[]}, "conditionWrapping": {"defaultWrap": "fillLineWithLeadingBreak", "rules": ['
 		+ '{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}}';
+
 	private static final OBJECT_AND_CALL_CONFIG: String = '{"wrapping": {"maxLineLength": 40, "objectLiteral": {'
 		+ '"defaultWrap": "noWrap", "rules": []}, "callParameter": {"defaultWrap": "noWrap", "rules": []}}}';
+
 	private static final ANON_SIGNATURE_CONFIG: String = '{"wrapping": {"maxLineLength": 40, "anonFunctionSignature": {'
 		+ '"defaultWrap": "noWrap", "rules": []}, "conditionWrapping": {'
 		+ '"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": ['
 		+ '{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}}';
+
 	private static final METADATA_CALL_CONFIG: String =
 		'{"wrapping": {"maxLineLength": 40, "metadataCallParameter": {"defaultWrap": "noWrap", "rules": []}}}';
 

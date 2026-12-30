@@ -1015,7 +1015,6 @@ class ShortenTypeRefCheckTest extends Test {
 				projectRoots: [],
 				library: new LibrarySources([
 					{ file: 'types/BASection.hx', source: enumSource },
-
 					{ file: 'module/Hash.hx', source: MODULE_HASH_SOURCE }
 				])
 			}

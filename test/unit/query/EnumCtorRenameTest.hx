@@ -18,10 +18,13 @@ class EnumCtorRenameTest extends Test {
 	private static final ENUM: String = 'package pkg;\n\nenum E {\n\tA(x: Int);\n\tB;\n}\n\nclass Use {\n'
 		+ '\tpublic static function make(): E {\n\t\treturn A(1);\n\t}\n\n\tpublic static function value(e: E): Int {\n'
 		+ '\t\treturn switch e {\n\t\t\tcase A(x): x;\n\t\t\tcase B: 0;\n\t\t}\n\t}\n}\n';
+
 	private static final USER: String = 'package other;\n\nimport pkg.E;\n\nclass User {\n\tpublic static function qualified(): E {\n'
 		+ '\t\treturn E.A(2);\n\t}\n\n\tpublic static function bare(): E {\n\t\treturn A(3);\n\t}\n}\n';
+
 	private static final CTOR_IMPORT: String =
 		'package other;\n\nimport pkg.E.A;\n\nclass Ctor {\n\tpublic static function make(): pkg.E {\n\t\treturn A(4);\n\t}\n}\n';
+
 	private static final PATH: String = 'package other;\n\nclass Path {\n\tpublic static function value(e: pkg.E): Int {\n'
 		+ '\t\treturn switch e {\n\t\t\tcase pkg.E.A(0): 0;\n\t\t\tcase A(x): x + 1;\n\t\t\tcase _: 0;\n\t\t}\n\t}\n}\n';
 

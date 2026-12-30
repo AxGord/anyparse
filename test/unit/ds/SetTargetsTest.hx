@@ -14,6 +14,7 @@ class SetTargetsTest extends Test {
 		+ '\t\tfinal copy = i.copy(); i.add(4); copy.add(5);\n\t\tvar n = 0; for (k in s) n++;\n'
 		+ '\t\tSys.println([s.has("a"), s.has("b"), i.has(3), i.has(5), copy.has(3), copy.has(4), o.has(h), o.has(new Holder()), n == 1,\n'
 		+ '\t\t\ts.remove("a"), s.remove("a"), s.has("a")].join(","));\n\t\ts.add("z"); s.clear(); Sys.println(s.has("z"));\n\t}\n}\n';
+
 	private static final ENUM_KEY: String =
 		'class Main {\n\tstatic function main() {\n\t\tfinal s = new anyparse.ds.Set<haxe.ds.Option<Int>>();\n\t\ts.add(None);\n\t}\n}\n';
 

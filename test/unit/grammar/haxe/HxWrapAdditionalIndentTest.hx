@@ -25,6 +25,7 @@ import utest.Test;
 
 	private static final HEADER: String = 'class LongerName extends LongBaseClass implements ILongFormInterface implements ILongFormInterface1 '
 		+ 'implements ILongFormInterface2 {}';
+
 	private static final PREFIX: String = '{"indentation": {"character": "tab"}, "wrapping": {"maxLineLength": 100, ';
 	private static final EXCEEDS: String = '{"conditions": [{"cond": "exceedsMaxLineLength", "value": 1}], "type": "fillLine"';
 

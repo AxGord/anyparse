@@ -14,6 +14,7 @@ import anyparse.query.CanonicalEdit;
 class PreferSplitPartCheckTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"prefer-split-part":{"enabled":true,"textTools":"lib.Text"}}}';
+
 	private static inline final TEXT: String = 'package lib;\nclass Text {\n\tpublic static function allBefore(text:String, delimiter:String):String return text;\n'
 		+ '\tpublic static function allAfterLast(text:String, delimiter:String):String return text;\n}';
 

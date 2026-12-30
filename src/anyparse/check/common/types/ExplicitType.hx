@@ -154,8 +154,10 @@ private typedef InheritedSeams = {
 
 	private static inline final DECLINE_MACRO_RETURN: String = 'a `macro` function the oracle cannot type: not every value it returns '
 		+ 'is an expression quotation (`macro …`) or `Context.error`';
+
 	private static inline final DECLINE_NO_STRUCTURAL_RETURN: String = 'a non-Void return type has no structural evidence — the '
 		+ 'oracle-assisted pass types it when the project configures a compilerOracle';
+
 	private static inline final DECLINE_NO_STRUCTURAL_TYPE: String = 'no structural rule names its type — a literal, a typed `new` '
 		+ 'or cast initializer, or a supertype declaring the parameter — and the oracle-assisted pass types it when the project '
 		+ 'configures a compilerOracle';

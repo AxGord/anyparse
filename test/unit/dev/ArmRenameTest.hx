@@ -22,13 +22,17 @@ using StringTools;
 	private static final BASE: String = 'package p;\n\nclass Base {\n\n\tpublic function new() {}\n\n\tpublic function walk(): Int {\n'
 		+ '\t\treturn 1;\n\t}\n\n\tpublic function other(): Int {\n\t\tfinal a: Int = 2;\n'
 		+ '\t\tif (a > 1) return walk();\n\t\treturn a;\n\t}\n\n}\n';
+
 	private static final SUB: String =
 		'package p;\n\nclass Sub extends Base {\n\n\toverride public function walk(): Int {\n\t\treturn 2;\n\t}\n\n}\n';
+
 	private static final CALLER: String =
 		'package p;\n\nclass Caller {\n\n\tpublic static function run(b: Base): Int {\n\t\treturn b.walk();\n\t}\n\n}\n';
+
 	private static final SHADOW: String = 'package p;\n\nclass Shadow {\n\n\tpublic function walk(): Int {\n\t\treturn 1;\n\t}\n\n'
 		+ '\tpublic function local(o: Other): Int {\n\t\tfinal walk: Int = o.walk;\n\t\treturn walk;\n\t}\n\n}\n\n'
 		+ 'class Other {\n\n\tpublic var walk: Int = 0;\n\n\tpublic function helper(): Int {\n\t\treturn walk;\n\t}\n\n}\n';
+
 	private static final ARMS: String = '{"arms": [\n'
 		+ '\t{"name": "M-OWNER", "type": "p.Base", "method": "walk", "find": "return 1;", "replace": "return 2;", "note": ""},\n\t{"name": '
 		+ '"M-FORCED", "type": "p.Base", "method": "walk", "force": "1", "note": ""},\n\t{"name": "M-ESCAPED", "type": "p.Base", "method": '

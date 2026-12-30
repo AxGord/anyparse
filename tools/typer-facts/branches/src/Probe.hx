@@ -18,11 +18,13 @@ class Two<A, B = Int> {
 class Cond {
 
 	public function new() {}
+
 	#if js
 	public var x: Int = 0;
 	#else
 	public var x: String = "";
 	#end
+
 	public var y: #if js Int #else Float #end = 0;
 
 }

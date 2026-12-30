@@ -288,6 +288,7 @@ using StringTools;
 	private static final ASSIGN_CALL_JOINED: String = 'class T {\n\tfunction f() {\n'
 		+ '\t\tfinal stored = node == null || prefixes.length != ACCESSORS.length || '
 		+ 'somethingElseLonger.isNotThere || another.isAlsoNotThere\n\t\t\t? x = f() : y;\n\t}\n}';
+
 	private static final ASSIGN_CALL_LADDER: String = 'class T {\n\tfunction f() {\n\t\tfinal stored = node == null || prefixes.length != '
 		+ 'ACCESSORS.length || somethingElseLonger.isNotThere || another.isAlsoNotThere\n'
 		+ '\t\t\t? x = f()\n\t\t\t: y;\n\t}\n}';

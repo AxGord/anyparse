@@ -48,6 +48,7 @@ typedef MentionCount = { final hits: Int; final files: Int; }
 
 	public static inline final USAGE: String =
 		'usage: dev recon-facts <ID> <worktree> [--queue <file>] [--engine <apq.js>] [--holder <token>]';
+
 	public static inline final EXIT_FULL: Int = 0;
 	public static inline final EXIT_UPDATE: Int = 10;
 	public static inline final EXIT_SKIP: Int = 11;

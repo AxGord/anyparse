@@ -21,6 +21,7 @@ private typedef Outcome = { final text: String; final applied: Int; final revert
 @:nullSafety(Strict) final class IdentityMapOracleTest extends Test {
 
 	private static final HXML: String = '-cp .\n-main Good\n';
+
 	private static final ENUM_ABSTRACT: String = '@:nullSafety(Strict)\nenum abstract E(String) to String {\n\tvar A = "a";\n'
 		+ '\tvar B = "b";\n\tpublic static final ALL:Array<E> = [A, B];\n}\n';
 

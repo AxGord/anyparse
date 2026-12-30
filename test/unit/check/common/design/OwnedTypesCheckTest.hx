@@ -19,14 +19,19 @@ class OwnedTypesCheckTest extends Test {
 
 	private static final OWNED: String = 'package a;\n\nclass Owned {\n\tpublic static function make(): Owned {\n'
 		+ '\t\treturn new Owned();\n\t}\n\n\tpublic function new() {}\n\n\tpublic function run(): Void {}\n}\n';
+
 	private static final SUB: String = 'package a;\n\nclass Sub extends Owned {}\n';
+
 	private static final OTHER: String = 'package other;\n\nclass Owned {\n\tpublic static function make(): Owned {\n'
 		+ '\t\treturn new Owned();\n\t}\n\n\tpublic function new() {}\n\n\tpublic function run(): Void {}\n}\n';
+
 	private static final INSIDER: String = 'package own;\n\nimport a.Owned;\n\nclass Insider {\n\tvar f: Owned;\n}\n';
 	private static final DEEPER: String = 'package own.deep;\n\nimport a.Owned;\n\nclass Deeper {\n\tvar f: Owned;\n}\n';
 	private static final TYPE_CONFIG: String = '{"ownedTypes":[{"types":["a.Owned"],"owners":["own.**"],"why":"the a layer owns it"}]}';
+
 	private static final ALL_CONFIG: String = '{"ownedTypes":[{"types":["a.Owned"],"members":["a.Owned.make","a.Owned.run",'
 		+ '"a.Owned.new"],"owners":["own.**"],"why":"the a layer owns it"}]}';
+
 	private static final TOOL: FixtureFile = {
 		file: 'c/Tool.hx',
 		source: 'package c;\n\nclass Tool {\n\tpublic static function make(): Void {}\n}\n'

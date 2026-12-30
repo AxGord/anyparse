@@ -10,6 +10,7 @@ import anyparse.check.common.design.PreferReadOnlyArray;
 class PreferReadOnlyArrayFieldFlowTest extends Test {
 
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
+
 	private static final HOLDER: String = 'package app;\n\nclass Holder {\n'
 		+ '\tpublic static function fill(out:Array<Int>):Void {\n\t\tout.push(1);\n\t}\n\n'
 		+ '\tpublic static function size(a:Array<Int>):Int {\n\t\treturn a.length;\n\t}\n\n'

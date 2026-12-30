@@ -13,6 +13,7 @@ class MemberOrderBuildMacroScopeTest extends Test {
 
 	private static inline final BUILT: String =
 		'class C implements Declarator {\n\t@:arg private var size: Int;\n\n\t@:arg public var name: String;\n}\n';
+
 	private static final BUILDER: String = '@:autoBuild(B.build()) interface Declarator {}\n';
 
 	@:pin('control')

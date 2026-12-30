@@ -19,6 +19,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
 @:nullSafety(Strict) final class ArrowFnTypeContinuationIndentTest extends Test {
 
 	private static final PARAMS: String = '(document:TextDocument, position:Position, context:CompletionContext, token:CancellationToken,';
+
 	private static final REST: String =
 		'next:ProvideCompletionItemsSignature) -> ProviderResult<EitherType<Array<CompletionItem>, CompletionList>>';
 

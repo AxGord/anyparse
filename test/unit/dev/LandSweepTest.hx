@@ -49,6 +49,7 @@ typedef Swept = {
 
 	private static final BRANCH: String = 'batch/hxqb-S1';
 	private static final COMMAND: String = 'hxq lint --rule r --fix src';
+
 	private static final SWEPT: Array<Change> = [
 		{ path: 'src/A.hx', content: 'GOOD a\n' },
 		{ path: 'src/B.hx', content: 'GOOD b\n' },

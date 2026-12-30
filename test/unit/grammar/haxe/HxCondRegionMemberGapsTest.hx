@@ -12,9 +12,12 @@ import utest.Test;
 final class HxCondRegionMemberGapsTest extends Test {
 
 	private static final META_ON: String = '{"emptyLines":{"beforeDocCommentEmptyLines":"one","metadataCountsAsDocComment":true}}';
+
 	private static final HOST_KNOBS: String =
 		'{"emptyLines":{"interfaceEmptyLines":{"betweenFunctions":1},"classEmptyLines":{"existingBetweenFields":"remove"}}}';
+
 	private static final GLUED_CLASS_FNS: String = '{"emptyLines":{"classEmptyLines":{"betweenFunctions":0}}}';
+
 	private static final ENUM_ABSTRACT_ALTS: String = '{"emptyLines":{"afterFieldsWithDocComments":"one","metadataCountsAsDocComment":true,'
 		+ '"beforeDocCommentEmptyLines":"one","enumAbstractEmptyLines":{"existingBetweenFields":"remove",'
 		+ '"afterFieldsWithDocComments":"none","metadataCountsAsDocComment":false}}}';

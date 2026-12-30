@@ -427,7 +427,6 @@ using anyparse.macro.MetaInspect;
 				pos: pos,
 				access: []
 			},
-
 			{
 				name: fieldName + TriviaTypeSynth.TRAILING_LEADING_SUFFIX,
 				kind: FVar(arrayStrCT),

@@ -21,9 +21,11 @@ final class RegistryFragmentFollowMetadataTest extends Test {
 		replace: 'replace',
 		opaque: ['force']
 	};
+
 	private static final BEFORE: String = 'package p;\n\ntypedef T = {\n\t@:queryType @:fmt(propagateNestedType) var type: Int;\n}\n\n'
 		+ "enum E {\n\tA;\n\t@:wrap('(', ')') @:fmt(propagateNestedType)\n\tParens(inner: Int);\n}\n"
 		+ '\ntypedef U = {\n\t@:a @:b var swap: Int;\n}\n';
+
 	private static final AFTER: String = 'package p;\n\ntypedef T = {\n\t@:queryType\n\t@:fmt(propagateNestedType)\n\tvar type: Int;\n}\n\n'
 		+ "enum E {\n\tA;\n\t@:wrap('(', ')')\n\t@:fmt(propagateNestedType)\n\tParens(inner: Int);\n}\n"
 		+ '\ntypedef U = {\n\t@:a\n\t@:b\n\tvar swap: Int;\n}\n';

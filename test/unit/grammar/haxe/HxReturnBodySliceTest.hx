@@ -40,6 +40,7 @@ using StringTools;
 
 	private static final SAME_CONFIG: String =
 		'{"wrapping": {"maxLineLength": 120}, "sameLine": {"returnBody": "same", "returnBodySingleLine": "same"}}';
+
 	private static final RETURN_CALL_SRC: String = 'class C {\n\tfunction f() {\n'
 		+ '\t\treturn LintDiff.compare(LintDiff.tally(LintDiff.parseReport(before), root, identities), '
 		+ 'LintDiff.tally(LintDiff.parseReport(after), root, identities));\n\t}\n}';

@@ -10,6 +10,7 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
 @:nullSafety(Strict) class RedundantToStringSpliceWithoutConstructsTest extends Test {
 
 	private static final DOLLAR: String = String.fromCharCode(36);
+
 	private static final SOURCE: String = 'class K { public function toString():String return \'k\'; } @:nullSafety(Strict) class C {'
 		+ ' function f(x:K) { final s:String = \'$DOLLAR{x.toString()}\'; } }';
 

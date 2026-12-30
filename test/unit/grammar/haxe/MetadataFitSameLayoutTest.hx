@@ -23,6 +23,7 @@ using StringTools;
 		edited.metadataVarLineEnd = MetadataLineEndPolicy.Fit;
 		edited.metadataOtherLineEnd = MetadataLineEndPolicy.Fit;
 	});
+
 	private static final FIT_SIGNATURE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.lineWidth = 140;
 		edited.metadataFunctionLineEnd = MetadataLineEndPolicy.Fit;

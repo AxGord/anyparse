@@ -200,7 +200,6 @@ typedef OperandTyping = {
 	 */
 	public function declared(kinds: Array<String>): Bool {
 		final table: Map<String, Array<String>> = declarers();
-
 		return kinds.exists(kind -> table.exists(kind));
 	}
 

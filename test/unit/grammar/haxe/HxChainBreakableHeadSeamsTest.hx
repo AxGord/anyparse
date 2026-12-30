@@ -20,17 +20,22 @@ import utest.Test;
 
 	private static final LITERAL_SRC: String = 'class A {\n\tfunction f() {\n\t\tfinal v = [alphaaaaaaaaaaaaaaaaaaaaaaaaa, '
 		+ 'betaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa].concat(gammaaaaaaaaaaaaaaaaaaaaa).concat(deltaaaaaaaaaaaaaaaaaaaaaaaaa).concat(y);\n\t}\n}';
+
 	private static final LITERAL_EXP: String = 'class A {\n\tfunction f() {\n\t\tfinal v = [alphaaaaaaaaaaaaaaaaaaaaaaaaa, '
 		+ 'betaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n\t\t\t.concat(gammaaaaaaaaaaaaaaaaaaaaa)\n'
 		+ '\t\t\t.concat(deltaaaaaaaaaaaaaaaaaaaaaaaaa)\n\t\t\t.concat(y);\n\t}\n}';
+
 	private static final CALL_SRC: String = 'class A {\n\tfunction f() {\n\t\tfinal w = makeList(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, '
 		+ 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb).length.toString().concat(cccccccccccccccccccccccccccccccccc).concat(ddddddddddd);\n\t}\n}';
+
 	private static final CALL_EXP: String = 'class A {\n\tfunction f() {\n\t\tfinal w = makeList(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, '
 		+ 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)\n\t\t\t.length.toString()\n'
 		+ '\t\t\t.concat(cccccccccccccccccccccccccccccccccc)\n\t\t\t.concat(ddddddddddd);\n\t}\n}';
+
 	private static final COMPREHENSION_SRC: String = 'class A {\n\tfunction f() {\n'
 		+ '\t\tfinal u = [for (i in 0...countttttttttttttttttttttttttttttttt) i * '
 		+ '2].length.toString().concat(cccccccccccccccccccccccccccccccccc).concat(ddddddddddd);\n\t}\n}';
+
 	private static final COMPREHENSION_EXP: String = 'class A {\n\tfunction f() {\n\t\tfinal u = [for (i in 0...countttttttttttttttttttttttttttttttt) '
 		+ 'i * 2]\n\t\t\t.length.toString()\n\t\t\t.concat(cccccccccccccccccccccccccccccccccc)\n\t\t\t.concat(ddddddddddd);\n\t}\n}';
 

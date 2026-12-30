@@ -29,21 +29,28 @@ import utest.Test;
 
 	private static final FITS: String = 'class C {\n\tfunction a(c:Int):Bool {\n\t\treturn (c >= \'a\'.code && c <= \'z\'.code) '
 		+ '|| (c >= \'A\'.code && c <= \'Z\'.code) || (c >= \'0\'.code && c <= \'9\'.code) || c == \'_\'.code;\n\t}\n}';
+
 	private static final BOOL_FLAT: String = 'class C {\n\tfunction b():Bool {\n\t\treturn alphaValueNumberOne.isReadyForTheNextStep() '
 		+ '&& betaValueNumberTwo.isReadyForTheNextStep() && gammaValueNumberThree.isReadyNow();\n\t}\n}';
+
 	private static final BOOL_BROKEN: String = 'class C {\n\tfunction b():Bool {\n\t\treturn alphaValueNumberOne.isReadyForTheNextStep()\n'
 		+ '\t\t\t&& betaValueNumberTwo.isReadyForTheNextStep()\n\t\t\t&& gammaValueNumberThree.isReadyNow();\n\t}\n}';
+
 	private static final ADD_FLAT: String = 'class C {\n\tfunction c():String {\n\t\treturn \'first part of the longer message \' '
 		+ '+ alphaValueNumberOne + \' second part of the message \' + betaValueNumberTwo + \' and the rest\';\n\t}\n}';
+
 	private static final ADD_BROKEN: String = 'class C {\n\tfunction c():String {\n\t\treturn \'first part of the longer message \'\n'
 		+ '\t\t\t+ alphaValueNumberOne\n\t\t\t+ \' second part of the message \'\n\t\t\t+ betaValueNumberTwo\n\t\t\t+ \' and the rest\';\n'
 		+ '\t}\n}';
+
 	private static final COND_FLAT: String = 'class C {\n\tfunction d() {\n\t\tif (alphaValueNumberOne > 0 && betaValueNumberTwo > 0 '
 		+ '&& gammaValueNumberThree > 0 && deltaValueNumberFour > 0 && epsilonValueFive > 0 && zeta > 0) {\n\t\t\trun();\n\t\t}\n'
 		+ '\t}\n}';
+
 	private static final COND_BROKEN: String = 'class C {\n\tfunction d() {\n\t\tif (\n\t\t\talphaValueNumberOne > 0\n'
 		+ '\t\t\t&& betaValueNumberTwo > 0\n\t\t\t&& gammaValueNumberThree > 0\n\t\t\t&& deltaValueNumberFour > 0\n'
 		+ '\t\t\t&& epsilonValueFive > 0\n\t\t\t&& zeta > 0\n\t\t) {\n\t\t\trun();\n\t\t}\n\t}\n}';
+
 	private static final HUG: String = 'class C {\n\tfunction e(xs:Array<Int>):Bool {\n\t\treturn xs.length > 0 && xs.foreach(t -> {\n'
 		+ '\t\t\ttrace(t);\n\t\t\treturn true;\n\t\t});\n\t}\n}';
 

@@ -14,6 +14,7 @@ import anyparse.check.common.design.NodeKindLiteral;
 @:nullSafety(Strict) final class NodeKindLiteralCheckTest extends Test {
 
 	private static final OWNER_PATH: String = 'src/own/Kinds.hx';
+
 	private static final PREDICATES: String = '\tpublic static final WRAPPED_SET:ReadOnlyArray<String> = ['
 		+ '\'FieldAccess\', \'ParenExpr\'];\n\tpublic static final BOXED_SET:ReadOnlyArray<String> = '
 		+ '[\'FieldAccess\', \'NewExpr\'];\n\tpublic static final GENERIC_SET:ReadOnlyArray<String> '
@@ -30,6 +31,7 @@ import anyparse.check.common.design.NodeKindLiteral;
 		+ '\tpublic static final OTHER = {k: \'Call\'};\n'
 		+ '\tpublic static final FIELD_SET:ReadOnlyArray<String> = [\'BlockBody\', \'Literal\'];\n\n'
 		+ '\tpublic static function isField(k:String):Bool\n\t\treturn FIELD_SET.contains(OTHER.k);\n';
+
 	private static final OWNER: String = 'package own;\n\nimport anyparse.query.QueryNode;\nimport haxe.ds.ReadOnlyArray;\n\n'
 		+ 'using StringTools;\n\nclass Kinds {\n\tpublic static final IDENT:String = \'IdentExpr\';\n'
 		+ '\tpublic static final INFERRED = \'Literal\';\n'
@@ -62,15 +64,22 @@ import anyparse.check.common.design.NodeKindLiteral;
 		+ '\t@:from static function of(s:String):Kind {\n\t\treturn cast s.length;\n\t}\n}\n\nabstract '
 		+ 'Wrapped(String) to String {\n\t@:from static function of(s:String):Wrapped {\n\t\treturn cast ('
 		+ 's == \'FnMember\' ? \'Call\' : s);\n\t}\n}\n\nabstract Boxed(Bool) from Bool {}\n';
+
 	private static final NODE_PATH: String = 'src/anyparse/query/QueryNode.hx';
+
 	private static final NODE: String = 'package anyparse.query;\n\nclass QueryNode {\n\tpublic final kind:String;\n'
 		+ '\tpublic final children:Array<QueryNode> = [];\n\n\tpublic function new(kind:String) {\n\t\tthis.kind = kind;\n\t}\n}\n';
+
 	private static final USER_PATH: String = 'src/use/U.hx';
+
 	private static final JSON: String =
 		'{"rules":{"node-kind-literal":{"enabled":true,"owners":["own.Missing","own.Kinds"],"nodeTypes":["anyparse.query.QueryNode"]}}}';
+
 	private static final ALIAS_JSON: String =
 		'{"rules":{"node-kind-literal":{"enabled":true,"owners":["alias.Kinds"],"nodeTypes":["anyparse.query.QueryNode"]}}}';
+
 	private static final TYPE_STUB: String = 'extern class Type {\n\tpublic static function enumConstructor(e:Dynamic):String;\n}\n';
+
 	private static final ALIAS_USER: String = 'package use;\n\nimport anyparse.query.QueryNode;\n\nclass U {\n'
 		+ '\tfunction f(n:QueryNode):Bool {\n\t\tfinal a = n.kind == \'FnMember\';\n\t\tfinal c = ['
 		+ '\'FnMember\', \'FinalModifiedMember\'].contains(n.kind);\n\t\treturn a && c;\n\t}\n}\n';

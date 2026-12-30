@@ -12,9 +12,12 @@ import haxe.ds.Either;
 
 	private static final HEAD: String = '{\n\t"$$comment": [\n\t\t"c"\n\t],\n\t"arms": [\n';
 	private static final TAIL: String = '\n\t]\n}\n';
+
 	private static final FIRST: String =
 		'\t\t{\n\t\t\t"name": "M-A",\n\t\t\t"type": "a.X",\n\t\t\t"method": "m",\n\t\t\t"force": "1",\n\t\t\t"note": "n"\n\t\t}';
+
 	private static final SECOND_JSON: String = '{"name":"M-B","type":"a.Y","method":"go","force":"2","note":"n"}';
+
 	private static final SECOND: String =
 		'{\n\t\t\t"name": "M-B",\n\t\t\t"type": "a.Y",\n\t\t\t"method": "go",\n\t\t\t"force": "2",\n\t\t\t"note": "n"\n\t\t}';
 

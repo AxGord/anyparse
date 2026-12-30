@@ -27,11 +27,15 @@ class PreferCompareFunctionCheckTest extends Test {
 
 	private static final STRING_ONLY: String =
 		'{"rules":{"prefer-compare-function":{"enabled":true,"compare":{"String":"lib.Order.texts"}}}}';
+
 	private static final NULLABLE: String =
 		'{"rules":{"prefer-compare-function":{"enabled":true,"compare":{"String":"lib.Order.nullableTexts"}}}}';
+
 	private static final FLOATS: String = '{"rules":{"prefer-compare-function":{"enabled":true,"compare":{"Float":"lib.Order.floats"}}}}';
+
 	private static final NULLABLE_FLOATS: String =
 		'{"rules":{"prefer-compare-function":{"enabled":true,"compare":{"Float":"lib.Order.nullableFloats"}}}}';
+
 	private static final ORDER: String = 'package lib;\nclass Order {\n\tpublic static function ints(a:Int, b:Int):Int return 0;\n'
 		+ '\tpublic static function texts(a:String, b:String):Int return 0;\n'
 		+ '\tpublic static function nullableTexts(a:Null<String>, b:Null<String>):Int return 0;\n\tpublic static function floats(a:Float, '

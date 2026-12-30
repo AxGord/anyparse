@@ -15,6 +15,7 @@ class ThreadSafetyErrorPathTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"thread-safety":{"sinks":["Mutex.acquire","Sys.sleep"],'
 		+ '"spawns":["Runner.create"],"lockPairs":["Mutex.acquire/release"]}}}';
+
 	private static final REPORT: String = 'class Report { public static function send():Void Sys.sleep(1); }';
 
 	/**

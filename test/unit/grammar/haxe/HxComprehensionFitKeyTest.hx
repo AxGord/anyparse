@@ -13,10 +13,13 @@ import utest.Test;
 
 	private static final PADDING: String =
 		'"whitespace": {"bracketConfig": {"comprehensionBrackets": {"openingPolicy": "onlyAfter", "closingPolicy": "onlyBefore"}}}';
+
 	private static final ABSENT: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}, $PADDING}';
+
 	private static final OFF: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, "comprehensionFit": false}, $PADDING}';
+
 	private static final OFF_FITLINE: String = '{"indentation": {"character": "tab", "tabWidth": 4},'
 		+ ' "wrapping": {"maxLineLength": 140, "comprehensionFit": false}, "sameLine": {"comprehensionFor": "fitLine"}}';
 

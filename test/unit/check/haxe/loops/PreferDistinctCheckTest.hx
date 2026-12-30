@@ -13,9 +13,11 @@ class PreferDistinctCheckTest extends Test {
 	private static final ENABLED: String = '{"rules":{"prefer-distinct":{"enabled":true}}}';
 	private static final NAMED: String = '{"rules":{"prefer-distinct":{"enabled":true,"distinct":"lib.Uniq.of"}}}';
 	private static final BROKEN: String = '{"rules":{"prefer-distinct":{"enabled":true,"distinct":"lib.Gone.of"}}}';
+
 	private static final ARRAYS: String = 'package anyparse.util;\nclass Arrays {\n'
 		+ '\tpublic static function distinct<T>(xs:Iterable<T>):Array<T> return [];\n'
 		+ '\tpublic static function distinctBy<T, K>(xs:Iterable<T>, key:T->K):Array<T> return [];\n}';
+
 	private static final UNIQ: String = 'package lib;\nclass Uniq {\n\tpublic static function of<T>(xs:Iterable<T>):Array<T> return [];\n}';
 	private static final IMPORT: String = 'import anyparse.util.Arrays;\n\n';
 

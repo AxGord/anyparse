@@ -22,6 +22,7 @@ import utest.Test;
 
 	private static final BODIES_OUT: String = 'typedef Entity = {\n\tFolders:Array<Folder>,\n\tFiles:Array<File>,\n\tSharing:Array<Info>\n}\n\n'
 		+ 'typedef Outside = {\n\t> BaseUser,\n\tnewInvite:Bool\n}\n\ntypedef Time = {Time:String}';
+
 	private static final HEADER: String = 'package p;\n\nimport a.B;\n\nusing Lambda;\n\n// doc\n';
 
 	/** The rule of `CONFIG` with the polarity flipped: it fires in a module that is NOT typedef-only. */

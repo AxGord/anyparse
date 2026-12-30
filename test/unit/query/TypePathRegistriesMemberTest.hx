@@ -23,6 +23,7 @@ using StringTools;
 		replace: 'replace',
 		opaque: ['force']
 	};
+
 	private static final DOC: String = '{"arms": [{"name": "A", "type": "p.Mod", "method": "walk", "force": "walk(1)"}, {'
 		+ '"name": "B", "type": "p.Mod", "method": "other", "kind": "VarMember", "find": ["a\\n\\tb", "c"], "replace": "d\\u0041"}]}';
 

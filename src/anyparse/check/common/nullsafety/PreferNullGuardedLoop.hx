@@ -93,8 +93,10 @@ private typedef FallbackCall = { final method: String; final slot: QueryNode; fi
 
 	private static final FIXABLE: String =
 		'this loop over a null fallback (e ?? []) can be a null guard around the loop: if (e != null) for (x in e)';
+
 	private static final CALL_FIXABLE: String = 'this call on a null fallback (e ?? []) '
 		+ 'can be a null test of e joined to the call on e itself, which answers the empty result where e is null';
+
 	private static final REFUSED: String = 'this loop iterates a null fallback (e ?? []) that a null guard cannot replace as written: ';
 	private static final CALL_REFUSED: String = 'this call takes a null fallback (e ?? []) that a null test cannot replace as written: ';
 	private static final EVALUATED_TWICE: String = 'the guard would evaluate the call, construction or assignment in the iterable twice';

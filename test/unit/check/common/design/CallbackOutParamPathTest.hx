@@ -12,14 +12,19 @@ import anyparse.query.CachingGrammarPlugin;
 	private static final LIB: String = 'package pkg;\n\ntypedef Job = {\n\tfinal id:Int;\n\t@:optional\n\tfinal counted:Null<Int->Void>;\n'
 		+ '}\n\nclass Lib {\n\tpublic static function run(job:Job):Int {\n'
 		+ '\t\tif (job.counted != null) job.counted(job.id * 2);\n\t\treturn job.id;\n\t}\n}\n';
+
 	private static final USER: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
 		+ '\t\tvar total:Null<Int> = null;\n\t\tfinal status:Int = Lib.run({id: 1, counted: sum -> total = sum});\n'
 		+ '\t\ttrace(status, total);\n\t}\n}\n';
+
 	private static final OTHER: String =
 		'package pkg;\n\nclass Other {\n\tpublic static function go():Int {\n\t\treturn Lib.run({id: 2});\n\t}\n}\n';
+
 	private static final HIDDEN: String =
 		'package pkg;\n\nclass Other {\n\tstatic function keep():Void {\n\t\tfinal f = Lib.run;\n\t}\n}\n';
+
 	private static final FIELD: String = 'package pkg;\n\nclass Other {\n\tstatic final x:Int = Lib.run({id: 2});\n}\n';
+
 	private static final TWICE: String = 'package pkg;\n\nclass User {\n\tpublic static function main():Void {\n'
 		+ '\t\tvar a:Null<Int> = null;\n\t\tvar b:Null<Int> = null;\n\t\tLib.run({id: 1, counted: x -> a = '
 		+ 'x});\n\t\tLib.run({id: 5, counted: y -> b = y});\n\t\ttrace(a, b);\n\t}\n}\n';

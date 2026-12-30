@@ -14,14 +14,18 @@ import utest.Test;
 
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "fitLine", "elseBody": "fitLine", "fitLineIfWithElse": true}}';
+
 	private static final SAME: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "same", "elseBody": "same"}}';
+
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
+
 	private static final BLOCK_TAIL_SOURCE: Array<String> = [
 		'var f = function() { foo(); if (c) a(); else b(); };',
 		'var h = () -> { foo(); if (c) a(); else b(); };',
 		'call(function() { foo(); if (c) a(); else b(); });'
 	];
+
 	private static final BLOCK_TAIL_LADDER: Array<String> = [
 		'var f = function() {',
 		'\tfoo();',
@@ -45,17 +49,23 @@ import utest.Test;
 		'\t\tb();',
 		'});'
 	];
+
 	private static final FN_BODY_SAME: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "sameLine": {"functionBody": "same"}}';
+
 	private static final FN_BODY_FIT_LINE: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "sameLine": {"functionBody": "fitLine"}}';
+
 	private static final NAMED_FN_SOURCE: String = 'class C {\n\tfunction h() if (c) a(); else b();\n}';
 	private static final NAMED_FN_LADDER: String = 'class C {\n\tfunction h()\n\t\tif (c)\n\t\t\ta();\n\t\telse\n\t\t\tb();\n}';
 	private static final INFIX_ARROW_SOURCE: Array<String> = ['xs.map(x -> { foo(); if (c) a(); else b(); });'];
+
 	private static final INFIX_ARROW_LADDER: Array<String> =
 		['xs.map(x -> {', '\tfoo();', '\tif (c)', '\t\ta();', '\telse', '\t\tb();', '});'];
+
 	private static final CASE_TAIL_FN_SOURCE: Array<String> =
 		['switch k {', '\tcase 1: var q = function() { if (c) a(); else b(); };', '}'];
+
 	private static final CASE_TAIL_FN_LADDER: Array<String> = [
 		'switch k {',
 		'\tcase 1:',
@@ -67,13 +77,16 @@ import utest.Test;
 		'\t\t};',
 		'}'
 	];
+
 	private static final EXPR_BODY_SOURCE: Array<String> = ['var g = function() if (c) a(); else b();'];
 	private static final EXPR_BODY_LADDER: Array<String> = ['var g = function()', '\tif (c)', '\t\ta();', '\telse', '\t\tb();'];
+
 	private static final VALUE_SOURCE: Array<String> = [
 		'var k = () -> if (c) a() else b();',
 		'var v = { foo(); if (c) 1 else 2; };',
 		'var w = if (c) 1 else 2;'
 	];
+
 	private static final VALUE_KEPT: Array<String> = [
 		'var k = () -> if (c) a() else b();',
 		'var v = {',
@@ -82,19 +95,25 @@ import utest.Test;
 		'};',
 		'var w = if (c) 1 else 2;'
 	];
+
 	private static final FN_BODIES_SAME: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "sameLine": {"functionBody": "same", "anonFunctionBody": "same"}}';
+
 	private static final BRACED_NAMED_FN_SOURCE: String = 'class C {\n\tfunction h() if (c) { a(); } else { b(); }\n}';
 	private static final BRACED_NAMED_FN_GLUED: String = 'class C {\n\tfunction h() if (c) {\n\t\ta();\n\t} else {\n\t\tb();\n\t}\n}';
 	private static final BRACED_EXPR_BODY_SOURCE: Array<String> = ['var g = function() if (c) { a(); } else { b(); };'];
 	private static final BRACED_EXPR_BODY_GLUED: Array<String> = ['var g = function() if (c) {', '\ta();', '} else {', '\tb();', '};'];
+
 	private static final SWITCH_NAMED_FN_SOURCE: String =
 		'class C {\n\tfunction h() if (c) switch x { case 1: a(); } else switch y { case 2: b(); }\n}';
+
 	private static final SWITCH_NAMED_FN_GLUED: String =
 		'class C {\n\tfunction h() if (c) switch x {\n\t\tcase 1: a();\n\t} else switch y {\n\t\tcase 2: b();\n\t}\n}';
+
 	private static final SWITCH_EXPR_BODY_SOURCE: Array<String> = [
 		'var g = function() if (c) switch x { case 1: a(); } else switch y { case 2: b(); };'
 	];
+
 	private static final SWITCH_EXPR_BODY_GLUED: Array<String> = [
 		'var g = function() if (c) switch x {',
 		'\tcase 1: a();',
@@ -102,9 +121,11 @@ import utest.Test;
 		'\tcase 2: b();',
 		'};'
 	];
+
 	private static final INNER_VALUE_SOURCE: Array<String> = [
 		'var f = function() { var v = { foo(); if (c) 1; else 2; }; x = { if (c) 1; else 2; }; return { if (c) 1; else 2; }; };'
 	];
+
 	private static final INNER_VALUE_KEPT: Array<String> = [
 		'var f = function() {',
 		'\tvar v = {',

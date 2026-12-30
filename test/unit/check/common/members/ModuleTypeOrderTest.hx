@@ -17,8 +17,10 @@ import anyparse.check.common.members.ModuleTypeOrder;
 
 	private static inline final MAIN_FIRST: String = '{"rules":{"module-type-order":{"mainType":"first"}}}';
 	private static inline final MAIN_ANY: String = '{"rules":{"module-type-order":{"mainType":"any"}}}';
+
 	private static inline final KIND_ORDER: String =
 		'{"rules":{"module-type-order":{"kindOrder":["typedef","enum","abstract","interface","class"]}}}';
+
 	private static inline final AFTER_CLASS: String = '{"rules":{"module-type-order":{"afterMainKinds":["class"]}}}';
 
 	/** Under the default, the types after the main one are flagged once and moved before it, in their own order. */

@@ -13,6 +13,7 @@ class RedundantImportBesideUsingTest extends Test {
 
 	private static final UT: String =
 		'package q;\n\nclass Ut {\n\n\tpublic static function up(s:String):String {\n\t\treturn s;\n\t}\n\n}\n';
+
 	private static final BODY: String = '\nclass C {\n\n\tvar u:Ut;\n\n\tfunction f(s:String):String {\n\t\treturn s.up();\n\t}\n\n}\n';
 
 	@:pin('control')

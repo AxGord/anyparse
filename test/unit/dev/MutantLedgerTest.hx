@@ -20,6 +20,7 @@ using StringTools;
 @:nullSafety(Strict) final class MutantLedgerTest extends Test {
 
 	private static final REASON: String = 'the guard repeats the check the caller already made on every path';
+
 	private static final SOURCE: String =
 		'package fx;\n\nclass Sample {\n\n\tpublic function check(a: Int, b: Int): Bool {\n\t\treturn a < b && b < 3;\n\t}\n\n}\n';
 

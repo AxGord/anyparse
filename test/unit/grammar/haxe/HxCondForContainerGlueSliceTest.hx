@@ -38,6 +38,7 @@ import utest.Test;
 		};
 		edited.comprehensionObjectLitGlue = true;
 	});
+
 	private static final GLUED: String = 'class C {\n\tfunction f() {\n\t\tfor (item in [\n\t\t\tfirstLongItemNameValue,\n'
 		+ '\t\t\tsecondLongItemNameValue,\n\t\t\tthirdLongItemNameValue,\n\t\t\tfourthLongItemNameV\n\t\t]) {\n'
 		+ '\t\t\tdoWork(item);\n\t\t}\n\t}\n}';

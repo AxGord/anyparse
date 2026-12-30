@@ -13,19 +13,25 @@ import utest.Test;
 
 	private static final FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "fitLine", "elseBody": "fitLine", "fitLineIfWithElse": true}}';
+
 	private static final SAME: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"ifBody": "same", "elseBody": "same"}}';
+
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
+
 	private static final EXPR_FIT_LINE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 80}, '
 		+ '"sameLine": {"expressionIf": "fitLine", "ifBody": "fitLine", "elseBody": "fitLine"}}';
+
 	private static final EXPR_FIT_LINE_ONLY: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "sameLine": {"expressionIf": "fitLine"}}';
+
 	private static final CASE_TAIL_SOURCE: Array<String> = [
 		'switch k {',
 		'\tcase 1: if (c) a(); else b();',
 		'\tdefault: for (i in xs) { if (c) a(); else b(); }',
 		'}'
 	];
+
 	private static final CASE_TAIL_LADDER: Array<String> = [
 		'switch k {',
 		'\tcase 1:',
@@ -42,14 +48,17 @@ import utest.Test;
 		'\t\t}',
 		'}'
 	];
+
 	private static final VALUE_CASE_SOURCE: Array<String> = ['var x = switch k { case 1: if (c) a() else b(); default: 2; };'];
 	private static final VALUE_CASE_KEPT: Array<String> = ['var x = switch k {', '\tcase 1: if (c) a() else b();', '\tdefault: 2;', '};'];
+
 	private static final VALUE_SITE_SOURCE: Array<String> = [
 		'switch k {',
 		'\tcase 1: final r = { if (a) 10; else 20; };',
 		'\tcase 2: final s = { if (a) f(); else g(); };',
 		'}'
 	];
+
 	private static final VALUE_SITE_KEPT: Array<String> = [
 		'switch k {',
 		'\tcase 1:',
@@ -62,7 +71,9 @@ import utest.Test;
 		'\t\t};',
 		'}'
 	];
+
 	private static final LOCAL_FN_SOURCE: Array<String> = ['switch k {', '\tcase 2: function g() if (c) a(); else b();', '}'];
+
 	private static final LOCAL_FN_LADDER: Array<String> = [
 		'switch k {',
 		'\tcase 2:',
@@ -73,15 +84,19 @@ import utest.Test;
 		'\t\t\t\tb();',
 		'}'
 	];
+
 	private static final FN_BODY_SOURCE: String = 'class C {\n\tfunction h() if (c) a(); else b();\n}';
 	private static final FN_BODY_LADDER: String = 'class C {\n\tfunction h()\n\t\tif (c)\n\t\t\ta();\n\t\telse\n\t\t\tb();\n}';
 	private static final OPERAND_SOURCE: String = 'class C {\n\tfunction t() throw if (c) a else b;\n}';
 	private static final OPERAND_KEPT: String = 'class C {\n\tfunction t()\n\t\tthrow if (c) a else b;\n}';
 	private static final CHAIN_SOURCE: String = 'class C {\n\tfunction g() if (a) x() else if (b) y();\n}';
 	private static final CHAIN_LADDER: String = 'class C {\n\tfunction g()\n\t\tif (a)\n\t\t\tx()\n\t\telse if (b)\n\t\t\ty();\n}';
+
 	private static final VALUE_CHAIN_SOURCE: Array<String> =
 		['var x = if (a) 1 else if (b) 2;', 'var f = () -> if (a) x() else if (b) y();'];
+
 	private static final VALUE_IF_SOURCE: Array<String> = ['var v = if (a) 1 else 3;', 'return if (a) 1 else if (b) 2 else 3;'];
+
 	private static final VALUE_IF_KEPT: Array<String> = [
 		'var v = if (a)',
 		'\t1',
@@ -92,6 +107,7 @@ import utest.Test;
 		'\t2',
 		'else 3;'
 	];
+
 	private static final VALUE_CHAIN_KEPT: Array<String> = [
 		'var x = if (a)',
 		'\t1',

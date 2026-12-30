@@ -9,6 +9,7 @@ import unit.dev.LandSweepTest.Swept;
 @:nullSafety(Strict) final class LandSweepTipTest extends Test {
 
 	private static final COMMAND: String = 'hxq lint --rule r --fix src';
+
 	private static final SIDE: Array<{ path: String, content: String }> = [
 		{ path: 'src/A.hx', content: 'GOOD a\nFOLLOW\n' },
 		{ path: 'src/B.hx', content: 'GOOD b\nFOLLOW\n' }

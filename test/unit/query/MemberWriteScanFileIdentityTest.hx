@@ -11,8 +11,10 @@ import anyparse.query.SymbolIndex;
 class MemberWriteScanFileIdentityTest extends Test {
 
 	private static final HOLDER: String = 'package use;\n\nclass Holder {\n\tprivate final marks: Map<String, Bool> = [];\n}\n';
+
 	private static final SUBTYPE: String =
 		'$HOLDER\nclass Sub extends Holder {\n\tpublic function also(c: String): Bool {\n\t\treturn marks.exists(c);\n\t}\n}\n';
+
 	private static final GRANTEE: String = '$HOLDER\n@:access(use.Holder)\nclass Peek {\n\t// reads marks\n\tpublic function new() {}\n}\n';
 
 	@:pin('control')

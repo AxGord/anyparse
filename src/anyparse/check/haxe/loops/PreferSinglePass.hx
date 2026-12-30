@@ -93,8 +93,10 @@ private typedef Seams = {
 	private static final DECLINE_RESULT_READS: String = 'the second body cannot take the first one\'s result in place of its binder';
 	private static final DECLINE_NO_AND: String = 'the grammar names no operator to join the two filters';
 	private static final DECLINE_IMPURE: String = 'a body is not proven pure, so running the two interleaved could change what they do';
+
 	private static final DECLINE_FIRST_THROWS: String =
 		'the first map body can throw and the second may skip it, so the exception that surfaces could change';
+
 	private static final DECLINE_BOTH_THROW: String = 'both bodies can throw, so the exception that surfaces first could change';
 	private static final DECLINE_CAPTURE: String = 'the second body reads the first binder\'s name, which the merged lambda would capture';
 

@@ -53,12 +53,15 @@ using StringTools;
 		+ '"lineEnds":{"emptyCurly":"noBreak"},'
 		+ '"sameLine":{"ifBody":"fitLine","forBody":"fitLine","whileBody":"fitLine",'
 		+ '"functionBody":"fitLine","expressionIf":"next","comprehensionFor":"fitLine"}}';
+
 	private static final EXPR_WRAP_SECTION: String = '"expressionWrapping":{"defaultWrap":"fillLineWithLeadingBreak",'
 		+ '"rules":[{"conditions":[{"cond":"exceedsMaxLineLength","value":0}],"type":"noWrap"}]},';
+
 	private static final SRC: String = 'class Sample {\n\tfunction run() {\n'
 		+ '\t\tgraphicPanel.y = Boundaries.NODE_PACK_MESH_CELL_EXTENT - photo.extent - (toggle ? linkedToggle ? '
 		+ 'Boundaries.NODE_PACK_MESH_BADGEMARK_LINKED_TOGGLE_LOWEST_SPACING : Boundaries.NODE_PACK_MESH_BADGEMARK_TOGGLE_LOWEST_SPACING : '
 		+ 'Boundaries.NODE_PACK_MESH_BADGEMARK_LOWEST_SPACING);\n\t}\n}';
+
 	private static final SRC_VALUE_IF: String = 'class Sample {\n\tfunction run() {\n'
 		+ '\t\tbadgeContainer.offset = baselineTextExtent + (if (packed) Boundaries.NODE_PACK_MESH_BADGEMARK_LOWEST_SPACING else if '
 		+ '(linked) Boundaries.NODE_PACK_MESH_BADGEMARK_TOGGLE_LOWEST_SPACING else Boundaries.NODE_PACK_MESH_CELL_EXTENT);\n\t}\n}';

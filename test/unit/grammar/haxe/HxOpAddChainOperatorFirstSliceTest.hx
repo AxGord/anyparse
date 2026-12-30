@@ -56,6 +56,7 @@ import utest.Test;
 		+ '"lineEnds":{"emptyCurly":"noBreak"},'
 		+ '"sameLine":{"ifBody":"fitLine","forBody":"fitLine","whileBody":"fitLine",'
 		+ '"functionBody":"fitLine","expressionIf":"next","comprehensionFor":"fitLine"}}';
+
 	private static final MANY_OPERAND_SRC: String = 'class Sample {\n\tfunction run() {\n\t\tdatalinkPort.execute(\'INSERT INTO items ('
 		+ 'itempath,bucket,link_key,bucket_link_key,verbid,itempath_sourcekey,itempath_sourceoriginkey,stampedat) VALUES ('
 		+ "' + datalinkPort.quote(record.itemPath) + ',' + (record.bucket ? '1' : '0') + ',' + (!record.bucket && record.linkKey != -1 ? "
@@ -64,14 +65,17 @@ import utest.Test;
 		+ "datalinkPort.quote(record.itemPathSourceKey)) + ',' + (record.itemPathSourceOriginKey == null ? ("
 		+ "record.itemPathSourceKey == null ? 'NULL' : datalinkPort.quote(record.itemPathSourceKey)) "
 		+ ': datalinkPort.quote(record.itemPathSourceOriginKey)) + \',$${record.stampedAt});\');\n\t}\n}';
+
 	private static final SHORT_HEAD_SRC: String = 'class Sample {\n\tfunction run() {\n'
 		+ "\t\tport.execute('rows=' + (record.itemPathSourceOriginKey == null ? (record.itemPathSourceKey == null ? 'NULL' : "
 		+ 'port.quote(record.itemPathSourceKey)) : port.quote(record.itemPathSourceOriginKey)) + \';\');\n\t}\n}';
+
 	private static final BOUNDARY_GLUE_SRC: String = 'class Sample {\n\tfunction run() {\n'
 		+ "\t\tquery = 'SELECT itempath, bucket, link_key, tags FROM items WHERE bucket = 1 AND "
 		+ "link_key <> -1 ORDER BY stampedat DESC OFFSET ' + (record.itemPathSourceOriginKey == null "
 		+ "? (record.itemPathSourceKey == null ? 'NULL' : port.quote(record.itemPathSourceKey)) "
 		+ ': port.quote(record.itemPathSourceOriginKey)) + \';\';\n\t}\n}';
+
 	private static final BOUNDARY_BREAK_SRC: String = 'class Sample {\n\tfunction run() {\n\t\tquery = \'SELECT itempath, bucket, link_key, '
 		+ "tagid FROM items WHERE bucket = 1 AND link_key <> -1 ORDER BY stampedat DESC OFFSET ' + ("
 		+ 'record.itemPathSourceOriginKey == null ? ('

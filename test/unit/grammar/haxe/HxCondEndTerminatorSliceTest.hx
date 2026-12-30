@@ -19,6 +19,7 @@ using StringTools;
 @:nullSafety(Strict) final class HxCondEndTerminatorSliceTest extends Test {
 
 	private static final DEFAULT: HxModuleWriteOptions = HaxeFormatConfigLoader.loadHxFormatJson('{}');
+
 	private static final REMOVE: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		edited.dropSingleStmtBraces = true;
 		edited.singleStmtBraceSymmetry = true;

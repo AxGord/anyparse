@@ -11,9 +11,11 @@ import unit.grammar.haxe.HxWriteFixture;
 
 	private static final FILL: String = config('fillLine', '');
 	private static final FILL_TRAILING: String = config('fillLine', '"trailingCommas": {"arrayLiteralDefault": "yes"}, ');
+
 	private static final PARAMS_TRAILING: String = config(
 		'fillLine', '"trailingCommas": {"functionParameterDefault": "yes"}, ', 'functionSignature'
 	);
+
 	private static final LEAD: String = config('fillLineWithLeadingBreak', '');
 	private static final LEAD_TRAILING: String = config('fillLineWithLeadingBreak', '"trailingCommas": {"arrayLiteralDefault": "yes"}, ');
 

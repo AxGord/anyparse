@@ -12,6 +12,7 @@ import anyparse.runtime.Span;
 class LintFormatJsonTest extends Test {
 
 	private static final SOURCE: Map<String, String> = ['a.hx' => 'one\ntwo\n'];
+
 	private static final FINDING: Violation = {
 		file: 'a.hx',
 		span: new Span(4, 7),
@@ -19,6 +20,7 @@ class LintFormatJsonTest extends Test {
 		severity: Warning,
 		message: 'say "x"'
 	};
+
 	private static final FINDING_TEXT: String = '{\n  "file": "a.hx",\n  "line": 2,\n  "col": 1,\n  "endLine": 2,\n  "endCol": 4,\n'
 		+ '  "severity": "warning",\n  "rule": "r",\n  "message": "say \\"x\\""\n}';
 

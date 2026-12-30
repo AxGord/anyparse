@@ -252,6 +252,7 @@ enum FindTypeResult {
 		+ 'and a missed import is NOT always loud: measured on 4.3.7, a body reaching r.Helper through the source file\'s '
 		+ 'import and moved into a destination whose own package declares p.Helper came back bound to p.Helper at rc 0. '
 		+ 'References through strings, Reflect, or macro-built identifiers are not rewritten.';
+
 	private static final FINAL_FIELD_KINDS: Array<String> = ['FinalMember', 'FinalField'];
 
 	/**

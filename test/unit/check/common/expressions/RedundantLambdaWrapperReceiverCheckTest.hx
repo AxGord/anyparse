@@ -12,6 +12,7 @@ class RedundantLambdaWrapperReceiverCheckTest extends Test {
 
 	private static final FW: String = 'class Fw {\n\tpublic function new() {}\n\tpublic function abs(x:Int):Int return x;\n\t'
 		+ 'public inline function absInline(x:Int):Int return x;\n\textern inline public function ext(x:Int):Int return x;\n}\n';
+
 	private static final HEAD: String = 'class B<W:Fw> {\n\tpublic final fw:Fw;\n\tpublic final watcher:W;\n\tpublic var v:Fw;\n\t'
 		+ 'public var vw:W;\n\tpublic var p(get, never):Fw;\n\tfunction get_p():Fw return v;\n\tfunction own(x:Int):Int return x;\n\t'
 		+ 'function mk():Fw return fw;\n\tfunction f(xs:Array<Int>, o:Null<Fw>):Void {\n\t\t';

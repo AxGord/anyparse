@@ -19,16 +19,21 @@ using StringTools;
 	private static final LINES: String = 'package a;\n\nfinal class Lines {\n'
 		+ '\t/** The one answer to "which line holds an offset of a text": counted from the start. */\n'
 		+ '\tpublic static function lineOf(text:String, offset:Int):Int { return 1; }\n}\n';
+
 	private static final SCANNER: String = 'package b;\n\nfinal class Scanner {\n\t/** Which line holds an offset in a text? */\n'
 		+ '\tprivate static function lineNumber(text:String, offset:Int):Int { return 1; }\n'
 		+ '\t/** Reads the next token from a stream of characters. */\n\tpublic static function next():Int { return 0; }\n}\n';
+
 	private static final TABLE: String = 'package c;\n\nfinal class Table {\n'
 		+ '\t/** The width of a column of a table in cells. */\n\tpublic function first():Int { return 1; }\n'
 		+ '\t/** The width of a column of a table in cells. */\n\tpublic function second():Int { return 1; }\n}\n';
+
 	private static final TWIN_A: String = 'package d;\n\nfinal class Alpha {\n'
 		+ '\t/** Counts the rows of a grid held by a buffer. */\n\tpublic function count():Int { return 1; }\n}\n';
+
 	private static final TWIN_B: String = 'package e;\n\nfinal class Beta {\n'
 		+ '\t/** Counts the rows of a grid held by a buffer. */\n\tpublic function count():Int { return 1; }\n}\n';
+
 	private static final CONFIG: OverlapConfig = OwnerOverlap.DEFAULTS;
 
 	/**

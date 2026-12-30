@@ -19,6 +19,7 @@ import utest.Test;
 	private static final SOURCE: String = 'class M {\n\tfunction f() {\n'
 		+ '\t\tvar y = [for (x in [for (y in ys) {a: y, b: 2}]) {alpha: x.aaaaaaaaaaaaaaaaaaaaaaa, beta: '
 		+ "x.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, k: 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk'}];\n\t}\n}";
+
 	private static final EXPECTED: String = 'class M {\n\tfunction f() {\n\t\tvar y = [\n\t\t\tfor (x in [for (y in ys) {a: y, b: 2}]) {\n'
 		+ '\t\t\t\talpha: x.aaaaaaaaaaaaaaaaaaaaaaa,\n\t\t\t\tbeta: x.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,\n'
 		+ "\t\t\t\tk: 'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk'\n\t\t\t},\n\t\t];\n\t}\n}";

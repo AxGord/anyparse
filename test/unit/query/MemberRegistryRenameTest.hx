@@ -113,19 +113,24 @@ final class MemberRegistryRenameTest extends Test {
 		replace: 'replace',
 		opaque: ['force']
 	};
+
 	private static final BASE: String = 'package p;\n\nclass Base {\n\tpublic function new() {}\n\n\tpublic function walk(): Int {\n'
 		+ '\t\treturn 1;\n\t}\n\n\tpublic function other(o: Base): Int {\n\t\tfinal a: Int = 2;\n\t\tif (a > 1)\n'
 		+ '\t\t\treturn walk();\n\t\treturn a + o.walk() + 7;\n\t}\n\n'
 		+ '\t/** The label, not the walk method. */\n\tpublic function label(): String {\n\t\ttrace(\'walk\');\n'
 		+ '\t\treturn \'walk\' + walk();\n\t}\n}\n';
+
 	private static final SUB: String =
 		'package p;\n\nclass Sub extends Base {\n\toverride public function walk(): Int {\n\t\treturn 2;\n\t}\n}\n';
+
 	private static final CALLER: String =
 		'package p;\n\nclass Caller {\n\tpublic static function run(b: Base): Int {\n\t\treturn b.walk();\n\t}\n}\n';
+
 	private static final SHADOW: String = 'package p;\n\nclass Shadow {\n\tpublic function walk(): Int {\n\t\treturn 1;\n\t}\n\n'
 		+ '\tpublic function local(o: Other): Int {\n\t\tfinal walk: Int = o.walk;\n\t\treturn walk;\n\t}\n}\n\n'
 		+ 'class Other {\n\tpublic var walk: Int = 0;\n\n\tpublic function helper(): Int {\n\t\treturn walk;\n\t}\n\n'
 		+ '\tpublic function aux(): Int {\n\t\treturn 7;\n\t}\n}\n';
+
 	private static final SCOPE: Array<{ file: String, source: String }> = [
 		{ file: 'src/p/Base.hx', source: BASE },
 		{ file: 'src/p/Sub.hx', source: SUB },

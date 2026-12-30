@@ -14,6 +14,7 @@ class DeclarationRecordsTest extends Test {
 
 	private static final SOURCE: String = 'package held.records;\n\nclass Held {\n\n\tpublic var kept: Int = 0;\n\n'
 		+ '\tpublic function take(count: Int): String return "";\n\n}\n';
+
 	private static final EDITED: String = 'package held.records;\n\nclass Held {\n\n\tpublic var other: Int = 0;\n\n}\n';
 
 	/** Declarations that give the lists and the optional facts of a record values of their own. */

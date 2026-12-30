@@ -30,6 +30,7 @@ import utest.Test;
 
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;
+
 	private static final removeConfig: String = '{ "whitespace": { "bracesConfig": { "singleStatementBraces": "remove" } },'
 		+ ' "sameLine": { "ifBody": "fitLine", "forBody": "fitLine", "whileBody": "fitLine", "doWhileBody": "same" } }';
 

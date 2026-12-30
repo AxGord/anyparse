@@ -98,6 +98,27 @@ import utest.Test;
 		Assert.isTrue(write(src, OFF).indexOf('];\n\tstatic final b') != -1, 'with the knob absent the gap stays as authored');
 	}
 
+	/** Enum constructors and typedef fields do not read the knob: one written over several lines stays tight. */
+	@:pin('guard')
+	public function testAnEnumAndATypedefStayTight(): Void {
+		final enumSrc: String = 'enum E {\n\tA;\n\tB(\n\t\t// note\n\t\tx:Int\n\t);\n\tC;\n}\n';
+		Assert.equals(enumSrc, write(enumSrc, ON));
+		final typedefSrc: String = 'typedef T = {\n\tvar a:Int;\n\tvar b:{\n\t\t// note\n\t\tx:Int\n\t};\n\tvar c:Int;\n}\n';
+		Assert.equals(typedefSrc, write(typedefSrc, ON));
+	}
+
+	/** A count above one is capped by `maxAnywhereInFile`, and a gap the source already keeps blank is not topped up to it. */
+	@:pin('guard')
+	public function testTheCountFillsAnEmptyGapUpToTheCap(): Void {
+		final head: String = 'class C {\n\tvar a:Int;';
+		final tail: String = '\tvar b:Array<Int> = [\n\t\t// note\n\t\t1\n\t];\n}\n';
+		final capped: String = '{"emptyLines": {"aroundMultilineFields": 2}}';
+		final uncapped: String = '{"emptyLines": {"aroundMultilineFields": 2, "maxAnywhereInFile": 5}}';
+		Assert.equals('$head\n\n$tail', write('$head\n$tail', capped));
+		Assert.equals('$head\n\n\n$tail', write('$head\n$tail', uncapped));
+		Assert.equals('$head\n\n$tail', write('$head\n\n$tail', uncapped));
+	}
+
 	public function testWriterIsItsOwnFixedPoint(): Void {
 		final src: String =
 			'class C {\n\tstatic final a:Array<String> = [\n\t\t\'$WIDE\',\n\t\t\'$WIDE\'\n\t];\n\tstatic final b:Int = 1;\n}';

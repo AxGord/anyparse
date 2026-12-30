@@ -11,9 +11,12 @@ import utest.Test;
 @:nullSafety(Strict) final class HxLoopBodyIfElseDefaultTest extends Test {
 
 	private static final FOR_ELSE: String = 'class C {\n\tfunction f() {\n\t\tfor (x in xs) if (c) a(); else b();\n\t}\n}';
+
 	private static final FOR_LADDER: String =
 		'class C {\n\tfunction f() {\n\t\tfor (x in xs)\n\t\t\tif (c)\n\t\t\t\ta();\n\t\t\telse\n\t\t\t\tb();\n\t}\n}';
+
 	private static final WHILE_ELSE: String = 'class C {\n\tfunction f() {\n\t\twhile (x) if (c) a(); else b();\n\t}\n}';
+
 	private static final WHILE_LADDER: String =
 		'class C {\n\tfunction f() {\n\t\twhile (x)\n\t\t\tif (c)\n\t\t\t\ta();\n\t\t\telse\n\t\t\t\tb();\n\t}\n}';
 

@@ -13,8 +13,10 @@ final class HxBetweenSingleLineFunctionsTest extends Test {
 
 	private static final TIGHT: String =
 		'{"sameLine":{"functionBody":"same"},"emptyLines":{"classEmptyLines":{"betweenSingleLineFunctions":0}}}';
+
 	private static final UNSET: String = '{"sameLine":{"functionBody":"same"}}';
 	private static final ONE_LINERS: String = 'class C {\n\tfunction a() return 1;\n\tfunction b() return 2;\n}';
+
 	private static final STATIC_ONE_LINERS: String =
 		'class C {\n\tstatic function a(x:Float):Void d.dispatch(x, 1);\n\tstatic function b(x:Float):Void d.dispatch(x, 2);\n}';
 

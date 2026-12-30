@@ -16,9 +16,12 @@ import utest.Test;
 @:nullSafety(Strict) final class HxTypeColonKeysTest extends Test {
 
 	private static final ARROW_SRC: String = 'typedef F = (call:Int, x:String) -> Bool;';
+
 	private static final ARROW_POSITIONS: String = 'class C {\n\tvar f:(call:Int) -> Bool;\n\tvar o:(?call:Int, Int) -> Bool;\n'
 		+ '\tfunction g(h:(call:Int) -> Void):(a:Int) -> Void {}\n}';
+
 	private static final CONSTRAINT_SRC: String = 'class C<T:Foo, S:Bar = Baz> {}';
+
 	private static final CONSTRAINT_POSITIONS: String = 'typedef P<T:Foo> = {a:T};\ntypedef G<T:A & B> = T;\nabstract Ab<T:Foo>(T) {}\n'
 		+ 'enum E<T:Foo> {}\ninterface I<T:Foo> {}\nclass C {\n\tfunction f<T:Foo>(x:T):Void {}\n}';
 

@@ -93,6 +93,7 @@ typedef LockTools = {
 		+ '\n  exit 0 held (or no sweep command), 10 the command reports no file, 11 a running line holds a footprint file (nothing written),'
 		+ '\n  12 the footprint could not be read, 13 the queue refused the write, 14 the rule is not on the engine yet,'
 		+ '\n  15 (--probe) the line has a sweep command, 0 it has none';
+
 	public static inline final EXIT_BARREN: Int = 10;
 	public static inline final EXIT_OVERLAP: Int = 11;
 	public static inline final EXIT_UNREAD: Int = 12;

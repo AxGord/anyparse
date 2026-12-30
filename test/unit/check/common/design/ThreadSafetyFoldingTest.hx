@@ -11,6 +11,7 @@ class ThreadSafetyFoldingTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"thread-safety":{"sinks":["Mutex.acquire","Sys.sleep","Net.fetch","Lock.wait"],'
 		+ '"spawns":["Runner.create"],"lockPairs":["Mutex.acquire/release"]}}}';
+
 	private static inline final NET: String = 'class Lock { public function new() {} public function wait():Void {} }'
 		+ ' class Net { final _done:Lock = new Lock(); public function new() {} public function fetch():Void { _done.wait(); }'
 		+ ' public function fetchDeep():Void deep(); function deep():Void _done.wait(); }';

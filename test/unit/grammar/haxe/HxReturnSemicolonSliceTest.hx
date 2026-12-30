@@ -22,10 +22,13 @@ using StringTools;
 	private static final NEVER: String = '$BASE, "whitespace": {"returnSemicolon": "never"}}';
 	private static final PRESERVE: String = '$BASE, "whitespace": {"returnSemicolon": "preserve"}}';
 	private static final GLOBAL_ALWAYS: String = '$BASE, "whitespace": {"optionalSemicolon": "always"}}';
+
 	private static final GLOBAL_ALWAYS_RETURN_PRESERVE: String =
 		'$BASE, "whitespace": {"optionalSemicolon": "always", "returnSemicolon": "preserve"}}';
+
 	private static final GLOBAL_NEVER_RETURN_ALWAYS: String =
 		'$BASE, "whitespace": {"optionalSemicolon": "never", "returnSemicolon": "always"}}';
+
 	private static final OBJ: String = 'class C {\n\tfunction f() {\n\t\treturn {a: 1}%s\n\t}\n}';
 	private static final SWITCH: String = 'class C {\n\tfunction f() {\n\t\treturn switch (v) {\n\t\t\tcase _: 1;\n\t\t}%s\n\t}\n}';
 	private static final LAMBDA: String = 'class C {\n\tfunction f() {\n\t\tfinal g = function() {\n\t\t\treturn {a: 1}%s\n\t\t};\n\t}\n}';

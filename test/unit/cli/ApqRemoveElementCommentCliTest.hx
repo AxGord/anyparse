@@ -7,6 +7,7 @@ import anyparse.query.Cli;
 
 	private static final SOURCE: String = 'package a;\n\nclass C {\n\n\t/** The helper. */\n\tpublic function zq():Void {}\n\n'
 		+ '\t// calls zq once\n\tpublic function g():Void {}\n\n}\n';
+
 	private static final NOTE: String = '1 comment mention(s) of `zq` remain (0 doc, 1 plain): apq mentions zq ';
 
 	/** An address resolved to a position names the removed element, and the comment that outlives it is counted. */

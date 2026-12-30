@@ -61,6 +61,7 @@ using StringTools;
 
 	private static final KIT_ALPHA: String =
 		'{"files":{},"invocations":[{"name":"one","argv":["apq","one"]},{"name":"two","argv":["apq","two"]}]}';
+
 	private static final KIT_BETA: String = '{"files":{},"invocations":[{"name":"one","argv":["apq","one"]}]}';
 
 	/**

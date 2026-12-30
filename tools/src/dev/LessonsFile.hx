@@ -73,6 +73,7 @@ enum LessonVerdict {
 
 	public static inline final USAGE: String =
 		'usage: dev lessons-file <logs dir> --slice <ID> [--repo <dir>] [--queue <file>] [--triage <file>] [--queue-cli <script>] [--private-names <file>]';
+
 	public static inline final UNVERIFIED: String = 'unverified';
 	public static inline final ARM_ROT: String = 'arm-rot-on-base';
 

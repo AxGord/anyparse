@@ -11,10 +11,13 @@ import anyparse.query.Cli;
 @:nullSafety(Strict) class ApqRenameCommentCliTest extends Test {
 
 	private static final NOTE: String = '1 comment mention(s) of `zq` remain (0 doc, 1 plain): apq mentions zq ';
+
 	private static final VALUE: String = 'package a;\n\nclass C {\n\n\tpublic function f():Void {\n\t\t// zq counts the calls\n'
 		+ '\t\tvar zq:Int = 1;\n\t\ttrace(zq);\n\t}\n\n}\n';
+
 	private static final MEMBER: String =
 		'package a;\n\nclass C {\n\n\tpublic function zq():Void {}\n\n\t// calls zq once\n\tpublic function g():Void {}\n\n}\n';
+
 	private static final TYPE: String = 'package a;\n\n// Zq is the one\nclass Zq {\n\n\tpublic function new() {}\n\n}\n';
 
 	/** A local renamed by value resolution leaves its name in a comment and says so on the write line. */

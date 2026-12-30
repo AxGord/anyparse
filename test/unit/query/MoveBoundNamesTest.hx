@@ -17,6 +17,7 @@ class MoveBoundNamesTest extends Test {
 		+ '#if never private #end function conditional(): Int {\n\treturn 1;\n}\n\n'
 		+ '#if !nope enum #end abstract Guarded(Int) {\n\tvar Gv = 1;\n}\n\n'
 		+ '#if foo\nprivate function inner(): Int {\n\treturn 1;\n}\n#end\n';
+
 	private static final KEPT: String = 'import p.Mod;';
 	private static final REPOINTED: String = 'import q.Mod;';
 

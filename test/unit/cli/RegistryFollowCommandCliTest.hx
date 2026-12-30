@@ -11,13 +11,17 @@ import sys.io.File;
 	private static final CONFIG: String = '{"move":{"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true,"members":'
 		+ '{"records":"arms","name":"name","type":"type","member":"method","kind":"kind","defaultKind":"FnMember","find":"find",'
 		+ '"replace":"replace","opaque":["force"]}}]}}\n';
+
 	private static final BEFORE: String =
 		'package p;\n\nclass C {\n\tfunction f(a: Bool, b: Bool, c: Bool): Bool {\n\t\treturn a && b || c;\n\t}\n}\n';
+
 	private static final AFTER: String =
 		'package p;\n\nclass C {\n\tfunction f(a: Bool, b: Bool, c: Bool): Bool {\n\t\treturn (a && b) || c;\n\t}\n}\n';
+
 	private static final GUARD_BEFORE: String = 'package p;\n\nclass C {\n\tfunction f(ds: Array<Int>, x: Bool): Array<Int> {\n'
 		+ '\t\tfinal out: Array<Int> = [];\n\t\tfor (d in ds) {\n\t\t\tif (refuses(d, x)) continue;\n'
 		+ '\t\t\tout.push(d);\n\t\t}\n\t\treturn out;\n\t}\n}\n';
+
 	private static final GUARD_AFTER: String = 'package p;\n\nclass C {\n\tfunction f(ds: Array<Int>, x: Bool): Array<Int> {\n'
 		+ '\t\treturn [ for (d in ds) if (!refuses(d, x)) d ];\n\t}\n}\n';
 

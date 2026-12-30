@@ -21,6 +21,7 @@ final class RegistryFragmentFollowGuardTest extends Test {
 		replace: 'replace',
 		opaque: ['force']
 	};
+
 	private static final BEFORE: String = 'for (d in ds) {\n\t\t\tif (refuses(d, x)) continue;\n\t\t\tout.push(d);\n\t\t}\n\t\treturn out;';
 	private static final AFTER: String = 'return [ for (d in ds) if (!refuses(d, x)) d ];';
 	private static final BREAKING: String = 'for (d in ds) {\n\t\t\tif (refuses(d, x)) break;\n\t\t\tout.push(d);\n\t\t}\n\t\treturn out;';

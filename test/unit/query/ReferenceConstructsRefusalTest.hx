@@ -18,17 +18,24 @@ using StringTools;
 
 	private static final CALLER: String = 'package pkg;\n\nclass A {\n\tpublic static function s():Int\n\t\treturn t();\n\n'
 		+ '\tpublic static function t():Int\n\t\treturn 1;\n}\n';
+
 	private static final PRIVATE: String =
 		'package pkg;\n\nclass A {\n\tstatic var k:Int = 1;\n\n\tpublic static function t():Int\n\t\treturn k + 1;\n}\n';
+
 	private static final DEST: String = 'package pkg;\n\nclass B {}\n';
+
 	private static final READER: String = 'package a;\n\nclass Src {\n\tvar count:Int = 1;\n\n\tpublic function new() {}\n\n'
 		+ '\tfunction total(k:Int):Int\n\t\treturn count + k;\n}\n';
+
 	private static final CALLED: String = 'package a;\n\nclass Src {\n\tpublic function new() {}\n\n\tpublic function go():Int\n'
 		+ '\t\treturn total(2);\n\n\tfunction total(k:Int):Int\n\t\treturn k;\n}\n';
+
 	private static final PARAM_ONLY: String =
 		'package a;\n\nclass Src {\n\tpublic function new() {}\n\n\tfunction total(k:Int):Int\n\t\treturn k;\n}\n';
+
 	private static final SELF_SPLICED: String =
 		"package a;\n\nclass Src {\n\tpublic function new() {}\n\n\tfunction total(k:Int):String\n\t\treturn '$this';\n}\n";
+
 	private static final SHADOWED: String = 'class C {\n\tvar x:Int = 0;\n\n\tfunction f(y:Int) {\n\t\tx = y;\n\t}\n}\n';
 
 	/** A moved static's caller is qualified only through the grammar: one that builds no qualifier refuses the move. */

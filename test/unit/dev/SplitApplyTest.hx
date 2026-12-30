@@ -27,6 +27,7 @@ using StringTools;
 		'      another line',
 		''
 	].join('\n');
+
 	private static final QUOTES: String = '«cut it» and «keep the order»';
 
 	@:pin('control')

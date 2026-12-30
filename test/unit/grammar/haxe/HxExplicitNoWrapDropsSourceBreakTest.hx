@@ -10,6 +10,7 @@ import utest.Test;
 final class HxExplicitNoWrapDropsSourceBreakTest extends Test {
 
 	private static final FLAT: String = 'class C {\n\tvar o = {a: 1, b: 2};\n\tvar m = [1 => 2, 3 => 4];\n\tvar x:{a:Int, b:Int};\n}';
+
 	private static final BROKEN: String = 'class C {\n\tvar o = {\n\t\ta: 1,\n\t\tb: 2\n\t};\n\tvar m = [\n\t\t1 => 2,\n\t\t3 => 4\n\t];\n'
 		+ '\tvar x:{\n\t\ta:Int,\n\t\tb:Int\n\t};\n}';
 

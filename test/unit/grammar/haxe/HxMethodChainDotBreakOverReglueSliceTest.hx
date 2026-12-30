@@ -50,6 +50,7 @@ import utest.Test;
 			]
 		};
 	});
+
 	private static final CONFIG_PAD: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);
 		edited.lineWidth = 140;

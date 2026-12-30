@@ -19,15 +19,21 @@ import utest.Test;
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}';
 	private static final ON: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true}}';
 	private static final OFF: String = '$BASE, "sameLine": {"expressionIf": "next"}}';
+
 	private static final ARROW_BOTH: String =
 		'$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true, "expressionIfArrowBodyReflow": true}}';
+
 	private static final CAP2: String =
 		'$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true, "expressionIfFitMaxBranches": 2}}';
+
 	private static final CAP3: String =
 		'$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true, "expressionIfFitMaxBranches": 3}}';
+
 	private static final CAP2_KNOB_OFF: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFitMaxBranches": 2}}';
+
 	private static final WIDTH8: String =
 		'$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true, "expressionIfFitMaxValueWidth": 8}}';
+
 	private static final WIDTH8_KNOB_OFF: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFitMaxValueWidth": 8}}';
 
 	public function new(): Void {

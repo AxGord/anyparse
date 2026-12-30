@@ -21,6 +21,7 @@ class MetadataWeightCanonicalTest extends Test {
 
 	private static final PAIR_BROKEN: String =
 		'class C {\n\t@:listen(keys - 1)\n\t@:listen(keys - 2)\n\tprivate function key():Void log.push(\'key\');\n}\n';
+
 	private static final PAIR_JOINED: String =
 		'class C {\n\t@:listen(keys - 1) @:listen(keys - 2) private function key():Void log.push(\'key\');\n}\n';
 
@@ -30,6 +31,7 @@ class MetadataWeightCanonicalTest extends Test {
 
 	private static final CALL_BROKEN: String =
 		'class C {\n\t@:op(a())\n\tpublic inline function dispatch():Void dispatchWithFlag(false);\n}\n';
+
 	private static final CALL_JOINED: String =
 		'class C {\n\t@:op(a()) public inline function dispatch():Void dispatchWithFlag(false);\n}\n';
 

@@ -12,9 +12,11 @@ import unit.cli.CliFixture;
 @:nullSafety(Strict) final class LintReachReportTest extends Test {
 
 	private static final CMP: String = 'package lib;\nclass Cmp {\n\tpublic static function strings(a:String, b:String):Int return 0;\n}';
+
 	private static final SOURCE: String = '@:nullSafety(Strict)\nclass C {\n\n\tstatic function main() {}\n\n'
 		+ '\tfunction wrapped(xs:Array<String>):Void {\n\t\txs.sort((a, b) -> Reflect.compare(a, b));\n\t}\n\n'
 		+ '\tfunction ternary(xs:Array<String>):Void {\n\t\txs.sort((a:String, b:String) -> a < b ? -1 : a > b ? 1 : 0);\n\t}\n\n}\n';
+
 	private static final RULES: String = '"rules":{"prefer-compare-function":{"enabled":true,"compare":{"String":"lib.Cmp.strings"}},'
 		+ '"redundant-lambda-wrapper":{"enabled":true},"prefer-if-expression-chain":{"enabled":true}}';
 

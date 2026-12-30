@@ -9,6 +9,7 @@ class ThreadSafetyAllocationTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"thread-safety":{"sinks":["Mutex.acquire","Sys.sleep"],'
 		+ '"spawns":["Runner.create"],"lockPairs":["Mutex.acquire/release"],"closedWorld":true}}}';
+
 	private static inline final LOADERS: String = 'class Base { public function new(?now:Bool) { if (now == true) load(); }'
 		+ ' public function load():Void go(); function go():Void {} }'
 		+ ' class Blocking extends Base { override function go():Void Sys.sleep(1); }'

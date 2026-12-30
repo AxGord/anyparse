@@ -11,6 +11,7 @@ import utest.Test;
 @:nullSafety(Strict) final class HxComprehensionWhileHeadWrapTest extends Test {
 
 	private static final HEAD: String = 'while (hasNext(tree, source, seams))';
+
 	private static final FILTER_AND_BODY: String =
 		"if (c.fixable && flagged.contains(keyOfSpan(c.tailSpan.from, c.tailSpan.to))) { span: c.removeSpan, text: '' }";
 

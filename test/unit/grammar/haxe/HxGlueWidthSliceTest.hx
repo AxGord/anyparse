@@ -91,6 +91,7 @@ import utest.Test;
 
 	private static final GLUED_LINE: String =
 		'\t\tfor (subItem in listedThings) if (subItem.kind == ItemData.KIND_SUBSTITUTE /*&& cast( subItem, ItemBase ).markedOnDeck*/) {';
+
 	private static final BROKEN_LINES: String = '\t\tfor (subItem in listedThings)\n'
 		+ '\t\t\tif (subItem.kind == ItemData.KIND_SUBSTITUTE /*&& cast( subItem, ItemBase ).markedOnDeck*/) {';
 

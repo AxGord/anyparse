@@ -13,8 +13,10 @@ using StringTools;
 class MapAsSetBitsTest extends Test {
 
 	private static final CONFIG: String = '{"rules": {"map-as-set": {"enabled": true, "bits": "anyparse.ds.Bits"}}}';
+
 	private static final BOTH: String =
 		'{"rules": {"map-as-set": {"enabled": true, "bits": "anyparse.ds.Bits", "set": "anyparse.ds.Set"}}}';
+
 	private static final DOMAINS: String = 'enum Color {\n\tRed;\n\tGreen;\n}\n\nenum Shape {\n\tDot;\n\tBox(size: Int);\n}\n\n'
 		+ 'enum abstract Level(Int) {\n\tfinal Low = 0;\n\tfinal High = 5;\n}\n\n'
 		+ 'enum abstract Computed(Int) {\n\tfinal One = 1;\n\tfinal Two = 1 << 1;\n}\n\n'

@@ -27,6 +27,7 @@ import unit.grammar.haxe.HxWriteFixture;
 	private static final KEEP: String = '$BASE}';
 	private static final SYMMETRIC: String = '$BASE, "whitespace": {"bracesConfig": {"singleStatementBraces": "symmetric"}}}';
 	private static final REMOVE: String = '$BASE, "whitespace": {"bracesConfig": {"singleStatementBraces": "remove"}}}';
+
 	private static final SYMMETRIC_NEXT: String =
 		'$BASE, "sameLine": {"expressionIf": "next"}, "whitespace": {"bracesConfig": {"singleStatementBraces": "symmetric"}}}';
 

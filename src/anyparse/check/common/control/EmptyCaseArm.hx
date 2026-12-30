@@ -132,6 +132,7 @@ private typedef Ctx = {
 
 	private static final MESSAGE: String =
 		'this trailing empty case arm matches values and does nothing — the switch has no catch-all, so deleting it changes nothing';
+
 	private static final RULE_ID: String = 'empty-case-arm';
 
 	public function new() {

@@ -21,15 +21,20 @@ import utest.Test;
 
 	private static final BASE: String =
 		'"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 60}, "sameLine": {"ifBody": "fitLine"}';
+
 	private static final CONFIG_ON: String = '{$BASE, "comments": {"trailingCommentOverflow": "above"}}';
 	private static final CONFIG_OFF: String = '{$BASE}';
 	private static final CONFIG_KEEP: String = '{$BASE, "comments": {"trailingCommentOverflow": "keep"}}';
+
 	private static final CONFIG_COLLAPSE_ON: String =
 		'{$BASE, "emptyLines": {"uniformStatementBlanks": "collapse"}, "comments": {"trailingCommentOverflow": "above"}}';
+
 	private static final STMT_SRC: String =
 		'class C {\n\tfunction f() {\n\t\tfinal value:Int = compute(alpha, beta); // explains the computation\n\t}\n}';
+
 	private static final STMT_ABOVE: String =
 		'class C {\n\tfunction f() {\n\t\t// explains the computation\n\t\tfinal value:Int = compute(alpha, beta);\n\t}\n}';
+
 	private static final MEMBER_SRC: String = 'class C {\n\tvar counter:Int = 0; // a member comment long enough to overflow it\n}';
 	private static final MEMBER_ABOVE: String = 'class C {\n\t// a member comment long enough to overflow it\n\tvar counter:Int = 0;\n}';
 
@@ -39,20 +44,28 @@ import utest.Test;
 
 	private static final GLUED_ABOVE: String =
 		'class C {\n\tfunction f() {\n\t\t// a comment on the glued body that overflows it\n\t\tif (ready) go();\n\t}\n}';
+
 	private static final BLANK_SRC: String =
 		'class C {\n\tfunction f() {\n\t\tfirst();\n\n\t\trun(alphaArgument, betaArgument); // a note that is long enough\n\t}\n}';
+
 	private static final BLANK_ABOVE: String =
 		'class C {\n\tfunction f() {\n\t\tfirst();\n\n\t\t// a note that is long enough\n\t\trun(alphaArgument, betaArgument);\n\t}\n}';
+
 	private static final NESTED_SRC: String = 'class C {\n\tfunction f() {\n\t\tif (a) {\n\t\t\tb();\n'
 		+ '\t\t\tc(); // a nested block comment long enough to overflow\n\t\t}\n\t}\n}';
+
 	private static final NESTED_ABOVE: String = 'class C {\n\tfunction f() {\n\t\tif (a) {\n\t\t\tb();\n'
 		+ '\t\t\t// a nested block comment long enough to overflow\n\t\t\tc();\n\t\t}\n\t}\n}';
+
 	private static final LAMBDA_SRC: String = 'class C {\n\tfunction f() {\n\t\trun(() -> {\n\t\t\tstep();\n'
 		+ '\t\t\tnext(); // a lambda body comment that is long enough\n\t\t});\n\t}\n}';
+
 	private static final LAMBDA_ABOVE: String = 'class C {\n\tfunction f() {\n\t\trun(() -> {\n\t\t\tstep();\n'
 		+ '\t\t\t// a lambda body comment that is long enough\n\t\t\tnext();\n\t\t});\n\t}\n}';
+
 	private static final COLLAPSE_SRC: String =
 		'class C {\n\tfunction g() {\n\t\tone();\n\n\t\ttwo(); // a note long enough to overflow the sixty columns\n\t}\n}';
+
 	private static final COLLAPSE_ABOVE: String =
 		'class C {\n\tfunction g() {\n\t\tone();\n\t\t// a note long enough to overflow the sixty columns\n\t\ttwo();\n\t}\n}';
 

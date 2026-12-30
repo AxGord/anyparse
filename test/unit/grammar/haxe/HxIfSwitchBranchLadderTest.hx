@@ -25,23 +25,32 @@ import utest.Test;
 
 	private static final THEN_SWITCH_SOURCE: String =
 		'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t} else\n\t\t\tfoo();\n\t}\n}';
+
 	private static final THEN_SWITCH_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n'
 		+ '\t\t\t\tcase Y: b();\n\t\t\t}\n\t\telse\n\t\t\tfoo();\n\t}\n}';
+
 	private static final ELSE_SWITCH_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tfoo();\n\t\telse switch e(1) {\n'
 		+ '\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final ELSE_IF_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t} else if (d)\n\t\t\tfoo();\n\t}\n}';
+
 	private static final ELSE_IF_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n'
 		+ '\t\t\t\tcase Y: b();\n\t\t\t}\n\t\telse if (d)\n\t\t\tfoo();\n\t}\n}';
+
 	private static final ELSE_BLOCK_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t} else {\n\t\t\tfoo();\n\t\t}\n\t}\n}';
+
 	private static final BOTH_SWITCH_GLUED: String = 'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t} else switch g(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n'
 		+ '\t\t}\n\t}\n}';
+
 	private static final ELSE_SWITCH_BLOCK_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t} else {\n\t\t\tswitch g(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n\t\t}\n\t}\n}';
+
 	private static final ELSE_IF_BLOCK_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t} else {\n\t\t\tif (d) foo(); else bar();\n\t\t}\n\t}\n}';
+
 	private static final ELSE_IF_BLOCK_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n'
 		+ '\t\t\t\tcase Y: b();\n\t\t\t}\n\t\telse if (d)\n\t\t\tfoo();\n\t\telse\n\t\t\tbar();\n\t}\n}';
 

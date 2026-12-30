@@ -13,6 +13,7 @@ class PreferInlineMacroCallTest extends Test {
 		+ '\tpublic static macro function table(): Expr return macro [1, 2, 3];\n'
 		+ '\tpublic static function plain(): Array<Int> return [1, 2, 3];\n\tpublic static macro function ext(e: '
 		+ 'Expr): Expr return macro [1, 2, 3];\n\tpublic static function plainExt(s: String): Int return s.length;\n}';
+
 	private static final SAME_CLASS_MACRO: String =
 		'import haxe.macro.Expr;\n\nclass M {\n\tpublic static macro function table(): Expr return macro [1, 2, 3];\n';
 

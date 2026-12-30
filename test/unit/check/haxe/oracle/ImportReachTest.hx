@@ -31,21 +31,30 @@ private typedef Found = {
 @:nullSafety(Strict) final class ImportReachTest extends Test {
 
 	private static inline final CONFIG: String = '{"rules":{"prefer-split-part":{"enabled":true,"textTools":"lib.Text"}}}';
+
 	private static final COMPARE_CONFIG: String =
 		'{"rules":{"prefer-compare-function":{"enabled":true,"compare":{"String":"lib.Cmp.strings"}}}}';
+
 	private static final TEXT: String = 'package lib;\nclass Text {\n'
 		+ '\tpublic static function allBefore(text:String, delimiter:String):String return text;\n'
 		+ '\tpublic static function allAfterLast(text:String, delimiter:String):String return text;\n}';
+
 	private static final MAIN: String =
 		'class C {\n\n\tstatic function main() {}\n\n\tfunction f(s:String):Void {\n\t\tvar a = s.split(",")[0];\n\t}\n\n}\n';
+
 	private static final SET_CONFIG: String = '{"rules":{"map-as-set":{"enabled":true,"set":"lib.Sets","bits":"lib.Flags"}}}';
+
 	private static final GROWN: String = 'class C {\n\n\tstatic function main() {}\n\n\tfunction f(k:String):Bool {\n'
 		+ '\t\tfinal seen:Map<String, Bool> = [];\n\t\tfor (i in 0...3) seen[k] = true;\n\t\treturn seen.exists(k);\n\t}\n\n}\n';
+
 	private static final ONCE: String = 'class C {\n\n\tstatic function main() {}\n\n\tfunction f(k:String):Bool {\n'
 		+ '\t\tfinal seen:Map<String, Bool> = [];\n\t\tseen["a"] = true;\n\t\treturn seen.exists(k);\n\t}\n\n}\n';
+
 	private static final FLAGGED: String = 'enum Color {\n\tRed;\n\tGreen;\n}\n\nclass C {\n\n\tstatic function main() {}\n\n'
 		+ '\tfunction f(c:Color):Bool {\n\t\tvar seen:Map<Color, Bool> = [];\n\t\tseen[c] = true;\n\t\treturn seen.exists(c);\n\t}\n\n}\n';
+
 	private static final CMP: String = 'package lib;\nclass Cmp {\n\tpublic static function strings(a:String, b:String):Int return 0;\n}';
+
 	private static final SORTED: String = '@:nullSafety(Strict)\nclass C {\n\n\tstatic function main() {}\n\n'
 		+ '\tfunction wrapped(xs:Array<String>):Void {\n\t\txs.sort((a, b) -> Reflect.compare(a, b));\n\t}\n\n'
 		+ '\tfunction ternary(xs:Array<String>):Void {\n\t\txs.sort((a:String, b:String) -> a < b ? -1 : a > b ? 1 : 0);\n\t}\n\n}\n';

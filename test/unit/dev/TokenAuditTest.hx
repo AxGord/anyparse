@@ -28,6 +28,7 @@ using StringTools;
 		+ '[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"git log"}}],"usage":{"input_tokens":3,'
 		+ '"output_tokens":4,"cache_read_input_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":6,"ephemeral_1h_input_tokens":0}}}}\n'
 		+ '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"commit abc"}]}}\n';
+
 	private static inline final MS_PER_SECOND: Float = 1000;
 	private static inline final SECONDS_PER_HOUR: Float = 3600;
 	private static inline final DEC_1: Float = 1764547200;

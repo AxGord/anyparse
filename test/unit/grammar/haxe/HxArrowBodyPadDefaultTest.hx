@@ -13,6 +13,7 @@ import utest.Test;
 	private static final CONFIG: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140}, "whitespace": {"bracesConfig": {"objectLiteralBraces": {'
 		+ '"openingPolicy": "after", "closingPolicy": "before"}}}}';
+
 	private static final CONFIG_KEY_OFF: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {'
 		+ '"maxLineLength": 140}, "whitespace": {"bracesConfig": {"objectLiteralBraces": {'
 		+ '"openingPolicy": "after", "closingPolicy": "before", "arrowBodyOpenPad": false}}}}';

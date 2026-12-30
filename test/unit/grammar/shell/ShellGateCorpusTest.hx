@@ -47,11 +47,13 @@ package unit.grammar.shell;
 		'read <<EOF\nEOF',
 		'read <<EOF\nunfinished'
 	];
+
 	private static final GATE_SEARCH: Array<String> = [
 		'grep -n x \"/tmp/wf-hxq-gate-fixture/scratch/task.output\"',
 		"grep -rn --include='*.yaml' --include='*.md' -e 'x' .claude/workflows/",
 		"grep -rn --include='*.sh' --include='*.ts' -e 'settings.json' ."
 	];
+
 	private static final ENGINE: Array<String> = [
 		'grep -rn foo src',
 		'grep -rn foo .',

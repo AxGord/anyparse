@@ -11,8 +11,10 @@ import anyparse.proc.ProcessRun;
 final class OracleServerDefinesTest extends Test {
 
 	private static final DEFINE: String = 'otm_gated';
+
 	private static final GATED: String =
 		'class Gated {\n\tstatic function main() {\n\t\t#if otm_gated\n\t\tfinal n: Int = "s";\n\t\ttrace(n);\n\t\t#end\n\t}\n}\n';
+
 	private static final PLAIN: String = 'class Plain {\n\tstatic function main() {}\n}\n';
 	private static final ONE_ARM: String = '-cp .\n-main Gated\n--no-output\n';
 	private static final GATED_FIRST: String = '-cp .\n-main Gated\n--no-output\n--next\n-cp .\n-main Plain\n--no-output\n';

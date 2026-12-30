@@ -12,6 +12,7 @@ import anyparse.query.Cli;
 @:nullSafety(Strict) class ApqMentionsCommentCliTest extends Test {
 
 	private static final HEADER: String = '# comments';
+
 	private static final SOURCE: String = 'package a;\n\n/** The class that replaced Zq. */\nclass M {\n\n\t// plain note about Zq here\n'
 		+ '\tpublic function new() {}\n\n\t/** Not Zqx, and not aZq either. */\n\t/* block note: Zq */\n\tpublic function f(): Void {\n'
 		+ '\t\ttrace(\'Zq\');\n\t}\n\n}\n';

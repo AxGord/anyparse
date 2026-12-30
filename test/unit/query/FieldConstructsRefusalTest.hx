@@ -21,8 +21,10 @@ using anyparse.util.Arrays;
 @:nullSafety(Strict) class FieldConstructsRefusalTest extends Test {
 
 	private static final MODEL: String = 'package pkg;\n\nclass Model {\n\tpublic var count:Int = 0;\n\n\tpublic function new() {}\n}\n';
+
 	private static final SRC: String = 'package pkg;\n\nclass A {\n\tprivate final _k:Int;\n\n\tpublic function new(k:Int) {\n\t\t_k = k;\n'
 		+ '\t}\n\n\tfunction run():Int\n\t\treturn m();\n\n\tfunction m():Int\n\t\treturn _k + 1;\n}\n';
+
 	private static final DEST: String = 'package pkg;\n\nclass B {\n\tpublic function new() {}\n}\n';
 	private static final FOLD: String = 'class C { private var _n:Int = 5; public function new(?n:Int) { if (n != null) _n = n; } }';
 

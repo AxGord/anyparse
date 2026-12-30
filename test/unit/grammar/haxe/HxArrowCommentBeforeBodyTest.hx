@@ -14,6 +14,7 @@ import utest.Test;
 class HxArrowCommentBeforeBodyTest extends Test {
 
 	private static final forceBuild: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;
+
 	private static final LONG_LADDER: String =
 		'if (alpha.someLongFieldName < beta.someLongFieldName) -1 else if (alpha.someLongFieldName > beta.someLongFieldName) 1 else 0';
 

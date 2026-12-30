@@ -20,8 +20,10 @@ import utest.Test;
 	private static final NEVER: String = '$BASE, "whitespace": {"typedefSemicolon": "never"}}';
 	private static final ALWAYS: String = '$BASE, "whitespace": {"typedefSemicolon": "always"}}';
 	private static final PRESERVE: String = '$BASE, "whitespace": {}}';
+
 	private static final STMT_ALWAYS_TYPEDEF_NEVER: String =
 		'$BASE, "whitespace": {"optionalSemicolon": "always", "typedefSemicolon": "never"}}';
+
 	private static final STMT_NEVER: String = '$BASE, "whitespace": {"optionalSemicolon": "never"}}';
 
 	public function new(): Void {

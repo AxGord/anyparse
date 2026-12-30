@@ -39,6 +39,7 @@ class DuplicateComparatorTest extends Test {
 
 	private static final NAMED: String = '{"rules":{"duplicate-comparator":{"enabled":true,"compare":{"Int":"lib.Order.ints"},'
 		+ '"keyed":{"asc":"lib.Order.asc","desc":"lib.Order.desc"}}}}';
+
 	private static final COMPARE_ONLY: String = '{"rules":{"duplicate-comparator":{"enabled":true,"compare":{"Int":"lib.Order.ints"}}}}';
 	private static final BARE: String = '{"rules":{"duplicate-comparator":true}}';
 

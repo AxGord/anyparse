@@ -73,12 +73,16 @@ import utest.Test;
 			]
 		};
 	});
+
 	private static final LITERAL: String = '{\n\t\t\t"name": itemName(i),\n'
 		+ '\t\t\t"cropRect": { x: croppedRect.x, y: croppedRect.y, width: croppedRect.width, height: croppedRect.height, more: 1 }\n\t\t}';
+
 	private static final HINT: String = '{ cropRect:{ height:Float, width:Float, x:Float, y:Float }, name:String }';
 	private static final HINT_BROKEN: String = '{\n\t\t\tcropRect:{ height:Float, width:Float, x:Float, y:Float }, name:String\n\t\t}';
+
 	private static final ARGS: String = 'firstArgumentOfHolder, secondArgumentOfHolder, thirdArgumentOfHolder, fourthArgumentOfHolder, '
 		+ 'fifthArgumentOfHolder, sixthArgumentOfHolder';
+
 	private static final ARGS_BROKEN: String = '(\n\t\t\tfirstArgumentOfHolder, secondArgumentOfHolder, thirdArgumentOfHolder, '
 		+ 'fourthArgumentOfHolder, fifthArgumentOfHolder,\n\t\t\tsixthArgumentOfHolder\n\t\t)';
 

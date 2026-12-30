@@ -16,11 +16,14 @@ import utest.Test;
 	private static inline final OFF: String = '{"emptyLines":{'
 		+ '"enumAbstractEmptyLines":{"beginType":0,"betweenVars":0,"existingBetweenFields":"remove"},'
 		+ '"abstractEmptyLines":{"beginType":1,"endType":1}}}';
+
 	private static inline final ON: String = '{"emptyLines":{'
 		+ '"enumAbstractEmptyLines":{"beginType":0,"betweenVars":0,"existingBetweenFields":"remove","abstractRulesUnlessValueList":true},'
 		+ '"abstractEmptyLines":{"beginType":1,"endType":1}}}';
+
 	private static inline final MIXED: String = 'enum abstract Color(Int) {\n\tvar Red = 1;\n\tvar Green = 2;\n\n'
 		+ '\tpublic var name(get, never):String;\n\n\tfunction get_name():String {\n\t\treturn 0;\n\t}\n}\n';
+
 	private static inline final GROUPED: String = 'enum abstract Key(Int) {\n\t// arrows\n\tvar Left = 1;\n\tvar Right = 2;\n\n'
 		+ '\t// letters\n\tvar A = 3;\n}\n';
 

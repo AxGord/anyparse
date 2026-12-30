@@ -18,8 +18,10 @@ class RenameMemberRegistryCliTest extends Test {
 	private static final BASE: String = 'package p;\n\nclass Base {\n\n\tpublic function new() {}\n\n\tpublic function walk(): Int {\n'
 		+ '\t\treturn 1;\n\t}\n\n\tpublic function other(): Int {\n\t\tfinal a: Int = 2;\n'
 		+ '\t\tif (a > 1) return walk();\n\t\treturn a;\n\t}\n\n}\n';
+
 	private static final CALLER: String =
 		'package p;\n\nclass Caller {\n\n\tpublic static function run(b: Base): Int {\n\t\treturn b.walk();\n\t}\n\n}\n';
+
 	private static final ARMS: String = '{"arms": [\n\t{"name": "OWNER", "type": "p.Base", "method": "walk", "find": "return 1;", '
 		+ '"replace": "return 2;"},\n\t{"name": "ESCAPED", "type": "p.Base", "method": "other", "find": '
 		+ '"final a: Int = 2;\\n\\t\\tif (a > 1) return walk();", "replace": "final a: Int = 3;\\n\\t\\tif ('
@@ -27,8 +29,10 @@ class RenameMemberRegistryCliTest extends Test {
 		+ '"return walk();", "return a;"], "replace": ["return walk() + 1;", "return a + walk();"]},\n'
 		+ '\t{"name": "FOREIGN", "type": "p.Caller", "method": "run", "find": "b.walk()", "replace": '
 		+ '"b.walk() + 1"},\n\t{"name": "FORCED", "type": "p.Far", "method": "x", "force": "walk"}\n]}\n';
+
 	private static final MEMBERS: String = '"members": {"records": "arms", "name": "name", "type": "type", "member": "method", "kind": '
 		+ '"kind", "defaultKind": "FnMember", "find": "find", "replace": "replace", "opaque": ["force"]}';
+
 	private static final FOLLOWED: Array<String> = [
 		'"method": "step", "find": "return 1;"',
 		'"find": "final a: Int = 2;\\n\\t\\tif (a > 1) return step();", "replace": "final a: Int = 3;\\n\\t\\tif (a > 1) return step();"',

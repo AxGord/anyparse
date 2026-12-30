@@ -16,6 +16,7 @@ import utest.Test;
 		+ '"enumEmptyLines":{"afterFieldsWithDocComments":"none"},'
 		+ '"typedefEmptyLines":{"afterFieldsWithDocComments":"none"},'
 		+ '"enumAbstractEmptyLines":{"afterFieldsWithDocComments":"none"}}}';
+
 	private static inline final REPO_ONE: String = '{"emptyLines":{"beforeDocCommentEmptyLines":"one","metadataCountsAsDocComment":true,'
 		+ '"enumEmptyLines":{"betweenFields":0,"afterFieldsWithDocComments":"one"},'
 		+ '"typedefEmptyLines":{"betweenFields":0,"afterFieldsWithDocComments":"one"},'

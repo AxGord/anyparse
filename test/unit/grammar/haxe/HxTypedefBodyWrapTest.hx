@@ -13,16 +13,20 @@ import utest.Test;
 
 	private static final RULES: String = '[{"conditions":[{"cond":"itemCount >= n","value":5}],"type":"onePerLine"},'
 		+ '{"conditions":[{"cond":"itemCount >= n","value":4},{"cond":"typeParamItemCount >= n","value":1}],"type":"onePerLine"}]';
+
 	private static final BODY_CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},'
 		+ '"wrapping":{"maxLineLength":140,"typedefBody":{"defaultWrap":"noWrap","rules":$RULES}}}';
+
 	private static final INHERIT_CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},'
 		+ '"wrapping":{"maxLineLength":140,"anonType":{"defaultWrap":"noWrap","rules":$RULES}}}';
+
 	private static final SRC: String = 'typedef A = {a:Int, b:String, c:Bool, d:Float};\ntypedef B = {'
 		+ 'a:Int, b:String, c:Bool, d:Float, e:Int};\ntypedef C = {a:Array<Int>, b:String, c:Bool};\ntypedef D = {'
 		+ 'a:Array<Int>, b:String, c:Bool, d:Float};\ntypedef E = {a:Null<String>, b:String, c:Bool, d:Float};\n'
 		+ 'typedef F = {a:Int->Void, b:String, c:Bool, d:Float};\n'
 		+ 'typedef G = {> Base, a:Int, b:String, c:Bool};\n'
 		+ 'typedef H = {> Base, a:Int, b:String, c:Bool, d:Float};';
+
 	private static final BODY_OUT: String = 'typedef A = {a:Int, b:String, c:Bool, d:Float};\n\ntypedef B = {\n\ta:Int,\n\tb:String,\n'
 		+ '\tc:Bool,\n\td:Float,\n\te:Int\n};\n\ntypedef C = {a:Array<Int>, b:String, c:Bool};\n\n'
 		+ 'typedef D = {\n\ta:Array<Int>,\n\tb:String,\n\tc:Bool,\n\td:Float\n};\n\ntypedef E = {\n'

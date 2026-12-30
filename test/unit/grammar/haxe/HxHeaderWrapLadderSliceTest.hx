@@ -50,6 +50,7 @@ import utest.Test;
 		};
 		edited.comprehensionObjectLitGlue = true;
 	});
+
 	private static final LADDER_FOR: String = 'class C {\n\tfunction f(text:String):Bool {\n'
 		+ '\t\tfor (word in text.trim().toLowerCase().split(\' \')) if (_questionText.indexOf(word) '
 		+ '== -1 && _answerText.indexOf(word) == -1)\n\t\t\treturn false;\n\t\treturn true;\n\t}\n}';

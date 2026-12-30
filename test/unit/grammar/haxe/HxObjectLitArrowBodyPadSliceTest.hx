@@ -27,12 +27,14 @@ import utest.Test;
 		edited.objectLiteralBracesClose = WhitespacePolicy.Before;
 		edited.objectLiteralArrowBodyOpenPad = false;
 	});
+
 	private static final CONFIG_KEEP_PAD: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);
 		edited.lineWidth = 140;
 		edited.objectLiteralBracesOpen = WhitespacePolicy.After;
 		edited.objectLiteralBracesClose = WhitespacePolicy.Before;
 	});
+
 	private static final CONFIG_REFLOW: HxModuleWriteOptions = HxWriteOptionsKit.forkWith(edited -> {
 		HxListsKeepSource.keep(edited);
 		edited.lineWidth = 140;

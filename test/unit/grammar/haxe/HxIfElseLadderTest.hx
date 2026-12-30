@@ -36,11 +36,13 @@ import utest.Test;
 	private static final CHAIN_LADDER: Array<String> = ['if (a)', '\tx();', 'else if (b)', '\ty();', 'else', '\tz();'];
 	private static final LINK_SOURCE: Array<String> = ['if (a) { p(); } else if (b) w();'];
 	private static final LINK_LADDER: Array<String> = ['if (a) {', '\tp();', '} else if (b)', '\tw();'];
+
 	private static final BRACED_SOURCE: Array<String> = [
 		'if (v) switch a { case 1: x(); } else switch b { case 2: y(); }',
 		'if (c) switch a { case 1: x(); } else { b(); }',
 		'if (c) { a(); } else { b(); }'
 	];
+
 	private static final BRACED_GLUE: Array<String> = [
 		'if (v) switch a {',
 		'\tcase 1:',
@@ -61,7 +63,9 @@ import utest.Test;
 		'\tb();',
 		'}'
 	];
+
 	private static final MIXED_SOURCE: Array<String> = ['if (c) { a(); } else bar();', 'if (c) switch a { case 1: x(); } else foo();'];
+
 	private static final MIXED_LADDER: Array<String> = [
 		'if (c) {',
 		'\ta();',
@@ -75,8 +79,10 @@ import utest.Test;
 		'else',
 		'\tfoo();'
 	];
+
 	private static final NO_ELSE: Array<String> = ['if (c) foo();'];
 	private static final NESTED_SOURCE: Array<String> = ['if (a) for (i in xs) if (b) y(); else z(); else w();'];
+
 	private static final NESTED_LADDER: Array<String> = [
 		'if (a)',
 		'\tfor (i in xs)',
@@ -87,7 +93,9 @@ import utest.Test;
 		'else',
 		'\tw();'
 	];
+
 	private static final COMMENT_SOURCE: Array<String> = ['if (a) x(); // after then', 'else if (b) y(); // after link', 'else z();'];
+
 	private static final COMMENT_LADDER: Array<String> = [
 		'if (a)',
 		'\tx(); // after then',
@@ -96,6 +104,7 @@ import utest.Test;
 		'else',
 		'\tz();'
 	];
+
 	private static final VALUE_TAIL_SOURCE: Array<String> = ['final r = { if (a) 10; else 20; };'];
 	private static final VALUE_TAIL_KEPT: Array<String> = ['final r = {', '\tif (a) 10; else 20;', '};'];
 	private static final VALUE_SOURCE: Array<String> = ['var x = if (c) a else b;'];

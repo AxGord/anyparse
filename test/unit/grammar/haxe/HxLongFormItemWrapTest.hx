@@ -11,8 +11,10 @@ import utest.Test;
 @:nullSafety(Strict) final class HxLongFormItemWrapTest extends Test {
 
 	private static final PLAIN_RULES: String = '[{"conditions":[{"cond":"itemCount >= n","value":5}],"type":"onePerLine"}]';
+
 	private static final RULES: String =
 		'[{"conditions":[{"cond":"itemCount >= n","value":4},{"cond":"longFormItemCount >= n","value":1}],"type":"onePerLine"}]';
+
 	private static final CONFIG: String = '{"indentation":{"character":"tab","tabWidth":4},'
 		+ '"wrapping":{"maxLineLength":140,"anonType":{"defaultWrap":"noWrap","rules":$RULES},'
 		+ '"typedefBody":{"defaultWrap":"noWrap","rules":$RULES}}}';

@@ -46,7 +46,6 @@ package unit.grammar.shell;
 			'{ echo hi &}',
 			'(VAR=ok)'
 		]) ShellListAssertions.roundTrip(source);
-
 		for (source in [
 			'}',
 			'(echo ok',

@@ -15,6 +15,7 @@ class PreferTryExpressionAssignmentCheckTest extends Test {
 	private static final DECL_PAIR: String = 'class C {\n\tfunction f(nameText:String, argList:Array<String>):Void {\n'
 		+ '\t\tvar p:Runner = null;\n\t\ttry {\n\t\t\tp = new Runner(nameText, argList);\n'
 		+ '\t\t} catch (msg:String) {\n\t\t\tp = null;\n\t\t}\n\t}\n}';
+
 	private static final STANDALONE: String =
 		'class C {\n\tfunction f():Void {\n\t\ttry {\n\t\t\tp = build();\n\t\t} catch (msg:String) {\n\t\t\tp = null;\n\t\t}\n\t}\n}';
 

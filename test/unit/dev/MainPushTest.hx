@@ -92,7 +92,6 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 	public function testAPrivateNameInTheRangeIsRefused(): Void {
 		inWorld(world -> {
 			world.commit('a.txt', 'a crash of Hush', 'a land');
-
 			refused(world, 'the scrub guard did not pass');
 		});
 	}

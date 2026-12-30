@@ -230,7 +230,6 @@ private typedef AssignGuard = {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final getIndex: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
-
 		return RunScan.collectWith(files, plugin, readSeams(plugin), (entry, tree, seams, violations) -> {
 			walk(
 				tree, violations, entry.file, entry.source, ElementSpan.lazyRegions(entry.source, plugin),

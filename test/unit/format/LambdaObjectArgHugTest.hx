@@ -14,10 +14,12 @@ import unit.grammar.haxe.HxWriteFixture;
 	private static final ONE_RULE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '
 		+ '"value": 0}], "type": "noWrap"}]}}}';
+
 	private static final TWO_RULES: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"callParameter": {"defaultWrap": "fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", '
 		+ '"value": 0}], "type": "noWrap"}, {"conditions": [{"cond": "itemCount <= n", "value": 1}, {"cond": "totalItemLength <= n", '
 		+ '"value": 100}], "type": "noWrap"}]}}}';
+
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}}';
 
 	/** Seven fields: the object literal's own cascade commits it to one field per line. */
@@ -33,12 +35,16 @@ import unit.grammar.haxe.HxWriteFixture;
 
 	private static final LONG_HUGGED: String = 'var x = us.map(u -> {\n\t\t\tIddddddddddddddddddddd: u.iddddddddddddddddddd,\n'
 		+ '\t\t\tNameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee,\n\t\t\tEmaaaaaaaaail: u.emaaaaaaaail\n\t\t});';
+
 	private static final BLOCK: String = 'var y = us.map(u -> {trace(u); trace(u.name);});';
 	private static final BLOCK_HUGGED: String = 'var y = us.map(u -> {\n\t\t\ttrace(u);\n\t\t\ttrace(u.name);\n\t\t});';
+
 	private static final FITTING: String = 'var x = us.map(u -> {Iddddddddddddd: u.iddddddddddddddddddd, Nameeeeeeeeeeeeeeeeee: '
 		+ 'u.nameeeeeeeeeeeeeeeeeeeee, Emaaaaaaaaail: u.emaaaaaaaail});';
+
 	private static final FITTING_OPEN: String = 'var x = us.map(\n\t\t\tu -> {Iddddddddddddd: u.iddddddddddddddddddd, '
 		+ 'Nameeeeeeeeeeeeeeeeee: u.nameeeeeeeeeeeeeeeeeeeee, Emaaaaaaaaail: u.emaaaaaaaail}\n\t\t);';
+
 	private static final CALL_BODY: String = 'var e = us.map(u -> compute(u.iddddddddddddddddddd, u.nameeeeeeeeeeeeeeeeeeeee, '
 		+ 'u.emaaaaaaaail, u.phoneeeeeeeeeeeeeeeeeee, u.zip, u.address));';
 

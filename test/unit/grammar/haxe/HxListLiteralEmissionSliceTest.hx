@@ -113,16 +113,21 @@ import utest.Test;
 
 	private static final OBJ_TRAIL: String =
 		'class C {\n\tfunction f() {\n\t\tvar o = {\n\t\t\talpha: 1,\n\t\t\tbeta: 2,\n\t\t};\n\t}\n}\n';
+
 	private static final NEW_TRAIL: String = 'class C {\n\tfunction f() {\n\t\tvar n = new T(\n\t\t\talphaAlphaAlphaAlphaAlpha,\n'
 		+ '\t\t\tbetaBetaBetaBetaBetaBeta,\n\t\t\tgammaGammaGammaGammaGamma,\n\t\t\tdeltaDeltaDeltaDeltaDelta,\n'
 		+ '\t\t\tepsilonEpsilonEpsilonEps,\n\t\t);\n\t}\n}\n';
+
 	private static final FLAT_TRAILS: String = 'class C {\n\tfunction f() {\n\t\tvar a = [alpha, beta,];\n\t\tvar o = {a: 1, b: 2,};\n'
 		+ '\t\tvar n = new T(alpha, beta,);\n\t\tvar m = [1 => 2, 3 => 4,];\n\t}\n}\n';
+
 	private static final CALL_FLAT_TRAIL: String = 'class C {\n\tfunction f() {\n\t\tg(alpha, beta,);\n\t}\n}\n';
 	private static final ANON_EXTENSION: String = 'typedef E = {\n\t> Base,\n}\n';
+
 	private static final PARAMS_TRAIL: String = 'class C {\n\tfunction f(\n\t\talphaAlphaAlphaAlphaAlpha: Int,\n'
 		+ '\t\tbetaBetaBetaBetaBetaBeta: Int,\n\t\tgammaGammaGammaGammaGamma: Int,\n\t\tdeltaDeltaDeltaDeltaDelta: Int,\n'
 		+ '\t\tepsilonEpsilonEpsilonEps: Int,\n\t): Void {}\n}\n';
+
 	private static final CALL_TRAIL: String = 'class C {\n\tfunction f() {\n\t\tg(\n\t\t\talphaAlphaAlphaAlphaAlpha,\n'
 		+ '\t\t\tbetaBetaBetaBetaBetaBeta,\n\t\t\tgammaGammaGammaGammaGamma,\n\t\t\tdeltaDeltaDeltaDeltaDelta,\n'
 		+ '\t\t\tepsilonEpsilonEpsilonEps,\n\t\t);\n\t}\n}\n';

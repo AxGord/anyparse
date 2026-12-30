@@ -11,18 +11,24 @@ import utest.Test;
 @:nullSafety(Strict) final class HxComprehensionBrokenIterableCloseTest extends Test {
 
 	private static final CONFIG_HEAD: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": ';
+
 	private static final CONFIG_TAIL: String = ', "comprehensionCuddledOpen": true}, "whitespace": {"bracketConfig": {'
 		+ '"comprehensionBrackets": {"openingPolicy": "onlyAfter", "closingPolicy": "before"}}}, '
 		+ '"sameLine": {"ifBody": "fitLine", "expressionIf": "next"}}';
+
 	private static final PADDED: String = '${CONFIG_HEAD}140$CONFIG_TAIL';
 	private static final NARROW: String = '${CONFIG_HEAD}20$CONFIG_TAIL';
+
 	private static final TIGHT: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140, '
 		+ '"comprehensionCuddledOpen": true}, "sameLine": {"ifBody": "fitLine", "expressionIf": "next"}}';
+
 	private static final OFF: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}, '
 		+ '"whitespace": {"bracketConfig": {"comprehensionBrackets": {"openingPolicy": "onlyAfter", "closingPolicy": "before"}}}, '
 		+ '"sameLine": {"ifBody": "fitLine", "expressionIf": "next"}}';
+
 	private static final ITERABLE: String = '[\n\t\t\taaaaaaaaaaaaaaaaaaaa(1),\n\t\t\tbbbbbbbbbbbbbbbbbbbb(2),\n'
 		+ '\t\t\tcccccccccccccccccccc(3),\n\t\t\tdddddddddddddddddddd(4)\n\t\t]';
+
 	private static final BLOCK_BODY: String = ' {\n\t\t\tfinal v:Int = p * 2;\n\t\t\tv;\n\t\t}';
 
 	public function new(): Void {

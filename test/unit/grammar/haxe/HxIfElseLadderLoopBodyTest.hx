@@ -12,14 +12,17 @@ import utest.Test;
 @:nullSafety(Strict) final class HxIfElseLadderLoopBodyTest extends Test {
 
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
+
 	private static final FN_BODIES_SAME: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "sameLine": {"functionBody": "same", "anonFunctionBody": "same"}}';
+
 	private static final LOOP_SOURCE: Array<String> = [
 		'var q = function() for (x in xs) if (c) a(); else b();',
 		'var r = function() while (x) if (c) a(); else b();',
 		'var n = function() for (x in xs) for (y in ys) if (c) a(); else b();',
 		'var e = function() while (x) if (c) a(); else if (d) b(); else e();'
 	];
+
 	private static final LOOP_LADDER: Array<String> = [
 		'var q = function()',
 		'\tfor (x in xs)',
@@ -49,6 +52,7 @@ import utest.Test;
 		'\t\telse',
 		'\t\t\te();'
 	];
+
 	private static final VALUE_SOURCE: Array<String> = [
 		'var v = for (x in xs) if (c) 1 else 2;',
 		'call(for (x in xs) if (c) 1 else 2);',
@@ -56,7 +60,9 @@ import utest.Test;
 		'var y = function() return for (x in xs) if (c) 1 else 2;',
 		'var z = [for (x in xs) if (c) 1 else 2];'
 	];
+
 	private static final BRACED_LOOP_SOURCE: Array<String> = ['var q = function() for (x in xs) if (c) { a(); } else { b(); };'];
+
 	private static final BRACED_LOOP_GLUED: Array<String> = [
 		'var q = function() for (x in xs) if (c) {',
 		'\ta();',
@@ -64,10 +70,12 @@ import utest.Test;
 		'\tb();',
 		'};'
 	];
+
 	private static final WRAPPED_SOURCE: Array<String> = [
 		'var s = function() if (c) @:m {a();} else @:m {b();};',
 		'var t = function() if (c) ({a();}) else ({b();});'
 	];
+
 	private static final WRAPPED_LADDER: Array<String> = [
 		'var s = function()',
 		'\tif (c)',
@@ -88,7 +96,9 @@ import utest.Test;
 		'\t\t\tb();',
 		'\t\t});'
 	];
+
 	private static final NAMED_WRAPPED_SOURCE: String = 'class C {\n\tfunction h() if (c) @:m {a();} else @:m {b();}\n}';
+
 	private static final NAMED_WRAPPED_LADDER: String =
 		'class C {\n\tfunction h()\n\t\tif (c)\n\t\t\t@:m {\n\t\t\t\ta();\n\t\t\t}\n\t\telse\n\t\t\t@:m {\n\t\t\t\tb();\n\t\t\t}\n}';
 

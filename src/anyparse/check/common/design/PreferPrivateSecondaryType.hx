@@ -47,8 +47,10 @@ import anyparse.query.SymbolIndex;
 
 	private static final RUNTIME_NAME_DECLINE: String = 'the project uses `Type.resolveEnum` / `getEnumName` / `Serializer`, which see '
 		+ 'the run-time path `pkg._Module.Name` a private enum takes';
+
 	private static final CLASS_DECLINE: String = 'a private class or interface takes the run-time path `pkg._Module.Name`, which'
 		+ ' `Type.resolveClass`, `getClassName` and saved `haxe.Serializer` data read';
+
 	private static final PRIVATE_KEYWORD: String = 'private ';
 
 	public function new() {

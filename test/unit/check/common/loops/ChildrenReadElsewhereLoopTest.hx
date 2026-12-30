@@ -18,8 +18,10 @@ class ChildrenReadElsewhereLoopTest extends Test {
 
 	private static inline final NODE: String = 'class Node {\n\tpublic var kind:String;\n\n\tpublic var children:Array<Node> = [];\n\n'
 		+ '\tpublic function new() {}\n}';
+
 	private static inline final LOOP: String = 'class C {\n\tfunction f(tree:Node):Int {\n\t\tvar at:Int = -1;\n\t\tfor (i in 0...tree.children.length) if ('
 		+ 'tree.children[i].kind == "x") {\n\t\t\tat = i;\n\t\t}\n\t\treturn at;\n\t}\n}\n\n$NODE';
+
 	private static inline final READER: String = 'using Lambda;\n\nclass Reader {\n\tpublic static function all(n:Node):Bool {\n'
 		+ '\t\treturn n.children.foreach(c -> c.kind == "y");\n\t}\n}';
 

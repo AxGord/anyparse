@@ -11,8 +11,10 @@ import haxe.io.Path;
 @:nullSafety(Strict) class MemberOrderBeforeCommentedFieldsTest extends Test {
 
 	private static final ON: String = '{"emptyLines": {"beforeCommentedFields": 1}}';
+
 	private static final VETOED: String =
 		'{"emptyLines": {"beforeCommentedFields": 1, "metadataCountsAsDocComment": true, "beforeDocCommentEmptyLines": "none"}}';
+
 	private static final SOURCE: String = 'class E {\n\tvar a:Int;\n\t// g\n\tvar b:Int;\n}\n';
 	private static final VETOED_SOURCE: String = 'class E {\n\tvar a:Int;\n\t// g\n\t@:x\n\tvar b:Int;\n}\n';
 

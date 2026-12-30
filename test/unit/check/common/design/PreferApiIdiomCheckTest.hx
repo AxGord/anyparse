@@ -37,6 +37,7 @@ class PreferApiIdiomCheckTest extends Test {
 
 	private static final CONFIG: String = '{"rules":{"prefer-api-idiom":{"idioms":['
 		+ '{"type":"geom.Point","fields":["x","y"],"method":"setTo"},{"type":"geom.Point","fields":["x","y"],"copy":"copyFrom"}]}}}';
+
 	private static final SUBTYPES_CONFIG: String =
 		'{"rules":{"prefer-api-idiom":{"idioms":[{"type":"geom.Point","fields":["x","y"],"method":"setTo","subtypes":true}]}}}';
 

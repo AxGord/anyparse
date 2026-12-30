@@ -14,6 +14,7 @@ import utest.Test;
 @:nullSafety(Strict) class HxFnTypeHintValueBreaksFirstTest extends Test {
 
 	private static final HINT: String = '(String, Int) -> Bool';
+
 	private static final LAMBDA: String =
 		'(name, bindingFrom) -> isProven(name, bindingFrom, entry.file, entry.source, root, valueSeams, resolveSymbols(), plugin, proven)';
 

@@ -16,6 +16,7 @@ import sys.io.File;
 
 	private static final LONG_LITERAL: String =
 		"' — taken inside a hold of D._l every caller keeps, whose warning at D.outer is long through the call into this one'";
+
 	private static final FITTING: String = "[ for (v in found) if (v.family == 'B') v.message.substring(v.message.indexOf(' — ')) ]";
 	private static final TAIL: String = "(builds.length == 0 ? '' : ',\"builds\":' + arr(builds)) + (";
 

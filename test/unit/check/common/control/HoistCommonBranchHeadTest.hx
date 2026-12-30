@@ -16,9 +16,12 @@ import anyparse.query.ParseGate;
 class HoistCommonBranchHeadTest extends Test {
 
 	private static final TWO_BRANCHES: String = 'class C { function f(c:Bool) { if (c) { h(); a(); } else { h(); b(); } } }';
+
 	private static final GETTER_OWNER: String =
 		'class C { static var n:Int = 0; static var next(get, never):Int; static function get_next():Int { n++; return n; } ';
+
 	private static final FIELD_OWNER: String = 'class C { var count:Int = 1; function reset():Void { count = 0; } ';
+
 	private static final TYPES: String = 'class P { public var x:Int = 0; public var g(get, never):Int; function get_g():Int return 1; } '
 		+ 'abstract A(Array<Int>) { @:arrayAccess function at(i:Int):Int return 1; } '
 		+ 'abstract O(Int) { public var x(default, never):Int = 1; @:op(a.b) function dot(n:String):Int return 1; } ';

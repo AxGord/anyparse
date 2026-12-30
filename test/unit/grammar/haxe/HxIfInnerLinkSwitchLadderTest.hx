@@ -33,34 +33,48 @@ import utest.Test;
 
 	private static final LINK_SOURCE: String =
 		'class C {\n\tfunction f() {\n\t\tif (c) foo(); else if (d) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final LINK_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tfoo();\n\t\telse if (d)\n'
 		+ '\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n\t}\n}';
+
 	private static final DEEP_LINK_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) foo(); else if (d) {\n\t\t\tx();\n\t\t\ty();\n'
 		+ '\t\t} else if (g) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final DEEP_LINK_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tfoo();\n\t\telse if (d) {\n\t\t\tx();\n'
 		+ '\t\t\ty();\n\t\t} else if (g)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n\t}\n}';
+
 	private static final NESTED_CHAIN_GLUED: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tfoo();\n\t\telse if (d) {\n\t\t\tx();\n'
 		+ '\t\t\tif (g) switch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t} else {\n\t\t\t\ty();\n\t\t\t\tz();\n\t\t\t}\n'
 		+ '\t\t}\n\t}\n}';
+
 	private static final BRACED_CHAIN_GLUED: String = 'class C {\n\tfunction f() {\n\t\tif (c) {\n\t\t\tfoo();\n\t\t\tbar();\n'
 		+ '\t\t} else if (d) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final EXPR_LINK_SOURCE: String =
 		'class C {\n\tfunction f()\n\t\tif (c) foo(); else if (d) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n}';
+
 	private static final EXPR_LINK_LADDER: String = 'class C {\n\tfunction f()\n\t\tif (c)\n\t\t\tfoo();\n\t\telse if (d)\n'
 		+ '\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n}';
+
 	private static final EXPR_THEN_SOURCE: String =
 		'class C {\n\tfunction f()\n\t\tif (c) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t} else foo();\n}';
+
 	private static final EXPR_THEN_LADDER: String = 'class C {\n\tfunction f()\n\t\tif (c)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n'
 		+ '\t\t\t\tcase Y: b();\n\t\t\t}\n\t\telse\n\t\t\tfoo();\n}';
+
 	private static final DEBRACED_HEAD_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) {\n\t\t\tfoo();\n\t\t} else if (d) switch e(1) {\n'
 		+ '\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final DEBRACED_DEEP_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) {\n\t\t\tfoo();\n\t\t} else if (d) {\n'
 		+ '\t\t\tbar();\n\t\t} else if (g) switch e(1) {\n\t\t\tcase X: a();\n'
 		+ '\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final DEBRACED_DEEP_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\tfoo();\n\t\telse if (d)\n\t\t\tbar();\n'
 		+ '\t\telse if (g)\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n\t}\n}';
+
 	private static final BRACE_ADDED_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) foo(); else if (d) {\n\t\t\tw();\n\t\t\tv();\n'
 		+ '\t\t} else if (g) switch e(1) {\n\t\t\tcase X: a();\n\t\t\tcase Y: b();\n\t\t}\n\t}\n}';
+
 	private static final BRACE_ADDED_GLUED: String = 'class C {\n\tfunction f() {\n\t\tif (c) {\n\t\t\tfoo();\n\t\t} else if (d) {\n\t\t\tw();\n'
 		+ '\t\t\tv();\n\t\t} else if (g) {\n\t\t\tswitch e(1) {\n\t\t\t\tcase X: a();\n\t\t\t\tcase Y: b();\n\t\t\t}\n\t\t}\n\t}\n}';
 

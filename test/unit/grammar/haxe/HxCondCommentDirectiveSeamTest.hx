@@ -56,10 +56,13 @@ class HxCondCommentDirectiveSeamTest extends Test {
 	private static final EMPTY_ELSEIF_MEMBER: String = 'class Foo {\n\t#if a\n\tvar w:Int;\n\t#elseif b\n\t// only elseif\n\t#end\n}';
 	private static final EMPTY_IF_DECL: String = '#if a\n// only decl\n#end\nclass Foo {}';
 	private static final EMPTY_ELSE_DECL: String = '#if a\nclass Foo {}\n#else\n// only decl else\n#end';
+
 	private static final EMPTY_ELSE_STMT: String =
 		'class Foo {\n\tfunction bar():Void {\n\t\t#if a\n\t\ttrace(1);\n\t\t#else\n\t\t// only else\n\t\t#end\n\t}\n}';
+
 	private static final DOC_PLUS_LINE_MEMBER: String =
 		'class Foo {\n\t#if false\n\t/**\n\t\tdoc\n\t**/\n\t// public var soundTrans:SoundTrans;\n\t#end\n\tvar v:Int;\n}';
+
 	private static final SAME_LINE_MEMBER: String = 'class Foo {\n\t#if a var q:Int; // t\n\t#end\n}';
 	private static final SAME_LINE_MODIFIER: String = 'class Foo {\n\t#if a public // c\n\t#end function f():Void {}\n}';
 	private static final SAME_LINE_STMT: String = 'class Foo {\n\tfunction bar():Void {\n\t\t#if a trace(1); // t\n\t\t#end\n\t}\n}';

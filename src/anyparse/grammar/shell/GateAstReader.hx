@@ -55,6 +55,7 @@ typedef GateAstStage = {
 	private var _accessStage: Null<ShellAccessStage> = null;
 	private var _dynamicWord: Bool = false;
 	private var _pipeline: Null<Array<GateAstStage>> = null;
+
 	private var _stage: GateAstStage = {
 		words: [],
 		inputs: [],
@@ -64,6 +65,7 @@ typedef GateAstStage = {
 		fileInput: false,
 		pipeSource: null
 	};
+
 	private var _redirect: Null<Bool> = null;
 	private var _hasLoop: Bool = false;
 

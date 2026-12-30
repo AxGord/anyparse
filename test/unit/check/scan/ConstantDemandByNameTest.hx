@@ -10,6 +10,7 @@ class ConstantDemandByNameTest extends Test {
 
 	private static final L_DECL: String = "package pkg;\nclass L {\n\tpublic static inline final GET: String = 'get';\n"
 		+ '\tpublic static function f(x: String): Bool return x == GET;\n}';
+
 	private static final M_DECL: String = "package pkg;\nclass M {\n\tpublic static final GET: String = 'g';\n}";
 
 	@:pin('control')

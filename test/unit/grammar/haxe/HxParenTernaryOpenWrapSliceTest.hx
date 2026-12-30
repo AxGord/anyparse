@@ -52,11 +52,14 @@ using StringTools;
 		+ '"lineEnds":{"emptyCurly":"noBreak"},'
 		+ '"sameLine":{"ifBody":"fitLine","forBody":"fitLine","whileBody":"fitLine",'
 		+ '"functionBody":"fitLine","expressionIf":"next","comprehensionFor":"fitLine"}}';
+
 	private static final EXPR_WRAP_SECTION: String = '"expressionWrapping":{"defaultWrap":"fillLineWithLeadingBreak",'
 		+ '"rules":[{"conditions":[{"cond":"exceedsMaxLineLength","value":0}],"type":"noWrap"}]},';
+
 	private static final SRC: String = 'class Sample {\n\tfunction run() {\n'
 		+ '\t\tspriteMarkItem.x = offsetX + (node.bucket ? MeasureMap.PANEL_ROW_GRID_INDENT_MARK_ICON : !_fixedMarkSearch ? '
 		+ 'MeasureMap.PANEL_ROW_GRID_INDENT_MARK_ICON : MeasureMap.PANEL_ROW_GRID_INDENT_MARK_ICON_FIXED_MARK_SEARCH);\n\t}\n}';
+
 	private static final SRC_OPADDSUB: String = 'class Sample {\n\tfunction run() {\n\t\tsummaryLine = headMarkNode != null ? ('
 		+ "(headMarkNode.parentRef != null ? ', parent mark id: ' + headMarkNode.parentRef.markIdValue : '') "
 		+ '+ \', mark id: \' + headMarkNode.markIdValue + \', stamp: \' + headMarkNode.stampValue) : \'\';\n\t}\n}';

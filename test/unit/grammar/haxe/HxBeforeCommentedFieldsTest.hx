@@ -10,13 +10,18 @@ final class HxBeforeCommentedFieldsTest extends Test {
 
 	private static final VALUE_LIST: String =
 		'"betweenVars":0,"existingBetweenFields":"remove","beginType":0,"endType":0,"afterFieldsWithDocComments":"none"';
+
 	private static final ENUM_ABSTRACT_ON: String =
 		'{"emptyLines":{"beforeDocCommentEmptyLines":"ignore","enumAbstractEmptyLines":{$VALUE_LIST,"beforeCommentedFields":1}}}';
+
 	private static final ENUM_ABSTRACT_OFF: String =
 		'{"emptyLines":{"beforeDocCommentEmptyLines":"ignore","enumAbstractEmptyLines":{$VALUE_LIST}}}';
+
 	private static final CLASS_ON: String = '{"emptyLines":{"beforeCommentedFields":1}}';
+
 	private static final GROUPS: String = 'enum abstract A(String) {\n\t// first group\n\tfinal ONE = \'one\';\n\t// second group\n'
 		+ '\tfinal TWO = \'two\';\n\tfinal THREE = \'three\';\n}';
+
 	private static final GROUPS_SET_OFF: String = 'enum abstract A(String) {\n\t// first group\n\tfinal ONE = \'one\';\n\n'
 		+ '\t// second group\n\tfinal TWO = \'two\';\n\tfinal THREE = \'three\';\n}';
 

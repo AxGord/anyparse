@@ -79,6 +79,7 @@ private typedef Waiver = {
 
 	private static final DECLINE_UNTYPED: String =
 		'a receiver or member in the waived expression could not be resolved, so the types to grant are not known';
+
 	private static final DECLINE_PLACE: String = 'the waiver sits outside any member, so there is no member to grant';
 	private static final DECLINE_COMMENT: String = 'a comment sits between the waiver and its expression';
 

@@ -19,6 +19,7 @@ private typedef Judged = { final check: PreferReadOnlyArray; final plugin: Cachi
 class PreferReadOnlyArrayReturnOriginTest extends Test {
 
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
+
 	private static final STORE: String = 'package app;
 
 import haxe.ds.ReadOnlyArray;

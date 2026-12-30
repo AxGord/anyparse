@@ -816,6 +816,22 @@
 			"find": "opt.opNullCoalChainLightTailMaxWeight = section.opNullCoalChainLightTailMaxWeight",
 			"replace": "opt.opNullCoalChainLightTailMaxWeight = 0",
 			"note": "the config key is not read, so no last line rides a closing line"
+		},
+		{
+			"name": "M-UNIFORM-BLANKS-KEY-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyEmptyLines",
+			"find": "if (section.uniformStatementBlanks != null)",
+			"replace": "if (section.uniformStatementBlanks != null && false)",
+			"note": "`emptyLines.uniformStatementBlanks` is not read, so a block with a blank line in every gap keeps them all"
+		},
+		{
+			"name": "M-AROUND-MULTILINE-KEY-UNREAD",
+			"type": "anyparse.grammar.haxe.format.HaxeFormatConfigLoader",
+			"method": "applyEmptyLines",
+			"find": "if (section.aroundMultilineFields != null)",
+			"replace": "if (section.aroundMultilineFields != null && false)",
+			"note": "`emptyLines.aroundMultilineFields` is not read, so a constant of several lines stays glued to its one-line neighbours"
 		}
 	]
 }

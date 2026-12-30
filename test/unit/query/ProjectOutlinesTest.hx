@@ -21,6 +21,7 @@ class ProjectOutlinesTest extends Test {
 
 	private static final KEEPER: String = 'package outline.store;\n\n/** The one answer to "where is a kept thing": it keeps one. */\n'
 		+ 'class Keeper {\n\n\t/** Keeps a thing. */\n\tpublic function keep(): Void {}\n\n}\n\ntypedef Kept = { var name: String; }\n';
+
 	private static final USER: String = 'package outline.store;\n\nclass User {\n\n\tfinal keeper: Keeper = new Keeper();\n\n}\n';
 
 	/** A warm run folds, from the stored records alone, the owner index and the declarations a build over the parse gives. */

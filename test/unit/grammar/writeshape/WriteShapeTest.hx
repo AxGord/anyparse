@@ -21,6 +21,7 @@ class WriteShapeTest extends Test {
 		empty: [],
 		inner: null
 	};
+
 	private static final FULL: WriteShapeRecord = {
 		name: 'b',
 		note: 'n',

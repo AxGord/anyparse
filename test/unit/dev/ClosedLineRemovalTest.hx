@@ -43,6 +43,7 @@ private typedef FinishedLine = {
 
 	private static final RM: String =
 		'#!/bin/sh\ncase "$$RM_MODE" in\nhang) exec sleep 60 > /dev/null 2>&1 < /dev/null;;\nfail) exit 1;;\nesac\nexec /bin/rm "$$@"\n';
+
 	private static final QUEUE: String =
 		'#!/bin/sh\nif [ -f "$$1.marked" ]; then echo "$$3 is done, expected running" >&2; exit 2; fi\necho "$$2 $$3" > "$$1.marked"\n';
 

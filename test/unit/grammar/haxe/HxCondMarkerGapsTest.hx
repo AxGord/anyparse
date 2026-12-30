@@ -15,8 +15,10 @@ final class HxCondMarkerGapsTest extends Test {
 	private static final ELSE_GAPS: String = '{"emptyLines":{"conditionalsEmptyLines":{"beforeElse":1,"afterElse":1}}}';
 	private static final IF_GAPS: String = '{"emptyLines":{"conditionalsEmptyLines":{"afterIf":1,"beforeElse":1}}}';
 	private static final BEFORE_ELSE: String = '{"emptyLines":{"conditionalsEmptyLines":{"beforeElse":1}}}';
+
 	private static final ALL_GAPS: String =
 		'{"emptyLines":{"conditionalsEmptyLines":{"afterIf":1,"beforeElse":1,"afterElse":1,"beforeEnd":1}}}';
+
 	private static final MULTILINE_ONLY: String =
 		'{"sameLine":{"functionBody":"same"},"emptyLines":{"conditionalsEmptyLines":{"beforeElse":1,"afterElse":1,"multilineOnly":true}}}';
 

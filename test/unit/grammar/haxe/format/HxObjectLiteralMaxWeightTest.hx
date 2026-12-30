@@ -13,14 +13,18 @@ package unit.grammar.haxe.format;
 	private static final HEAVY_OBJECT: String = '{a: 1, b: 2, c: 3, d: 4, e: x + 1}';
 	private static final BROKEN_LIGHT: String = '{\n\t\t\ta: 1,\n\t\t\tb: 2,\n\t\t\tc: 3,\n\t\t\td: 4,\n\t\t\te: 5\n\t\t}';
 	private static final BROKEN_HEAVY: String = '{\n\t\t\ta: 1,\n\t\t\tb: 2,\n\t\t\tc: 3,\n\t\t\td: 4,\n\t\t\te: x + 1\n\t\t}';
+
 	private static final ARRAY_14: String =
 		'[aaaaaa, bbbbbb, cccccc, dddddd, eeeeee, ffffff, gggggg, hhhhhh, iiiiii, jjjjjj, kkkkkk, llllll, mmmmmm, nnnnnn]';
+
 	private static final ARRAY_17: String = '[\n\t\t\taaaaaa,\n\t\t\tbbbbbb,\n\t\t\tcccccc,\n\t\t\tdddddd,\n\t\t\teeeeee,\n\t\t\tffffff,\n'
 		+ '\t\t\tgggggg,\n\t\t\thhhhhh,\n\t\t\tiiiiii,\n\t\t\tjjjjjj,\n\t\t\tkkkkkk,\n\t\t\tllllll,\n'
 		+ '\t\t\tmmmmmm,\n\t\t\tnnnnnn,\n\t\t\tooooooo,\n\t\t\tpppppppp,\n\t\t\tqqqqqqq\n\t\t]';
+
 	private static final ARRAY_14_MULTILINE: String = '[\n\t\t\taaaaaa,\n\t\t\tbbbbbb,\n\t\t\tcccccc,\n\t\t\tdddddd,\n\t\t\teeeeee,\n'
 		+ '\t\t\tffffff,\n\t\t\tgggggg,\n\t\t\thhhhhh,\n\t\t\tiiiiii,\n\t\t\tjjjjjj,\n'
 		+ '\t\t\tkkkkkk,\n\t\t\tllllll,\n\t\t\tmmmmmm,\n\t\t\tnnnnnn\n\t\t]';
+
 	private static final FILL_14: String =
 		'[\n\t\t\taaaaaa, bbbbbb, cccccc, dddddd, eeeeee, ffffff, gggggg, hhhhhh, iiiiii, jjjjjj, kkkkkk, llllll, mmmmmm, nnnnnn\n\t\t]';
 

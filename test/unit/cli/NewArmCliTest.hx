@@ -13,8 +13,10 @@ import anyparse.query.Cli;
 @:nullSafety(Strict) final class NewArmCliTest extends Test {
 
 	private static final CONFIG: String = '{"move":{"registries":[{"file":"arms","keys":["arms.type"],"byPackage":true}]}}';
+
 	private static final EXISTING: String = '{\n\t"$$comment": [\n\t\t"c"\n\t],\n\t"arms": [\n\t\t{\n\t\t\t"name": "M-A",\n'
 		+ '\t\t\t"type": "p.X",\n\t\t\t"method": "m",\n\t\t\t"force": "1",\n\t\t\t"note": "n"\n\t\t}\n\t]\n}\n';
+
 	private static final RECORD: String = '{"name":"M-B","type":"p.Y","method":"go","force":"2","note":"n"}';
 	private static final SCAFFOLD: Array<String> = ['--kind', 'class', '--field', 'public var v: Int;'];
 

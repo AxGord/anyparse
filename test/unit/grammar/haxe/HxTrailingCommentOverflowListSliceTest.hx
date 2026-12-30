@@ -14,9 +14,11 @@ import utest.Test;
 
 	private static final BASE: String =
 		'"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"trailingComma": "keep", "maxLineLength": 60';
+
 	private static final ON: String = '"comments": {"trailingCommentOverflow": "above"}';
 	private static final CONFIG_ON: String = '{$BASE}, $ON}';
 	private static final CONFIG_OFF: String = '{$BASE}}';
+
 	private static final FIELD_SRC: Array<String> = [
 		'final d = {',
 		'\ta: 1, // a comment long enough to overflow this line here',
@@ -24,6 +26,7 @@ import utest.Test;
 		'\tc: 3 // and another comment long enough to overflow this',
 		'};'
 	];
+
 	private static final FIELD_ABOVE: Array<String> = [
 		'final d = {',
 		'\t// a comment long enough to overflow this line here',
@@ -33,6 +36,7 @@ import utest.Test;
 		'\tc: 3',
 		'};'
 	];
+
 	private static final ARG_SRC: Array<String> = [
 		'call(',
 		'\tfirstArgument, // a comment long enough to overflow this line',
@@ -40,6 +44,7 @@ import utest.Test;
 		'\tthird // another comment long enough to overflow the line',
 		');'
 	];
+
 	private static final ARG_ABOVE: Array<String> = [
 		'call(',
 		'\t// a comment long enough to overflow this line',

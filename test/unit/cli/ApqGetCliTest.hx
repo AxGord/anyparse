@@ -15,6 +15,7 @@ import sys.FileSystem;
 
 	private static final DOCUMENT: String =
 		'{\n\t"rules": {"a.b": 1, "list": [10, "x\\n\\"y", true, null, {"deep": []}]},\n\t"name": "plain"\n}\n';
+
 	private static final WHERE_A: String = '{"title": "plain", "arms": [{"name": "X", "member": "run"}, {"name": "Y", "member": "walk"}]}';
 	private static final WHERE_B: String = '{"arms": [{"name": "Z", "member": "run", "nested": {"member": "run"}}]}';
 

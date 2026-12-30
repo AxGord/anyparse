@@ -22,6 +22,7 @@ class ThreadSafetyFactsTest extends Test {
 		+ 'class Runner { public static function create(fn:()->Void):Void {} }\n'
 		+ 'class Main {\n\tstatic function make()\n\t\treturn new S();\n\n'
 		+ '\tstatic function main():Void Runner.create(() -> {\n\t\tfinal s = make();\n\t\ts.work();\n\t});\n}\n';
+
 	private static inline final CONFIG: String =
 		'{"rules":{"thread-safety":{"sinks":["Sys.sleep"],"spawns":["Runner.create"],"compilerFacts":true}}}';
 

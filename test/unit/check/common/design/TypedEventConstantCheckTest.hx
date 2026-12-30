@@ -20,6 +20,7 @@ class TypedEventConstantCheckTest extends Test {
 
 	private static final EVENT: String =
 		'package ev;\n\nclass Event {\n\tpublic var type:String;\n\n\tpublic function new(type:String) {\n\t\tthis.type = type;\n\t}\n}\n';
+
 	private static final EVENT_TYPE: String = 'package ev;\n\nabstract EventType<T>(String) from String to String {}\n';
 
 	/** Converts from String only: `to String` is what keeps a retyped constant usable as a String. */
@@ -28,13 +29,17 @@ class TypedEventConstantCheckTest extends Test {
 	private static final DISPATCHER: String = 'package ev;\n\nclass Dispatcher {\n\tpublic function new() {}\n\n'
 		+ '\tpublic function addEventListener<T>(type:EventType<T>, listener:T -> Void):Void {}\n\n'
 		+ '\tpublic function dispatchEvent(e:Event):Void {}\n}\n';
+
 	private static final POPUP_EVENT: String = 'package app;\n\nimport ev.Event;\n\nclass ModalEvent extends Event {\n'
 		+ '\tpublic static inline final CLOSE:String = \'close\';\n\tpublic static inline final OPEN:String = \'open\';\n'
 		+ '\tpublic static final UNUSED:String = \'unused\';\n\tpublic static var MUT:String = \'mut\';\n}\n';
+
 	private static final MOUSE_EVENT: String = 'package app;\n\nimport ev.Event;\n\nclass MouseEv extends Event {}\n';
 	private static final SUB_POPUP: String = 'package app;\n\nclass SubPopup extends ModalEvent {}\n';
+
 	private static final NOT_EVENT: String =
 		'package app;\n\nclass NotEvent {\n\tpublic static inline final CLOSE:String = \'close\';\n}\n';
+
 	private static final CONFIG: String =
 		'{"rules":{"typed-event-constant":{"eventBase":"ev.Event","typeAbstract":"ev.EventType","listenerMethods":["addEventListener"]}}}';
 

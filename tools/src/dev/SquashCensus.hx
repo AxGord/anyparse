@@ -81,6 +81,7 @@ private typedef Found = { final sources: Array<String>; final configs: Array<Str
 	public static final FORK_DIFFERS: Array<String> = ['src/formatter/Cli.hx'];
 
 	private static final LIST_SUMMARY: String = 'apq fmt --list:';
+
 	private static final HEADER: Array<String> = [
 		'tree',
 		'files',
@@ -91,6 +92,7 @@ private typedef Found = { final sources: Array<String>; final configs: Array<Str
 		'1pass-new',
 		'differs'
 	];
+
 	private static final NOT_ONE_PASS: String = ': the writer needed ';
 
 	public static function main(argv: Array<String>): Int {

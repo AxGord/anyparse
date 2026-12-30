@@ -19,6 +19,7 @@ import unit.cli.CliFixture;
 class PreferPrivateSecondaryTypeCheckTest extends Test {
 
 	private static inline final PANEL_FILE: String = 'src/pkg/Panel.hx';
+
 	private static final PANEL: String = 'package pkg;\n\ntypedef PanelOptions = {width:Int, ?title:String}\n\nenum Mode {\n\tA;\n\tB;\n'
 		+ '}\n\nclass Panel {\n\tpublic function new(o:PanelOptions, m:Mode) {}\n\n'
 		+ '\tpublic function def():Mode\n\t\treturn A;\n}\n';

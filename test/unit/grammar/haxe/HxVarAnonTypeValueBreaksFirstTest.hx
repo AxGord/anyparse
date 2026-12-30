@@ -14,6 +14,7 @@ import utest.Test;
 @:nullSafety(Strict) class HxVarAnonTypeValueBreaksFirstTest extends Test {
 
 	private static final HINT: String = 'final status:{ready:Bool, phase:String, seconds:Float} = ';
+
 	private static final FIELDS: Array<String> = [
 		'ready: _ready',
 		'phase: _phase',

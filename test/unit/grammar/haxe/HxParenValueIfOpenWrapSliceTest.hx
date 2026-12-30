@@ -21,11 +21,15 @@ import utest.Test;
 	private static final BASE: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140'
 		+ ', "expressionWrapping": {"defaultWrap": "fillLineWithLeadingBreak"'
 		+ ', "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}';
+
 	private static final CFG: String = '$BASE, "sameLine": {"expressionIf": "next", "expressionIfFit": true}}';
+
 	private static final NO_EXPR_WRAP: String = '{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 140}'
 		+ ', "sameLine": {"expressionIf": "next", "expressionIfFit": true}}';
+
 	private static final LADDER: String = 'if (!bucket) MeasureMap.PANEL_ROW_GRID_MARKICON_BOTTOM_PAD else if (sharedBucket) '
 		+ 'MeasureMap.PANEL_ROW_GRID_MARKICON_SHARED_BUCKET_BOT_PAD else MeasureMap.PANEL_ROW_GRID_MARKICON_BUCKET_BOTTOM_PAD';
+
 	private static final OPEN_LADDER_3: String = '\t\t\tif (!bucket)\n\t\t\t\tMeasureMap.PANEL_ROW_GRID_MARKICON_BOTTOM_PAD\n'
 		+ '\t\t\telse if (sharedBucket)\n\t\t\t\tMeasureMap.PANEL_ROW_GRID_MARKICON_SHARED_BUCKET_BOT_PAD\n'
 		+ '\t\t\telse\n\t\t\t\tMeasureMap.PANEL_ROW_GRID_MARKICON_BUCKET_BOTTOM_PAD\n';

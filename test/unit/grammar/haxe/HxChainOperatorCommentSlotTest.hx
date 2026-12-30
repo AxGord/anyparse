@@ -49,6 +49,7 @@ import utest.Test;
 
 	private static final ADD_ON: String = '{"indentation": {"character": "tab", "tabWidth": 4}, '
 		+ '"wrapping": {"maxLineLength": 60, $AFTER_LAST}, "comments": {"trailingCommentOverflow": "above"}}';
+
 	private static final ADD_OFF: String =
 		'{"indentation": {"character": "tab", "tabWidth": 4}, "wrapping": {"maxLineLength": 60, $AFTER_LAST}}';
 

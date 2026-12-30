@@ -15,6 +15,7 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 
 	private static final FLOW: String = '.claude/workflows/research-task.yaml';
 	private static final STAGES: Array<String> = ['investigate', 'verify'];
+
 	private static final REPORT: String = '## Question check\nsame-question: yes\n\n## Asks\nnone\n\n## For the parent\nnone\n\n'
 		+ '## For the user\n### 1. The answer\n### 2. Question check\n### 3. Headline numbers\n'
 		+ '### 4. What would make the answer wrong\n### 5. The choices\n### 6. Proposed lines\nnone';

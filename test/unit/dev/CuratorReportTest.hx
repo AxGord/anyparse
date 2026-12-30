@@ -20,6 +20,7 @@ using Lambda;
 	private static final PROJECT: String = '/fixture/project';
 	private static final BASE: Float = 1767225600000;
 	private static final HOUR: Float = 3600000;
+
 	private static final TABLE: String = [
 		'name: slice-pipeline',
 		'model_table:',

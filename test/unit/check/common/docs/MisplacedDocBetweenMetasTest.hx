@@ -11,8 +11,10 @@ class MisplacedDocBetweenMetasTest extends Test {
 
 	private static inline final BETWEEN: String = 'package p;\n\n@:keep\n/** Doc between metas. */\n@:native("X")\ntypedef A = {};\n';
 	private static inline final BETWEEN_FIXED: String = 'package p;\n\n/** Doc between metas. */\n@:keep\n@:native("X")\ntypedef A = {};\n';
+
 	private static inline final MEMBER: String =
 		'package p;\n\nclass D {\n\t@:keep\n\t/** m */\n\t@:native("x")\n\tpublic var v: Int;\n}\n';
+
 	private static inline final MEMBER_FIXED: String =
 		'package p;\n\nclass D {\n\t/** m */\n\t@:keep\n\t@:native("x")\n\tpublic var v: Int;\n}\n';
 

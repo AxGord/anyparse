@@ -26,40 +26,53 @@ import utest.Test;
 	private static final CALL_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface, 'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final CALL_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface,\n\t\t\t\t'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final TRY_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n\t\t\ttry {\n\t\t\t\tlog(x);\n'
 		+ "\t\t\t} catch (e:Dynamic) {\n\t\t\t\tlog(e);\n\t\t\t}\n\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final TRY_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n\t\t\ttry\n\t\t\t\tlog(x)\n'
 		+ "\t\t\tcatch (e:Dynamic)\n\t\t\t\tlog(e);\n\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final CHAIN_HEAD_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface, 'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse if (retryCount == 1)\n\t\t\tlog('x');\n\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final CHAIN_HEAD_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface,\n\t\t\t\t'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse if (retryCount == 1)\n\t\t\tlog('x');\n\t\telse\n\t\t\tlog('long message that fits after else');\n\t}\n}";
+
 	private static final CHAIN_MIDDLE_SOURCE: String = "class C {\n\tfunction f() {\n\t\tif (retryCount == 0) log('x');\n"
 		+ '\t\telse if (retryCount == 1)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface, 'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse log('y');\n\t}\n}";
+
 	private static final CHAIN_MIDDLE_LADDER: String = "class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n\t\t\tlog('x');\n"
 		+ '\t\telse if (retryCount == 1)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface,\n\t\t\t\t'some long label text here', anotherArgument, yetAnother);\n"
 		+ "\t\telse\n\t\t\tlog('y');\n\t}\n}";
+
 	private static final ONE_LINER_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (c) a(); else b();\n\t}\n}';
 	private static final ONE_LINER_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (c)\n\t\t\ta();\n\t\telse\n\t\t\tb();\n\t}\n}';
 	private static final FITTING_CHAIN_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (a) x(); else if (b) y(); else z();\n\t}\n}';
+
 	private static final FITTING_CHAIN_LADDER: String =
 		'class C {\n\tfunction f() {\n\t\tif (a)\n\t\t\tx();\n\t\telse if (b)\n\t\t\ty();\n\t\telse\n\t\t\tz();\n\t}\n}';
+
 	private static final NO_ELSE_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (retryCount == 0)\n'
 		+ "\t\t\tattachCollectedLabel(defaultPreviewSurface, 'some long label text here', anotherArgument, yetAnother);\n\t}\n}";
+
 	private static final NO_ELSE_GLUED: String = 'class C {\n\tfunction f() {\n'
 		+ '\t\tif (retryCount == 0) attachCollectedLabel(defaultPreviewSurface,\n'
 		+ "\t\t\t'some long label text here', anotherArgument, yetAnother);\n\t}\n}";
+
 	private static final NESTED_SOURCE: String = 'class C {\n\tfunction f() {\n\t\tif (a) attachCollectedLabel(defaultPreviewSurface, '
 		+ "'some long label text here', anotherArgument, yetAnother); else for (i in xs) if (b) y(); else z();\n"
 		+ '\t\tif (a) for (i in xs) { if (b) y(); else z(); } else w();\n\t}\n}';
+
 	private static final NESTED_LADDER: String = 'class C {\n\tfunction f() {\n\t\tif (a)\n'
 		+ '\t\t\tattachCollectedLabel(defaultPreviewSurface,\n'
 		+ '\t\t\t\t\'some long label text here\', anotherArgument, yetAnother);\n\t\telse\n'

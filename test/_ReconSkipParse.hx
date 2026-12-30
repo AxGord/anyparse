@@ -41,6 +41,7 @@ final class _ReconSkipParse { // noqa: naming
 	private static inline final EXAMPLES_PER_CLUSTER: Int = 2;
 	private static final HXTEST_EXT: String = '.hxtest';
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
+
 	private static final SUBDIRS: Array<String> = [
 		'sameline',
 		'whitespace',

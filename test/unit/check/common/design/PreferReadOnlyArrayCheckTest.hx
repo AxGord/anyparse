@@ -19,6 +19,7 @@ class PreferReadOnlyArrayCheckTest extends Test {
 	private static inline final ID: String = 'prefer-read-only-array';
 	private static inline final FILE: String = 'src/app/Panel.hx';
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
+
 	private static final PANEL: String = 'package app;\n\nfinal class Panel {\n\tfinal items:Array<Item> = [];\n\n'
 		+ '\tfunction draw(list:Array<Item>):Void {\n\t\tfor (i in list) paint(i);\n\t}\n\n'
 		+ '\tpublic function all():Array<Item>\n\t\treturn items;\n\n\tfunction show():Void {\n'

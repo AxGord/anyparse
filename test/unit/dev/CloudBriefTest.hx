@@ -18,6 +18,7 @@ import unit.cli.CliFixture;
 	private static final HEAD: String = 'tasks:\n  - id: C-1\n    status: running\n    priority: urgent\n';
 	private static final BODY: String = '    text: |-\n      Keep `{{context}}` and "this".\n';
 	private static final NOTES: String = '    notes:\n      - from: parent\n        date: 2026-12-28\n        text: the second form too\n';
+
 	private static final LINE: String = '$HEAD    difficulty: 4\n    kind: bug\n    owner: Own\n    after: [ X-1 ]\n'
 		+ '    touches: [ src/A.hx, "docs/a.md § b, c" ]\n$BODY$NOTES';
 

@@ -29,6 +29,7 @@ class AnonTypeDupCheckTest extends Test {
 
 	private static inline final SHAPE: String = 'class C { var a:{ xml:Xml, text:String }; }';
 	private static inline final NAMED: String = '{ actions: Array<Array<Item>>, manager: Array<Array<Item>>, object: Item }';
+
 	private static inline final CONFIG: String = '{"rules":{"anon-type-dup":{"enabled":true,"named":{"types.Receivers":'
 		+ '["actions: Array<Array<Item>>","manager: Array<Array<Item>>","object: Item"]}}}}';
 

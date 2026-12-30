@@ -29,6 +29,7 @@ import anyparse.format.text.UnknownPolicy;
 	public var fieldLookup(default, null): FieldLookup = FieldLookup.ByName;
 	public var onMissing(default, null): MissingPolicy = MissingPolicy.Error;
 	public var onUnknown(default, null): UnknownPolicy = UnknownPolicy.Skip;
+
 	public var defaultWriteOptions(default, null): WriteOptions = {
 		indentChar: Tab,
 		indentSize: 1,

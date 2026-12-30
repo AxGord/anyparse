@@ -3,6 +3,7 @@ package unit.check.common.members;
 import anyparse.check.LintConfig;
 import anyparse.check.common.members.MemberOrder;
 import anyparse.query.CanonicalEdit;
+import haxe.io.Path;
 
 using Lambda;
 
@@ -21,6 +22,19 @@ class MemberOrderFixedOrderMetaTest extends Test {
 		'@:arg private var vert: Bool = false;',
 		'@:arg public var name: String;'
 	];
+
+	private final _trees: ConfigTrees = new ConfigTrees('apq-member-order-fixed-order-meta-test');
+
+	/** A path under an empty format config: blank lines a project's own `hxformat.json` asks for are not this test's subject. */
+	private var _file: String = '';
+
+	public function setup(): Void {
+		_file = Path.join([_trees.withFormatConfig('tree', '{}'), 'C.hx']);
+	}
+
+	public function teardown(): Void {
+		_trees.removeAll();
+	}
 
 	@:killer('M-MO-FIXED-REPORT-UNREAD', 'M-MO-FIXED-GAP')
 	@:pin('control')
@@ -211,7 +225,7 @@ class MemberOrderFixedOrderMetaTest extends Test {
 	}
 
 	private function violationsOf(src: String): Array<Violation> {
-		return CheckFixture.violations(checkOf(LISTED), src);
+		return CheckFixture.violationsIn(checkOf(LISTED), [{ file: _file, source: src }]);
 	}
 
 	/** The findings of a run narrowed to the members holding one of `asked`: only the linter hands a check its window. */
@@ -220,7 +234,7 @@ class MemberOrderFixedOrderMetaTest extends Test {
 	}
 
 	private function fixedOf(src: String, listed: String = LISTED): String {
-		return CanonicalEdit.applyEdits(src, CheckFixture.edits(checkOf(listed), src, new HaxeQueryPlugin()));
+		return CanonicalEdit.applyEdits(src, CheckFixture.fixRun(checkOf(listed), [{ file: _file, source: src }]).edits);
 	}
 
 	private function checkOf(listed: String): MemberOrder {

@@ -24,6 +24,7 @@ import utest.Test;
 	private static final NEVER: String = '$BASE, "whitespace": {"semicolonBeforeElse": "never"}}';
 	private static final ALWAYS: String = '$BASE, "whitespace": {"semicolonBeforeElse": "always"}}';
 	private static final PRESERVE: String = '$BASE, "whitespace": {}}';
+
 	private static final NEVER_WITH_STMT_ALWAYS: String =
 		'$BASE, "whitespace": {"optionalSemicolon": "always", "semicolonBeforeElse": "never"}}';
 

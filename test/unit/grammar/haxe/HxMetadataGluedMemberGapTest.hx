@@ -13,6 +13,7 @@ final class HxMetadataGluedMemberGapTest extends Test {
 		+ '"enumEmptyLines":{"metadataCountsAsDocComment":true},'
 		+ '"enumAbstractEmptyLines":{"metadataCountsAsDocComment":true}},"lineEnds":{"metadataVar":"none",'
 		+ '"metadataOther":"none","metadataFunction":"none","metadataType":"none"}}';
+
 	private static final FIT: String = '{"emptyLines":{"metadataCountsAsDocComment":true},"lineEnds":{"metadataVar":"fit"}}';
 
 	public function new(): Void {

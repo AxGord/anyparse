@@ -16,6 +16,7 @@ class PreferStaticExtensionAmbientUsingTest extends Test {
 	private static final EXT_SOURCE: String = 'class Ext {\n\tpublic static function deco(w: Widget, n: Int): Widget return w;\n}\n';
 	private static final USER_SOURCE: String = 'import Widget;\n\nclass C {\n\tfunction f(w:Widget):Void {\n\t\tExt.deco(w, 1);\n\t}\n}\n';
 	private static final EXT_CONFIG: String = '{"rules": {"prefer-static-extension": {"types": ["Ext"]}}}';
+
 	private static final EXISTS_SOURCE: String =
 		'class C {\n\tfunction f(xs:Array<Int>):Bool {\n\t\tfor (x in xs) if (x > 2) return true;\n\t\treturn false;\n\t}\n}\n';
 

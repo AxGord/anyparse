@@ -16,10 +16,12 @@ import unit.cli.CliFixture;
 class PreferReadOnlyArrayFlowTest extends Test {
 
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
+
 	private static final HOLDER: String = 'package app;\n\nclass Holder {\n'
 		+ '\tpublic static function fill(out:Array<Int>):Void {\n\t\tout.push(1);\n\t}\n\n'
 		+ '\tpublic static function size(a:Array<Int>):Int {\n\t\treturn a.length;\n\t}\n\n'
 		+ '\tpublic var items:Array<Int> = [];\n\n\tpublic function new() {}\n}\n\n';
+
 	private static final MAIN: String = 'class Main {\n\tfinal said:Array<String> = [];\n\n\t@:describe("x")\n'
 		+ '\tpublic function produced():Array<String> {\n\t\treturn said;\n\t}\n\n\tstatic function main():Void {\n'
 		+ '\t\tfinal a:Array<Int> = [];\n\t\tHolder.fill(a);\n\t\ttrace(a.length);\n\t\tfinal b:Array<Int> = [1, 2];\n'

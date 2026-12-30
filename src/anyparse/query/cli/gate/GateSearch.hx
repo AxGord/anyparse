@@ -89,6 +89,7 @@ typedef HookCommand = {
 		'ignore',
 		'depth'
 	];
+
 	private static final JSON_EXT: String = '.json';
 
 	public static function parseSearch(command: HookCommand, args: Array<String>): GateSearchSpec {

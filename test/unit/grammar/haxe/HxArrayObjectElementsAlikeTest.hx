@@ -16,6 +16,7 @@ import utest.Test;
 	private static final HINT: String = 'final targets: Array<{ node: QueryNode, parent: Null<QueryNode> }> = ';
 	private static final WIDE_CONFIG: String = '{"wrapping": {"maxLineLength": 120}}';
 	private static final NARROW_CONFIG: String = '{"wrapping": {"maxLineLength": 80}}';
+
 	private static final CALL_CONFIG: String = '{"wrapping": {"maxLineLength": 120, "callParameter": {"defaultWrap": '
 		+ '"fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}, '
 		+ '{"conditions": [{"cond": "itemCount <= n", "value": 1}, {"cond": "totalItemLength <= n", "value": 100}], "type": "noWrap"}]}}}';

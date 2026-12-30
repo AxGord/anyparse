@@ -17,9 +17,12 @@ import utest.Assert;
 	private static final forceBuildParser: Class<HaxeModuleTriviaParser> = HaxeModuleTriviaParser;
 	private static final forceBuildWriter: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;
 	private static final removeConfig: String = '{ "whitespace": { "bracesConfig": { "singleStatementBraces": "remove" } } }';
+
 	private static final guardConfig: String =
 		'{ "whitespace": { "bracesConfig": { "singleStatementBraces": "remove", "loopBeforeElseBraces": true } } }';
+
 	private static final guardOnlyConfig: String = '{ "whitespace": { "bracesConfig": { "loopBeforeElseBraces": true } } }';
+
 	private static final symmetricConfig: String =
 		'{ "whitespace": { "bracesConfig": { "singleStatementBraces": "symmetric", "loopBeforeElseBraces": true } } }';
 

@@ -40,8 +40,10 @@ class PreferHelperCheckTest extends Test {
 		+ 'function each<T>(xs:Array<T>, f:T->Void, fs:Array<T->Void>):Void {\n\t\tfor (x in xs) f(x);\n\t\tfs.push(f);\n\t}\n}\n';
 
 	private static final CONFIG: String = '{"rules":{"prefer-helper":{"marker":"@:preferHelper"}}}';
+
 	private static final DESCENT: String =
 		'for (c in xs) {\n\t\t\tfinal found = name(c);\n\t\t\tif (found != null) return found;\n\t\t}\n\t\treturn null;';
+
 	private static final PUSH: String = 'final ys = m[k] ?? [];\n\t\tys.push(v);\n\t\tm[k] = ys;';
 
 	/** A marked helper named after a member `Array` declares, so a call on an array reads as the member, not as the helper. */

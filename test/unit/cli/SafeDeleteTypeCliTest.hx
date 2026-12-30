@@ -14,6 +14,7 @@ using StringTools;
 class SafeDeleteTypeCliTest extends Test {
 
 	private static final DEAD: String = 'package pkg;\n\nclass Dead {\n\tpublic function new() {}\n}\n';
+
 	private static final HOST: String =
 		'package pkg;\n\nclass Host {\n\tpublic function new() {}\n}\n\nclass Sub {\n\tpublic function new() {}\n}\n';
 

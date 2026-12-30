@@ -11,8 +11,10 @@ import anyparse.query.ReplaceNode;
 class PatchDocRegionSliceTest extends Test {
 
 	private static final ABOVE_REGION: String = 'class D {\n\t/**\n\t * About b.\n\t */\n\t#if foo\n\tpublic var b:Int;\n\t#end\n}\n';
+
 	private static final LAST_DOCUMENTED: String =
 		'class F {\n\tpublic var a:Int;\n\n\t/**\n\t * About b.\n\t */\n\tpublic var b:Int;\n}\n';
+
 	private static final TWIN_REGION: String = 'class C {\n\t/** Doc of f. */\n\t#if js\n\tpublic function f() {}\n\t#else\n'
 		+ '\tpublic function f() {}\n\t#end\n\n\tpublic function g() {}\n}\n';
 

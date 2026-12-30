@@ -16,7 +16,9 @@ using StringTools;
 
 	private static final A: String = 'package pkg;\n\nclass A {\n\tpublic static function run():Int return util(3);\n'
 		+ '\tprivate static function util(x:Int):Int return x;\n}';
+
 	private static final B: String = 'package pkg;\n\nclass B {}';
+
 	private static final SRC: String = 'package a;\n\nclass Src {\n\tprivate var count: Int = 1;\n\n\tpublic function new() {}\n\n'
 		+ '\tprivate function twice(v: Int): Int {\n\t\treturn v * 2 + count;\n\t}\n}\n';
 

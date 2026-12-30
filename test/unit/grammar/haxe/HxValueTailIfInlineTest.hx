@@ -11,10 +11,12 @@ import utest.Test;
 @:nullSafety(Strict) final class HxValueTailIfInlineTest extends Test {
 
 	private static final DEFAULTS: String = '{"indentation": {"character": "tab", "tabWidth": 4}}';
+
 	private static final INLINE_SOURCE: Array<String> = [
 		'var w = () -> { if (c) 1 else 2; };',
 		'var x = () -> { if (c) 1 else if (d) a.b else "s"; };'
 	];
+
 	private static final INLINE_KEPT: Array<String> = [
 		'var w = () -> {',
 		'\tif (c) 1 else 2;',
@@ -23,13 +25,16 @@ import utest.Test;
 		'\tif (c) 1 else if (d) a.b else "s";',
 		'};'
 	];
+
 	private static final CALL_SOURCE: Array<String> = ['var v = () -> { if (c) a.b() else 2; };'];
 	private static final CALL_LADDER: Array<String> = ['var v = () -> {', '\tif (c)', '\t\ta.b()', '\telse', '\t\t2;', '};'];
 	private static final MIXED_SOURCE: Array<String> = ['var z = () -> { if (c) a() else if (d) 1 else 2; };'];
+
 	private static final ATOM_SOURCE: Array<String> = [
 		'var n = () -> { if (c) -1 else if (d) !a else (b); };',
 		'var m = () -> { if (c) a[0] else if (d) a?.b else []; };'
 	];
+
 	private static final ATOM_KEPT: Array<String> = [
 		'var n = () -> {',
 		'\tif (c) -1 else if (d) !a else (b);',
@@ -38,8 +43,10 @@ import utest.Test;
 		'\tif (c) a[0] else if (d) a?.b else [];',
 		'};'
 	];
+
 	private static final INTERP_SOURCE: Array<String> = ['var s = () -> { if (c) a else \'$${f(a)}\'; };'];
 	private static final INTERP_LADDER: Array<String> = ['var s = () -> {', '\tif (c)', '\t\ta', '\telse', '\t\t\'$${f(a)}\';', '};'];
+
 	private static final MIXED_LADDER: Array<String> = [
 		'var z = () -> {',
 		'\tif (c)',

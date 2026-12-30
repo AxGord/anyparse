@@ -17,6 +17,7 @@ import unit.cli.CliFixture;
 class PreferReadOnlyArrayWholeChainTest extends Test {
 
 	private static final CLOSED: String = '{"rules": {"prefer-read-only-array": {"closedWorld": true}}}';
+
 	private static final FIXTURE: String = 'package app;
 
 class Popup {
@@ -220,6 +221,7 @@ class Main {
 	}
 }
 ';
+
 	private static final FUNCTION_VALUES: String = 'package app;
 
 import haxe.ds.ReadOnlyArray;

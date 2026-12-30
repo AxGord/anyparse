@@ -17,6 +17,7 @@ import unit.cli.CliFixture;
 class HelperCopyCheckTest extends Test {
 
 	private static final CONFIG: String = '{"rules":{"helper-copy":{"enabled":true,"homes":["util/"]}}}';
+
 	private static final HOME: SourceEntry = {
 		file: 'src/util/Strings.hx',
 		source: 'package util;\n\nclass Strings {\n\tpublic static function isBlank(text: String): Bool {\n'
@@ -25,6 +26,7 @@ class HelperCopyCheckTest extends Test {
 			+ 'Int): Int {\n\t\treturn x + 1;\n\t}\n\n\tpublic static function before(text: String, mark: String): String {\n'
 			+ '\t\tfinal at: Int = text.indexOf(mark);\n\t\treturn at < 0 ? text : text.substring(0, at);\n\t}\n}\n'
 	};
+
 	private static final COPY: String = 'package own;\n\nclass Own {\n\tprivate static function blank(s: String): Bool {\n'
 		+ '\t\tfor (k in 0...s.length) {\n\t\t\tfinal ch: Int = s.charCodeAt(k);\n'
 		+ '\t\t\tif (ch != 32 && (ch < 9 || ch > 13)) return false;\n\t\t}\n\t\treturn true;\n\t}\n}\n';

@@ -28,6 +28,7 @@ class UnusedEnumAbstractValueCheckTest extends Test {
 	private static inline final BUILD: String = '-cp .\n-main Main\n--interp\n';
 	private static final CONFIG: String = '{"rules": {"unused-enum-abstract-value": {"enabled": true}}}';
 	private static final FIX_CONFIG: String = '{"rules": {"unused-enum-abstract-value": {"enabled": true, "fix": true}}}';
+
 	private static final TWINS: String = [
 		'enum abstract Layout(String) to String {',
 		'\tfinal NONE = \'none\';',
