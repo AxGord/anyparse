@@ -9,6 +9,7 @@ import anyparse.util.Compare;
 import dev.MutationSchema.SchemaArm;
 import dev.MutationSchema.SchemaFile;
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.Result;
 import haxe.Exception;
 import haxe.io.Path;
@@ -166,9 +167,11 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 
 	/**
 	 * Compose the plan in `dir` into the worktree `tree` and compile it, leaving out the arms each failed round names: ready,
-	 * with `<dir>/test.js` and `<dir>/map` written, or not. The tree is left composed.
+	 * with `<dir>/test.js` and `<dir>/map` written, or not. The tree is left composed. Each compile runs under `lease`, as it is
+	 * when absent.
 	 */
-	public static function buildIn(dir: String, tree: String): ComposedBuild {
+	public static function buildIn(dir: String, tree: String, ?lease: Command -> Command): ComposedBuild {
+		final leased: Command -> Command = lease ?? (command -> command);
 		final rounds: Int = Std.parseInt(Sys.getEnv('APQ_MUTATION_SCHEMA_ROUNDS') ?? '') ?? ROUNDS;
 		final macroLog: String = Path.join([dir, 'macro-log']);
 		final losses: Map<Int, CopyLoss> = [];
@@ -178,10 +181,11 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 			round++;
 			if (!compose(dir, tree)) return failed;
 			if (FileSystem.exists(macroLog)) FileSystem.deleteFile(macroLog);
-			final build: Result = cmd('haxe test-js-common.hxml ${Binaries.CODEGEN} -js ${Path.join([dir, 'test.js'])}')
-				.at(tree)
-				.env('APQ_MUTANT_MACRO_LOG', macroLog)
-				.run();
+			final build: Result = leased(
+				cmd('haxe test-js-common.hxml ${Binaries.CODEGEN} -js ${Path.join([dir, 'test.js'])}')
+					.at(tree)
+					.env('APQ_MUTANT_MACRO_LOG', macroLog)
+			).run();
 			File.saveContent(Path.join([dir, 'build-$round.log']), build.out + build.err + build.failure);
 			if (!build.ok) {
 				final named: Array<Culprit> = culprits(read(dir, PLACEMENTS), build.out + build.err);
@@ -193,8 +197,8 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 			save(dir, 'embedded', embeddedIds);
 			// a copy the build embeds as text is typed by no part of it, and one that does not compile there would break
 			// every child compile of every arm: the build is redone once the embedded modules type
-			if (embeddedIds.length > 0 && !checkEmbedded(dir, tree, round, embeddedIds)) {
-				clearEmbedded(dir, tree, round, embeddedIds, losses);
+			if (embeddedIds.length > 0 && !checkEmbedded(dir, tree, round, embeddedIds, leased)) {
+				clearEmbedded(dir, tree, round, embeddedIds, losses, leased);
 				continue;
 			}
 			writeMap(dir, macroLog, losses);
@@ -260,9 +264,9 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 	}
 
 	/** Compose and build in a worktree of `base`, the answer left in `dir` as well: `state`, then `map` when it is ready. */
-	public static function build(repo: String, dir: String, base: String): ComposedBuild {
+	public static function build(repo: String, dir: String, base: String, ?lease: Command -> Command): ComposedBuild {
 		final tree: String = Path.join([dir, 'tree']);
-		final built: ComposedBuild = composeAndBuild(repo, dir, tree, base);
+		final built: ComposedBuild = composeAndBuild(repo, dir, tree, base, lease);
 		// the answer first: every track waiting on it waits no longer than the build
 		File.saveContent(Path.join([dir, 'state']), '${built.ready ? READY : FAILED}\n');
 		cmd('git -C $repo worktree remove --force $tree').run();
@@ -270,9 +274,11 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 	}
 
 	/** Compose and build until a build compiles or no culprit is left to drop. */
-	private static function composeAndBuild(repo: String, dir: String, tree: String, base: String): ComposedBuild {
+	private static function composeAndBuild(
+		repo: String, dir: String, tree: String, base: String, lease: Null<Command -> Command>
+	): ComposedBuild {
 		final added: Result = cmd('git -C $repo worktree add --detach --quiet $tree $base').run();
-		if (added.ok) return buildIn(dir, tree);
+		if (added.ok) return buildIn(dir, tree, lease);
 		File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
 		return { ready: false, losses: [] };
 	}
@@ -302,14 +308,14 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 	}
 
 	/** Type every module holding one of the embedded arms `ids` in the macro context over the composed tree. */
-	private static function checkEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>): Bool {
+	private static function checkEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>, lease: Command -> Command): Bool {
 		final probe: String = Path.join([dir, 'probe']);
 		if (!FileSystem.exists(probe)) FileSystem.createDirectory(probe);
 		File.saveContent(Path.join([probe, 'AnyparseSchemaCheck.hx']), PROBE);
 		final macros: Array<String> = embeddedMacros(read(dir, PLACEMENTS), ids);
-		final checked: Result = cmd('haxe -cp src -cp tools/src -cp $probe -main AnyparseSchemaCheck --interp --no-output $macros')
-			.at(tree)
-			.run();
+		final checked: Result = lease(
+			cmd('haxe -cp src -cp tools/src -cp $probe -main AnyparseSchemaCheck --interp --no-output $macros').at(tree)
+		).run();
 		File.saveContent(Path.join([dir, 'embedded-$round.log']), checked.out + checked.err + checked.failure);
 		return checked.ok;
 	}
@@ -346,7 +352,9 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 	 * recompose, and check again — the check takes seconds and the build minutes — until it passes or `CHECKS` ran out.
 	 * The build itself compiled each of them, so no loss here is a cut's own error.
 	 */
-	private static function clearEmbedded(dir: String, tree: String, round: Int, ids: Array<Int>, losses: Map<Int, CopyLoss>): Void {
+	private static function clearEmbedded(
+		dir: String, tree: String, round: Int, ids: Array<Int>, losses: Map<Int, CopyLoss>, lease: Command -> Command
+	): Void {
 		var left: Array<Int> = ids;
 		for (_ in 0...CHECKS) {
 			final named: Array<Int> = culprits(read(dir, PLACEMENTS), read(dir, 'embedded-$round.log')).map(culprit -> culprit.id);
@@ -357,7 +365,7 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 			);
 			left = left.filter(id -> !dropped.contains(id));
 			save(dir, 'embedded', left);
-			if (!compose(dir, tree) || left.length == 0 || checkEmbedded(dir, tree, round, left)) return;
+			if (!compose(dir, tree) || left.length == 0 || checkEmbedded(dir, tree, round, left, lease)) return;
 		}
 	}
 

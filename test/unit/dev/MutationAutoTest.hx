@@ -140,8 +140,8 @@ using StringTools;
 			],
 			[],
 			[
-				{ name: 'plan', seconds: 2.2, threads: 1 },
-				{ name: 'runs', seconds: 10, threads: 4 }
+				{ name: 'plan', seconds: 2.2, held: 2.2 },
+				{ name: 'runs', seconds: 10, held: 40 }
 			]
 		);
 		Assert.same([

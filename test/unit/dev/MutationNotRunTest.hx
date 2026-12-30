@@ -19,6 +19,13 @@ using StringTools;
 /** Why a generated mutant did not run, and what the row of the slice gate says and answers when some did not. */
 @:nullSafety(Strict) final class MutationNotRunTest extends Test {
 
+	/** A cut whose copy compiles, and does not type where the build embeds its module in a macro. */
+	private static final UNTYPED_CUT: { select: String, find: String, by: String } = {
+		select: 'p',
+		find: 'return 5',
+		by: 'return #if macro "" #else 0 #end'
+	};
+
 	/**
 	 * A cut of an inline member that does not compile is an error in its own copy alone: inlined, the copy would report it at
 	 * each place that calls the member as well, and every arm of those files would lose its copy.
@@ -129,31 +136,9 @@ using StringTools;
 	@:pin('control')
 	@:killer('M-SCHEMA-BUILD-EMBEDDED-LOSS-BLAMED')
 	public function testAnEmbeddedCopyThatDoesNotTypeAsAMacroIsNotTheCutsOwnError(): Void {
-		final source: String = [
-			'class Cuts {',
-			'\tpublic static function main() trace(Embed.text());',
-			'\tpublic static function p(): Int {',
-			'\t\treturn 5;',
-			'\t}',
-			'}',
-			''
-		].join('\n');
-		final embed: String = [
-			'class Embed {',
-			'\tpublic static macro function text() {',
-			'\t\treturn macro $$v{sys.io.File.getContent("src/Cuts.hx")};',
-			'\t}',
-			'}',
-			''
-		].join('\n');
-		TempDir.with(dir -> {
-			final tree: String = plannedTree(dir, source, [{ select: 'p', find: 'return 5', by: 'return #if macro "" #else 0 #end' }]);
-			File.saveContent(Path.join([tree, 'src/Embed.hx']), embed);
-			LiveGitTree.commit(tree, 'embed');
-			final built: ComposedBuild = MutationSchemaBuild.buildIn(dir.path, tree);
-			Assert.isTrue(built.ready);
-			Assert.same(NoForm('its module, which the build embeds as text, does not type as a macro'), built.losses[1]);
-		});
+		final built: ComposedBuild = embeddedBuild([UNTYPED_CUT], []);
+		Assert.isTrue(built.ready);
+		Assert.same(NoForm('its module, which the build embeds as text, does not type as a macro'), built.losses[1]);
 	}
 
 	/** The build leaves its verdict for the tracks that wait on it and no work tree, and says a word only when it failed. */
@@ -244,6 +229,23 @@ using StringTools;
 		Assert.same(Left(NoForm(MutationReach.MACRO_CODE)), MutationAuto.copyIn(null, null, null, []), 'a file no build composes');
 	}
 
+	/**
+	 * Every compile of a composed build runs under the lease it was given: the build, and the check of the copies it embeds, which
+	 * is made again over the recomposed tree while a copy is left and spares those that type.
+	 */
+	@:pin('control')
+	@:killer('M-SCHEMA-BUILD-COMPILE-UNLEASED')
+	public function testEachCompileOfAComposedBuildRunsUnderItsLease(): Void {
+		final alone: Array<String> = [];
+		Assert.isTrue(embeddedBuild([UNTYPED_CUT], alone).ready);
+		Assert.same(['build', 'check', 'build'], alone);
+		final beside: Array<String> = [];
+		final built: ComposedBuild = embeddedBuild([UNTYPED_CUT, { select: 'q', find: 'return 6', by: 'return 0' }], beside);
+		Assert.isTrue(built.ready);
+		Assert.same(['build', 'check', 'check', 'build', 'check'], beside);
+		Assert.same([1], [ for (id in built.losses.keys()) id ]);
+	}
+
 	private static function mutant(line: Int): Mutant {
 		return {
 			address: { type: 'a.B', member: 'f', site: 'IfExpr:$line' },
@@ -283,6 +285,39 @@ using StringTools;
 		);
 		File.saveContent(dir.file('names'), [ for (i in 1...cuts.length + 1) '$i auto.$i\n' ].join(''));
 		return tree;
+	}
+
+	/** The composed build of `cuts` in a module the build embeds as text, each compile it leases named in `leased`. */
+	private static function embeddedBuild(cuts: Array<{ select: String, find: String, by: String }>, leased: Array<String>): ComposedBuild {
+		final source: String = [
+			'class Cuts {',
+			'\tpublic static function main() trace(Embed.text());',
+			'\tpublic static function p(): Int {',
+			'\t\treturn 5;',
+			'\t}',
+			'\tpublic static function q(): Int {',
+			'\t\treturn 6;',
+			'\t}',
+			'}',
+			''
+		].join('\n');
+		final embed: String = [
+			'class Embed {',
+			'\tpublic static macro function text() {',
+			'\t\treturn macro $$v{sys.io.File.getContent("src/Cuts.hx")};',
+			'\t}',
+			'}',
+			''
+		].join('\n');
+		return TempDir.with(dir -> {
+			final tree: String = plannedTree(dir, source, cuts);
+			File.saveContent(Path.join([tree, 'src/Embed.hx']), embed);
+			LiveGitTree.commit(tree, 'embed');
+			MutationSchemaBuild.buildIn(dir.path, tree, command -> {
+				leased.push(command.argv.contains('AnyparseSchemaCheck') ? 'check' : 'build');
+				command;
+			});
+		});
 	}
 
 }

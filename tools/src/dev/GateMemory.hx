@@ -12,7 +12,7 @@ import devkit.LeaseHistory;
 @:nullSafety(Strict) final class GateMemory {
 
 	/** The MiB one process of a suite run holds at its peak, the compiles its tests start included. */
-	private static inline final SUITE_PROCESS_MIB: Int = 3 * 1024;
+	public static inline final SUITE_PROCESS_MIB: Int = 3 * 1024;
 
 	/**
 	 * The MiB the branch running `rows` holds at its peak: a heavy branch's per process, a light one's as a whole; null for one
@@ -37,6 +37,20 @@ import devkit.LeaseHistory;
 		label: String, ?history: LeaseHistory
 	): Array<String> -> Command {
 		return Branches.leased(mode, branches, demand, command, label, history, { memory: of, knee: SliceGate.kneeOf });
+	}
+
+	/**
+	 * Whether the branch of `branches` running `rows` starts without a lease in a gate of `mode`, its heavy commands taking their
+	 * own: infra4's (`GateLint.leasesItsOwn`), and the generated mutants'
+	 * where its part of the pool is too small (`MutationLease.byPhase`).
+	 */
+	public static function leasesItself(
+		mode: LeaseMode, branches: Array<Array<String>>, demand: Array<String> -> Null<Int>, rows: Array<String>
+	): Bool {
+		return GateLint.leasesItsOwn(rows) || (rows[0] == SliceGate.AUTO_ROW && switch mode {
+			case Own(_, budget): MutationLease.byPhase(Branches.heavyShare(budget, branches, demand, SliceGate.kneeOf(rows)), budget);
+			case Held(_), Unpooled: false;
+		});
 	}
 
 }

@@ -16,6 +16,7 @@ import dev.MutationArm.SchemaPlan;
 import dev.MutationCheck.CheckOutcome;
 import dev.MutationCheck.TrackVerdict;
 import dev.MutationReach.MemberReach;
+import dev.MutationReach.ReachMap;
 import dev.MutationSchemaBuild.ComposedBuild;
 import dev.MutationSchemaBuild.CopyLoss;
 import devkit.AutoKiller;
@@ -59,8 +60,8 @@ typedef AutoOutcome = {
 /** A run's report: its lines and the status it answers. */
 typedef AutoReport = { final lines: Array<String>; final status: Int; }
 
-/** One phase of a run: its name, its wall in seconds and the threads it holds while it runs. */
-typedef AutoPhase = { final name: String; final seconds: Float; final threads: Int; }
+/** One phase of a run: its name, its wall in seconds and the thread-seconds it held. */
+typedef AutoPhase = { final name: String; final seconds: Float; final held: Float; }
 
 /** A generated mutant and the tracks that can supply its verdicts. */
 typedef AutoTrack = {
@@ -235,7 +236,7 @@ typedef AutoJob = {
 		var held: Float = 0;
 		for (phase in phases) {
 			wall += phase.seconds;
-			held += phase.seconds * phase.threads;
+			held += phase.held;
 		}
 		lines.push(
 			'wall ${Math.round(wall)}s ('
@@ -328,8 +329,13 @@ typedef AutoJob = {
 	 * The reach map of the job's range, recorded unless it is kept; the
 	 * suite of a recording moves the progress file the job's gate watches.
 	 */
-	public static function reachMap(job: AutoJob): Null<String> {
-		return MutationReach.recorded(job.repo, job.tip, job.base, null, MutationResume.signOf(job.resumeOptions));
+	public static function reachMap(job: AutoJob, lease: MutationLease): Null<String> {
+		final started: Float = Sys.time();
+		final map: Null<ReachMap> = MutationReach.recorded(job.repo, job.tip, job.base, null, MutationResume.signOf(job.resumeOptions));
+		if (map == null) return null;
+		final seconds: Float = Sys.time() - started;
+		job.phases.push({ name: 'reach', seconds: seconds, held: lease.held(seconds, lease.reaching(), map.ran) });
+		return map.text;
 	}
 
 	/** The plan of the job's range, its reach map, then the run. */
@@ -349,7 +355,8 @@ typedef AutoJob = {
 			case Left(why): return refuse(why);
 			case Right(made): made;
 		};
-		job.phases.push({ name: 'plan', seconds: Sys.time() - started, threads: 1 });
+		final planning: Float = Sys.time() - started;
+		job.phases.push({ name: 'plan', seconds: planning, held: planning });
 		final count: Int = plan.mutants.length + plan.controlMutants.length;
 		Sys.println('auto-mutants of ${job.range}: $count mutant(s), ${plan.unmapped.length} member(s) unmapped');
 		if (count == 0) {
@@ -357,19 +364,18 @@ typedef AutoJob = {
 			for (line in missing) Sys.println(line);
 			return missing.length == 0 ? 0 : 1;
 		}
-		final reaching: Float = Sys.time();
+		final lease: MutationLease = MutationLease.ofEnvironment(job.repo);
 		final reach: Map<String, MemberReach> = [];
 		if (plan.mutants.length > 0) {
-			final map: Null<String> = reachMap(job);
+			final map: Null<String> = reachMap(job, lease);
 			if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
-			job.phases.push({ name: 'reach', seconds: Sys.time() - reaching, threads: MutationReach.shards() });
 			for (member => reached in MutationReach.readMap(map)) reach[member] = reached;
 		}
-		return execute(job, plan, reach, pins);
+		return execute(job, plan, reach, pins, lease);
 	}
 
 	private static function execute(
-		job: AutoJob, planned: MutantPlan, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>
+		job: AutoJob, planned: MutantPlan, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>, lease: MutationLease
 	): Int {
 		final mutants: Array<Mutant> = planned.mutants.concat(planned.controlMutants);
 		final rendering: Float = Sys.time();
@@ -379,7 +385,7 @@ typedef AutoJob = {
 		// the private engine renders the cuts, through every `hxq` this run starts
 		Sys.putEnv('APQ_BIN', job.bins.apq);
 		Sys.putEnv('APQ_NO_CONFIG_WARN', '1');
-		final cores: Int = PoolLease.threads() ?? Os.cpus().length;
+		final cores: Int = lease.unleased(Os.cpus().length);
 		final names: Array<String> = [ for (i in 0...mutants.length) '$TRACK_PREFIX${i + 1}' ];
 		final cuts: Map<String, ArmCut> = [ for (i => name in names) name => MutantOperators.cutOf(mutants[i]) ];
 		final arm: ArmJob = {
@@ -412,10 +418,11 @@ typedef AutoJob = {
 		MutationArm.savePlan(dir, plan);
 		cmd('git -C ${job.repo} worktree remove --force $gen').run();
 		cmd('git -C ${job.repo} worktree prune').run();
-		job.phases.push({ name: 'render', seconds: Sys.time() - rendering, threads: cores });
 		final building: Float = Sys.time();
-		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip);
-		job.phases.push({ name: 'build', seconds: Sys.time() - building, threads: 1 });
+		job.phases.push({ name: 'render', seconds: building - rendering, held: (building - rendering) * cores });
+		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip, lease.build);
+		final compiling: Float = Sys.time() - building;
+		job.phases.push({ name: 'build', seconds: compiling, held: compiling });
 		if (!built.ready) return refuse('the composed build failed: see $dir');
 		final output: String = File.getContent(Path.join([dir, 'test.js']));
 		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
@@ -434,7 +441,7 @@ typedef AutoJob = {
 			};
 		} ];
 		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, reach, pins);
-		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks);
+		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks, lease);
 		final proofs: Array<AutoOutcome> = [];
 		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs).map(leftToArm.bind(_, armed));
 		final report: AutoReport = report(outcomes, ledger, job.phases, planned.controlMutants, pins, proofs);
@@ -442,7 +449,9 @@ typedef AutoJob = {
 		return report.status;
 	}
 
-	private static function check(job: AutoJob, dir: String, lines: Array<String>, tracks: Array<AutoTrack>): CheckOutcome {
+	private static function check(
+		job: AutoJob, dir: String, lines: Array<String>, tracks: Array<AutoTrack>, lease: MutationLease
+	): CheckOutcome {
 		final manifest: String = Path.join([job.workroot, 'manifest']);
 		File.saveContent(manifest, lines.map(line -> '$line\n').join(''));
 		final checking: Float = Sys.time();
@@ -460,7 +469,8 @@ typedef AutoJob = {
 		final checked: CheckOutcome = MutationCheck.check({
 			repo: job.repo,
 			manifest: manifest,
-			jobs: job.jobs,
+			jobs: job.jobs ?? lease.jobs(),
+			lease: lease.slot,
 			keep: job.keep,
 			buildOnly: false,
 			killerFirst: true,
@@ -472,7 +482,8 @@ typedef AutoJob = {
 			classTimes: MutationReach.recordedTimes(job.repo, job.tip),
 			base: job.tip
 		}, job.slotExecutable);
-		job.phases.push({ name: 'runs', seconds: Sys.time() - checking, threads: checked.slots });
+		final seconds: Float = Sys.time() - checking;
+		job.phases.push({ name: 'runs', seconds: seconds, held: lease.held(seconds, checked.slots, checked.ran) });
 		return checked;
 	}
 

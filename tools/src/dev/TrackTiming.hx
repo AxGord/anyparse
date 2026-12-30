@@ -114,6 +114,11 @@ using Lambda;
 			+ 'resets (mean ${mean(costs, cost -> cost.reset)}s), slots busy $busy%$cpuNote';
 	}
 
+	/** The seconds the tracks of `costs` held their slots together. */
+	public static function ran(costs: Array<TrackCost>): Float {
+		return total(costs, heldOf) / MS_PER_SECOND;
+	}
+
 	private static function fileOf(workroot: String, name: String): String {
 		return Path.join([workroot, '$name.timing']);
 	}

@@ -49,6 +49,9 @@ typedef CheckJob = {
 	/** What each test class took when it last ran, as `ShardPlan.parseWeights` reads it: the order of a run that may stop early. */
 	var ?classTimes: String;
 
+	/** What each slot's process runs under, a lease of its own when the caller holds none; as it is when absent. */
+	var ?lease: Command -> Command;
+
 	/** The commit every slot worktree is made from. */
 	var base: String;
 
@@ -79,7 +82,12 @@ typedef VerdictTally = { var line: String; var status: Int; }
 }
 
 /** A run's end: the status it answers, each track's verdict by its name, and the job slots it ran in. */
-typedef CheckOutcome = { final status: Int; final verdicts: Map<String, TrackVerdict>; final slots: Int; }
+typedef CheckOutcome = {
+	final status: Int;
+	final verdicts: Map<String, TrackVerdict>;
+	final slots: Int;
+	final ran: Float;
+}
 
 /** The job slots a run takes: their count and a note when an ask was cut down, or why the ask is refused. */
 enum JobCount {
@@ -195,7 +203,12 @@ enum ManifestParse {
 
 		if (pending.length == 0) {
 			final total: VerdictTally = tally([ for (verdict in resumed.verdicts) verdict.verdict ], job.buildOnly);
-			return { status: total.status, verdicts: resumed.verdicts, slots: 0 };
+			return {
+				status: total.status,
+				verdicts: resumed.verdicts,
+				slots: 0,
+				ran: 0
+			};
 		}
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final workroot: String = dirs.claimAfterSweep(WORK_PREFIX, job.repo);
@@ -363,7 +376,8 @@ enum ManifestParse {
 		final started: Float = Sys.time();
 		if (slots.length > 0) {
 			final devJs: String = FileSystem.fullPath(slotExecutable);
-			final ran: Array<Result> = Pool.of(slots.length).map(slots, s -> Shard.callerGc(slotCommand(devJs, s, workroot)));
+			final lease: Command -> Command = job.lease ?? (command -> command);
+			final ran: Array<Result> = Pool.of(slots.length).map(slots, s -> lease(Shard.callerGc(slotCommand(devJs, s, workroot))));
 			for (i => result in ran) {
 				File.saveContent(Path.join([workroot, 'slot-${slots[i]}.log']), result.out + result.err + result.failure);
 				if (!result.ok)
@@ -382,12 +396,12 @@ enum ManifestParse {
 		if (timing != null) Sys.println(timing);
 		final tally: Null<String> = FixtureCache.tally(Path.join([workroot, 'fixture-cache/tally']));
 		if (tally != null) Sys.println('fixture cache: $tally');
-		return report(job, rows, workroot, slots.length, cached);
+		return report(job, rows, workroot, slots.length, cached, TrackTiming.ran(costs));
 	}
 
 	/** Print a row per track and the totals (`tally`); answers the tally's status. */
 	private static function report(
-		job: CheckJob, rows: Array<TrackRow>, workroot: String, slots: Int, verdicts: Map<String, TrackVerdict>
+		job: CheckJob, rows: Array<TrackRow>, workroot: String, slots: Int, verdicts: Map<String, TrackVerdict>, ran: Float
 	): CheckOutcome {
 		for (row in rows) {
 			final read: Array<String> = MutationSlot.readVerdict(workroot, row.name);
@@ -409,7 +423,12 @@ enum ManifestParse {
 			!job.keep && status == 0
 				? 'workroot: $workroot (removed — every track passed; --keep to keep it)' : 'workroot: $workroot (logs and verdicts kept)'
 		);
-		return { status: status, verdicts: verdicts, slots: slots };
+		return {
+			status: status,
+			verdicts: verdicts,
+			slots: slots,
+			ran: ran
+		};
 	}
 
 	/**
@@ -479,7 +498,12 @@ enum ManifestParse {
 	}
 
 	private static function ended(status: Int): CheckOutcome {
-		return { status: status, verdicts: [], slots: 0 };
+		return {
+			status: status,
+			verdicts: [],
+			slots: 0,
+			ran: 0
+		};
 	}
 
 }

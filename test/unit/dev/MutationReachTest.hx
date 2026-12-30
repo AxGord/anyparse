@@ -189,7 +189,7 @@ using StringTools;
 			cmd('git $git commit -q --amend -m two').at(repo).check();
 			final amended: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
 			Assert.notEquals(first, amended);
-			Assert.equals(record, MutationReach.recorded(repo, amended, 'b', out), 'an amend of the message alone');
+			Assert.same({ text: record, ran: 0.0 }, MutationReach.recorded(repo, amended, 'b', out), 'an amend of the message alone');
 			Assert.isNull(MutationReach.recorded(repo, amended, 'c', out), 'another base: recorded again, and that was refused');
 			File.saveContent(Path.join([repo, 'a.txt']), 'b\n');
 			cmd('git $git commit -q -a --amend -m three').at(repo).check();

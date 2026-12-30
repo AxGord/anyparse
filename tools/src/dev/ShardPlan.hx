@@ -120,6 +120,8 @@ private typedef ShardEntry = {
 	/** Longest source fragment quoted back for a registration that cannot be named. */
 	private static inline final QUOTE_LIMIT: Int = 120;
 
+	private static inline final MS_PER_SECOND: Int = 1000;
+
 	/** Package a bare `addCase(new X())` registration belongs to. */
 	private static final DEFAULT_PACKAGE: String = 'unit';
 
@@ -339,6 +341,11 @@ private typedef ShardEntry = {
 			out[cls] = { ms: before.ms + ms, tests: before.tests + tests };
 		}
 		return out;
+	}
+
+	/** The seconds the classes of the timing rows `text` took together. */
+	public static function secondsOf(text: String): Float {
+		return parseWeights(text).fold((weight, sum: Float) -> sum + weight.ms, 0.0) / MS_PER_SECOND;
 	}
 
 	/**

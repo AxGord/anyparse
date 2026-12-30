@@ -43,20 +43,26 @@ import devkit.Command;
 		SliceGate.AUTO_ROW => 60
 	];
 
-	/** How long the branch running `rows` may leave its progress file unchanged before it is cut, in milliseconds. */
-	public static function idleOf(rows: Array<String>): Int {
+	/**
+	 * How long the branch running `rows` may leave its progress file unchanged before it is cut, in milliseconds: the limit of a whole
+	 * branch run when it `leasesItself`, since its waits for the pool leave no sign.
+	 */
+	public static function idleOf(rows: Array<String>, leasesItself: Bool = false): Int {
 		final declared: Int = Std.parseInt(Sys.getEnv(IDLE_VAR) ?? '') ?? 0;
 		if (declared > 0) return declared;
+		if (leasesItself) return BRANCH_TIMEOUT_MS;
 		var minutes: Int = 0;
 		for (name in rows) minutes = Std.int(Math.max(minutes, LIMITS[name] ?? DEFAULT_MINUTES));
 		return minutes * MS_PER_MINUTE;
 	}
 
 	/** Automatic mutation uses the verdict watchdog as its only timeout. */
-	public static function watchBranch(command: Command, rows: Array<String>, progress: String, wallMs: Int = BRANCH_TIMEOUT_MS): Command {
+	public static function watchBranch(
+		command: Command, rows: Array<String>, progress: String, wallMs: Int = BRANCH_TIMEOUT_MS, leasesItself: Bool = false
+	): Command {
 		final automatic: Bool = rows.contains(SliceGate.AUTO_ROW);
 		final watched: Command = command.timeout(automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs)
-			.watched(BranchWatch.idleOf(rows), progress, !automatic);
+			.watched(idleOf(rows, leasesItself), progress, !automatic);
 		return automatic ? watched.tethered() : watched;
 	}
 

@@ -1,10 +1,12 @@
 package unit.dev;
 
 import dev.MutationAuto;
+import dev.MutationLease;
 import dev.MutationReach;
 import dev.ShardPlan;
 import dev.SliceGate;
 import devkit.Cmd.cmd;
+import devkit.Lease.LeaseMode;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -21,6 +23,9 @@ using StringTools;
 
 	/** The variable whose value `1` turns the test class no change of `p.Probe` reaches red. */
 	private static final OTHER_RED: String = 'APQ_REACH_FIXTURE_OTHER_RED';
+
+	/** The milliseconds the reached class of the fixture says it took, in place of its own few. */
+	private static final MILLIS: String = 'APQ_REACH_FIXTURE_MS';
 
 	/** A test that reads a source as text judges the commit's own, not the switches the composed build put into it. */
 	@:pin('control')
@@ -129,7 +134,7 @@ using StringTools;
 				slotExecutable: null,
 				resumeOptions: { store: null, progress: progress },
 				phases: []
-			}));
+			}, new MutationLease(Unpooled, repo)));
 			Assert.isTrue(FileSystem.exists(progress));
 			Assert.equals('${SliceGate.AUTO_ROW}: p.ProbeFixtureTest', File.getContent(progress));
 		});
@@ -196,7 +201,8 @@ using StringTools;
 				'        runner.onComplete.add(_ -> Sys.println("tests executed: " + runner.length));',
 				'        final timing = Sys.getEnv("APQ_TEST_TIMING") ?? "";',
 				'        if (timing != "" && asked.contains("p.ProbeFixtureTest"))',
-				'            runner.onComplete.add(_ -> sys.io.File.saveContent(timing, "12\\t2\\tp.ProbeFixtureTest\\n"));',
+				'            runner.onComplete.add(_ -> sys.io.File.saveContent(timing, (Sys.getEnv("$MILLIS'
+				+ '") ?? "12") + "\\t2\\tp.ProbeFixtureTest\\n"));',
 				'        utest.ui.Report.create(runner);',
 				'        runner.run();',
 				'    }',
@@ -209,6 +215,7 @@ using StringTools;
 				'WF_THREADS' => '1',
 				'APQ_SUITE_NO_FIXTURE_CACHE' => '1',
 				ReachRecorder.TEST_VAR => null,
+				MILLIS => null,
 				RED => null,
 				OTHER_RED => null
 			];

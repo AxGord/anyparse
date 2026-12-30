@@ -100,6 +100,9 @@ typedef ShardJob = {
 	/** Variables every shard runs with over this process's environment, or none when absent. */
 	final ?env: Map<String, String>;
 
+	/** What each shard's command runs under, a lease of its own when the caller holds none; as it is when absent. */
+	var ?lease: Command -> Command;
+
 	/**
 	 * The one shard of the plan this run starts, the others being runs on other machines, or every shard when absent. Such a
 	 * run reads no class weights of its tree: the machines agree on the plan only because each computes it from the commit alone.
@@ -739,9 +742,10 @@ typedef Summarised = {
 		job: ShardJob, work: String, filters: Array<String>, own: Array<Int>, shim: Null<String>
 	): Array<Result> {
 		final path: String = Sys.getEnv('PATH') ?? '';
+		final lease: Command -> Command = job.lease ?? (command -> command);
 		return Pool.of(own.length).map(
 			own,
-			s -> callerGc(
+			s -> lease(callerGc(
 				overlaid(cmd('node ${job.testJs}'), job.env)
 					.at(job.repo)
 					.env('PATH', shim == null ? path : '$shim:$path')
@@ -751,7 +755,7 @@ typedef Summarised = {
 					.env('APQ_TEST_PROGRESS', progressFile(work, s))
 					.timeout(SHARD_TIMEOUT_MS)
 					.watched(idleLimit(job), progressFile(work, s))
-			),
+			)),
 			job.sign?.follow(own.map(s -> progressFile(work, s)))
 		);
 	}

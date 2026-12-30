@@ -336,19 +336,20 @@ typedef GateDemand = {
 	/**
 	 * Run `branches` at once as `--rows` processes of `self`, their rows in `order`: under a held lease the heavy rows take
 	 * what the lease leaves beside the others' `demand` (`Branches.perHeavy`); without one each branch takes its own lease of the
-	 * pool, the heavy rows asking up to `Branches.heavyShare`, and one that `GateLint.leasesItsOwn` starts unleased.
+	 * pool, the heavy rows asking up to `Branches.heavyShare`, and one that `GateMemory.leasesItself` starts unleased.
 	 */
 	private function fanOut(self: String, branches: Array<Array<String>>, order: Array<String>): Void {
 		final threads: Null<Int> = switch _mode {
 			case Held(held): Branches.perHeavy(held, branches, demand);
 			case _: null;
 		};
-		final command: Array<String> -> Command = branchCommand(self, threads);
+		final alone: Array<String> -> Bool = rows -> GateMemory.leasesItself(_mode, branches, demand, rows);
+		final command: Array<String> -> Command = branchCommand(self, threads, alone);
 		final leased: Array<String> -> Command = GateMemory.leased(
 			_mode, branches, demand, command, 'slice-gate ${Path.withoutDirectory(_gate.tree)}',
 			LeaseHistory.under(Land.cacheDir(Sys.getEnv))
 		);
-		final started: Array<String> -> Command = rows -> GateLint.leasesItsOwn(rows) ? command(rows) : leased(rows);
+		final started: Array<String> -> Command = rows -> alone(rows) ? command(rows) : leased(rows);
 		for (name => value in Branches.run(_gate.options.run, branches, order, started, branchReport, _gate.summary))
 			_readings[name] = value;
 	}
@@ -365,7 +366,7 @@ typedef GateDemand = {
 			case Runs(picked, _): GateArms.threadsOf(_gate, picked.fast, GateArms.planLease(_mode, _gate.tree));
 			case null: ARMS_THREADS;
 		};
-		final command: Array<String> -> Command = branchCommand(self, armsThreads(_mode, tracks));
+		final command: Array<String> -> Command = branchCommand(self, armsThreads(_mode, tracks), _ -> false);
 		final label: String = 'slice-gate ${Path.withoutDirectory(_gate.tree)} arms';
 		final leased: Array<String> -> Command = rows -> armsCommand(_mode, command(rows), label, tracks);
 		for (name => value in Branches.run(_gate.options.run, ARMS_BRANCHES, [ARMS_ROW], leased, branchReport, _gate.summary))
@@ -373,15 +374,18 @@ typedef GateDemand = {
 		return _gate.summary.unfit().contains(ARMS_ROW);
 	}
 
-	/** The `--rows` process of a branch running `rows`, over the logs' copy `self` of this script, handed `threads`. */
-	private function branchCommand(self: String, threads: Null<Int>): Array<String> -> Command {
+	/**
+	 * The `--rows` process of a branch running `rows`, over the logs' copy `self` of this script, handed `threads`; `alone` says
+	 * whether it starts without a lease of its own (`GateMemory.leasesItself`).
+	 */
+	private function branchCommand(self: String, threads: Null<Int>, alone: Array<String> -> Bool): Array<String> -> Command {
 		return rows ->
 			Branches.metered(
 				BranchWatch.watchBranch(
 					Command.of(['node', self, 'slice-gate'].concat(branchArgs(_gate.options, rows, threads)))
 						.at(_gate.tree)
 						.env('APQ_BIN', _gate.apq()),
-					rows, branchProgress(rows)
+					rows, branchProgress(rows), alone(rows)
 				),
 				branchReport(rows)
 			);

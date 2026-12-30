@@ -6321,8 +6321,8 @@
 			"name": "M-REACH-RECORD-NEVER-REUSED",
 			"type": "dev.MutationReach",
 			"method": "recorded",
-			"find": "if (kept != null && kept.startsWith(header)) return kept;",
-			"replace": "if (false) return kept;",
+			"find": "if (kept != null && kept.startsWith(header)) return { text: kept, ran: 0 };",
+			"replace": "if (false) return { text: kept, ran: 0 };",
 			"note": "a map already recorded for the same two commits is recorded again, a whole-suite run each time"
 		},
 		{
@@ -6823,7 +6823,7 @@
 			"name": "M-GATE-AUTO-NO-IDLE",
 			"type": "dev.BranchWatch",
 			"method": "watchBranch",
-			"find": "BranchWatch.idleOf(rows)",
+			"find": "idleOf(rows, leasesItself)",
 			"replace": "0",
 			"note": "A stalled automatic branch must still be cut by its idle watchdog."
 		},
@@ -9674,6 +9674,146 @@
 			"find": "FileSystem.exists(registry) ? ArmRegistry.read(registry) : []",
 			"replace": "[]",
 			"note": "the run never reads the declared arms, so a member one of them cuts still fails it"
+		},
+		{
+			"name": "M-MUTLEASE-ROW-ONE-SHARE",
+			"type": "dev.GateMemory",
+			"method": "leasesItself",
+			"force": "GateLint.leasesItsOwn(rows)",
+			"note": "the mutation row of a small pool takes one lease again, so the reach recording keeps the share it started on to its end"
+		},
+		{
+			"name": "M-MUTLEASE-REACH-SHARD-UNLEASED",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "job.lease = lease.shard;",
+			"replace": "",
+			"note": "the shards of a reach recording run beside the pool"
+		},
+		{
+			"name": "M-MUTLEASE-AUTO-SLOTS-UNLEASED",
+			"type": "dev.MutationAuto",
+			"method": "check",
+			"find": "lease: lease.slot,",
+			"replace": "",
+			"note": "the kill slots of a run that holds no lease run beside the pool"
+		},
+		{
+			"name": "M-MUTLEASE-AUTO-BUILD-UNLEASED",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "job.tip, lease.build)",
+			"replace": "job.tip)",
+			"note": "the composed build of a run that holds no lease runs beside the pool"
+		},
+		{
+			"name": "M-MUTLEASE-BUILD-MEMORY-DROPPED",
+			"type": "dev.MutationLease",
+			"method": "build",
+			"find": "memory: BUILD_MIB",
+			"replace": "memory: null",
+			"note": "a composed build leases one thread, whose part of a cloud machine's memory does not hold it"
+		},
+		{
+			"name": "M-MUTLEASE-PROCESS-MEMORY-DROPPED",
+			"type": "dev.MutationLease",
+			"method": "one",
+			"force": "{ min: 1, max: 1 }",
+			"note": "a kill slot leases one thread, whose part of a cloud machine's memory does not hold it"
+		},
+		{
+			"name": "M-MUTLEASE-KNEE-DROPPED",
+			"type": "dev.MutationLease",
+			"method": "atOnce",
+			"force": "Branches.heavyWithin(budget, budget, memory, null, '').max",
+			"note": "a run fans out to every thread of the pool, past the knee of its phase"
+		},
+		{
+			"name": "M-MUTLEASE-HELD-SHARDS",
+			"type": "dev.MutationLease",
+			"method": "reaching",
+			"find": "Shard.shardCount(null, threads)",
+			"replace": "Shard.shardCount(null, null)",
+			"note": "a reach recording inside a held lease ignores the threads the lease granted"
+		},
+		{
+			"name": "M-MUTLEASE-BY-PHASE-EVERYWHERE",
+			"type": "dev.MutationLease",
+			"method": "byPhase",
+			"force": "true",
+			"note": "the row of a workstation's pool waits in the queue once a phase, though its share holds every process it runs"
+		},
+		{
+			"name": "M-BRANCH-WATCH-OWN-LEASE-WAIT",
+			"type": "dev.BranchWatch",
+			"method": "idleOf",
+			"find": "if (leasesItself) return BRANCH_TIMEOUT_MS;",
+			"replace": "",
+			"note": "a branch waiting for the pool inside its own process is cut as silent"
+		},
+		{
+			"name": "M-MUTLEASE-ONE-PIECE",
+			"type": "dev.MutationLease",
+			"method": "shards",
+			"find": "reaching() * PIECES",
+			"replace": "reaching()",
+			"note": "the reach of a small pool is dealt over no more shards than run at once, so a thread freed late finds none to start"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-COMPILE-UNLEASED",
+			"type": "dev.MutationSchemaBuild",
+			"method": "checkEmbedded",
+			"find": "final checked: Result = lease(",
+			"replace": "final checked: Result = (",
+			"note": "the check of the copies a composed build embeds runs beside the pool"
+		},
+		{
+			"name": "M-MUTLEASE-TREE-UNNAMED",
+			"type": "dev.MutationLease",
+			"method": "new",
+			"find": "'mutation-auto ${Path.withoutDirectory(Path.removeTrailingSlashes(repo))}'",
+			"replace": "'mutation-auto'",
+			"note": "the pool shows the leases of every tree's mutation run under one name"
+		},
+		{
+			"name": "M-GATE-OWN-LEASE-WAIT-UNPASSED",
+			"type": "dev.SliceGate",
+			"method": "branchCommand",
+			"find": "branchProgress(rows), alone(rows)",
+			"replace": "branchProgress(rows)",
+			"note": "the gate cuts a branch that waits for the pool inside its own process as silent"
+		},
+		{
+			"name": "M-MUTLEASE-HELD-WHOLE-FAN-OUT",
+			"type": "dev.MutationLease",
+			"method": "held",
+			"find": "case Own(_, _): ran;",
+			"replace": "case Own(_, _): seconds * processes;",
+			"note": "a step whose processes wait for their leases counts threads it did not hold"
+		},
+		{
+			"name": "M-AUTO-REACH-HELD-WHOLE-POOL",
+			"type": "dev.MutationAuto",
+			"method": "reachMap",
+			"find": "map.ran",
+			"replace": "seconds * lease.reaching()",
+			"note": "the reach counts every shard the pool could hold for its whole wall"
+		},
+		{
+			"name": "M-REACH-SHARD-TIME-UNSAID",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "started - building + ShardPlan.secondsOf(readOr(timesOf(out)))",
+			"replace": "started - building",
+			"note": "a recording tells its caller nothing of what its shards ran"
+		},
+		{
+			"name": "M-AUTO-RUNS-HELD-EVERY-SLOT",
+			"type": "dev.MutationAuto",
+			"method": "check",
+			"find": "checked.ran",
+			"replace": "seconds * checked.slots",
+			"note": "a kill slot that waits for its lease counts as holding threads"
 		}
 	]
 }
