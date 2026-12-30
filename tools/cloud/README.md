@@ -29,7 +29,7 @@ uploaded copy of the repository may arrive after the setup, so `setup.sh` reads 
 | `apq` | `/usr/local/bin/apq`, a link to the repository's `bin/apq`; it works once the session has built the engine |
 | rsync | `/usr/bin/rsync`; required, a failure stops the setup at the step `install_rsync` |
 | GNU time | `/usr/bin/time`; optional, a failure is only reported |
-| workflow plugin | the engine's `master`, built in `/opt/wf-market` and installed as `workflow@cloud-wf`; a failed plugin install is only reported, a failed clone or build stops the setup |
+| workflow plugin | the engine's `master`, built in `/opt/wf-market` and installed as `workflow@cloud-wf`, its server started through `engine-fresh.sh`; a failed plugin install is only reported, a failed clone or build stops the setup |
 
 It runs again safely: what has its version is kept, the two clones are taken anew. It refuses to run anywhere but on
 Linux as root, because it replaces directories under `/opt` and the pool config.
@@ -46,41 +46,36 @@ there. On an image without that file nothing is replaced: the setup prints it, w
 
 ## Keeping the engine at master
 
-The snapshot keeps the workflow engine of the day it was taken. `engine-fresh.sh` is a `SessionStart` hook for that: it
-compares the installed commit with the public `master`, builds a newer one beside the installed copy, swaps it in and
-prints the commit either way. It exits at once unless `CLAUDE_CODE_REMOTE` is `true`, which Claude Code sets only in a
-cloud session. It never stops a session: a failed refresh prints `STALE`, both commits and the cause, and leaves the
-installed engine as it was. No plugin update is needed after it, because a plugin of a local marketplace is loaded from
-its own directory.
+The snapshot keeps the workflow engine of the day it was taken, and a session needs its current `master`: the workflow
+files of this repository may use what an older engine refuses. Claude Code starts the plugin's server without waiting
+for a `SessionStart` hook, so the refresh stands in the server's own command. The setup writes `.mcp.json` of the
+installed copy, which then starts `/opt/wf-market/engine-fresh.sh`, a copy of the script here. It
 
-It runs when `.claude/settings.json` of this repository holds this entry (the file is ignored by git, so it is added
-with `git add -f`):
+1. compares the installed commit with the public `master`,
+2. builds a newer one beside the installed copy and swaps it in whole,
+3. writes what came of it to `/opt/wf-market/engine-state`,
+4. becomes the server.
 
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = true ]; then bash \"$CLAUDE_PROJECT_DIR/tools/cloud/engine-fresh.sh\"; fi",
-            "timeout": 420
-          }
-        ]
-      }
-    ]
-  }
-}
-```
+| `engine-state` starts with | The server runs |
+|---|---|
+| `fresh:` | the engine's `master` |
+| `STALE:` | the installed commit; both commits and the cause follow |
+| `unknown:` | the installed commit; it or `master` could not be read |
+| no file | the refresh was cut or broke off, or the session has no `CLAUDE_CODE_REMOTE=true` |
 
-**The session that refreshed the engine runs a mix of both versions.** Claude Code starts the plugin's server and reads
-its agents and skills without waiting for the hook, so the server keeps the old code until it is started again. What is
-read from the plugin's directory later is new: its hook commands and the scripts its workflows run at once, the bundled
-workflow templates when the server next reloads them. A new cloud session starts from the snapshot again, so the refresh
-does not reach it. The new engine is loaded whole when Claude Code starts again on the same machine. The printed message
-says which engine the session started with, and whether it was behind.
+The brief reads that file as its first step and stops the run on anything but `fresh:`.
+
+**The time.** Claude Code gives a server `MCP_TIMEOUT` (30 seconds unless the environment sets it, in milliseconds) and
+does not try a late one again: the session would go on without the workflow tools. So all steps of the refresh share one
+limit, ten seconds less than that time, and at the limit the installed engine starts. The packages are copied from the
+installed engine while `package-lock.json` is the same; only a changed one costs an `npm ci`. When `STALE:` names the
+limit, set `MCP_TIMEOUT` higher in the environment settings.
+
+Without `CLAUDE_CODE_REMOTE=true`, which Claude Code sets only in a cloud session, the script changes nothing and starts
+the server. Only the server is sure to be new: Claude Code may read the hooks, agents and skills of the plugin before
+the swap, and these are then of the snapshot's day.
+
+The script reaches the machine with the setup, so a change to it needs a new snapshot (§ Caching and the log).
 
 ## The brief of a session
 
@@ -119,9 +114,9 @@ Starting the session and waiting for `cloud/<ID>-result` belong to the workflow 
 
 The machine is snapshotted after a setup of under about five minutes, and later sessions start from the snapshot. A
 change to the dialog text or to the allowed hosts rebuilds it, and so does its age (about two days). A commit to
-`setup.sh` does not: to apply one at once, change the dialog text, for example a comment
+`setup.sh` or `engine-fresh.sh` does not: to apply one at once, change the dialog text, for example a comment
 ([docs](https://code.claude.com/docs/en/cloud-environments#environment-caching)).
 
 `/opt/cloud-setup.log` holds, for each run, which file ran, the start and end epoch, the elapsed seconds, whether the
-repository was on disk and at which commit, the node a session will find, and the step a failed run stopped at. Its times are older than the session
+repository was on disk and at which commit, how long the engine took to clone and build, the node a session will find, and the step a failed run stopped at. Its times are older than the session
 when the session started from a snapshot.

@@ -16,6 +16,7 @@ readonly HAXELIBS='utest:1.13.2 hxnodejs:12.2.0 hxjava:4.2.0'
 readonly FORMATTER_URL=https://github.com/AxGord/haxe-formatter.git
 readonly FORMATTER_BRANCH=feature/condition-wrapping
 readonly ENGINE_URL=https://github.com/AxGord/claude-workflow.git
+readonly ENGINE_FRESH_URL=https://raw.githubusercontent.com/AxGord/anyparse/main/tools/cloud/engine-fresh.sh
 readonly POOL_BUDGET=4
 
 # It replaces directories under /opt and the pool config in $HOME, which on a developer's machine are someone's own.
@@ -181,12 +182,19 @@ install_time() {
 }
 
 # A local marketplace, because the one in the engine's repository points at its release branch, not at master.
+# The installed copy starts its server through engine-fresh.sh, which needs CLAUDE_CODE_REMOTE even where Claude Code gives
+# servers a cut environment.
 install_engine() {
-	local market=/opt/wf-market
+	local market=/opt/wf-market began=$SECONDS
 	rm -rf "$market"
 	mkdir -p "$market/.claude-plugin"
 	git clone -q --depth 1 -b master "$ENGINE_URL" "$market/workflow"
 	(cd "$market/workflow" && npm ci --no-audit --no-fund --silent && npm run --silent build)
+	record "engine: cloned and built in $((SECONDS - began))s"
+	fetch "$ENGINE_FRESH_URL" "$market/engine-fresh.sh"
+	cat > "$market/workflow/.mcp.json" <<-'JSON'
+		{"mcpServers":{"wf":{"command":"bash","args":["/opt/wf-market/engine-fresh.sh"],"env":{"CLAUDE_CODE_REMOTE":"${CLAUDE_CODE_REMOTE:-}"}}}}
+	JSON
 	echo '{"name":"cloud-wf","owner":{"name":"AxGord"},"plugins":[{"name":"workflow","source":"./workflow"}]}' > "$market/.claude-plugin/marketplace.json"
 	if claude plugin marketplace add "$market" && claude plugin install workflow@cloud-wf; then
 		say "workflow plugin: installed from master at $(git -C "$market/workflow" rev-parse --short HEAD)"

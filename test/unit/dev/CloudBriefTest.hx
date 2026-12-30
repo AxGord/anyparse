@@ -158,6 +158,14 @@ import unit.cli.CliFixture;
 		});
 	}
 
+	/** A session on an old engine must end before it pays for the build of the tools. */
+	@:pin('guard')
+	public function testTheTemplateReadsTheEngineStateBeforeItBuilds(): Void {
+		final text: String = template();
+		final state: Int = text.indexOf('`cat /opt/wf-market/engine-state`');
+		Assert.isTrue(state >= 0 && state < text.indexOf('`haxe tools/dev.hxml`'));
+	}
+
 	private static function refuses(queue: String, why: String): Void {
 		Assert.stringContains(why, CloudBrief.refusal(line(queue), MAIN) ?? '');
 	}
