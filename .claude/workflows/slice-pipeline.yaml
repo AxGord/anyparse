@@ -1617,15 +1617,16 @@ states:
       stray=$(git -C "$WF_PROJECT_ROOT" status --porcelain --untracked-files=normal | sed -n 's/^?? //p')
       if [ -n "$stray" ]; then echo "land refused: untracked files in the main checkout $WF_PROJECT_ROOT:"; echo "$stray"; exit 77; fi
       # The battery rows the slice's own gate sanctioned (`--allow <row>` in gate_flags); a gate-only row
-      # (lists, infra4, scrub) is not a battery row and is dropped, never passed.
+      # (lists, infra4, scrub) is not a battery row and is dropped, never passed. A commit gated in a cloud session has its
+      # infra4 row run by the land itself, so there the parent's `--allow infra4` counts; scrub is never waived.
       allow=""; prev=""
       for w in $GATE_FLAGS; do
         if [ "$prev" = "--allow" ]; then
-          case "$w" in suite|corpus|fmt|oracle|lint|blast) allow="$allow --allow $w";; esac
+          case "$w" in suite|corpus|fmt|oracle|lint|blast) allow="$allow --allow $w";; infra4) [ -d "$WT-cloud" ] && allow="$allow --allow $w";; esac
         fi
         prev="$w"
       done
-      [ -n "$allow" ] && echo "land: battery rows sanctioned by the slice's gate:$allow"
+      [ -n "$allow" ] && echo "land: rows sanctioned by the slice's gate:$allow"
       # Review rounds and tokens go on the landed commit as trailers (dev slice-stats reads them); a value
       # that is not a count, or a 0 token reading (set from a hand-back, never a context size), is left out.
       metrics=""
