@@ -1,6 +1,7 @@
 package unit.dev;
 
 import dev.CloudResult;
+import dev.CloudRound;
 import dev.Dev;
 import dev.GateReuse;
 import dev.LandCloud;
@@ -211,6 +212,19 @@ using StringTools;
 			reviewed(run, next, 'MERGE');
 			recorded(run, next);
 			asksAgain(run, stop);
+		});
+	}
+
+	/** The machine that lands adds them to this run's counts; only the slice's logs still hold them here. */
+	@:pin('control')
+	@:killer('M-CLOUD-RESULT-LOSES-THE-COUNTS')
+	public function testTheResultOfAFixRoundSaysWhatTheEarlierRunsCost(): Void {
+		CloudResultFixture.with(run -> {
+			merged(run);
+			FileSystem.createDirectory('${run.tree}-logs/cloud');
+			File.saveContent('${run.tree}-logs/${CloudRound.KEPT_COUNTS}', 'review-rounds: 2\n');
+			ends(run, 0);
+			Assert.equals('review-rounds: 2\n', run.pushed(CloudRound.COUNTS));
 		});
 	}
 

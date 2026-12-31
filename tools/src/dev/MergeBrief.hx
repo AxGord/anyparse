@@ -31,6 +31,12 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 	/** The queue file a brief quotes when a landing names none, under the repository. */
 	public static final QUEUE: String = '.claude/batch/wave-D.md';
 
+	/**
+	 * The brief beside the merge brief of a slice gated on another machine, for a fix round there (`CloudRound`): the places alone, since
+	 * a choice names directories of this machine, and a queue line may name what is private.
+	 */
+	public static final ROUND: String = 'round-brief.md';
+
 	/** The places the driver's `output` reports, in order. */
 	public static function placesOf(output: String): Array<MergePlace> {
 		return [ for (raw in output.split('\n')) {
@@ -53,34 +59,22 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 	public static function write(
 		repo: String, branch: String, logs: String, places: Array<MergePlace>, queue: Null<String>, cloud: Null<CloudAsk>
 	): String {
-		final base: String = git(repo, ['rev-parse', '--short', '$branch^']).out.trim();
 		final queueText: String = queue != null && FileSystem.exists(queue) ? File.getContent(queue) : '';
 		final theirsId: String = Land.sliceId(branch);
 		final again: String = 'node bin/dev.js land $branch${cloud == null ? '' : cloudFlags(cloud)}';
 		final unfit: String = cloud == null
 			? 'back to the worker of $theirsId — rebase `$branch` onto HEAD with this brief'
 			: 'a fix round of $theirsId — rebase `$branch` onto HEAD with this brief and gate it again';
-		final out: StringBuf = new StringBuf();
-		out.add('# Merge brief: `$branch` onto `${git(repo, ['rev-parse', '--short', 'HEAD']).out.trim()}` (base `$base`)\n\n');
-		out.add('Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n');
-		final paths: Array<String> = places.map(place -> place.path).distinct();
-		for (path in paths) {
-			final oursIds: Array<String> = sliceIds(repo, '$base..HEAD', path);
-			out.add('\n## `$path`\n\n');
-			out.add('Ours (HEAD) since the base — slices ${oursIds.length == 0 ? 'none named' : oursIds.join(', ')}:\n\n');
-			out.add(fenced(changed(repo, '$base..HEAD', path)));
-			for (id in oursIds) out.add(queueLine(queueText, id));
-			out.add('\nTheirs (`$branch`, slice $theirsId):\n\n');
-			out.add(fenced(changed(repo, '$base..$branch', path)));
-			out.add(queueLine(queueText, theirsId));
-			for (place in places) if (place.path == path) {
-				out.add('\n### `${place.key}` — ${place.sides}\n\n');
-				for (choice in CHOICES) out.add('- $choice: `$again --resolve \'${place.path}#${place.key}=$choice\'`\n');
-				out.add('- none fits: $unfit\n');
-			}
-		}
 		final file: String = Path.join([logs, 'merge-brief.md']);
-		File.saveContent(file, out.toString());
+		File.saveContent(
+			file, text(repo, branch, places, queueText, place -> {
+				final choices: Array<String> = CHOICES.map(choice ->
+					'- $choice: `$again --resolve \'${place.path}#${place.key}=$choice\'`\n'
+				);
+				return '${choices.join('')}- none fits: $unfit\n';
+			})
+		);
+		if (cloud != null) File.saveContent(Path.join([logs, ROUND]), text(repo, branch, places, '', _ -> ''));
 		return file;
 	}
 
@@ -125,6 +119,35 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 	private static function cloudFlags(cloud: CloudAsk): String {
 		final trees: Array<String> = cloud.infra.map(tree -> ' --warm-infra ${Land.shellQuoted(tree)}');
 		return ' --cloud ${Land.shellQuoted(cloud.dir)}${trees.join('')}';
+	}
+
+	/**
+	 * What both sides did to each of `places`, with the lines of `queueText` that name the slices; `after` is what stands below a place.
+	 */
+	private static function text(
+		repo: String, branch: String, places: Array<MergePlace>, queueText: String, after: (place: MergePlace) -> String
+	): String {
+		final base: String = git(repo, ['rev-parse', '--short', '$branch^']).out.trim();
+		final theirsId: String = Land.sliceId(branch);
+		final out: StringBuf = new StringBuf();
+		out.add('# Merge brief: `$branch` onto `${git(repo, ['rev-parse', '--short', 'HEAD']).out.trim()}` (base `$base`)\n\n');
+		out.add('Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n');
+		final paths: Array<String> = places.map(place -> place.path).distinct();
+		for (path in paths) {
+			final oursIds: Array<String> = sliceIds(repo, '$base..HEAD', path);
+			out.add('\n## `$path`\n\n');
+			out.add('Ours (HEAD) since the base — slices ${oursIds.length == 0 ? 'none named' : oursIds.join(', ')}:\n\n');
+			out.add(fenced(changed(repo, '$base..HEAD', path)));
+			for (id in oursIds) out.add(queueLine(queueText, id));
+			out.add('\nTheirs (`$branch`, slice $theirsId):\n\n');
+			out.add(fenced(changed(repo, '$base..$branch', path)));
+			out.add(queueLine(queueText, theirsId));
+			for (place in places) if (place.path == path) {
+				out.add('\n### `${place.key}` — ${place.sides}\n\n');
+				out.add(after(place));
+			}
+		}
+		return out.toString();
 	}
 
 }

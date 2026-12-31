@@ -51,6 +51,9 @@ private typedef Landing = {
 	/** The brief of a conflict, or null when none was left. */
 	var brief: Null<String>;
 
+	/** The brief of a conflict for a fix round in the cloud, or null when none was left. */
+	var round: Null<String>;
+
 	/** The status of the landing before the one that settled a conflict, or null when there was one landing. */
 	var first: Null<Int>;
 
@@ -540,6 +543,17 @@ if (a[2] === "merge-file") {
 		Assert.stringContains('gate it again', brief);
 	}
 
+	/** It goes to a public branch, and a round in the cloud can land nothing. */
+	@:pin('control')
+	@:killer('M-MERGE-BRIEF-ROUND-NAMES-THIS-MACHINE')
+	public function testTheBriefForARoundInTheCloudHoldsThePlacesWithoutTheChoices(): Void {
+		final run: Landing = conflicted({ infra: ['/infra/one'] });
+		final round: String = run.round ?? '';
+		Assert.stringContains('### `C.f` — ', round);
+		for (part in ['--cloud', '--warm-infra', '--resolve', 'none fits', run.dir]) Assert.isFalse(round.contains(part), '$part: $round');
+		Assert.isNull(conflicted({ branch: true, local: true, infra: ['/infra/one'] }).round, 'a slice gated here has its worker here');
+	}
+
 	public function testABriefOfASliceGatedHereNamesNoRecordAndGoesBackToItsWorker(): Void {
 		final run: Landing = conflicted({
 			branch: true,
@@ -748,6 +762,7 @@ if (a[2] === "merge-file") {
 				landed: cmd('git -C $repo log -1 --format=%s').run().out.trim() == 'slice',
 				file: textOf('$repo/${shape.added ?? 'b.txt'}'),
 				brief: textOf('$logs/merge-brief.md'),
+				round: textOf('$logs/${MergeBrief.ROUND}'),
 				first: settled == null ? null : once,
 				branch: hasBranch(repo),
 				baseline: textOf('$logs/cloud/baseline.log'),

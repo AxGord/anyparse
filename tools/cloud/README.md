@@ -100,6 +100,12 @@ through the queue CLI. A task that changed on the way has another digest and is 
 The session does not say itself how its run ended: `node bin/dev.js cloud-result <ID>`, the last step of the brief, collects
 the files, writes line 1 of `run.md` from the gate record and the review, and pushes `cloud/<ID>-result`.
 
+A line whose land left something open can go back as a fix round (`docs/testing.md`, "What a land leaves open can go back to
+the cloud"). While this clone holds the ref `refs/cloud-rounds/<ID>` of a round it sent, the brief also holds `round.md` of
+this directory with the pushed commit, and stderr says so; `git update-ref -d refs/cloud-rounds/<ID>` makes it a brief from
+the start of the line again. The session takes the input with `node bin/dev.js cloud-round <ID> --take <commit>`, which refuses
+when the branch of origin is another round.
+
 Starting the session and waiting for `cloud/<ID>-result` belong to the workflow engine. What happens to the result:
 `docs/testing.md`, "A commit gated in a cloud session lands on that gate's record".
 

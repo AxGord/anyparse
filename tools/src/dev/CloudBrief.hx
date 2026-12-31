@@ -20,15 +20,19 @@ using StringTools;
  */
 @:nullSafety(Strict) final class CloudBrief {
 
-	public static inline final USAGE: String = 'usage: dev cloud-brief <ID> [--queue <file>] [--out <file>] [--private-names <file>]';
+	public static inline final USAGE: String =
+		'usage: dev cloud-brief <ID> [--queue <file>] [--out <file>] [--private-names <file>] [--repo <tree>]';
 
-	/** What every brief says; its marks are the keys of `marks` and `TASK_MARK`. */
+	/** What every brief says; its marks are the keys of `marks`, `ROUND_MARK` and `TASK_MARK`. */
 	public static final TEMPLATE: String = 'tools/cloud/brief.md';
 
 	private static inline final EXIT_REFUSED: Int = 1;
 
 	/** The one workflow the template drives. */
 	private static final WORKFLOW: String = 'slice-pipeline';
+
+	/** Where a brief says that its run is a fix round (`CloudRound.part`). */
+	private static final ROUND_MARK: String = '{{ROUND}}';
 
 	private static final TASK_MARK: String = '{{TASK}}';
 
@@ -37,7 +41,7 @@ using StringTools;
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
-		final repo: String = Repo.resolve(null);
+		final repo: String = Repo.resolve(args.option('--repo'));
 		final queue: String = args.option('--queue') ?? ReconFacts.queueOf(repo);
 		final out: Null<String> = args.option('--out');
 		final names: Null<String> = args.option('--private-names') ?? Sys.getEnv(ScrubGuard.LIST);
@@ -46,7 +50,13 @@ using StringTools;
 		if (line == null) return refused('$queue has no line $id');
 		final why: Null<String> = refusal(line, ReconFacts.mainOf(repo));
 		if (why != null) return refused('$id: $why');
-		final brief: String = compose(File.getContent(Path.join([repo, TEMPLATE])), line);
+		final round: String = CloudRound.part(repo, id);
+		if (round != '')
+			say(
+				'$id goes on as a fix round; `git update-ref -d ${CloudRound.refOf(id)}'
+				+ '` makes the next brief one from the start of the line'
+			);
+		final brief: String = compose(File.getContent(Path.join([repo, TEMPLATE])), line, round);
 		final rules: Null<Array<Rule>> = LessonsFile.privateRules(names);
 		if (rules == null) say('no private-names list (--private-names, or ${ScrubGuard.LIST}), that check was skipped');
 		final hits: Array<String> = ScrubGuard.scan('brief', brief, rules ?? []);
@@ -80,10 +90,14 @@ using StringTools;
 			null;
 	}
 
-	/** `template` filled for `line`. A mark nobody fills, or a template without one place for the task, is refused. */
-	public static function compose(template: String, line: QueueLine): String {
+	/**
+	 * `template` filled for `line`, with what `round` says when the run is a fix round. A mark nobody fills, or a template without one
+	 * place for the task, is refused.
+	 */
+	public static function compose(template: String, line: QueueLine, round: String = ''): String {
 		final task: CloudTaskJson = task(line);
-		var filled: String = template;
+		// the round goes in first: it holds marks of its own
+		var filled: String = template.replace(ROUND_MARK, round);
 		for (mark => value in marks(task)) filled = filled.replace(mark, value);
 		// the task goes in last: its text may hold braces of its own
 		final parts: Array<String> = filled.split(TASK_MARK);
@@ -129,6 +143,7 @@ using StringTools;
 			'{{RECORD}}' => GateReuse.FILE,
 			'{{REVIEW}}' => CloudResult.REVIEW,
 			'{{RUN}}' => CloudResult.RUN,
+			'{{FIXES}}' => CloudRound.FIXES,
 			'{{WORKFLOW}}' => WORKFLOW
 		];
 	}

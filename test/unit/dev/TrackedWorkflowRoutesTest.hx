@@ -2,6 +2,7 @@ package unit.dev;
 
 import anyparse.ds.Set;
 import dev.LandRedOwner;
+import dev.MergeBrief;
 import devkit.Command;
 import devkit.Result;
 import haxe.io.Path;
@@ -116,6 +117,8 @@ using StringTools;
 		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS,
 		'slice-pipeline.yaml:split_codex_end/split_lines/split_apply' => 'a failed split answer reaches apply only after a new Codex '
 			+ 'answer or a Claude splitter delivery',
+		'slice-pipeline.yaml:review_tokens/tokens_review/cloud_round' => COUNT_KEPT,
+		'slice-pipeline.yaml:worker_tokens/tokens_worker/cloud_round' => COUNT_KEPT,
 		'slice-pipeline.yaml:land_red_owner/fmt_race_files/fmt_race_skip' => LAND_OWNED_ROUND,
 		'slice-pipeline.yaml:land_red_owner/red_owner_fix/fixes' => LAND_OWNED_ROUND,
 		'slice-pipeline.yaml:land_red_owner/red_owner_fix/round_not_started' => LAND_OWNED_ROUND
@@ -265,7 +268,8 @@ using StringTools;
 			FileSystem.createDirectory(shims);
 			utest.Assert.isTrue(Command.of(['git', 'init', '-q', repo]).run().ok);
 			final fixes: String = Path.join([logs, LandRedOwner.FIXES_FILE]);
-			File.saveContent(fixes, 'an earlier land\'s fix list\n');
+			final round: String = Path.join([logs, MergeBrief.ROUND]);
+			for (file in [fixes, round]) File.saveContent(file, 'an earlier land\'s fix list\n');
 			// `dev land` itself fails at once, as it does on a missing ANYPARSE_HXFORMAT_FORK
 			final node: String = Path.join([shims, 'node']);
 			File.saveContent(node, '#!/bin/sh\nexit 9\n');
@@ -281,7 +285,8 @@ using StringTools;
 				.env('LAND_RESOLVE', '')
 				.run();
 			utest.Assert.equals(9, ran.status, ran.out + ran.err);
-			utest.Assert.isFalse(FileSystem.exists(fixes), 'the earlier land\'s fix list is gone before dev land runs');
+			for (file in [fixes, round])
+				utest.Assert.isFalse(FileSystem.exists(file), 'the earlier land\'s $file is gone before dev land runs');
 		});
 	}
 

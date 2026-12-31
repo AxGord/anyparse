@@ -52,13 +52,9 @@ typedef ResultAsk = {
 	public static final RUN: String = 'run.md';
 
 	public static final REVIEW: String = 'review.md';
+	public static final REPORT: String = 'report.md';
 
 	private static inline final EXIT_REFUSED: Int = 1;
-
-	/** The limit of the push: a server that never answers ends it. */
-	private static inline final PUSH_LIMIT_MS: Int = 120000;
-
-	private static final REPORT: String = 'report.md';
 
 	/** The files a result takes from the slice's logs, each as what follows the worktree's path. */
 	private static final LOG_FILES: Array<String> = [GateReuse.FILE, GateReuse.SWEEP, SliceGate.TABLE_FILE]
@@ -133,6 +129,11 @@ typedef ResultAsk = {
 		return { verdict: verdicts.pop(), tip: tips.pop() };
 	}
 
+	/** The branch of origin that holds the result of the line `id`. */
+	public static function branchOf(id: String): String {
+		return 'cloud/$id-result';
+	}
+
 	private static function give(ask: ResultAsk): Int {
 		return TempDir.with(scratch -> {
 			final dir: String = scratch.file('result');
@@ -154,13 +155,13 @@ typedef ResultAsk = {
 			File.saveContent(Path.join([dir, RUN]), run);
 			Sys.println(first);
 			if (open != null && open != why) Sys.println('the files say: $open');
-			push(ask, commit(ask, dir, scratch.file('index')), run);
+			push(ask, FileBranch.commit(ask.repo, dir, scratch.file('index'), 'cloud result of ${ask.id}'), run);
 		});
 	}
 
 	/** Copies what the slice in `tree` left into `dir`, with the patch of its commit; a git that fails there costs the patch alone. */
 	private static function collect(tree: String, dir: String): Void {
-		for (suffix in LOG_FILES) {
+		for (suffix in LOG_FILES.concat(['-logs/${CloudRound.KEPT_COUNTS}'])) {
 			final file: String = '$tree$suffix';
 			if (FileSystem.exists(file)) File.copy(file, Path.join([dir, Path.withoutDirectory(file)]));
 		}
@@ -212,23 +213,11 @@ typedef ResultAsk = {
 		return before;
 	}
 
-	/** Commits the files of `dir`, and nothing of the clone, as a commit without a parent; `index` is a file of its own for it. */
-	private static function commit(ask: ResultAsk, dir: String, index: String): String {
-		final store: String = cmd('git -C ${ask.repo} rev-parse --absolute-git-dir').text().trim();
-		function here(command: Command): Command {
-			return command.at(dir).env('GIT_DIR', store).env('GIT_WORK_TREE', dir).env('GIT_INDEX_FILE', index);
-		}
-		here(cmd('git add -f .')).check();
-		final files: String = here(cmd('git write-tree')).text().trim();
-		final message: String = 'cloud result of ${ask.id}';
-		return here(cmd('git commit-tree $files -m $message')).text().trim();
-	}
-
 	/** Pushes `commit` as the result's branch, once and never by force; a push that is refused leaves the command and the account. */
 	private static function push(ask: ResultAsk, commit: String, run: String): Int {
-		final branch: String = 'cloud/${ask.id}-result';
+		final branch: String = branchOf(ask.id);
 		final pushing: Command = cmd('git -C ${ask.repo} push -q origin $commit:refs/heads/$branch');
-		final pushed: Result = pushing.env('GIT_TERMINAL_PROMPT', '0').timeout(PUSH_LIMIT_MS).run();
+		final pushed: Result = FileBranch.reach(pushing);
 		if (pushed.ok) {
 			Sys.println('pushed to $branch');
 			return 0;

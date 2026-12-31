@@ -3,14 +3,18 @@ package unit.dev;
 import anyparse.grammar.json.JValueParser;
 import dev.CloudBrief;
 import dev.CloudResult;
+import dev.CloudRound;
 import dev.LandCloud;
 import dev.QueueFile;
 import dev.ReconFacts;
 import dev.Repo;
 import haxe.Exception;
+import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
+
+using StringTools;
 
 /** `dev cloud-brief`: the committed template filled for a line of a scratch queue, and the lines it refuses. */
 @:nullSafety(Strict) final class CloudBriefTest extends Test {
@@ -166,6 +170,38 @@ import unit.cli.CliFixture;
 		Assert.isTrue(state >= 0 && state < text.indexOf('`haxe tools/dev.hxml`'));
 	}
 
+	/** The brief of a line this clone sent back names the pushed commit, and the session takes the input before the claim. */
+	@:pin('control')
+	@:killer('M-CLOUD-BRIEF-LOSES-THE-ROUND')
+	public function testALineSentBackGetsTheBriefOfItsRound(): Void {
+		withClone((repo, queue) -> {
+			final commit: String = CloudResultFixture.git(repo, ['rev-parse', 'HEAD']);
+			CloudResultFixture.tell(repo, ['update-ref', CloudRound.refOf('C-1'), commit]);
+			var text: String = '';
+			final told: String = CliFixture.captureStderr(() -> text = commanded(repo, queue));
+			Assert.stringContains(CloudRound.refOf('C-1'), told);
+			final taking: Int = text.indexOf('`node bin/dev.js cloud-round C-1 --take $commit`');
+			Assert.isTrue(
+				taking > text.indexOf('`node bin/dev.js cloud-take ') && taking < text.indexOf('\n2. '), 'after the queue, before the claim'
+			);
+			Assert.stringContains('`<wt>-logs/cloud/${CloudRound.FIXES}`', text);
+			Assert.stringContains('`cloud/C-1-round`', text);
+			Assert.equals(taskOf(brief(LINE)), taskOf(text));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CLOUD-BRIEF-ALWAYS-A-ROUND')
+	public function testALineNeverSentBackGetsTheBriefOfAnyRun(): Void {
+		withClone((repo, queue) -> {
+			CloudResultFixture.tell(repo, ['update-ref', CloudRound.refOf('C-2'), 'HEAD']);
+			final text: String = commanded(repo, queue);
+			Assert.equals(brief(LINE), text);
+			Assert.isFalse(text.contains('FIX ROUND'));
+			Assert.stringContains('```\n\n2. ', text);
+		});
+	}
+
 	private static function refuses(queue: String, why: String): Void {
 		Assert.stringContains(why, CloudBrief.refusal(line(queue), MAIN) ?? '');
 	}
@@ -193,6 +229,22 @@ import unit.cli.CliFixture;
 		TempDir.with(dir -> {
 			File.saveContent(dir.file('queue.yaml'), LINE);
 			body(dir.file('queue.yaml'), dir.file('brief.md'));
+		});
+	}
+
+	/** What the command prints for the line in the clone `repo`. */
+	private static function commanded(repo: String, queue: String): String {
+		return CliFixture.captureStdout(() -> Assert.equals(0, CloudBrief.main(['C-1', '--queue', queue, '--repo', repo])));
+	}
+
+	/** Gives `body` a clone with the committed templates and a queue with the line. */
+	private static function withClone(body: (repo: String, queue: String) -> Void): Void {
+		TempDir.with(scratch -> {
+			final repo: String = LiveGitTree.make(scratch);
+			FileSystem.createDirectory('$repo/${Path.directory(CloudBrief.TEMPLATE)}');
+			for (file in [CloudBrief.TEMPLATE, CloudRound.TEMPLATE]) File.copy('${Repo.ofScript() ?? '.'}/$file', '$repo/$file');
+			File.saveContent(scratch.file('queue.yaml'), LINE);
+			body(repo, scratch.file('queue.yaml'));
 		});
 	}
 

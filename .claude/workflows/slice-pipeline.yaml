@@ -2,7 +2,7 @@ name: slice-pipeline
 description: >-
   One anyparse slice, a child session of slice-dispatch driven by the dispatcher
   agent itself: claim → cloud_route [a result a cloud session returned goes
-  straight to the land] → prepare [exec worktree] → work (slice-worker agent) →
+  straight to the land, a fix round of one to fixes] → prepare [exec worktree] → work (slice-worker agent) →
   review (slice-review) → land [exec dev land under the anyparse-land lock] →
   bookkeeping → cleanup [exec] → drop_logs [detached exec] → done. The worker's and
   reviewer's sessions are started here. Claude agents are linked to their sessions, so
@@ -80,8 +80,23 @@ states:
       wt: "{{stdout}}"
       lock_mode: ""
     cases:
-      "0": cloud_result
+      "0": cloud_mark
       "10": prepare
+    default: prepare_failed
+
+  cloud_mark:
+    station: false
+    type: exec
+    # The directory waits for a result, unless `dev cloud-round --take` filled it in the cloud session of a fix round: only that
+    # input holds a fix list, and the line then goes on from the earlier commit.
+    command: |-
+      [ ! -f "$WT-cloud/round-fixes.md" ] || exit 10
+    env:
+      WT: "{{context.wt}}"
+    timeout: 10000
+    cases:
+      "0": cloud_result
+      "10": fix_tree
     default: prepare_failed
 
   cloud_result:
@@ -95,7 +110,13 @@ states:
       refuse() { printf '%s: %s\n' "$branch" "$1" | cut -c1-600; exit 1; }
       take() { git cat-file blob "$ref:$1" > "$WT-cloud/$1" 2>/dev/null || { rm -f "$WT-cloud/$1"; return 1; }; }
       field() { node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? ""' "$WT-cloud/gate-record.json" "$1"; }
-      count() { n=$(sed -n "s/^$1: \([1-9][0-9]*\)\$/\1/p" "$WT-cloud/run.md" | tail -n 1); printf '%s\n' "${n:--}"; }
+      named() { sed -n "s/^$1: \([1-9][0-9]*\)\$/\1/p" "$WT-cloud/$2" | tail -n 1; }
+      # The result of a fix round also holds what the runs before it cost; a sum with a part nobody named is not known.
+      count() {
+        n=$(named "$1" run.md)
+        if [ -f "$WT-cloud/round-counts.md" ]; then e=$(named "$1" round-counts.md); if [ -n "$n" ] && [ -n "$e" ]; then n=$((n + e)); else n=; fi; fi
+        printf '%s\n' "${n:--}"
+      }
       mark() { sed -n "s/^<!-- $1 \([0-9A-Za-z]*\) -->\$/\1/p" "$WT-cloud/review.md" | tail -n 1; }
       git fetch -q --no-tags --refmap= --no-auto-maintenance --no-write-fetch-head origin "+refs/heads/$branch:$ref" || {
         echo "$branch was not fetched from origin, which holds of this line:"; git ls-remote --heads origin "refs/heads/cloud/$SLICE*"; exit 1; }
@@ -115,6 +136,7 @@ states:
       mkdir -p "$WT-logs/slice-gate" && cp "$WT-cloud/report.md" "$WT-cloud/review.md" "$WT-logs/" && cp "$WT-cloud/printed-table.txt" "$WT-logs/slice-gate/" || exit 1
       rm -f "$WT-logs/lessons.json"
       if take lessons.json; then cp "$WT-cloud/lessons.json" "$WT-logs/" || exit 1; fi
+      take round-counts.md
       count review-rounds; count tokens-worker; count tokens-review
     env:
       SLICE: "{{context.slice}}"
@@ -1584,7 +1606,9 @@ states:
         do not ask the parent for the list.
       - `land_red_owner` (the land's battery red only on rows the branch owns; no review, no parent turn): the land's own list,
         verbatim, as the slot below shows it; review.md there holds the last MERGE verdict, not a fix list.
-      - `triage`: the list the triage chose (the brief's path, the cause, the failing row or the fmt-race fix lines), verbatim.
+      - `triage`, `cloud_round_failed`: the list the triage chose (the brief's path, the cause, the failing row or the fmt-race fix lines), verbatim.
+      - `cloud_mark` (this session is the cloud session of a fix round): what the land of the earlier result left, in
+        {{context.wt}}-logs/cloud/round-fixes.md; the worker reads that file whole.
       1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
          a parent waiver included); context_set `worker_session` = W2;
@@ -1592,8 +1616,8 @@ states:
       2. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty, the count is `-` (unknown) or above 250000, or a worker no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
 
            Review fix round: <the fix list for this round's route — after a review verdict: `read {{context.wt}}-logs/review.md whole
-           for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage`: the triage's list
-           verbatim>. Your NEW session is W2 (already started — do NOT
+           for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage` or `cloud_round_failed`: the triage's list
+           verbatim; after `cloud_mark`: `read {{context.wt}}-logs/cloud/round-fixes.md whole for the fix list`>. Your NEW session is W2 (already started — do NOT
            call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.
 
       END your turn on this pipeline (`WAITING …`) — no transition before W2's own DONE/BLOCKED line. On its
@@ -1610,8 +1634,8 @@ states:
     # One land at a time machine-wide: the merge into main and its battery never interleave with another slice's.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
-      # The fix list an earlier land left goes before anything here can fail: land_red_owner reads only this land's.
-      rm -f "${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE/red-owner-fixes.txt"
+      # What an earlier land left to do goes before anything here can fail: land_red_owner and cloud_round read only this land's.
+      logs="${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE"; rm -f "$logs/red-owner-fixes.txt" "$logs/round-brief.md"
       # A file nothing tracks in the main checkout is a stray write (an agent whose cd failed wrote there): the land
       # stops and names it, the parent finds whose it is; nothing is moved or deleted here.
       stray=$(git -C "$WF_PROJECT_ROOT" status --porcelain --untracked-files=normal | sed -n 's/^?? //p')
@@ -1698,9 +1722,10 @@ states:
     station: false
     type: exec
     cwd: "{{project_root}}"
-    # Every fix round after a land passes here. A slice worked here has its worktree already. One gated in a cloud session gets
-    # it now, from the branch the land left or, when no land made one, from the returned patch on the base of its gate; its
-    # result moves into the logs, so from here on it is a slice of this machine: its own gate, review and land.
+    # Every fix round after a land passes here, also the one a cloud session goes on with. A slice worked here has its
+    # worktree already. One gated in a cloud session gets it now, from the branch the land left or, when no land made one, from
+    # the returned patch on the base of its gate; its result moves into the logs, so from here on it is a slice of this
+    # machine: its own gate, review and land.
     command: &fix_tree |-
       [ -d "$WT-cloud" ] || exit 0
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
@@ -1724,6 +1749,9 @@ states:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
     timeout: 600000
+    # A choice for a place the land left open is of the branch as it was: over the reworked one it would drop a side unseen.
+    context_set:
+      land_resolve: ""
     on_success: fixes
     on_error: fix_tree_failed
 
@@ -1734,6 +1762,8 @@ states:
     command: *fix_tree
     env: *fix_tree_env
     timeout: 600000
+    context_set:
+      land_resolve: ""
     on_success: owner_fix
     on_error: fix_tree_failed
 
@@ -1744,7 +1774,7 @@ states:
       {{context.slice}} was gated in a cloud session and its fix round has no worktree here (exit {{exit_code}}):
       {{stdout}}
       {{stderr}}
-      Its result is in {{context.wt}}-cloud. Clear the cause, then `fixes` (the round a land or its triage opened) or `owner_fix`
+      Its result is in {{context.wt}}-cloud. Clear the cause, then `fixes` (the round a land, its triage or `cloud_mark` opened) or `owner_fix`
       (the owner's words) tries again; `close` ends it (context_set `fail_note` first).
     transitions:
       fixes: fix_tree
@@ -1807,12 +1837,86 @@ states:
         re-formats those files goes to land without a re-review (fmt_race_skip). Every other `fixes` from this triage:
         first context_set `fmt_race_files` = "" (a key left by an earlier fmt-race round lets a round that changed
         nothing skip the re-review).
+      - a slice gated in a cloud session ({{context.wt}}-cloud exists) whose fix needs another gate → `cloud_round` in place of
+        `fixes` sends the round back to the cloud: ONE `transition` with `set: {cloud_fixes: "<the fix list, in English>"}`. The
+        land's merge brief is added to the list by itself, without the paths of this machine. The list goes to a public
+        branch: no path of a home directory and no private name.
     transitions:
       land: land
       fixes: fix_tree
+      cloud_round: cloud_round
       reject: reject
       bookkeeping: main_push
       stop: stopped
+
+  cloud_round:
+    station: false
+    type: exec
+    cwd: "{{project_root}}"
+    # What a new cloud session needs to go on from the returned commit, pushed as a branch of its own (`dev cloud-round`). The
+    # returned files stay in `<worktree>-cloud` without the list, so the next claim waits there for the second result. A slice
+    # whose fix round began here has its worktree, and its commit is no longer the returned one.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
+      case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
+      [ -d "$WT-cloud" ] || { echo "there is no $WT-cloud: the slice is worked here, its round is \`fixes\`"; exit 1; }
+      [ ! -d "$WT" ] || { echo "$WT exists: a fix round of the slice began here, its round is \`fixes\`"; exit 1; }
+      [ -n "$FIXES" ] || { echo "cloud_fixes is empty: a round needs its list"; exit 1; }
+      round="$WT-logs/round"; brief="${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE/round-brief.md"
+      rm -rf "$round" && mkdir -p "$round" || exit 1
+      for f in slice.patch gate-record.json report.md review.md; do cp "$WT-cloud/$f" "$round/" || exit 1; done
+      { printf '%s\n' "$FIXES"; if [ -f "$brief" ]; then echo; cat "$brief"; fi; } > "$round/round-fixes.md" || exit 1
+      printf 'review-rounds: %s\ntokens-worker: %s\ntokens-review: %s\n' "$ROUNDS" "$TOKENS_WORKER" "$TOKENS_REVIEW" > "$round/round-counts.md" || exit 1
+      node bin/dev.js cloud-round "$SLICE" --push "$round" || exit 1
+      # The branch a red land left holds the first commit, and a land takes a standing branch in place of the returned patch.
+      b="batch/hxqb-$SLICE"
+      if git rev-parse -q --verify "refs/heads/$b" > /dev/null; then git branch -q -D "$b" || exit 1; fi
+    env:
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+      FIXES: "{{context.cloud_fixes}}"
+      ROUNDS: "{{context.cloud_rounds}}"
+      TOKENS_WORKER: "{{context.tokens_worker}}"
+      TOKENS_REVIEW: "{{context.tokens_review}}"
+    timeout: 600000
+    # What the parent said of the first result (its choices for the land, a word for its review, the list) says nothing of the
+    # second one, which `cloud_result` and `land` read in this same session. A failed push keeps the list for `retry`.
+    context_set:
+      land_resolve: ""
+      cloud_review: ""
+      cloud_fixes: ""
+    on_success: cloud_round_sent
+    on_error: cloud_round_failed
+
+  cloud_round_sent:
+    ask: parent
+    prompt: |-
+      A slice driver: reply NEEDS-PARENT with the text below and take NO transition — the parent picks it.
+      The fix round of {{context.slice}} is on origin as `cloud/{{context.slice}}-round`; the first result's branch is gone, so a new session can push its own.
+      The queue does not send a line with `cloud_result:` to the cloud a second time, so start the session by hand:
+      1. `node bin/dev.js cloud-brief {{context.slice}} --out <file>` in {{project_root}}: the brief now says that the run is a fix round and names the pushed commit.
+      2. Start a cloud session of this repository with that text, the model and permission mode of `.claude/workflows/settings.yaml`.
+      Leave {{context.wt}}-cloud where it is: the second result is read into it. Once `cloud/{{context.slice}}-result` is on origin → `arrived`.
+      To free the slot meanwhile: `queue_mark` the line `released`, then `release`; claim it again only when the result is there.
+    transitions:
+      arrived: cloud_result
+      release: released
+
+  cloud_round_failed:
+    ask: parent
+    prompt: |-
+      A slice driver: reply NEEDS-PARENT and take NO transition — the parent picks it.
+      The fix round of {{context.slice}} did not go to the cloud (exit {{exit_code}}):
+      {{stdout}}
+      {{stderr}}
+      - the input names what is private: the file and line are of {{context.wt}}-logs/round/. A hit in round-fixes.md → `retry` with
+        `set: {cloud_fixes: "<the list without it>"}`; one in another file → the user is told, since that text was on a public branch already.
+      - anything else: clear the cause and `retry`; it may run again whatever was done before it stopped.
+      `fixes` works the round on this machine instead (send the list to the worker as its fix list); `close` ends it (context_set `fail_note` first).
+    transitions:
+      retry: cloud_round
+      fixes: fix_tree
+      close: mark_closed
 
   main_push:
     station: false
@@ -1950,7 +2054,12 @@ states:
       case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
       # The result a cloud session returned is on main now: its branch goes from origin, and the parent is told when it could not.
       if [ -d "$WT-cloud" ] || [ -d "$WT-logs/cloud" ]; then
-        git push -q origin --delete "refs/heads/cloud/$SLICE-result" || printf '== %s\nremote branch cloud/%s-result was not removed: git push origin --delete cloud/%s-result\n' "$SLICE" "$SLICE" "$SLICE" >> .claude/backups/slice-logs/lessons-pending.txt
+        gone="cloud/$SLICE-result"
+        # A line that went back to the cloud as a fix round left the input of the round there too.
+        if git rev-parse -q --verify "refs/cloud-rounds/$SLICE" > /dev/null; then gone="$gone cloud/$SLICE-round"; git update-ref -d "refs/cloud-rounds/$SLICE"; fi
+        for b in $gone; do
+          git push -q origin --delete "refs/heads/$b" || printf '== %s\nremote branch %s was not removed: git push origin --delete %s\n' "$SLICE" "$b" "$b" >> .claude/backups/slice-logs/lessons-pending.txt
+        done
         rm -rf "$WT-cloud"
       fi
       rm -rf "$WT-logs.removing"
@@ -2359,8 +2468,8 @@ states:
          with the text below, then `link_agent` it to W2 and context_set `worker_agent`. Otherwise
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})` and SendMessage it the text below:
          «Review fix round: <the fix list for the route that entered `fixes` — after a review verdict: `read {{context.wt}}-logs/review.md
-         whole for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage`: the triage's list
-         verbatim>. Your NEW session is W2 (already started — do NOT
+         whole for the verdict and fix list`; after `land_red_owner`: {{context.red_owner_fix}} ; after `triage` or `cloud_round_failed`: the triage's list
+         verbatim; after `cloud_mark`: `read {{context.wt}}-logs/cloud/round-fixes.md whole for the fix list`>. Your NEW session is W2 (already started — do NOT
          call start()): `status({session_id: "W2"})`, drive it to its terminal — this is a fix round.»
       END your turn (`WAITING …`) — no transition before W2's own DONE/BLOCKED line; then ONE `transition`
       `worker_done`, at once and with no number.

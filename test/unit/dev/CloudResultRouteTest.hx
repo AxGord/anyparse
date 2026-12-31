@@ -1,12 +1,15 @@
 package unit.dev;
 
+import dev.CloudRound;
 import dev.GateReuse;
 import dev.LandCloud;
+import dev.MergeBrief;
 import devkit.Command;
 import devkit.Result;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
+import unit.cli.CliFixture;
 import unit.dev.WorkflowRoutes.WorkflowState;
 
 /** A queue line whose slice was gated and reviewed on another machine, and what this machine holds of it. */
@@ -160,10 +163,97 @@ private typedef CloudLine = {
 	@:pin('guard')
 	public function testOnlyALineWithItsDirectoryIsLookedForOnOrigin(): Void {
 		withLine(line -> {
-			goes('cloud_result', line, 'cloud_route', line.tree);
+			goes('cloud_mark', line, 'cloud_route', line.tree);
+			goes('cloud_result', line, 'cloud_mark');
 			FileSystem.deleteDirectory('${line.tree}-cloud');
 			goes('prepare', line, 'cloud_route');
 			utest.Assert.equals('cloud_route', WorkflowRoutes.statesOf(PIPELINE)['claim']?.transitions['prepare']);
+		});
+	}
+
+	/** The whole way of a round: from the triage here, through origin, to the fix round of the session that takes it. */
+	@:pin('guard')
+	public function testARoundSentHereGoesOnFromTheReturnedCommitInTheCloud(): Void {
+		withLine(line -> {
+			shim(line, 'node', ECHO);
+			shim(line, 'haxe', NOTHING);
+			returned(line);
+			final logs: String = '${line.project}/../anyparse-land/batch-hxqb-$LINE';
+			FileSystem.createDirectory(logs);
+			File.saveContent('$logs/${MergeBrief.ROUND}', '### `C.f`\n');
+			git(line.project, ['branch', LOCAL]);
+			final input: String = '${line.tree}-logs/round';
+			goes('cloud_round_sent', line, 'cloud_round', 'bin/dev.js cloud-round $LINE --push $input', roundOf('Settle C.f.'));
+			utest.Assert.equals('cloud_round', WorkflowRoutes.statesOf(PIPELINE)['triage']?.transitions['cloud_round']);
+			utest.Assert.equals('Settle C.f.\n\n### `C.f`\n', File.getContent('$input/${CloudRound.FIXES}'));
+			utest.Assert.equals(COUNTS, File.getContent('$input/${CloudRound.COUNTS}'));
+			utest.Assert.equals('', asked(line.project, ['branch', '--list', LOCAL]), 'the second patch is not passed over for this branch');
+			goes('cloud_result', line, 'cloud_mark', '', []);
+			File.saveContent('${line.shims}/names', 'literal:hidden name\n');
+			final names: Array<String> = ['--private-names', '${line.shims}/names', '--repo', line.project];
+			final pushed: String = CliFixture.captureStdout(() -> CloudRound.main([LINE, '--push', input].concat(names)));
+			final sent: String = asked(line.project, ['rev-parse', CloudRound.refOf(LINE)]);
+			utest.Assert.equals('pushed $sent to ${CloudRound.branchOf(LINE)}\n', pushed);
+			final clone: String = asked(line.project, ['rev-parse', '--show-toplevel']);
+			final root: String = '${Path.directory(clone)}/.wt/anyparse/$LINE';
+			final put: String = CliFixture.captureStdout(() -> CloudRound.main([LINE, '--take', sent, '--repo', line.project]));
+			utest.Assert.equals('$root-cloud\n', put);
+			final there: Map<String, String> = ['WT_ROOT' => '', 'WF_PROJECT_ROOT' => clone, 'WT' => root];
+			FileSystem.deleteFile('${line.shims}/node');
+			goes('cloud_mark', line, 'cloud_route', root, there);
+			goes('fix_tree', line, 'cloud_mark', '', there);
+			goes('fixes', line, 'fix_tree', 'made $root', there);
+			utest.Assert.equals(line.base, asked(root, ['rev-parse', 'HEAD^']));
+			utest.Assert.equals('class A { var gated: Int; }\n', File.getContent('$root/a.hx'));
+			utest.Assert.equals('Settle C.f.\n\n### `C.f`\n', File.getContent('$root-logs/cloud/${CloudRound.FIXES}'));
+			utest.Assert.equals(COUNTS, File.getContent('$root-logs/${CloudRound.KEPT_COUNTS}'));
+			final fixes: String = WorkflowRoutes.statesOf(PIPELINE)['fixes']?.text ?? '';
+			utest.Assert.stringContains('after `cloud_mark`: `read {{context.wt}}-logs/cloud/${CloudRound.FIXES} whole', fixes);
+		});
+	}
+
+	@:pin('guard')
+	public function testOnlyAReturnedSliceNobodyWorksHereGoesBackToTheCloud(): Void {
+		withLine(line -> {
+			shim(line, 'node', ECHO);
+			returned(line);
+			goes('cloud_round_failed', line, 'cloud_round', 'cloud_fixes is empty', roundOf(''));
+			FileSystem.createDirectory(line.tree);
+			goes('cloud_round_failed', line, 'cloud_round', 'a fix round of the slice began here', roundOf('one'));
+			FileSystem.deleteDirectory(line.tree);
+			shim(line, 'node', FAILS);
+			git(line.project, ['branch', LOCAL]);
+			goes('cloud_round_failed', line, 'cloud_round', '', roundOf('one'));
+			utest.Assert.notEquals('', asked(line.project, ['branch', '--list', LOCAL]), 'a round that did not go out takes nothing away');
+			for (file in FileSystem.readDirectory('${line.tree}-cloud')) FileSystem.deleteFile('${line.tree}-cloud/$file');
+			FileSystem.deleteDirectory('${line.tree}-cloud');
+			goes('cloud_round_failed', line, 'cloud_round', 'the slice is worked here', roundOf('one'));
+		});
+	}
+
+	/** The queue sends no line to the cloud twice, so the parent is asked and told what to start. */
+	@:pin('guard')
+	public function testASentRoundEndsInAQuestionThatSaysWhatToStart(): Void {
+		final sent: Null<WorkflowState> = WorkflowRoutes.statesOf(PIPELINE)['cloud_round_sent'];
+		utest.Assert.equals('parent', sent?.fields['ask']);
+		utest.Assert.stringContains('node bin/dev.js cloud-brief {{context.slice}} --out <file>', sent?.text ?? '');
+		utest.Assert.equals('cloud_result', sent?.transitions['arrived']);
+		utest.Assert.equals('released', sent?.transitions['release']);
+	}
+
+	/** Each count is the sum over both runs, or not known when one of them did not name it. */
+	@:pin('guard')
+	public function testTheCountsOfBothRunsAddUp(): Void {
+		withLine(line -> {
+			line.files[CloudRound.COUNTS] = 'review-rounds: 1\ntokens-worker: 5\ntokens-review: -\n';
+			line.publish(BRANCH);
+			goes('look_route', line, 'cloud_result', '3\n176900\n-\n');
+			line.files[RUN] = 'RESULT: READY\ntokens-worker: 7\n';
+			line.publish(BRANCH);
+			goes('look_route', line, 'cloud_result', '-\n12\n-\n');
+			line.files.remove(CloudRound.COUNTS);
+			line.publish(BRANCH);
+			goes('look_route', line, 'cloud_result', '-\n7\n-\n');
 		});
 	}
 
@@ -266,6 +356,21 @@ private typedef CloudLine = {
 		});
 	}
 
+	@:pin('guard')
+	public function testTheBranchOfARoundGoesWithTheResults(): Void {
+		withLine(line -> {
+			FileSystem.createDirectory('${line.project}/.claude/backups/slice-logs');
+			for (name in [BRANCH, CloudRound.branchOf(LINE), CloudRound.branchOf('OTHER')]) line.publish(name);
+			for (id in [LINE, 'OTHER']) git(line.project, ['update-ref', CloudRound.refOf(id), 'HEAD']);
+			utest.Assert.equals(0, line.run('drop_logs', []).status);
+			utest.Assert.stringContains(CloudRound.branchOf('OTHER'), asked(line.project, ['ls-remote', '--heads', 'origin']));
+			utest.Assert.equals(1, Command.of(['git', 'ls-remote', '--heads', 'origin']).at(line.project).lines().length);
+			utest.Assert.equals(
+				CloudRound.refOf('OTHER'), asked(line.project, ['for-each-ref', '--format=%(refname)', 'refs/cloud-rounds'])
+			);
+		});
+	}
+
 	/** A line landed on its cloud review alone has no local round, and a count the session did not name leaves its trailer out. */
 	@:pin('guard')
 	public function testAFirstCloudLandCountsOnlyWhatTheSessionNamed(): Void {
@@ -330,6 +435,23 @@ private typedef CloudLine = {
 		});
 	}
 
+	/** The second result is read in the same session; the engine sets the keys of a command that ended with 0, and of no other. */
+	@:pin('guard')
+	public function testWhatWasSaidOfTheFirstResultIsNotReadForTheSecond(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		utest.Assert.same(['land_resolve' => '', 'cloud_review' => '', 'cloud_fixes' => ''], states['cloud_round']?.contextSet);
+		utest.Assert.equals('cloud_round_failed', states['cloud_round']?.fields['on_error'], 'a failed push sets none of them');
+		utest.Assert.same([], [ for (key in states['cloud_round_failed']?.contextSet ?? []) key ]);
+		utest.Assert.equals('cloud_round', states['cloud_round_failed']?.transitions['retry']);
+	}
+
+	/** The branch a fix round leaves is another one than the land met, on this machine as well. */
+	@:pin('guard')
+	public function testAFixRoundForgetsTheChoicesOfTheLandBeforeIt(): Void {
+		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
+		for (name in ['fix_tree', 'owner_tree']) utest.Assert.same(['land_resolve' => ''], states[name]?.contextSet, name);
+	}
+
 	/** Runs `state` for `line` and asserts the state it leads to and what it says on the way. */
 	private static function goes(expected: String, line: CloudLine, state: String, says: String = '', ?env: Map<String, String>): Void {
 		final ran: Result = line.run(state, env ?? []);
@@ -355,6 +477,16 @@ private typedef CloudLine = {
 		utest.Assert.equals(LOCAL, asked(line.tree, ['symbolic-ref', '--short', 'HEAD']));
 		utest.Assert.equals(line.base, asked(line.tree, ['rev-parse', 'HEAD^']));
 		utest.Assert.equals('class A { var gated: Int; }\n', File.getContent('${line.tree}/a.hx'));
+	}
+
+	/** What the state `cloud_round` reads of the session: the triage's list and the counts of the runs so far. */
+	private static function roundOf(fixes: String): Map<String, String> {
+		return [
+			'FIXES' => fixes,
+			'ROUNDS' => '2',
+			'TOKENS_WORKER' => '176895',
+			'TOKENS_REVIEW' => '40000'
+		];
 	}
 
 	/** Puts the returned files where `cloud_result` leaves them. */

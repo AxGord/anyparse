@@ -9967,8 +9967,8 @@
 		},
 		{
 			"name": "M-CLOUD-RESULT-CLONE-INDEX",
-			"type": "dev.CloudResult",
-			"method": "commit",
+			"type": "dev.FileBranch",
+			"method": "over",
 			"find": ".env('GIT_INDEX_FILE', index)",
 			"replace": "",
 			"note": "the clone's own index takes the files, so the branch holds the slice's tree beside the result"
@@ -10235,6 +10235,198 @@
 			"find": "return switch Binaries.compileBuilds(repo, log, TOOLS, Lease.ofEnvironment())",
 			"replace": "Binaries.compileBuilds(repo, log, [TOOLS[0]], Lease.ofEnvironment());\n\t\treturn switch Binaries.compileBuilds(repo, log, [TOOLS[1]], Lease.ofEnvironment())",
 			"note": "each build undoes the stamp of the other one, so tools that are current are built again"
+		},
+		{
+			"name": "M-CLOUD-ROUND-KEEPS-THE-RESULT",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "asked.ok ? [':$result'] : []",
+			"replace": "[]",
+			"note": "the result's branch stands beside the round, and no session is started while it does"
+		},
+		{
+			"name": "M-CLOUD-ROUND-NEEDS-THE-RESULT",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "asked.status != EXIT_ABSENT",
+			"replace": "true",
+			"note": "a round is refused when an earlier try took the result's branch away already"
+		},
+		{
+			"name": "M-CLOUD-ROUND-FIRST-STANDS",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "'+$commit:",
+			"replace": "'$commit:",
+			"note": "a second round of the line cannot take the place of the first"
+		},
+		{
+			"name": "M-CLOUD-ROUND-SENDS-ALL",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "for (name in FILES)",
+			"replace": "for (name in FileSystem.readDirectory(dir))",
+			"note": "a file no check read goes to the public branch"
+		},
+		{
+			"name": "M-CLOUD-ROUND-PRIVATE-NAME",
+			"type": "dev.CloudRound",
+			"method": "refusal",
+			"find": "ScrubGuard.scan(name, File.getContent(Path.join([dir, name])), rules)",
+			"replace": "ScrubGuard.scan(name, '', rules)",
+			"note": "a private name in the input goes to the public branch"
+		},
+		{
+			"name": "M-CLOUD-ROUND-HOME-PATH",
+			"type": "dev.CloudRound",
+			"method": "refusal",
+			"find": "ScrubGuard.localPaths(FIXES, fixes)",
+			"replace": "[]",
+			"note": "a path of this machine in the fix list goes to the public branch"
+		},
+		{
+			"name": "M-CLOUD-ROUND-UNCHECKED",
+			"type": "dev.CloudRound",
+			"method": "refusal",
+			"find": "if (rules == null) return 'there is no private-names list (--private-names, or ${ScrubGuard.LIST}), and the branch is public';",
+			"replace": "if (rules == null) return null;",
+			"note": "without a list of private names the input goes out unread"
+		},
+		{
+			"name": "M-CLOUD-ROUND-LOST-FILES",
+			"type": "dev.CloudRound",
+			"method": "refusal",
+			"find": "lost.length > 0",
+			"replace": "false",
+			"note": "an input that lacks a file is not refused by the file's name"
+		},
+		{
+			"name": "M-CLOUD-ROUND-EMPTY-LIST",
+			"type": "dev.CloudRound",
+			"method": "refusal",
+			"find": "fixes.trim() == ''",
+			"replace": "false",
+			"note": "a round with nothing to do is sent"
+		},
+		{
+			"name": "M-CLOUD-ROUND-TAKES-ANOTHER",
+			"type": "dev.CloudRound",
+			"method": "take",
+			"find": "text().trim() != commit",
+			"replace": "text().trim() == ''",
+			"note": "a session takes a round its brief does not name"
+		},
+		{
+			"name": "M-CLOUD-ROUND-TWO-WAYS",
+			"type": "dev.CloudRound",
+			"method": "main",
+			"find": "dir != null && commit == null",
+			"replace": "dir != null",
+			"note": "a call that asks for both steps pushes"
+		},
+		{
+			"name": "M-CLOUD-ROUND-UNPACKS-NOTHING",
+			"type": "dev.FileBranch",
+			"method": "unpack",
+			"find": "checkout-index --all --force",
+			"replace": "ls-files",
+			"note": "the session's directory stays empty, so the claim finds no round in it"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-LOSES-THE-ROUND",
+			"type": "dev.CloudBrief",
+			"method": "compose",
+			"find": "template.replace(ROUND_MARK, round)",
+			"replace": "template.replace(ROUND_MARK, '')",
+			"note": "the session of a fix round starts the line anew"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-COUNTS",
+			"type": "dev.CloudResult",
+			"method": "collect",
+			"find": ".concat(['-logs/${CloudRound.KEPT_COUNTS}'])",
+			"replace": "",
+			"note": "the result of a fix round does not say what the runs before it cost"
+		},
+		{
+			"name": "M-MERGE-BRIEF-ROUND-NAMES-THIS-MACHINE",
+			"type": "dev.MergeBrief",
+			"method": "write",
+			"find": "_ -> ''",
+			"replace": "_ -> cloudFlags(cloud)",
+			"note": "the brief for a round in the cloud names directories of this machine"
+		},
+		{
+			"name": "M-CLOUD-BRIEF-ALWAYS-A-ROUND",
+			"type": "dev.CloudRound",
+			"method": "part",
+			"find": "sent.ok ?",
+			"replace": "true ?",
+			"note": "a line nobody sent back is told to go on from a commit that is not there"
+		},
+		{
+			"name": "M-CLOUD-ROUND-DROPS-LINE-ENDS",
+			"type": "dev.FileBranch",
+			"method": "commit",
+			"find": "-c core.autocrlf=false ",
+			"replace": "",
+			"note": "a patch of a file with carriage returns loses them on the way and does not apply"
+		},
+		{
+			"name": "M-CLOUD-ROUND-ADDS-LINE-ENDS",
+			"type": "dev.FileBranch",
+			"method": "unpack",
+			"find": "-c core.autocrlf=false ",
+			"replace": "",
+			"note": "the files of a round get carriage returns where the user's git gives them to a project"
+		},
+		{
+			"name": "M-CLOUD-ROUND-SENDS-BY-ATTRIBUTES",
+			"type": "dev.FileBranch",
+			"method": "commit",
+			"find": "-c core.attributesFile=/dev/null ",
+			"replace": "",
+			"note": "a patch loses its carriage returns on the way where the attributes file of the user's git converts text"
+		},
+		{
+			"name": "M-CLOUD-ROUND-TAKES-BY-ATTRIBUTES",
+			"type": "dev.FileBranch",
+			"method": "unpack",
+			"find": "-c core.attributesFile=/dev/null ",
+			"replace": "",
+			"note": "the files of a round get the line ends that the attributes file of the user's git gives to text"
+		},
+		{
+			"name": "M-CLOUD-ROUND-ORIGIN-SILENT",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "if (!asked.ok && asked.status != EXIT_ABSENT) return 'origin did not answer: ${asked.firstError()}';",
+			"replace": "",
+			"note": "an origin that does not answer is told as a push that failed"
+		},
+		{
+			"name": "M-CLOUD-ROUND-PUSH-FAILURE-HIDDEN",
+			"type": "dev.CloudRound",
+			"method": "push",
+			"find": "if (!pushed.ok)",
+			"replace": "if (false)",
+			"note": "a round origin did not take is told as sent, and the branch of the first land goes"
+		},
+		{
+			"name": "M-CLOUD-ROUND-ABSENT-ROUND-HIDDEN",
+			"type": "dev.CloudRound",
+			"method": "take",
+			"find": "if (!fetched.ok)",
+			"replace": "if (false)",
+			"note": "a session whose branch is not on origin is not told so"
+		},
+		{
+			"name": "M-MERGE-BRIEF-SLICES-UNNAMED",
+			"type": "dev.MergeBrief",
+			"method": "text",
+			"find": "oursIds.length == 0",
+			"replace": "true",
+			"note": "the slices behind the side of main are not named"
 		}
 	]
 }
