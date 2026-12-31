@@ -30,4 +30,15 @@ import anyparse.runtime.SortedOffsets;
 		Assert.equals(-1, SortedOffsets.firstIn([], 0, 10));
 	}
 
+	/** The greatest offset of a range honours the same two bounds. */
+	@:pin('control')
+	@:killer('M-SORTED-OFFSETS-LAST-LOWER-BLIND', 'M-SORTED-OFFSETS-LAST-UPPER-INCLUDED')
+	public function testTheLastOffsetOfARangeKeepsItsBounds(): Void {
+		Assert.equals(10, SortedOffsets.lastIn(OFFSETS, 4, 17));
+		Assert.equals(17, SortedOffsets.lastIn(OFFSETS, 17, 18));
+		Assert.equals(-1, SortedOffsets.lastIn(OFFSETS, 18, 40));
+		Assert.equals(-1, SortedOffsets.lastIn(OFFSETS, 0, 3));
+		Assert.equals(-1, SortedOffsets.lastIn([], 0, 10));
+	}
+
 }

@@ -20248,6 +20248,75 @@
 			"method": "converts",
 			"force": "false",
 			"note": "a value handed over after a conversion the text does not write passes for the type it converts to"
+		},
+		{
+			"name": "M-SWITCH-TERMINATED-BODY-DOUBLED",
+			"type": "anyparse.query.StatementEnd",
+			"method": "closes",
+			"force": "false",
+			"note": "the terminator is written even after a body that already ends in `;` or `}`"
+		},
+		{
+			"name": "M-STATEMENT-END-COMMENT-READ",
+			"type": "anyparse.query.StatementEnd",
+			"method": "new",
+			"find": "!comments.exists(token.from)",
+			"replace": "true",
+			"note": "the comment after a statement is read as its last token, so a closed statement reads as open"
+		},
+		{
+			"name": "M-STATEMENT-END-ARM-BODY-UNREAD",
+			"type": "anyparse.query.StatementEnd",
+			"method": "firstStatement",
+			"find": "_arms.contains(node.kind)",
+			"replace": "false",
+			"note": "the statements of a switch arm are not asked to close"
+		},
+		{
+			"name": "M-STATEMENT-END-PATTERN-AS-STATEMENT",
+			"type": "anyparse.query.StatementEnd",
+			"method": "firstStatement",
+			"find": "CasePatterns.bodyStart(node, _shape)",
+			"replace": "0",
+			"note": "a pattern of a switch arm reads as a statement nothing closes"
+		},
+		{
+			"name": "M-STATEMENT-END-EXPRESSION-BODY-UNREAD",
+			"type": "anyparse.query.StatementEnd",
+			"method": "declaredBody",
+			"force": "false",
+			"note": "the expression body of a method is not asked to close"
+		},
+		{
+			"name": "M-STATEMENT-END-REGION-TERMINATOR-UNREAD",
+			"type": "anyparse.query.StatementEnd",
+			"method": "terminatedAfter",
+			"force": "false",
+			"note": "the terminator after a conditional-compilation region closes none of its branches"
+		},
+		{
+			"name": "M-STATEMENT-END-REGION-JUDGED",
+			"type": "anyparse.query.StatementEnd",
+			"method": "open",
+			"find": "last != _shape.conditionalEndKeyword",
+			"replace": "true",
+			"note": "a statement that ends in a conditional-compilation region reads as open, whatever its branches end in"
+		},
+		{
+			"name": "M-STATEMENT-END-HOLE-JUDGED",
+			"type": "anyparse.query.StatementEnd",
+			"method": "open",
+			"find": "last != null && !closing(last)",
+			"replace": "!closing(last)",
+			"note": "a statement in a hole of an interpolating literal, whose tokens are the literal, reads as open"
+		},
+		{
+			"name": "M-STATEMENT-END-REIFICATION-WALKED",
+			"type": "anyparse.query.StatementEnd",
+			"method": "collect",
+			"find": "if (!opaque.contains(kid.kind))",
+			"replace": "if (true)",
+			"note": "reified code is asked to close its statements"
 		}
 	]
 }

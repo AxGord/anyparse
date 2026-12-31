@@ -394,6 +394,22 @@
 			"find": "own == CR",
 			"replace": "lf.indexOf(LF) < 0",
 			"note": "a text with no line break of its own has its lone carriage return read as one, so a fix rewrites the character inside a string of an LF file"
+		},
+		{
+			"name": "M-SORTED-OFFSETS-LAST-LOWER-BLIND",
+			"type": "anyparse.runtime.SortedOffsets",
+			"method": "lastIn",
+			"find": "sorted[lo - 1] >= from",
+			"replace": "true",
+			"note": "an offset below the range is taken for the last one inside it"
+		},
+		{
+			"name": "M-SORTED-OFFSETS-LAST-UPPER-INCLUDED",
+			"type": "anyparse.runtime.SortedOffsets",
+			"method": "lastIn",
+			"find": "sorted[mid] < to",
+			"replace": "sorted[mid] <= to",
+			"note": "the offset the range stops before counts as inside it"
 		}
 	]
 }

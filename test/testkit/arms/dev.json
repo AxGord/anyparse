@@ -9870,6 +9870,69 @@
 			"find": "keepOneThread(gate);",
 			"replace": "",
 			"note": "a row waits for the base branch on every thread it held for its own work"
+		},
+		{
+			"name": "M-MUTANT-STATEMENT-LEFT-OPEN",
+			"type": "dev.CutCloser",
+			"method": "after",
+			"force": "\"\"",
+			"note": "a value put in the place of a braced one leaves its statement without a terminator, so the mutant does not parse"
+		},
+		{
+			"name": "M-MUTANT-CLOSED-TWICE",
+			"type": "dev.CutCloser",
+			"method": "after",
+			"find": "_ends.endTogether(whole, replaced)",
+			"replace": "true",
+			"note": "a cut writes a terminator beside the one the statement has, or where the statement goes on"
+		},
+		{
+			"name": "M-MUTANT-DROPPED-OPERAND-LEFT-OPEN",
+			"type": "dev.MutantOperators",
+			"method": "binary",
+			"find": "textOf(left) + _closer.after(node, _path, node.span)",
+			"replace": "textOf(left)",
+			"note": "a junction that loses its braced last operand leaves its statement without a terminator"
+		},
+		{
+			"name": "M-CUT-CLOSER-STATEMENTS-UNREAD",
+			"type": "dev.CutCloser",
+			"method": "new",
+			"find": "_ends.statements(member)",
+			"replace": "[]",
+			"note": "no statement of the method is known, so a cut that takes a braced value away leaves its statement open"
+		},
+		{
+			"name": "M-MUTANT-OPERATORS-CLOSER-BLIND",
+			"type": "dev.MutantOperators",
+			"method": "new",
+			"find": "new CutCloser(source, plugin, member)",
+			"replace": "new CutCloser('', plugin, member)",
+			"note": "the closer reads no token of the file, so no replaced value is seen to end its statement"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-OPEN-COPY-COMPILED",
+			"type": "dev.MutationSchemaBuild",
+			"method": "dropOpen",
+			"find": "openCopies(tree, read(dir, PLACEMENTS))",
+			"replace": "[]",
+			"note": "each cut that leaves its statement open costs a round of the build, and more of them than rounds end the build"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-OPEN-COPY-BLAMES-FILE",
+			"type": "dev.MutationSchemaBuild",
+			"method": "openCopies",
+			"find": "if (lines.exists(line -> inCopy(copy, line)))",
+			"replace": "if (lines.length > 0)",
+			"note": "one open copy loses every arm of its file"
+		},
+		{
+			"name": "M-SCHEMA-BUILD-OPEN-OWN-CODE-JUDGED",
+			"type": "dev.MutationSchemaBuild",
+			"method": "openCopies",
+			"find": "if (lines.exists(line -> !copies.exists(copy -> inCopy(copy, line)))) continue;",
+			"replace": "",
+			"note": "a file whose own code reads as open loses its arms, though that code compiles"
 		}
 	]
 }

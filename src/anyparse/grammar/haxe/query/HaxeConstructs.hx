@@ -21,7 +21,7 @@ import anyparse.query.LexicalRegions.LexRegion;
 import anyparse.query.ListLayout;
 import anyparse.query.MemberKinds;
 import anyparse.query.SourceComments;
-import anyparse.query.TokenSpans.TokenSpan;
+import anyparse.query.StatementEnd;
 import anyparse.query.TypeSyntax;
 import anyparse.runtime.ParseError;
 import anyparse.runtime.Trivial;
@@ -1138,14 +1138,6 @@ using Lambda;
 		return { patterns: matched, body: body, closing: closing };
 	}
 
-	/** Whether the last token of `text`, its comments aside, ends a statement: the terminator, or the closer that needs none after it. */
-	private function endsTerminated(text: String): Bool {
-		final comments: Array<CommentTok> = SourceComments.collectCommentTokens(_plugin.lexicalRegions(text));
-		final end: Int = SourceComments.trimTrivia(text, new Span(0, text.length), comments).to;
-		final last: Null<TokenSpan> = _plugin.tokenSpans(text, 0, text.length).find(token -> token.to == end);
-		final shape: RefShape = _plugin.refShape();
-		return last != null && [shape.statementTerminator, shape.exprEndingCloser].contains(text.substring(last.from, last.to));
-	}
 
 	/** `built` when it carries every comment of the `parts` it was built of; null when the grammar holds one nowhere. */
 	private function keepingComments(built: Null<Built>, parts: Array<Built>): Null<Built> {
@@ -1174,7 +1166,7 @@ using Lambda;
 	 * text and only some branches of it end their statement, so neither a terminator after the region nor none suits them all.
 	 */
 	private function caseBodyEnd(text: String): Null<CaseBodyEnd> {
-		if (endsTerminated(text)) return Terminated;
+		if (new StatementEnd(text, _plugin).closes(new Span(0, text.length))) return Terminated;
 		// A line comment closing the text would swallow the end of the host the regions are read in.
 		final code: String = codeOf(text, new Span(0, text.length));
 		final regions: Array<LexRegion> = _plugin.lexicalRegions(code);
@@ -1210,6 +1202,7 @@ using Lambda;
 			directives, new Span(opening.span.from, region.to), opener, elses, closer
 		)
 			?? return null;
+		final closing: StatementEnd = new StatementEnd(text, _plugin);
 		final ends: Array<Bool> = [ for (i in 1...own.length) {
 			final code: Span = new Span(own[i - 1].span.to, own[i].span.from);
 			final end: Int = code.from + codeOf(text, code).length;
@@ -1217,7 +1210,7 @@ using Lambda;
 			final last: Null<OwnRegion> = CondDirectives.ownRegions(inner, opener, elses, closer)
 				.find(nested -> nested.directives[nested.directives.length - 1].span.to == end);
 			final read: Null<Array<Bool>> = last == null
-				? [endsTerminated(text.substring(code.from, end))]
+				? [closing.closes(new Span(code.from, end))]
 				: branchEnds(text, directives, new Span(last.directives[0].span.from, end));
 			for (ended in read ?? return null) ended;
 		} ];

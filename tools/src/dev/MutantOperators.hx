@@ -261,12 +261,12 @@ private typedef OperatorKinds = {
 	private final _root: QueryNode;
 	private final _type: String;
 	private final _method: String;
-	private final _selector: String;
 	private final _span: Span;
 	private final _index: LineIndex;
 	private final _lines: LintRange;
 	private final _defaults: Array<ReturnDefault>;
 	private final _typing: Null<OperandTyping>;
+	private final _closer: CutCloser;
 
 	private function new(
 		plugin: HaxeQueryPlugin, source: String, root: QueryNode, type: String, method: String, member: QueryNode, span: Span,
@@ -280,10 +280,11 @@ private typedef OperatorKinds = {
 		_method = method;
 		_span = span;
 		_kinds = kindsOf(plugin.refShape());
-		_selector = ArmTypePath.select(type, '$METHOD_KIND:$method');
+
 		_index = new LineIndex(source);
 		_lines = ChangedMembers.linesWithin(windows, _index.lineColAt(span.from).line, _index.lineColAt(span.to - 1).line);
 		_defaults = defaultsOf(member, _kinds);
+		_closer = new CutCloser(source, plugin, member);
 	}
 
 	/**
@@ -318,7 +319,7 @@ private typedef OperatorKinds = {
 
 	/** The mutant of `site` that replaces `part` by `text`, when `part` is not already that. */
 	private function literal(site: QueryNode, mutator: String, part: QueryNode, text: Null<String>): Void {
-		if (text != null && textOf(part) != text) cut(site, mutator, part.span, text, part.span);
+		if (text != null && textOf(part) != text) cut(site, mutator, part.span, text + _closer.after(site, _path, part.span), part.span);
 	}
 
 	/**
@@ -360,7 +361,8 @@ private typedef OperatorKinds = {
 	private function sitesOf(kind: String): Array<QueryNode> {
 		final known: Null<Array<QueryNode>> = _sites[kind];
 		if (known != null) return known;
-		final found: Array<QueryNode> = Engine.select(_root, Selector.parse('$_selector >> $kind'), _plugin.selectKindEquivalence());
+		final member: String = ArmTypePath.select(_type, '$METHOD_KIND:$_method');
+		final found: Array<QueryNode> = Engine.select(_root, Selector.parse('$member >> $kind'), _plugin.selectKindEquivalence());
 		_sites[kind] = found;
 		return found;
 	}
@@ -374,7 +376,7 @@ private typedef OperatorKinds = {
 	private function binary(node: QueryNode, left: QueryNode, right: QueryNode): Void {
 		if (node.kind == _kinds.and || node.kind == _kinds.or) {
 			cut(node, DROP_LEFT, node.span, textOf(right), left.span);
-			cut(node, DROP_RIGHT, node.span, textOf(left), right.span);
+			cut(node, DROP_RIGHT, node.span, textOf(left) + _closer.after(node, _path, node.span), right.span);
 		}
 		final flipped: Null<String> = BOUNDARY[node.kind];
 		final from: Null<Span> = left.span;

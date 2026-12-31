@@ -5,6 +5,9 @@ import anyparse.query.GrammarPlugin;
 import anyparse.query.ParseGate;
 import anyparse.query.QueryNode;
 import anyparse.query.SourceText;
+import anyparse.query.StatementEnd;
+import anyparse.runtime.LineIndex;
+import anyparse.runtime.Span;
 import anyparse.util.Compare;
 import dev.MutationSchema.SchemaArm;
 import dev.MutationSchema.SchemaFile;
@@ -101,7 +104,7 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 			final file: String = Path.normalize(error.file);
 			final row: Int = Std.parseInt(error.line) ?? 0;
 			final own: Array<Placement> = placed.filter(p -> p.file == file);
-			final copies: Array<Placement> = own.filter(p -> row >= p.from && row <= p.to);
+			final copies: Array<Placement> = own.filter(p -> inCopy(p, row));
 			for (p in copies) switch losses[p.id] {
 				case NotCompiled(_):
 				case _:
@@ -120,6 +123,33 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 				{ id: p.id, loss: loss };
 			}
 		} ];
+	}
+
+	/**
+	 * The arms of `placements` whose copy, in the files composed under `tree`, holds a statement that must close on a token of
+	 * its own and does not (`StatementEnd.open`): the cut's own error, which the grammar reads and the compiler refuses. A file
+	 * whose own code, which compiles, reads as open somewhere names none.
+	 */
+	public static function openCopies(tree: String, placements: String): Array<Culprit> {
+		final plugin: GrammarPlugin = new HaxeQueryPlugin();
+		final files: Map<String, Array<Placement>> = [];
+		for (placed in parsePlacements(placements)) files.push(placed.file, placed);
+		final found: Array<Culprit> = [];
+		for (file => copies in files) {
+			final source: String = File.getContent(inTree(tree, file));
+			final root: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
+			if (root == null) continue;
+			final ends: StatementEnd = new StatementEnd(source, plugin);
+			final index: LineIndex = new LineIndex(source);
+			final lines: Array<Int> = [ for (statement in ends.open(root)) {
+				final span: Null<Span> = statement.span;
+				if (span != null) index.lineColAt(span.from).line;
+			} ];
+			if (lines.exists(line -> !copies.exists(copy -> inCopy(copy, line)))) continue;
+			for (copy in copies) if (lines.exists(line -> inCopy(copy, line)))
+				found.push({ id: copy.id, loss: NotCompiled('Missing ${ends.terminator}') });
+		}
+		return found;
 	}
 
 	/**
@@ -180,6 +210,7 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 		while (round < rounds) {
 			round++;
 			if (!compose(dir, tree)) return failed;
+			if (round == 1 && dropOpen(dir, tree, losses) && !compose(dir, tree)) return failed;
 			if (FileSystem.exists(macroLog)) FileSystem.deleteFile(macroLog);
 			final build: Result = leased(
 				cmd('haxe test-js-common.hxml ${Binaries.CODEGEN} -js ${Path.join([dir, 'test.js'])}')
@@ -273,6 +304,10 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 		return built;
 	}
 
+	private static inline function inCopy(placed: Placement, line: Int): Bool {
+		return placed.from <= line && line <= placed.to;
+	}
+
 	/** Compose and build until a build compiles or no culprit is left to drop. */
 	private static function composeAndBuild(
 		repo: String, dir: String, tree: String, base: String, lease: Null<Command -> Command>
@@ -281,6 +316,16 @@ typedef ComposedBuild = { final ready: Bool; final losses: Map<Int, CopyLoss>; }
 		if (added.ok) return buildIn(dir, tree, lease);
 		File.saveContent(Path.join([dir, 'why']), added.err + added.failure);
 		return { ready: false, losses: [] };
+	}
+
+	/**
+	 * Leave out every arm whose copy in the composed `tree` holds a statement nothing closes, and answer whether any was. The
+	 * compiler stops at the first such error, so a round of the build would name one arm; the tokens name them all.
+	 */
+	private static function dropOpen(dir: String, tree: String, losses: Map<Int, CopyLoss>): Bool {
+		final named: Array<Culprit> = openCopies(tree, read(dir, PLACEMENTS));
+		if (named.length > 0) drop(dir, named, losses);
+		return named.length > 0;
 	}
 
 	/** The tree reset and the plan composed into it (`composePlan`, its rows the placements); false on a failure. */

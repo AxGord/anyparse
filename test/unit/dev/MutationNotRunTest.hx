@@ -110,7 +110,7 @@ using StringTools;
 			''
 		].join('\n');
 		TempDir.with(dir -> {
-			final tree: String = plannedTree(dir, source, [
+			final tree: String = LiveGitTree.plannedTree(dir, source, [
 				{ select: 'f', find: '> 0', by: '>= 0' },
 				{ select: 'g', find: 's == null || f(s)', by: 'f(s)' },
 				{ select: 'new', find: 'trace(1);', by: '' },
@@ -144,7 +144,7 @@ using StringTools;
 	/** The build leaves its verdict for the tracks that wait on it and no work tree, and says a word only when it failed. */
 	public function testABuildLeavesItsVerdictAndNoWorkTree(): Void {
 		TempDir.with(dir -> {
-			final repo: String = plannedTree(
+			final repo: String = LiveGitTree.plannedTree(
 				dir, 'class Cuts {\n\tpublic static function main() {}\n\tpublic static function h(): Int return 3;\n}\n',
 				[{ select: 'h', find: 'return 3', by: 'return 0' }]
 			);
@@ -272,21 +272,6 @@ using StringTools;
 		return MutationAuto.unrun(mutant(line), target, copy, null, '') ?? throw new Exception('the mutant runs');
 	}
 
-	/** A repository holding `source` as `src/Cuts.hx`, and in `dir` the plan of one arm per cut, numbered from 1. */
-	private static function plannedTree(dir: TempDir, source: String, cuts: Array<{ select: String, find: String, by: String }>): String {
-		final tree: String = LiveGitTree.make(dir);
-		FileSystem.createDirectory(Path.join([tree, 'src']));
-		File.saveContent(Path.join([tree, 'src/Cuts.hx']), source);
-		File.saveContent(Path.join([tree, 'test-js-common.hxml']), '-cp src\n-lib hxnodejs\n-main Cuts\n');
-		LiveGitTree.commit(tree, 'fixture');
-		for (i => cut in cuts) File.saveContent(dir.file('$i.new'), source.replace(cut.find, cut.by));
-		File.saveContent(
-			dir.file('plan'), [ for (i => cut in cuts) '${i + 1}\tsrc/Cuts.hx\tFnMember:${cut.select}\t${dir.file('$i.new')}\n' ].join('')
-		);
-		File.saveContent(dir.file('names'), [ for (i in 1...cuts.length + 1) '$i auto.$i\n' ].join(''));
-		return tree;
-	}
-
 	/** The composed build of `cuts` in a module the build embeds as text, each compile it leases named in `leased`. */
 	private static function embeddedBuild(cuts: Array<{ select: String, find: String, by: String }>, leased: Array<String>): ComposedBuild {
 		final source: String = [
@@ -310,7 +295,7 @@ using StringTools;
 			''
 		].join('\n');
 		return TempDir.with(dir -> {
-			final tree: String = plannedTree(dir, source, cuts);
+			final tree: String = LiveGitTree.plannedTree(dir, source, cuts);
 			File.saveContent(Path.join([tree, 'src/Embed.hx']), embed);
 			LiveGitTree.commit(tree, 'embed');
 			MutationSchemaBuild.buildIn(dir.path, tree, command -> {

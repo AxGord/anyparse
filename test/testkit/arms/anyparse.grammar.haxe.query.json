@@ -1255,13 +1255,6 @@
 			"note": "a case body is taken as copied, so a branch whose `;` was elided before `else` arrives bare"
 		},
 		{
-			"name": "M-SWITCH-TERMINATED-BODY-DOUBLED",
-			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
-			"method": "endsTerminated",
-			"force": "false",
-			"note": "the terminator is written even after a body that already ends in `;` or `}`"
-		},
-		{
 			"name": "M-SWITCH-REGION-BODY-UNTERMINATED",
 			"type": "anyparse.grammar.haxe.query.HaxeSwitchNodes",
 			"method": "isRegion",
