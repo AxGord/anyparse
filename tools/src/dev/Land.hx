@@ -308,7 +308,7 @@ typedef LandOptions = {
 		].concat(LandCloud.admission(cloud)).concat([
 			{ name: 'branch', step: shape },
 			{ name: 'base', step: ensureBase.bind(battery, baseRows) },
-			{ name: 'pick', step: pick.bind(reapply, cloud) },
+			{ name: 'pick', step: pick.bind(reapply, options.cloud) },
 			{ name: 'build', step: build }
 		]);
 		// the first build read the tree before the footprint was taken back and rewritten, so a passed re-apply builds again
@@ -415,9 +415,10 @@ typedef LandOptions = {
 	/**
 	 * The candidate tree opened at main's HEAD and `git cherry-pick --no-commit` of the branch's commit in it, with the grammar
 	 * merge driver named and the places `--resolve` settled handed to it; every file it merged is a detail line, and a conflict
-	 * it leaves fails the step with a brief, or for a slice gated on another machine with the advice to rebase and gate it again.
+	 * it leaves fails the step with a brief. A conflict with no place the driver names has none, and a slice gated on another
+	 * machine is then told to rebase and gate again.
 	 */
-	private function pick(reapply: Null<LandSweep>, cloud: Null<LandCloud>): Outcome {
+	private function pick(reapply: Null<LandSweep>, cloud: Null<CloudAsk>): Outcome {
 		final opened: Outcome = _candidate.open();
 		if (!opened.match(Passed)) return opened;
 		final apq: String = Path.join([_repo, 'bin/apq.js']);
@@ -436,11 +437,10 @@ typedef LandOptions = {
 		if (unmerged.length == 0) return Failed(run.firstError());
 		final places: Array<MergePlace> = MergeBrief.placesOf(said);
 		final conflict: () -> Outcome = () -> {
-			// a brief's `--resolve` lines re-land a slice of this machine: without `--cloud` they would skip the rows the cloud left
-			if (cloud != null) return Failed('git could not merge ${unmerged.join(', ')} — rebase the slice on main and gate it again');
-			if (places.length == 0) return Failed('git could not merge ${unmerged.join(', ')}');
-			final brief: String = MergeBrief.write(_repo, _branch, _logs, places, _queue ?? Path.join([_repo, MergeBrief.QUEUE]));
-			return Failed('git could not merge ${unmerged.join(', ')} — ${places.length} place(s) to choose, brief $brief');
+			final left: String = 'git could not merge ${unmerged.join(', ')}';
+			if (places.length == 0) return Failed(cloud == null ? left : '$left — rebase the slice on main and gate it again');
+			final brief: String = MergeBrief.write(_repo, _branch, _logs, places, _queue ?? Path.join([_repo, MergeBrief.QUEUE]), cloud);
+			return Failed('$left — ${places.length} place(s) to choose, brief $brief');
 		};
 		return reapply?.defer(unmerged, conflict) ?? conflict();
 	}

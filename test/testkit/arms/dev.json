@@ -7959,12 +7959,43 @@
 			"note": "a branch of the gated tree over another parent lands, so the pick carries a change no gate saw, such as the revert of what main took since"
 		},
 		{
-			"name": "M-LAND-CLOUD-CONFLICT-BRIEFED",
+			"name": "M-LAND-CLOUD-CONFLICT-UNBRIEFED",
 			"type": "dev.Land",
 			"method": "pick",
-			"find": "if (cloud != null) return Failed('git could not merge ${unmerged.join(', ')} — rebase the slice on main and gate it again');",
-			"replace": "",
-			"note": "a cloud slice that conflicts with a moved main is offered re-landing lines without its record, which skip the scrub and infra rows"
+			"find": "if (places.length == 0)",
+			"replace": "if (cloud != null || places.length == 0)",
+			"note": "a cloud slice that conflicts with a moved main is sent to another gate although the driver named a place one choice settles"
+		},
+		{
+			"name": "M-LAND-CLOUD-UNFIT-TO-WORKER",
+			"type": "dev.MergeBrief",
+			"method": "write",
+			"find": "final unfit: String = cloud == null",
+			"replace": "final unfit: String = true",
+			"note": "a cloud slice no choice fits is sent to a worker this machine never had"
+		},
+		{
+			"name": "M-LAND-CLOUD-BRIEF-WITHOUT-RECORD",
+			"type": "dev.MergeBrief",
+			"method": "cloudFlags",
+			"force": "\"\"",
+			"note": "the re-landing lines of a cloud slice name no record, so the land they start skips the scrub and infra rows"
+		},
+		{
+			"name": "M-LAND-CLOUD-CHOICES-DROPPED",
+			"type": "dev.Land",
+			"method": "pick",
+			"find": "_resolve.length == 0",
+			"replace": "cloud != null || _resolve.length == 0",
+			"note": "the choice a cloud land was repeated with never reaches the merge driver, so the same conflict answers it again"
+		},
+		{
+			"name": "M-LAND-CLOUD-PLACELESS-UNADVISED",
+			"type": "dev.Land",
+			"method": "pick",
+			"find": "cloud == null ? left : ",
+			"replace": "cloud != null ? left : ",
+			"note": "a cloud slice whose conflict names no place to choose is refused with no way on"
 		},
 		{
 			"name": "M-GATE-REUSE-TOLERATED-REFUSED",

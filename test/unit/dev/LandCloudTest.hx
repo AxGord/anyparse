@@ -7,8 +7,10 @@ import dev.GateRecord;
 import dev.GateReuse;
 import dev.GateTree;
 import dev.Land;
+import dev.LandArgs;
 import dev.LandCloud;
 import dev.LandFormat.FormatTools;
+import dev.MergeBrief;
 import dev.SuiteImpact.SuiteScope;
 import devkit.Args;
 import devkit.Cmd.cmd;
@@ -46,8 +48,11 @@ private typedef Landing = {
 	/** The slice's file as main's checkout holds it, or null. */
 	var file: Null<String>;
 
-	/** Whether a brief of a conflict was left. */
-	var brief: Bool;
+	/** The brief of a conflict, or null when none was left. */
+	var brief: Null<String>;
+
+	/** The status of the landing before the one that settled a conflict, or null when there was one landing. */
+	var first: Null<Int>;
 
 	/** Whether the branch exists after the run. */
 	var branch: Bool;
@@ -149,6 +154,14 @@ private typedef Setup = {
 	@:optional
 	var baselineRed: Bool;
 
+	/** Whether the base names a merge driver for the slice's file, one that leaves a single place unless it is handed choices. */
+	@:optional
+	var driver: Bool;
+
+	/** The places a second land over the same directories settles; one land when absent. */
+	@:optional
+	var resolve: Array<String>;
+
 	/** Whether the land is one of a slice gated on this machine. */
 	@:optional
 	var local: Bool;
@@ -187,6 +200,17 @@ private typedef Setup = {
 
 	/** A file main takes after the gate. */
 	private static final TOOK: String = 'c.txt';
+
+	/** A `bin/apq.js` whose merge writes the choices it is handed over ours, and without any leaves one place both sides changed. */
+	private static final DRIVER: String = 'const fs = require("fs"), a = process.argv, i = a.indexOf("--choices");
+if (a[2] === "merge-file") {
+  fs.writeFileSync(a[4], i < 0 ? "conflicted\\n" : fs.readFileSync(a[i + 1]));
+  if (i < 0) {
+    process.stderr.write("merge-conflict: " + a[a.indexOf("--path") + 1] + " C.f (ours changed, theirs changed)\\n");
+    process.exitCode = 1;
+  }
+}
+';
 
 	/** The repositories made so far, by the slice's file and text: a landing works on a copy of one. */
 	private final _slices: Map<String, Slice> = [];
@@ -486,20 +510,107 @@ private typedef Setup = {
 		Assert.same([], run.taken);
 	}
 
-	/**
-	 * A conflict leaves main as it was and sends the slice back to its
-	 * session, with no `--resolve` line that lands it without its record.
-	 */
+	/** The choices of a conflict are lines that land the slice on its record again, with the trees its private row lints. */
 	@:pin('control')
-	@:killer('M-LAND-CLOUD-CONFLICT-BRIEFED')
-	public function testAConflictWithAMovedMainAsksForARebaseAndAnotherGate(): Void {
-		final run: Landing = land({ added: SHARED, text: shared([4 => 'slice']), moved: [SHARED => shared([4 => 'main'])] });
+	@:killer('M-LAND-CLOUD-CONFLICT-UNBRIEFED')
+	@:killer('M-LAND-CLOUD-BRIEF-WITHOUT-RECORD')
+	@:killer('M-LAND-CLOUD-UNFIT-TO-WORKER')
+	public function testAConflictWithAMovedMainLeavesABriefWhoseLinesKeepTheRecord(): Void {
+		final run: Landing = conflicted({ infra: ['/infra/one', '/infra/two trees'] });
 		Assert.equals(1, run.status);
-		Assert.stringContains('git could not merge $SHARED — rebase the slice on main and gate it again', run.output);
+		Assert.stringContains('git could not merge $SHARED — 1 place(s) to choose, brief ', run.output);
 		Assert.stringContains('main untouched', run.output);
-		Assert.isFalse(run.landed || run.brief);
+		Assert.isFalse(run.landed);
+		Assert.isTrue(run.branch, 'the second land takes the branch of the first');
 		Assert.equals(shared([4 => 'main']), run.file);
 		Assert.equals(0, run.builds);
+		final brief: String = run.brief ?? '';
+		final again: String =
+			'node bin/dev.js land $BRANCH --cloud \'${run.dir}/cloud\' --warm-infra \'/infra/one\' --warm-infra \'/infra/two trees\'';
+		for (choice in ['ours', 'theirs', 'both']) Assert.stringContains('- $choice: `$again --resolve \'$SHARED#C.f=$choice\'`\n', brief);
+		// a shell reads the line back into what this landing was given, a directory with a space in its name included
+		final script: String = 'printf "%s\\n" $again --resolve \'$SHARED#C.f=ours\'';
+		final words: Array<String> = cmd('sh -c $script').run().check().lines();
+		final read: LandArgs = new LandArgs(words.slice(words.indexOf('land') + 1));
+		Assert.equals(BRANCH, read.branch);
+		Assert.equals('${run.dir}/cloud', read.cloud?.dir);
+		Assert.same(['/infra/one', '/infra/two trees'], read.cloud?.infra);
+		Assert.same(['$SHARED#C.f=ours'], read.resolve);
+		Assert.stringContains('- none fits: a fix round of S1 ', brief);
+		Assert.stringContains('gate it again', brief);
+	}
+
+	public function testABriefOfASliceGatedHereNamesNoRecordAndGoesBackToItsWorker(): Void {
+		final run: Landing = conflicted({
+			branch: true,
+			local: true,
+			infra: ['/infra/one'],
+			moved: [MergeBrief.QUEUE => '- [ ] S1 what the slice is for\n']
+		});
+		Assert.equals(1, run.status);
+		final brief: String = run.brief ?? '';
+		Assert.stringContains('- theirs: `node bin/dev.js land $BRANCH --resolve \'$SHARED#C.f=theirs\'`\n', brief);
+		Assert.stringContains('- none fits: back to the worker of S1 — rebase `$BRANCH` onto HEAD with this brief\n', brief);
+		Assert.stringContains('\n> - [ ] S1 what the slice is for\n', brief, 'the repository\'s queue is quoted when the land names none');
+	}
+
+	/** No gate has seen the resolved tree, so this machine's own rows and every row of the battery run over it. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-CHOICES-DROPPED')
+	public function testAConflictSettledByAChoiceLandsAndIsJudgedHere(): Void {
+		final run: Landing = conflicted({ infra: ['/infra/one'], resolve: ['$SHARED#C.f=theirs'] });
+		Assert.equals(1, run.first);
+		Assert.equals(0, run.status, run.output);
+		Assert.isTrue(run.landed);
+		Assert.equals('$SHARED\tC.f\ttheirs\n', run.file, 'the driver was handed the choice');
+		Assert.equals(1, run.builds);
+		Assert.stringContains('logs/candidate scrub-guard\n', run.calls);
+		Assert.stringContains('no rule code touched', run.output);
+		Assert.isTrue(run.flags.contains('--reuse'), run.flags.join(' '));
+		Assert.same([], run.taken);
+	}
+
+	/** The infra row reads the resolved tree: rule code both sides changed is compared with a baseline taken at main's head. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-PRIVATE-ROWS-SKIPPED')
+	public function testRuleCodeSettledByAChoiceIsComparedOverTheInfraTrees(): Void {
+		final path: String = 'src/anyparse/check/X.txt';
+		final run: Landing = land({
+			added: path,
+			moved: [path => 'main\n'],
+			driver: true,
+			infra: ['/infra/one'],
+			resolve: ['$path#C.f=both']
+		});
+		Assert.equals(1, run.first);
+		Assert.stringContains('logs/candidate scrub-guard\n', run.calls);
+		Assert.stringContains('repo slice-gate logs/cloud/base --baseline --logs logs/cloud --infra-tree=/infra/one', run.calls);
+		Assert.equals(1, run.status, 'the stand-in recorded no infra tree, so the row compared nothing');
+		Assert.isFalse(run.landed);
+	}
+
+	/** A file no driver merges has no place to choose, so main stays as it was and the slice goes back to be gated again. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-PLACELESS-UNADVISED')
+	public function testAConflictWithNoPlaceNamedAsksForARebaseAndAnotherGate(): Void {
+		final text: String = shared([4 => 'slice']);
+		final moved: Map<String, String> = [SHARED => shared([4 => 'main'])];
+		final run: Landing = land({ added: SHARED, text: text, moved: moved });
+		Assert.equals(1, run.status);
+		Assert.stringContains('git could not merge $SHARED — rebase the slice on main and gate it again', run.output);
+		Assert.isNull(run.brief);
+		Assert.isFalse(run.landed);
+		Assert.equals(shared([4 => 'main']), run.file);
+		Assert.equals(0, run.builds);
+		final here: Landing = land({
+			added: SHARED,
+			text: text,
+			moved: moved,
+			branch: true,
+			local: true
+		});
+		Assert.stringContains('git could not merge $SHARED', here.output);
+		Assert.isFalse(here.output.contains('gate it again'), 'a slice gated here has a worker to go back to');
 	}
 
 	@:pin('control')
@@ -586,11 +697,12 @@ private typedef Setup = {
 			final printed: Array<String> = [];
 			var builds: Int = 0;
 			var metered: Bool = false;
-			final status: Int = Land.land({
+			final go: Array<String> -> Int = resolve -> Land.land({
 				repo: repo,
 				branch: BRANCH,
 				logs: logs,
 				message: null,
+				resolve: resolve,
 				battery: {
 					allowBlast: false,
 					snapshot: false,
@@ -622,6 +734,9 @@ private typedef Setup = {
 				merged: Land.mergedPaths,
 				print: line -> printed.push(line)
 			});
+			final once: Int = go([]);
+			final settled: Null<Array<String>> = shape.resolve;
+			final status: Int = settled == null ? once : go(settled);
 			{
 				status: status,
 				output: printed.join('\n'),
@@ -632,7 +747,8 @@ private typedef Setup = {
 				taken: taken,
 				landed: cmd('git -C $repo log -1 --format=%s').run().out.trim() == 'slice',
 				file: textOf('$repo/${shape.added ?? 'b.txt'}'),
-				brief: FileSystem.exists('$logs/merge-brief.md'),
+				brief: textOf('$logs/merge-brief.md'),
+				first: settled == null ? null : once,
 				branch: hasBranch(repo),
 				baseline: textOf('$logs/cloud/baseline.log'),
 				excerpt: textOf('$logs/cloud/scrub-excerpt.txt'),
@@ -648,7 +764,7 @@ private typedef Setup = {
 	/** `main` with a stand-in `bin/dev.js`, and what the other machine returned for the slice it gated there. */
 	private function scaffold(dir: String, shape: Setup): Void {
 		final repo: String = '$dir/repo';
-		final slice: Slice = sliceOf(shape.added ?? 'b.txt', shape.text ?? 'b\n');
+		final slice: Slice = sliceOf(shape.added ?? 'b.txt', shape.text ?? 'b\n', shape.driver == true);
 		js.Syntax.code('require("fs").cpSync({0}, {1}, { recursive: true })', slice.repo, repo);
 		final record: GateRecord = gated(slice.tree, slice.base, slice.tip);
 		if (shape.record != null) shape.record(record);
@@ -680,20 +796,34 @@ private typedef Setup = {
 		File.saveContent('$dir/logs/cloud/${BaseLint.UNREAD}', EARLIER);
 	}
 
-	/** The slice that writes `text` to `added`, over a `main` with a stand-in `bin/dev.js`: made once, every landing copies it. */
-	private function sliceOf(added: String, text: String): Slice {
-		final key: String = '$added\n$text';
+	/**
+	 * The slice that writes `text` to `added`, over a `main` with a stand-in `bin/dev.js` and, when `driven`, `DRIVER` for that
+	 * file: made once, every landing copies it.
+	 */
+	private function sliceOf(added: String, text: String, driven: Bool): Slice {
+		final key: String = '$added\n$driven\n$text';
 		final held: Null<Slice> = _slices[key];
 		if (held != null) return held;
 		final kit: TempDir = _kit ?? TempDir.create();
 		_kit = kit;
-		final made: Slice = sliceIn(kit.file('slice-${_slices.count()}'), added, text);
+		final made: Slice = sliceIn(kit.file('slice-${_slices.count()}'), added, text, driven);
 		_slices[key] = made;
 		return made;
 	}
 
+	/** The landing of `shape` when its slice and main changed one line of `SHARED` since the gate and a driver names the place. */
+	private function conflicted(shape: Setup): Landing {
+		shape.added = SHARED;
+		shape.text = shared([4 => 'slice']);
+		final moved: Map<String, String> = shape.moved ?? [];
+		moved[SHARED] = shared([4 => 'main']);
+		shape.moved = moved;
+		shape.driver = true;
+		return land(shape);
+	}
+
 	/** The slice of `sliceOf` made in the directory `repo`. */
-	private static function sliceIn(repo: String, added: String, text: String): Slice {
+	private static function sliceIn(repo: String, added: String, text: String, driven: Bool): Slice {
 		FileSystem.createDirectory('$repo/bin');
 		git(repo, ['init', '-q', '-b', 'main']);
 		git(repo, ['config', 'user.name', 'mac']);
@@ -704,6 +834,10 @@ private typedef Setup = {
 		FileSystem.createDirectory('$repo/src');
 		for (path in ['src/a.txt', 'bin/apq-js-common.hxml', 'bin/apq-js.hxml']) File.saveContent('$repo/$path', '\n');
 		File.saveContent('$repo/$SHARED', shared([]));
+		if (driven) {
+			File.saveContent('$repo/.gitattributes', '$added merge=anyparse\n');
+			File.saveContent('$repo/bin/apq.js', DRIVER);
+		}
 		git(repo, ['add', '.']);
 		git(repo, ['commit', '-q', '-m', 'base']);
 		final base: String = revision(repo, 'HEAD');

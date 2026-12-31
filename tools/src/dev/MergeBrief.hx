@@ -1,5 +1,6 @@
 package dev;
 
+import dev.LandCloud.CloudAsk;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import haxe.io.Path;
@@ -16,7 +17,8 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
  * The brief a landing writes when the merge driver leaves a place both sides changed differently: per place, what each
  * side did and what it meant (`apq changed` of the file on each side since the pick's base), the slices behind each side
  * and their queue lines, and the choices a machine can apply — each a `dev land … --resolve` line that re-lands the branch
- * with the place settled by `apq merge-file` — or, when none fits, the rebase the branch's worker owes.
+ * with the place settled by `apq merge-file`, on the gate record of another machine when it stands on one — or, when none
+ * fits, the rebase the branch's worker or a fix round owes.
  */
 @:nullSafety(Strict) final class MergeBrief {
 
@@ -45,12 +47,19 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 
 	/**
 	 * The brief for landing `branch` in `repo` with `places` left, written under `logs`; answers its path. `queue` is the
-	 * queue file whose lines name the slices, or null.
+	 * queue file whose lines name the slices, or null; `cloud` is what the landing was given of a slice gated on another
+	 * machine, or null for one gated here.
 	 */
-	public static function write(repo: String, branch: String, logs: String, places: Array<MergePlace>, queue: Null<String>): String {
+	public static function write(
+		repo: String, branch: String, logs: String, places: Array<MergePlace>, queue: Null<String>, cloud: Null<CloudAsk>
+	): String {
 		final base: String = git(repo, ['rev-parse', '--short', '$branch^']).out.trim();
 		final queueText: String = queue != null && FileSystem.exists(queue) ? File.getContent(queue) : '';
 		final theirsId: String = Land.sliceId(branch);
+		final again: String = 'node bin/dev.js land $branch${cloud == null ? '' : cloudFlags(cloud)}';
+		final unfit: String = cloud == null
+			? 'back to the worker of $theirsId — rebase `$branch` onto HEAD with this brief'
+			: 'a fix round of $theirsId — rebase `$branch` onto HEAD with this brief and gate it again';
 		final out: StringBuf = new StringBuf();
 		out.add('# Merge brief: `$branch` onto `${git(repo, ['rev-parse', '--short', 'HEAD']).out.trim()}` (base `$base`)\n\n');
 		out.add('Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n');
@@ -66,9 +75,8 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 			out.add(queueLine(queueText, theirsId));
 			for (place in places) if (place.path == path) {
 				out.add('\n### `${place.key}` — ${place.sides}\n\n');
-				for (choice in CHOICES)
-					out.add('- $choice: `node bin/dev.js land $branch --resolve \'${place.path}#${place.key}=$choice\'`\n');
-				out.add('- none fits: back to the worker of $theirsId — rebase `$branch` onto HEAD with this brief\n');
+				for (choice in CHOICES) out.add('- $choice: `$again --resolve \'${place.path}#${place.key}=$choice\'`\n');
+				out.add('- none fits: $unfit\n');
 			}
 		}
 		final file: String = Path.join([logs, 'merge-brief.md']);
@@ -111,6 +119,12 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 
 	private static function git(repo: String, words: Array<String>): Result {
 		return cmd('git -C $repo $words').run();
+	}
+
+	/** The flags that land a slice gated on another machine on its record again; without them its private rows would be skipped. */
+	private static function cloudFlags(cloud: CloudAsk): String {
+		final trees: Array<String> = cloud.infra.map(tree -> ' --warm-infra ${Land.shellQuoted(tree)}');
+		return ' --cloud ${Land.shellQuoted(cloud.dir)}${trees.join('')}';
 	}
 
 }
