@@ -2,7 +2,6 @@ package anyparse.check.common.loops;
 
 import anyparse.query.MemberReach;
 import anyparse.query.MemberTouchScan;
-import anyparse.query.SymbolIndex;
 
 /** What a key-value loop's iterable lets its key drop rest on (`ValueIterationProof.kindOf`). */
 enum ValueIteration {
@@ -36,14 +35,13 @@ enum ValueIteration {
 	public static inline final KEYED_DECLINE: String =
 		'the body may change the map, whose keyValueIterator() re-reads each value by key while iterator() does not';
 
-	/** What the loop over `iterable` is, as far as its type and the file's text can tell. */
-	public static function kindOf(
-		iterable: QueryNode, root: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: Null<SymbolIndex>, file: String,
-		importMap: Map<String, String>
-	): ValueIteration {
-		return if (NominalTypes.valueIterationProvable(iterable, root, shape, declaredTypes, index, file, importMap))
+	/**
+	 * What the loop over `of.iterable` is, as far as its type and the file's text can tell.
+	 */
+	public static function kindOf(of: IteratedValue): ValueIteration {
+		return if (NominalTypes.valueIterationProvable(of))
 			Provable
-		else if (NominalTypes.keyedIterationContainer(iterable, root, shape, declaredTypes, index, file, importMap))
+		else if (NominalTypes.keyedIterationContainer(of))
 			Keyed
 		else
 			Unprovable;

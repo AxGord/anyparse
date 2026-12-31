@@ -674,7 +674,7 @@
 		{
 			"name": "M-CONSTRUCTS-STRUCTTYPE-PART-KIND",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
-			"method": "structureType",
+			"method": "typedFields",
 			"find": "field.type.kind == TypeExpr && ",
 			"replace": "",
 			"note": "a field type of any kind is taken as a type reference, so an expression that happens to read as a type lands in the structure"
@@ -682,7 +682,7 @@
 		{
 			"name": "M-CONSTRUCTS-STRUCTTYPE-FIELD-NAME",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
-			"method": "structureType",
+			"method": "typedFields",
 			"find": " && isName(field.name)",
 			"replace": "",
 			"note": "a field name is taken as written, so a name that spells several fields declares them all"
@@ -691,8 +691,8 @@
 			"name": "M-CONSTRUCTS-STRUCTTYPE-NAME",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
 			"method": "structureType",
-			"find": "!isName(name)",
-			"replace": "false",
+			"find": "isName(name) ? typedFields(fields) : null",
+			"replace": "typedFields(fields)",
 			"note": "the type name is taken as written, so a name that spells type parameters is declared as a generic type"
 		},
 		{

@@ -4,6 +4,7 @@ import anyparse.check.Check.NoAutofix;
 import anyparse.check.scan.OrderGuards;
 import anyparse.query.StdlibPurity;
 import anyparse.query.SymbolIndex;
+import anyparse.query.TypeInfoProvider.BindingTypes;
 import anyparse.query.TypingService;
 
 /**
@@ -114,14 +115,14 @@ import anyparse.query.TypingService;
 		entry: { file: String, source: String }, tree: QueryNode, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>, text: Null<String>
 	): CallEffects {
 		final shape: RefShape = plugin.refShape();
-		var declared: Null<Map<Int, String>> = null;
+		var declared: Null<BindingTypes> = null;
 		var typeOf: Null<(QueryNode) -> Null<String>> = null;
 		return {
 			effectFree: call -> {
 				final idx: Null<SymbolIndex> = index();
-				final types: Map<Int, String> = declared ?? RunScan.typeInfoOf(plugin)?.declaredTypes(entry.source) ?? [];
+				final types: BindingTypes = declared ?? RunScan.bindingTypesOf(plugin, entry.source);
 				declared = types;
-				idx != null && call.kind == shape.callKind && StdlibPurity.isEffectFreeCallee(call, tree, shape, types, idx);
+				idx != null && call.kind == shape.callKind && StdlibPurity.isEffectFreeCallee(call, tree, shape, types, idx, entry.file);
 			},
 			immutable: receiver -> {
 				final read: Null<(QueryNode) -> Null<String>> = typeOf

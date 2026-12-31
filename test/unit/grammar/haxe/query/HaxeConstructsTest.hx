@@ -370,6 +370,20 @@ using anyparse.util.Arrays;
 		Assert.isNull(build.structureType('Point<T>', [{ name: 'x', type: int }]), 'a type name that is no identifier');
 	}
 
+	/** A structure type with no name of its own is a type reference holding its fields in order. */
+	public function testAnAnonymousStructureHoldsItsFieldsInOrder(): Void {
+		final build: Constructs = constructs();
+		final int: Built = sure(build.typeRef('Int'));
+		final built: Null<Built> = build.anonymousStructure([
+			{ name: 'x', type: int },
+			{ name: 'tags', type: sure(build.typeRef('Array<String>')) }
+		]);
+		Assert.equals('{x:Int, tags:Array<String>}', built?.text);
+		Assert.equals(TypeExpr, built?.kind);
+		Assert.isNull(build.anonymousStructure([{ name: 'x', type: copied(build, 'Int') }]), 'an expression is no type reference');
+		Assert.isNull(build.anonymousStructure([{ name: 'x:Int, y', type: int }]), 'a field name that is no identifier');
+	}
+
 	/** A structure literal holds its fields in order, and a part that is no expression or a name that is no identifier is refused. */
 	@:pin('control')
 	@:killer('M-CONSTRUCTS-STRUCTLIT-VALUE-KIND')

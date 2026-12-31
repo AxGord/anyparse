@@ -382,22 +382,28 @@ import haxe.Exception;
 		return name == null ? null : PackageDecl(name);
 	}
 
-	/** A typedef `name` of an anonymous structure holding `fields` in order. */
-	public static function structureTypedef(name: String, fields: Array<{ name: String, type: HxTypeT }>): HxDeclT {
-		final raw: HxDecl = TypedefDecl({
-			name: name,
-			typeParams: null,
-			type: HxType.Anon(fields.map(
-				field -> { meta: [], modifiers: [], field: HxAnonField.Required({ name: field.name, type: HxType.DollarType('_') }) }
-			))
-		});
-		final decl: HxDeclT = Converters.rawToPaired_HxDecl(raw);
-		switch decl {
-			case TypedefDecl({ type: Anon(members, _) }, _):
+	/** The anonymous structure type of the required `fields`, in order. */
+	public static function structureOf(fields: Array<{ name: String, type: HxTypeT }>): HxTypeT {
+		final structure: HxTypeT = Converters.rawToPaired_HxType(HxType.Anon(fields.map(
+			field -> { meta: [], modifiers: [], field: HxAnonField.Required({ name: field.name, type: HxType.DollarType('_') }) }
+		)));
+		switch structure {
+			case Anon(members, _):
 				for (i => field in fields) switch members[i].node.field {
 					case Required(body): body.type = field.type;
 					case _:
 				}
+			case _:
+		}
+		return structure;
+	}
+
+	/** A typedef `name` of an anonymous structure holding `fields` in order. */
+	public static function structureTypedef(name: String, fields: Array<{ name: String, type: HxTypeT }>): HxDeclT {
+		final decl: HxDeclT = Converters.rawToPaired_HxDecl(TypedefDecl({ name: name, typeParams: null, type: HxType.DollarType('_') }));
+		switch decl {
+			case TypedefDecl(body, _):
+				body.type = structureOf(fields);
 			case _:
 		}
 		return decl;

@@ -1,6 +1,7 @@
 package anyparse.check.common.control;
 
 import anyparse.query.BoolExprShape;
+import anyparse.query.CallReturns;
 import anyparse.query.Constructs;
 import anyparse.query.DeclaredNullity;
 import anyparse.query.IndexScope;
@@ -32,7 +33,7 @@ private typedef Seams = {
 };
 
 /** A member lookup both resolved arms have already PINNED: the run's index and the receiver's type nominal. */
-private typedef PinnedLookup = { final index: SymbolIndex; final recvType: String; };
+private typedef PinnedLookup = { final index: SymbolIndex; final recvType: String; final head: WrittenHead; };
 
 /**
  * One file's resolution context for the resolved-type Bool proof: the parsed `root` the scope
@@ -46,6 +47,7 @@ private typedef TypeProof = {
 	final file: String;
 	final root: QueryNode;
 	final declaredTypes: Null<Map<Int, String>>;
+	final declaredTypeSources: Map<Int, String>;
 	final nullity: Null<DeclaredNullity>;
 	final castTargets: () -> Map<Int, String>;
 	final index: () -> Null<SymbolIndex>;
@@ -225,6 +227,7 @@ private typedef TypeProof = {
 			file: file,
 			root: root,
 			declaredTypes: provider?.declaredTypes(source),
+			declaredTypeSources: provider?.declaredTypeSources(source) ?? [],
 			nullity: provider == null ? null : DeclaredNullity.of(file, root, source, shape, provider, typeSyntax, index),
 			castTargets: TypeInfoMemo.castTargetSources(provider, source),
 			index: index
@@ -371,7 +374,15 @@ private typedef TypeProof = {
 		if (index == null) return null;
 		final resolved: SymbolIndex = index;
 		final recvType: Null<String> = receiverTypeNominal(recv, shape, proof, resolved);
-		return recvType == null || !memberLookupIsPinned(recvType, member, resolved) ? null : { index: resolved, recvType: recvType };
+		return recvType == null || !memberLookupIsPinned(recvType, member, resolved)
+			? null
+			: {
+				index: resolved,
+				recvType: recvType,
+				head: CallReturns.annotationHead(
+					recv, recvType, proof.root, shape, proof.declaredTypeSources, resolved.typeSyntax, proof.file
+				)
+			};
 	}
 
 	/**
@@ -408,8 +419,8 @@ private typedef TypeProof = {
 	 * source writes no return type — `haxe.ds.Map.exists` forwards to `IMap.exists(k:K):Bool` with
 	 * the annotation left inferred, so no resolution scope can read one. A written annotation always
 	 * wins over it, and `NominalTypes.shadowedByNonStdType` — the same guard the sibling
-	 * `staticMethodReturns` table rides — refuses it the moment ANY non-std file declares the
-	 * receiver's simple name. That guard is the load-bearing one, NOT `memberLookupIsPinned`: a
+	 * `staticMethodReturns` table rides — refuses it the moment the receiver's simple name
+	 * may mean a non-std file's type where it is written. That guard is the load-bearing one, NOT `memberLookupIsPinned`: a
 	 * single project type named `Map` passes the pin, and its own `exists` may be unannotated (a
 	 * `@:forward` abstract, an alias, an inherited member) so that `returnNominalOf` answers null and
 	 * the table would otherwise stand in for a possibly-`Null<Bool>` project method.
@@ -426,7 +437,7 @@ private typedef TypeProof = {
 		final recvType: String = lookup.recvType;
 		final written: Null<String> = lookup.index.typing.members.returnNominalOf(recvType, method);
 		if (written != null) return written;
-		if (NominalTypes.shadowedByNonStdType(lookup.index, recvType)) return null;
+		if (NominalTypes.shadowedByNonStdType(lookup.index, lookup.head.path, lookup.head.writer)) return null;
 		final tabled: Null<String> = seams.instanceMethodReturns['$recvType.$method'];
 		return tabled == null ? null : NominalTypes.outerNominalOf(tabled, lookup.index.typeSyntax);
 	}

@@ -821,9 +821,9 @@
 		{
 			"name": "M-MEMBER-DOOR-SHADOW",
 			"type": "anyparse.check.scan.UsingSites",
-			"method": "siteAt",
-			"find": "!NominalTypes.shadowedByNonStdType(index, nominal) && StdTypes.declaresInstanceMember(_plugin, nominal, name)",
-			"replace": "StdTypes.declaresInstanceMember(_plugin, nominal, name)",
+			"method": "stdMember",
+			"find": "!NominalTypes.shadowedByNonStdType(index, head.path, head.writer) && ",
+			"replace": "",
 			"note": "the std listing answers for a name a project type takes"
 		},
 		{
@@ -1649,7 +1649,7 @@
 			"name": "M-PURITY-CALL-RECEIVER-UNTYPED",
 			"type": "anyparse.check.scan.PurityScan",
 			"method": "receiverTypeName",
-			"find": "StdlibPurity.answersString(recv, ctx.root, ctx.shape, ctx.declaredTypes, ctx.report, r -> readsStringField(r, ctx))",
+			"find": "StdlibPurity.answersString(recv, ctx.root, ctx.shape, ctx.types, ctx.report, ctx.file, r -> readsStringField(r, ctx))",
 			"replace": "false",
 			"note": "a transparent stdlib call has no known result type, so a read of it (`StringTools.trim(s).length`) may run a getter and the branches sharing it stay unjoined"
 		},
@@ -1657,8 +1657,8 @@
 			"name": "M-PURITY-STRING-FIELD-RECEIVER-UNVOUCHED",
 			"type": "anyparse.check.scan.PurityScan",
 			"method": "isPureCall",
-			"find": "ctx.report, r -> readsStringField(r, ctx))",
-			"replace": "ctx.report)",
+			"find": "ctx.report, ctx.file, r -> readsStringField(r, ctx))",
+			"replace": "ctx.report, ctx.file)",
 			"note": "the scan vouches for no typed-field receiver of a `String` method, so `u.t.toUpperCase()` stays impure and unjoined"
 		},
 		{
@@ -2976,7 +2976,7 @@
 			"name": "M-EF-SHADOWED-ARRAY",
 			"type": "anyparse.check.scan.ElementFit",
 			"method": "arrayElementOf",
-			"find": " && !NominalTypes.shadowedByNonStdType(_binder._index, path)",
+			"find": " && !NominalTypes.shadowedByNonStdType(_binder._index, path, writer)",
 			"replace": "",
 			"note": "a project's own Array is read as the standard one"
 		},
@@ -3091,6 +3091,14 @@
 			"find": "if (isNullConsumingCase(arm.node, ctx)) nullConsumed = true;",
 			"replace": "if (arm.everyBuild && isNullConsumingCase(arm.node, ctx)) nullConsumed = true;",
 			"note": "a `case null:` inside a `#if` region does not consume null, so an arm after it in the same region reads the subject as maybe null"
+		},
+		{
+			"name": "M-EF-ARRAY-WRITER-IS-THE-READER",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "arrayElementOf",
+			"find": "written.host?.file.file ?? _binder._file",
+			"replace": "_binder._file",
+			"note": "the array an abstract is declared over is asked about from the file using the abstract, so a namesake its own module sees is missed"
 		}
 	]
 }

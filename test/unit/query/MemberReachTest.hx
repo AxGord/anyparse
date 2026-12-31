@@ -2525,6 +2525,33 @@ class MemberReachTest extends Test {
 		Assert.isFalse(before == MemberReach.forRun(plugin, 'F0.hx', files[0].source), 'the alias leads elsewhere');
 	}
 
+	/** A map's reads are its own only where the member's `Map`, as written, is the std's: a namesake it names may do anything. */
+	@:pin('control')
+	@:killer('M-REACH-MAP-MEMBER-QUALIFIER-LOST')
+	public function testAMapMemberIsReadByTheStdsMethodsAlone(): Void {
+		final reading: String -> String = type ->
+			'class C { var items:$type<String, Int> = []; function f():Void { /*<*/ items.exists("a"); /*>*/ } }';
+		final namesake: String = 'package x; class Map<K, V> {}';
+		assertMatch(ask([reading('Map'), namesake]), r -> r.match(Proven));
+		// no std map is indexed here, so the call itself stays unknown, but it is no touch of the member
+		assertMatch(ask([reading('haxe.ds.Map'), namesake]), r -> !r.match(Reached(_)));
+		assertMatch(ask([reading('x.Map'), namesake]), r -> !r.match(Proven));
+		assertMatch(ask([reading('x.F1.Map'), namesake]), r -> !r.match(Proven));
+		assertMatch(ask([reading('Map')], ['class Map<K, V> { public function exists(k:K):Bool return true; }']), r -> !r.match(Proven));
+	}
+
+	/** Only an array the function itself built may be changed: a field, an element of a kept one, an untyped value are others. */
+	public function testAnArrayTheFunctionDidNotBuildIsNoFreshLocal(): Void {
+		for (src in [
+			'class C { var other:Array<Int> = []; function f(xs:Array<Int>):Void { /*<*/ other.push(xs[0]); /*>*/ } }',
+			'class C { static var all:Array<Int> = []; function f(xs:Array<Int>):Void { /*<*/ var y:Int = dup(xs[0]); /*>*/ } '
+			+ 'static function dup(v:Int):Int { all[0] = v; return v; } }',
+			'class C { function f(xs:Array<Int>, ys):Void { /*<*/ ys.indexOf(xs[0]); /*>*/ } }',
+			'class C { function f():Void { final out:Array<Int> = []; function g(xs:Array<Int>):Void { /*<*/ out.push(xs[0]); /*>*/ } '
+			+ 'g(out); } }'
+		]) assertMatch(askLocal(src, 'xs'), r -> !r.match(Proven));
+	}
+
 	/** `ask` under the builds `configurations`. */
 	private function configuredAsk(
 		project: Array<String>, library: Null<Array<String>>, configurations: Array<ReachConfiguration>

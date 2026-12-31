@@ -67,6 +67,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 	private final _root: QueryNode;
 	private final _shape: RefShape;
 	private final _typeSyntax: TypeSyntaxReader;
+	private final _constructs: Null<Constructs>;
 	private final _provider: TypeInfoProvider;
 	private final _index: SymbolIndex;
 	private final _facts: Null<FactsOracle>;
@@ -80,6 +81,7 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 		_root = root;
 		_shape = plugin.refShape();
 		_typeSyntax = plugin.typeSyntax;
+		_constructs = plugin.constructs();
 		_provider = provider;
 		_index = index;
 		_facts = facts;
@@ -95,7 +97,8 @@ private typedef EnumConstructor = { final name: String; final arity: Int; }
 			declaredTypeSources: _provider.declaredTypeSources(_source),
 			source: _source,
 			castTargetSources: TypeInfoMemo.castTargetSources(_provider, _source),
-			typeSyntax: _typeSyntax
+			typeSyntax: _typeSyntax,
+			constructs: _constructs
 		};
 		final node: QueryNode = peeled(subject);
 		final written: Null<String> = NominalTypes.expressionTypeSource(

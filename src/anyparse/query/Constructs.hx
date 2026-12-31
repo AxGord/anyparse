@@ -224,6 +224,12 @@ typedef TypeHeader = {
 	 */
 	public function appliedType(type: Built, args: Array<Built>): Null<Built>;
 
+	/**
+	 * The anonymous structure type holding `fields` in order, each required and typed as its `type` (a type reference) says. Null
+	 * when a type is no type reference or a name is no identifier.
+	 */
+	public function anonymousStructure(fields: Array<Parameter>): Null<Built>;
+
 	/** The member `name` of `owner`, a type or a value. */
 	public function qualified(owner: Built, name: String): Null<Built>;
 

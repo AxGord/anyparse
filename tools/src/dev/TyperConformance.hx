@@ -95,7 +95,8 @@ private enum Verdict {
 			declaredTypeSources: provider.declaredTypeSources(source),
 			source: source,
 			castTargetSources: TypeInfoMemo.castTargetSources(provider, source),
-			typeSyntax: plugin.typeSyntax
+			typeSyntax: plugin.typeSyntax,
+			constructs: plugin.constructs()
 		};
 		_nominal = CheckScan.typeNominalResolver(source, plugin, tree, file, index, false, false);
 	}

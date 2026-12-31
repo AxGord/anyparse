@@ -4,6 +4,7 @@ import anyparse.query.DeclaredNullity.Nullity;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
 import anyparse.query.Refs.RefHit;
+import anyparse.query.TypeInfoProvider.BindingTypes;
 import anyparse.runtime.Span;
 
 using anyparse.util.Strings;
@@ -221,22 +222,22 @@ typedef NullSafetyScope = {
 	 * base conservative answer.
 	 */
 	public static function isDeletionPure(
-		node: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex
+		node: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String
 	): Bool {
 		if (MemberKinds.isSideEffectFree(node, shape)) return true;
 		final arrayLiteralKind: Null<String> = shape.arrayLiteralKind;
 		if (arrayLiteralKind != null && node.kind == arrayLiteralKind)
-			return node.children.foreach(c -> isDeletionPure(c, tree, shape, declaredTypes, index));
+			return node.children.foreach(c -> isDeletionPure(c, tree, shape, types, index, file));
 		final parenKind: Null<String> = shape.parenKind;
 		if (parenKind != null && node.kind == parenKind && node.children.length == 1)
-			return isDeletionPure(node.children[0], tree, shape, declaredTypes, index);
+			return isDeletionPure(node.children[0], tree, shape, types, index, file);
 		final uncheckedCastKind: Null<String> = shape.uncheckedCastKind;
 		if (uncheckedCastKind != null && node.kind == uncheckedCastKind && node.children.length == 1)
-			return isDeletionPure(node.children[0], tree, shape, declaredTypes, index);
+			return isDeletionPure(node.children[0], tree, shape, types, index, file);
 		final fieldAccessKind: Null<String> = shape.fieldAccessKind;
-		if (fieldAccessKind != null && node.kind == fieldAccessKind) return isPlainFieldRead(node, tree, shape, declaredTypes, index);
+		if (fieldAccessKind != null && node.kind == fieldAccessKind) return isPlainFieldRead(node, tree, shape, types.nominals, index);
 		final callKind: Null<String> = shape.callKind;
-		if (callKind != null && node.kind == callKind) return isPureStdlibCall(node, tree, shape, declaredTypes, index);
+		if (callKind != null && node.kind == callKind) return isPureStdlibCall(node, tree, shape, types, index, file);
 		return false;
 	}
 
@@ -247,10 +248,10 @@ typedef NullSafetyScope = {
 	 * conservative default (the binding is kept).
 	 */
 	public static function isPureStdlibCall(
-		callNode: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex
+		callNode: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String
 	): Bool {
-		if (!StdlibPurity.isEffectFreeCallee(callNode, tree, shape, declaredTypes, index)) return false;
-		for (i in 1...callNode.children.length) if (!isDeletionPure(callNode.children[i], tree, shape, declaredTypes, index)) return false;
+		if (!StdlibPurity.isEffectFreeCallee(callNode, tree, shape, types, index, file)) return false;
+		for (i in 1...callNode.children.length) if (!isDeletionPure(callNode.children[i], tree, shape, types, index, file)) return false;
 		return true;
 	}
 

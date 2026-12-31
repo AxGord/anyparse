@@ -142,11 +142,11 @@ class RedundantMapIterKeyCheckTest extends Test {
 	public function testFixDeclinedOverANonStandardMap(): Void {
 		final own: String = 'class Map<K, V> {\n\tpublic function new() {}\n}';
 		final sub: String = 'import haxe.ds.IntMap;\n\nclass Sub<T> extends IntMap<T> {}';
-		for (other in [own, sub]) {
+		for (path => other in ['Map.hx' => own, 'Sub.hx' => sub]) {
 			final src: String = localMap('new Map()', 'g(v);');
 			final check: RedundantMapIterKey = new RedundantMapIterKey();
 			final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
-			final files: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: src }, { file: 'Other.hx', source: other }];
+			final files: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: src }, { file: path, source: other }];
 			final vs: Array<Violation> = CheckFixture.violationsIn(check, files, plugin);
 			Assert.equals(1, vs.length);
 			Assert.equals(0, CheckFixture.fixIn(check, files, vs, plugin).length, other);

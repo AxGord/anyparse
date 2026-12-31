@@ -3,6 +3,7 @@ package unit.query;
 import anyparse.query.NominalTypes;
 import anyparse.query.QueryNode;
 import anyparse.query.SymbolIndex;
+import anyparse.query.TypeSyntax.TypeSyntaxReader;
 import haxe.Exception;
 
 using StringTools;
@@ -127,7 +128,7 @@ using StringTools;
 
 	/** `typed` over the file `file` holding `text`, the files `others` indexed beside it. */
 	public static function typedIn(
-		text: String, file: String, others: Array<{ file: String, source: String }>, kind: String, at: String
+		text: String, file: String, others: Array<{ file: String, source: String }>, kind: String, at: String, ?typeSyntax: TypeSyntaxReader
 	): { source: Null<String>, nominal: Null<String> } {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		final root: QueryNode = plugin.parseFile(text);
@@ -143,7 +144,8 @@ using StringTools;
 			declaredTypeSources: plugin.declaredTypeSources(text),
 			source: text,
 			castTargetSources: plugin.castTargetSources.bind(text),
-			typeSyntax: plugin.typeSyntax
+			typeSyntax: typeSyntax ?? plugin.typeSyntax,
+			constructs: plugin.constructs()
 		};
 		final index: SymbolIndex = SymbolIndex.build([{ file: file, source: text }].concat(others), plugin);
 		final declared: Map<Int, String> = plugin.declaredTypes(text);

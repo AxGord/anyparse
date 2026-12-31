@@ -285,7 +285,7 @@ final class PreferCompareFunction extends HaxeRule implements DefaultOff impleme
 					element: SortComparatorWalk.elementResolver(written, seams.shape, plugin),
 					nonNull: operand -> TypeResolver.isProvablyNonNull(operand, tree, seams.shape, nullity),
 					elementNonNull: elementProof(tree, seams),
-					isStdReflect: type -> !NominalTypes.shadowedByNonStdType(idx, REFLECT) && !isBoundHere(type, tree, seams)
+					isStdReflect: type -> !NominalTypes.shadowedByNonStdType(idx, REFLECT, file) && !isBoundHere(type, tree, seams)
 				};
 			}
 			return typed;

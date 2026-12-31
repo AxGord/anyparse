@@ -61,7 +61,7 @@ private typedef FileCtx = {
 
 	final fold: Null<StringFoldSupport>;
 	final index: () -> Null<SymbolIndex>;
-	final types: () -> Map<Int, String>;
+	final types: () -> BindingTypes;
 	final importMap: () -> Map<String, String>;
 	final claimer: () -> Null<(decl: QueryNode, forNode: QueryNode, scope: QueryNode) -> Bool>;
 
@@ -210,8 +210,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 		tree: QueryNode, source: String, file: String, s: Seams, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>
 	): FileCtx {
 		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
-		final typed: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-		final typeSources: () -> Map<Int, String> = memo(typeMapOf.bind(typed, source, true));
+		final types: () -> BindingTypes = memo(RunScan.bindingTypesOf.bind(plugin, source));
 		final patterns: Array<Span> = [];
 		collectPatternSpans(tree, s, patterns);
 		return {
@@ -228,15 +227,10 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 			patterns: patterns,
 			fold: plugin.stringFoldSupport(),
 			index: index,
-			types: memo(typeMapOf.bind(typed, source, false)),
-			importMap: memo(importMapOf.bind(typed, source, file)),
-			claimer: memo(() -> DeadBinderCounterLoop.claimer(tree, source, plugin, typeSources(), index, file))
+			types: types,
+			importMap: memo(RunScan.importMapOf.bind(plugin, source, file)),
+			claimer: memo(() -> DeadBinderCounterLoop.claimer(tree, source, plugin, types().sources, index, file))
 		};
-	}
-
-	/** The simple names the file's plain imports bind, to their paths — none without type information. */
-	private static function importMapOf(typed: Null<TypeInfoProvider>, source: String, file: String): Map<String, String> {
-		return typed == null ? [] : typed.importMap(source, file);
 	}
 
 	/** `make`'s answer, computed on the first call and remembered for the rest. */
@@ -258,16 +252,6 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 			if (CasePatterns.isElement(c, s.shape) && span != null) out.push(span);
 		}
 		for (c in node.children) collectPatternSpans(c, s, out);
-	}
-
-	/** The file's declared-type map — the nominal one, or the written sources with `sources` — or an empty one without type information. */
-	private static function typeMapOf(typed: Null<TypeInfoProvider>, source: String, sources: Bool): Map<Int, String> {
-		return if (typed == null)
-			[]
-		else if (sources)
-			typed.declaredTypeSources(source)
-		else
-			typed.declaredTypes(source);
 	}
 
 	/** Every unread binder in the file, in document order. */
@@ -353,7 +337,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 	): Candidate {
 		final drop: Span = new Span(keyToken.from, valueSpan.from);
 		final kind: ValueIteration = LexicalRegions.commentIntersects(drop.from, drop.to, ctx.regions)
-			? Unprovable : ValueIterationProof.kindOf(iterable, ctx.root, ctx.s.shape, ctx.types(), ctx.index(), ctx.file, ctx.importMap());
+			? Unprovable : ValueIterationProof.kindOf(iteratedValue(ctx, iterable));
 		final dropped: (message: String, keyed: Null<KeyedLoop>) -> Candidate = (message, keyed) -> {
 			span: keyToken,
 			message: message,
@@ -466,6 +450,21 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
 	 */
 	private static function interpolates(node: QueryNode, name: String, interpKind: Null<String>): Bool {
 		return (node.kind == interpKind && node.name == name) || node.children.exists(c -> interpolates(c, name, interpKind));
+	}
+
+	/** `iterable` with what typing it as a standard container reads of the file. */
+	private static function iteratedValue(ctx: FileCtx, iterable: QueryNode): IteratedValue {
+		final types: BindingTypes = ctx.types();
+		return {
+			iterable: iterable,
+			root: ctx.root,
+			shape: ctx.s.shape,
+			declaredTypes: types.nominals,
+			declaredTypeSources: types.sources,
+			index: ctx.index(),
+			file: ctx.file,
+			importMap: ctx.importMap()
+		};
 	}
 
 }

@@ -1113,7 +1113,8 @@ typedef LeadingRun = {
 				declaredTypeSources: provider.declaredTypeSources(source),
 				source: source,
 				castTargetSources: TypeInfoMemo.castTargetSources(provider, source),
-				typeSyntax: plugin.typeSyntax
+				typeSyntax: plugin.typeSyntax,
+				constructs: plugin.constructs()
 			}
 		};
 	}

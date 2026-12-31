@@ -5637,6 +5637,100 @@
 					false
 				]
 			}
+		},
+		{
+			"name": "QN-STORE-ELEMENT",
+			"note": "x.String, x.Std and x.Array are the project's own beside the std's: the stores that print stay and an element of x.Array is not annotated with the std's",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"src",
+				"--rule",
+				"dead-store",
+				"--rule",
+				"explicit-local-type",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"src/x/Array.hx": "package x;\n\nabstract Array<T>(Int) {\n\n\tpublic function new()\n\t\tthis = 1;\n\n\t@:arrayAccess\n\tfunction get(i:Int):Bool\n\t\treturn true;\n\n}\n",
+				"src/x/Mod.hx": "package x;\n\nclass Mod {}\n\nclass Date {\n\n\tpublic static function now():Int\n\t\treturn 1;\n\n}\n",
+				"src/x/Std.hx": "package x;\n\nclass Std {\n\n\tpublic static function int(v:Float):Int {\n\t\tSys.println('std side');\n\t\treturn 0;\n\t}\n\n}\n",
+				"src/x/String.hx": "package x;\n\nclass String {\n\n\tpublic function new() {}\n\n\tpublic function charAt(i:Int):String {\n\t\tSys.println('side');\n\t\treturn this;\n\t}\n\n}\n",
+				"src/y/Imp.hx": "package y;\n\nimport x.String as String;\nimport x.Mod;\n\nclass Imp {\n\n\tstatic function store(s:String):Dynamic {\n\t\tvar v:Dynamic = null;\n\t\ttrace(v);\n\t\tv = s.charAt(0);\n\t\tv = true;\n\t\treturn v;\n\t}\n\n}\n",
+				"src/y/Main.hx": "package y;\n\nclass Main {\n\n\tstatic function store(s:x.String):Dynamic {\n\t\tvar v:Dynamic = null;\n\t\ttrace(v);\n\t\tv = s.charAt(0);\n\t\tv = true;\n\t\treturn v;\n\t}\n\n\tstatic function stat():Dynamic {\n\t\tvar v:Dynamic = null;\n\t\ttrace(v);\n\t\tv = x.Std.int(1.5);\n\t\tv = true;\n\t\treturn v;\n\t}\n\n\tstatic function element(xs:x.Array<Int>):Void {\n\t\tfinal e = xs[0];\n\t\tfinal f = (xs : x.Array<Int>)[0];\n\t\ttrace(e);\n\t\ttrace(f);\n\t}\n\n\tstatic function main():Void {\n\t\tstore(new x.String());\n\t\tstat();\n\t\telement(new x.Array());\n\t}\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"y.Main",
+					"--interp"
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "8ea39e12a08babab",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "QN-LOCAL-BINDER",
+			"note": "the same for a local holding x.Std's answer, which prints, and for the key binder of a loop over x.Array, which has no iterator(); a local holding the std's own answer goes",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"src",
+				"--rule",
+				"unused-local",
+				"--rule",
+				"unused-loop-binder",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"src/x/Array.hx": "package x;\n\nclass Array<T> {\n\n\tpublic final items:std.Array<T>;\n\n\tpublic function new(items:std.Array<T>)\n\t\tthis.items = items;\n\n\tpublic function keyValueIterator()\n\t\treturn items.keyValueIterator();\n\n}\n",
+				"src/x/Float.hx": "package x;\n\nclass Float {}\n",
+				"src/x/Same.hx": "package x;\n\nclass Same {\n\n\tpublic static final f:Float = 1.5;\n\n}\n",
+				"src/x/Std.hx": "package x;\n\nclass Std {\n\n\tpublic static function int(v:Int):Int {\n\t\tSys.println('side');\n\t\treturn v;\n\t}\n\n}\n",
+				"src/y/Loop.hx": "package y;\n\nimport x.*;\n\nclass Loop {\n\n\tpublic static final f:Float = 1.5;\n\n\tprivate final _q:x.Array<String>;\n\tprivate final _s:std.Array<String>;\n\n\tpublic function new() {\n\t\t_q = new x.Array(['a']);\n\t\t_s = ['b'];\n\t}\n\n\tpublic function loops():Void {\n\t\tfor (i => t in _q) trace(t);\n\t\tfor (i => t in _s) trace(t);\n\t}\n\n\tstatic function local(q:x.Array<String>):Void {\n\t\tfor (i => t in q) trace(t);\n\t}\n\n\tstatic function main():Void {\n\t\tnew Loop().loops();\n\t\tlocal(new x.Array(['c']));\n\t\ttrace(x.Same.f);\n\t}\n\n}\n",
+				"src/z/Loop.hx": "package z;\n\nclass Loop {\n\n\tprivate final _q:x.Array<String>;\n\n\tpublic function new()\n\t\t_q = new x.Array(['a']);\n\n\tpublic function loops():Void {\n\t\tfor (i => t in _q) trace(t);\n\t}\n\n\tstatic function local(q:x.Array<String>):Void {\n\t\tfor (i => t in q) trace(t);\n\t}\n\n\tstatic function dropped():Void {\n\t\tfinal u = x.Std.int(2);\n\t\tfinal k:Int = x.Std.int(3);\n\t\tfinal bare = Std.int(4.5);\n\t}\n\n\tstatic function main():Void {\n\t\tdropped();\n\t\tnew Loop().loops();\n\t\tlocal(new x.Array(['c']));\n\t}\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					"src",
+					"-main",
+					"z.Loop",
+					"--interp"
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "58214849de422aa7",
+				"files": "e9e3fa2ef46bf8b7",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
 		}
 	]
 }

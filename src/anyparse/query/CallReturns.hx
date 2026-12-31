@@ -4,6 +4,7 @@ import anyparse.query.CallSelection.CallArgument;
 import anyparse.query.CallSelection.CallCandidate;
 import anyparse.query.CallSelection.CallCandidates;
 import anyparse.query.CallSignature.SignatureParam;
+import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes.IndexTyping;
 import anyparse.query.RefactorSupport.TypeDeclMatch;
@@ -23,6 +24,12 @@ using Lambda;
  * it still names, which no argument before it binds.
  */
 typedef WrittenParameter = { final text: String; final file: Null<FileInfo>; final unbound: Array<String>; }
+
+/**
+ * The type a value is written with, as far as a std name's meaning is asked of it: its head `path`, qualified where the source
+ * qualifies it, and the file `writer` writing it, null where that is not known (`CallReturns.annotationHead`).
+ */
+typedef WrittenHead = { final path: String; final writer: Null<String>; }
 
 /** How a call's arguments meet the signature it selects, as far as typing one of them reads it (`CallReturns.parameterType`). */
 typedef ArgumentRun = {
@@ -155,6 +162,38 @@ typedef ArgumentRun = {
 	 */
 	public static function writtenDeclaration(name: String, at: QueryNode, index: SymbolIndex, file: String): Array<ResolvedType> {
 		return index.refs.mayDenote(name, index.fileInfo(file), at.span?.from);
+	}
+
+	/**
+	 * The head of the type `node` is written with, read in `file`, where its simple name is `nominal`, the one a table of std
+	 * types was asked by: `node` names a binding the file declares with a type (a local, a parameter, a field of a class of the
+	 * file), a `Null<…>` around it peeled. Any other value, whose type a member of another file may write, and an annotation of
+	 * another name (an alias of the type) answer `nominal` with no writer. `writerOf` for a caller holding the annotations alone.
+	 */
+	public static function annotationHead(
+		node: QueryNode, nominal: String, root: QueryNode, shape: RefShape, declaredTypeSources: Map<Int, String>,
+		typeSyntax: TypeSyntaxReader, file: String
+	): WrittenHead {
+		final from: Null<Int> = TypeResolver.identBindingFrom(node, root, shape);
+		final written: Null<String> = from == null ? null : declaredTypeSources[from];
+		final path: Null<String> = written == null
+			? null : NominalTypes.outerPathOf(written, shape.memberTransparentWrapperTypeNames ?? [], typeSyntax);
+		return path == null || SourceText.lastSegment(path) != nominal ? { path: nominal, writer: null } : { path: path, writer: file };
+	}
+
+	/** The file that writes the type of the value `node`: the file read when it does (`writtenType`), null when another one may. */
+	public static function writerOf(node: QueryNode, c: IndexTyping): Null<String> {
+		return writtenType(node, c) == null ? null : c.file;
+	}
+
+	/**
+	 * Whether the std type name `path`, the head of the type the value `node` has as that type is written, may mean a type outside the std
+	 * where it is written (`NominalTypes.shadowedByNonStdType`): asked of the file read when it writes the type (`writerOf`), else any
+	 * declaration of the name counts.
+	 */
+	public static function headMayBeNonStd(path: String, node: QueryNode, c: IndexTyping): Bool {
+		return c.index?.refs.declaredOutsideStd(SourceText.lastSegment(path)) == true
+			&& NominalTypes.shadowedByNonStdType(c.index, path, writerOf(node, c));
 	}
 
 	/**

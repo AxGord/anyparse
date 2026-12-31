@@ -305,7 +305,7 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 		// resolution scope onto whatever it is handed.
 		final reflected: Array<String> = _reflectedContents
 			?? ReflectionScan.reflectionSurface([{ file: '', source: source }], plugin).whole;
-		final pure: (QueryNode) -> Bool = initializerPurity(plugin, source, tree, index);
+		final pure: (QueryNode) -> Bool = initializerPurity(plugin, source, tree, index, violations);
 
 		final deleting: Array<QueryNode> = [];
 		// The finding behind each member this call TRIED to delete, so the region gate below can name
@@ -1000,12 +1000,12 @@ final class UnusedPrivate extends RuleBase implements ConfigAware implements Fra
 	 * (`TypeResolver.isDeletionPure`); without one, `MemberKinds.isSideEffectFree`.
 	 */
 	private static function initializerPurity(
-		plugin: GrammarPlugin, source: String, tree: QueryNode, index: Null<SymbolIndex>
+		plugin: GrammarPlugin, source: String, tree: QueryNode, index: Null<SymbolIndex>, violations: Array<Violation>
 	): (QueryNode) -> Bool {
 		final shape: RefShape = plugin.refShape();
 		return index == null
 			? MemberKinds.isSideEffectFree.bind(_, shape)
-			: TypeResolver.isDeletionPure.bind(_, tree, shape, RunScan.typeInfoOf(plugin)?.declaredTypes(source) ?? [], index);
+			: TypeResolver.isDeletionPure.bind(_, tree, shape, RunScan.bindingTypesOf(plugin, source), index, violations[0]?.file ?? '');
 	}
 
 }

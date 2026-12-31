@@ -208,8 +208,7 @@ private typedef ScanCtx = {
 		// index it falls back to the conservative base predicate. A side-effecting
 		// or unprovable initializer is reported but left in place for the author.
 		final treeRoot: QueryNode = tree;
-		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-		final declaredTypes: Map<Int, String> = provider != null ? provider.declaredTypes(source) : [];
+		final types: BindingTypes = RunScan.bindingTypesOf(plugin, source);
 
 		for (v in violations) if (v.severity == Severity.Warning) {
 			final span: Null<Span> = v.span;
@@ -219,7 +218,7 @@ private typedef ScanCtx = {
 			final init: Null<QueryNode> = decl.children.length > 0 ? decl.children[0] : null;
 			final deletable: Bool = init == null || (
 				index != null
-					? TypeResolver.isDeletionPure(init, treeRoot, shape, declaredTypes, index)
+					? TypeResolver.isDeletionPure(init, treeRoot, shape, types, index, v.file)
 					: MemberKinds.isSideEffectFree(init, shape)
 			);
 			if (!deletable) {

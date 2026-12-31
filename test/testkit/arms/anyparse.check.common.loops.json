@@ -496,7 +496,7 @@
 			"name": "M-MAPITER-KEYED-NEVER",
 			"type": "anyparse.check.common.loops.ValueIterationProof",
 			"method": "kindOf",
-			"find": "else if (NominalTypes.keyedIterationContainer(iterable, root, shape, declaredTypes, index, file, importMap))",
+			"find": "else if (NominalTypes.keyedIterationContainer(of))",
 			"replace": "else if (false)",
 			"note": "a standard map is never a keyed container, so a loop over one the body provably leaves unchanged keeps its discarded key"
 		},

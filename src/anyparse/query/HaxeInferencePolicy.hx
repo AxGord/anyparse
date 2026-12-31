@@ -124,12 +124,9 @@ import anyparse.query.TypeTerm.TypeEnd;
 	 */
 	private function iterableElement(wanted: TypeTerm, given: TypeTerm, reading: FileInfo): Null<TypeTerm> {
 		return switch [wanted, given] {
-			case [Of(head, [_], text), Of(givenHead, args, givenText)] if (_structural.isBuiltinIterable(text)):
-				final decl: Null<ResolvedType> = switch givenHead {
-					case Declared(r): r;
-					case _: null;
-				};
-				final at: Null<Int> = _structural.iterableElementIndex(text, givenText, decl, _elementParams);
+			case [Of(head, [_], text), Of(givenHead, args, givenText)] if (_structural.isBuiltinIterable(text, declOf(head))):
+				final decl: Null<ResolvedType> = declOf(givenHead);
+				final at: Null<Int> = _structural.iterableElementIndex(givenText, decl, _elementParams);
 				final element: Null<TypeTerm> = if (at != null)
 					args[at]
 				else if (decl == null)
@@ -186,6 +183,14 @@ import anyparse.query.TypeTerm.TypeEnd;
 			case Of(h, args, _):
 				args.length == arity && AbstractCasts.same(head, h);
 			case _: false;
+		};
+	}
+
+	/** The declaration the head `head` resolves to where it is written; null for any other end. */
+	private static function declOf(head: TypeEnd): Null<ResolvedType> {
+		return switch head {
+			case Declared(r): r;
+			case _: null;
 		};
 	}
 

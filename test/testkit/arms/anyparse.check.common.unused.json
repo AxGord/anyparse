@@ -276,7 +276,7 @@
 			"name": "M-UNUSED-PRIVATE-FIELD-KIND-PURITY",
 			"type": "anyparse.check.common.unused.UnusedPrivate",
 			"method": "initializerPurity",
-			"find": ": TypeResolver.isDeletionPure.bind(_, tree, shape, RunScan.typeInfoOf(plugin)?.declaredTypes(source) ?? [], index);",
+			"find": ": TypeResolver.isDeletionPure.bind(_, tree, shape, RunScan.bindingTypesOf(plugin, source), index, violations[0]?.file ?? '');",
 			"replace": ": MemberKinds.isSideEffectFree.bind(_, shape);",
 			"note": "a field initializer is judged kind-only again, so a pure collection literal or stdlib call keeps a dead field"
 		},
@@ -292,7 +292,7 @@
 			"name": "M-DEADSTORE-OWN-PURITY",
 			"type": "anyparse.check.common.unused.DeadStore",
 			"method": "rhsSafeToDelete",
-			"find": "&& TypeResolver.isDeletionPure(rhs, root, shape, declaredTypes, index));",
+			"find": "&& TypeResolver.isDeletionPure(rhs, root, shape, types, index, file));",
 			"replace": "&& false);",
 			"note": "the dead-store fix proves nothing beyond the shape, so a dead `s.toUpperCase()` / `Date.now()` / `Std.int(v)` store stays"
 		},
@@ -525,7 +525,7 @@
 			"name": "M-UPM-SITE-PURITY-ARRAY",
 			"type": "anyparse.check.common.unused.UnusedPublicMember",
 			"method": "siteOf",
-			"find": "return TypeResolver.isDeletionPure(node, tree, shape, declared[0], scope);",
+			"find": "return TypeResolver.isDeletionPure(node, tree, shape, declared[0], scope, file);",
 			"replace": "return MemberKinds.isSideEffectFree(node, shape);",
 			"note": "the initializer purity falls back to the kind-only test, which reads an array literal as effectful, so a pure array-literal static field is reported and then silently kept"
 		},

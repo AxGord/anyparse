@@ -367,6 +367,10 @@ import anyparse.runtime.Span;
 		return _fragments ? null : _inner.appliedType(type, args);
 	}
 
+	public function anonymousStructure(fields: Array<Parameter>): Null<Built> {
+		return _fragments ? null : _inner.anonymousStructure(fields);
+	}
+
 	public function uncheckedCast(operand: Built): Null<Built> {
 		return _fragments ? null : _inner.uncheckedCast(operand);
 	}

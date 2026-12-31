@@ -131,21 +131,25 @@ private typedef Seams = { var forStmtKind: String; var valueBinderKinds: Array<S
 	private static function proofOf(
 		tree: QueryNode, source: String, file: String, plugin: GrammarPlugin, index: () -> Null<SymbolIndex>
 	): (loop: QueryNode, valueBinderKinds: Array<String>) -> ValueIteration {
-		final typed: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-		final facts: Array<{ types: Map<Int, String>, imports: Map<String, String> }> = [];
+		final facts: Array<{ types: BindingTypes, imports: Map<String, String> }> = [];
 		return (loop, valueBinderKinds) -> {
 			final iterable: Null<QueryNode> = NominalTypes.iterationIterable(loop, valueBinderKinds);
 			if (iterable == null) return Unprovable;
-			if (facts.length == 0) facts.push(factsOf(typed, source, file));
-			return ValueIterationProof.kindOf(iterable, tree, plugin.refShape(), facts[0].types, index(), file, facts[0].imports);
+			// a narrowing fact does not reach a structure literal
+			final container: QueryNode = iterable;
+			if (facts.length == 0)
+				facts.push({ types: RunScan.bindingTypesOf(plugin, source), imports: RunScan.importMapOf(plugin, source, file) });
+			return ValueIterationProof.kindOf({
+				iterable: container,
+				root: tree,
+				shape: plugin.refShape(),
+				declaredTypes: facts[0].types.nominals,
+				declaredTypeSources: facts[0].types.sources,
+				index: index(),
+				file: file,
+				importMap: facts[0].imports
+			});
 		};
-	}
-
-	/** The file's declared types and import map, both empty without type information. */
-	private static function factsOf(
-		typed: Null<TypeInfoProvider>, source: String, file: String
-	): { types: Map<Int, String>, imports: Map<String, String> } {
-		return typed == null ? { types: [], imports: [] } : { types: typed.declaredTypes(source), imports: typed.importMap(source, file) };
 	}
 
 	private static function walk(

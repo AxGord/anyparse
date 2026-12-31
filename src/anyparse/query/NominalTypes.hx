@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.CallReturns.WrittenHead;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LoopBinders.LoopBinding;
 import anyparse.query.MemberLookup.HostedMembers;
@@ -55,6 +56,9 @@ typedef ChainTypeContext = {
 	/** `GrammarPlugin.typeSyntax` — how the deep mode reads a written type's wrapper and arguments. */
 	final typeSyntax: TypeSyntaxReader;
 
+	/** `GrammarPlugin.constructs` — how the deep mode writes a type it composes; null for a grammar that builds none. */
+	final constructs: Null<Constructs>;
+
 }
 
 /** The type a construction writes (`NominalTypes.writtenConstruction`). */
@@ -71,6 +75,20 @@ typedef WrittenConstruction = {
 
 }
 
+/** A static call the grammar tables the return type of (`NominalTypes.tabledStaticCall`). */
+typedef TabledStatic = {
+
+	/** The type as the call writes it, qualified or bare: what `NominalTypes.shadowedByNonStdType` is asked of. */
+	final path: String;
+
+	/** The type's simple name, which the table is keyed by. */
+	final typeName: String;
+
+	/** The return type's source. */
+	final returnSource: String;
+
+}
+
 /** What the index host of `TypingService.typeWalk` reads with: the deep walk's arguments, `seen` its cycle guard. */
 typedef IndexTyping = {
 	final root: QueryNode;
@@ -81,6 +99,25 @@ typedef IndexTyping = {
 	final file: String;
 	final seen: Array<Int>;
 }
+
+/** The iterable of a loop and what typing it as a standard container reads (`NominalTypes.valueIterationProvable`). */
+typedef IteratedValue = {
+
+	final iterable: QueryNode;
+	final root: QueryNode;
+	final shape: RefShape;
+	final declaredTypes: Map<Int, String>;
+
+	/** The file's `TypeInfoProvider.declaredTypeSources`: how the iterable's annotation writes the container. */
+	final declaredTypeSources: Map<Int, String>;
+
+	final index: Null<SymbolIndex>;
+	final file: String;
+
+	/** The file's `TypeInfoProvider.importMap`. */
+	final importMap: Map<String, String>;
+
+};
 
 /**
  * Nominal-type resolution over written type SOURCES and the query tree: what type does
@@ -99,8 +136,8 @@ typedef IndexTyping = {
  *   package prefix off a source (`pkg.Map<String, Int>` → `Map`); `typeArgumentSourcesOf`,
  *   `unwrapNullable` and `memberLookupReceiverSource` read its arguments and peel its wrappers —
  *   every one of them through the grammar's `GrammarPlugin.typeSyntax`; `shadowedByNonStdType`
- *   says whether an indexed non-std file claims a name that would otherwise read as the stdlib
- *   type.
+ *   says whether a name that would otherwise read as the stdlib type may mean a non-std file's
+ *   where it is written.
  * - **Walking a receiver path.** `pathOf` flattens a plain field chain into its segments,
  *   `pathRootTypeName` types the root off `declaredTypes`, and `pathFinalMemberTypeSource`
  *   / `pathReceiverMemberTypeSource` follow the segments through the `SymbolIndex` to the
@@ -147,7 +184,7 @@ typedef IndexTyping = {
 		unbound: (_, _) -> null,
 		access: indexAccess,
 		element: ComposedValues.indexElement,
-		call: (node, c) -> tabledStaticCallTypeSource(node, c.root, c.shape, c.index),
+		call: (node, c) -> tabledStaticCallTypeSource(node, c.root, c.shape, c.index, c.file),
 		construction: ComposedValues.indexConstruction,
 		contextual: ComposedValues.indexContextual,
 		arithmetic: ComposedValues.indexArithmetic,
@@ -542,34 +579,37 @@ typedef IndexTyping = {
 	 * where the simple name would not resolve), so a caller may carry the source forward or copy it
 	 * verbatim.
 	 *
-	 * What it deliberately does NOT decide is whether an indexed type SHADOWS the tabled one — the
-	 * two callers need opposite answers there and each applies its own policy to `typeName`:
-	 * `ExplicitLocalType` refuses a name declared AT ALL (it copies the source into the user's file,
-	 * so an indexed name means the oracle can do better), while `tabledStaticCallTypeSource` refuses
-	 * only a name declared by a NON-std file (it produces a nominal for internal lookups, where the
-	 * normally-indexed std is not a shadow). Keeping the shape match here and the policy at the call
-	 * sites is what puts those two policies side by side instead of in two near-identical copies.
+	 * What it deliberately does NOT decide is whether an indexed type SHADOWS the tabled one: the
+	 * callers need opposite answers there and each applies its own policy. `ExplicitLocalType` refuses
+	 * a `typeName` declared AT ALL (it copies the source into the user's file, so an indexed name means
+	 * the oracle can do better), while `tabledStaticCallTypeSource` asks `path`, as the call writes it,
+	 * and refuses only where it may mean a NON-std type in the file (it produces a nominal for internal
+	 * lookups, where the normally-indexed std is not a shadow). Keeping the shape match here and the
+	 * policy at the call sites puts the policies side by side instead of in near-identical copies.
 	 */
-	public static function tabledStaticCall(
-		node: QueryNode, root: QueryNode, shape: RefShape
-	): Null<{ typeName: String, returnSource: String }> {
+	public static function tabledStaticCall(node: QueryNode, root: QueryNode, shape: RefShape): Null<TabledStatic> {
 		final table: Null<Map<String, String>> = shape.staticMethodReturns;
 		final callKind: Null<String> = shape.callKind;
 		final fieldKind: Null<String> = shape.fieldAccessKind;
 		if (table == null || callKind == null || node.kind != callKind) return null;
 		final call: Null<MethodCall> = NodeShape.methodCall(node, fieldKind);
 		if (call == null) return null;
-		final receiver: QueryNode = call.receiver;
-		final typeName: Null<String> = receiver.name;
-		if (typeName == null) return null;
+		final path: Null<String> = fieldKind == null ? null : pathOf(call.receiver, shape.identKind, fieldKind)?.join('.');
+		if (path == null) return null;
+		final typeName: String = SourceText.lastSegment(path);
 		final ret: Null<String> = table['$typeName.${call.method}'];
-		return ret == null || !TypeResolver.receiverRootIsUnboundType(receiver, root, shape)
-			? null : { typeName: typeName, returnSource: ret };
+		return ret == null || !TypeResolver.receiverRootIsUnboundType(call.receiver, root, shape)
+			? null : { path: path, typeName: typeName, returnSource: ret };
 	}
 
-	/** Whether any indexed file OUTSIDE the auto-discovered Haxe std declares a top-level type named `typeName`. */
-	public static function shadowedByNonStdType(index: Null<SymbolIndex>, typeName: String): Bool {
-		return index != null && index.refs.declaredOutsideStd(typeName);
+	/**
+	 * Whether the std type name `path`, written so in the file `writer` — qualified (`x.Array`) where the source qualifies it, never its
+	 * last segment alone —, may mean a type outside the auto-discovered Haxe std there (`TypeRefIndex.mayMeanNonStd`). `writer` is the file
+	 * that WRITES the name — a type read off another file's member is written in that one, never in the file asking —, null where the
+	 * caller cannot tell it: then any declaration of the name counts.
+	 */
+	public static function shadowedByNonStdType(index: Null<SymbolIndex>, path: String, writer: Null<String>): Bool {
+		return index != null && index.refs.mayMeanNonStd(path, writer == null ? null : index.refs.fileNamed(writer));
 	}
 
 	/**
@@ -601,19 +641,15 @@ typedef IndexTyping = {
 	/**
 	 * Whether a key-value loop over `iterable` may drop its key and iterate the values alone: the
 	 * iterable's type resolves to a `RefShape.valueIterationTypes` container that the file does not
-	 * rebind (no import alias spelling the name, no import of another type under it, no indexed
-	 * project type of that name), and the iterable is not a local or parameter written anywhere in
+	 * rebind (no import alias spelling the name, no import of another type under it, no project
+	 * type of that name the file writing it sees), and the iterable is not a local or parameter written anywhere in
 	 * its scope. That last gate is the language, not the container: a value loop over a bare local
 	 * re-reads the LOCAL each step, while the key-value iterator captured the value once, so a
 	 * reassignment in the body — or in a closure the body calls — changes what the value loop sees.
-	 * A field is read once into a hidden temporary by both forms. `importMap` is the file's
-	 * `TypeInfoProvider.importMap`.
+	 * A field is read once into a hidden temporary by both forms.
 	 */
-	public static function valueIterationProvable(
-		iterable: QueryNode, root: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: Null<SymbolIndex>, file: String,
-		importMap: Map<String, String>
-	): Bool {
-		return standardContainer(shape.valueIterationTypes, iterable, root, shape, declaredTypes, index, file, importMap) != null;
+	public static function valueIterationProvable(of: IteratedValue): Bool {
+		return standardContainer(of.shape.valueIterationTypes, of) != null;
 	}
 
 	/**
@@ -623,15 +659,11 @@ typedef IndexTyping = {
 	 * override the iterators. Dropping the key of a loop over one is sound only when nothing the loop body runs changes
 	 * the container — the question `ValueIterationProof` asks `MemberReach`.
 	 */
-	public static function keyedIterationContainer(
-		iterable: QueryNode, root: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: Null<SymbolIndex>, file: String,
-		importMap: Map<String, String>
-	): Bool {
-		final nominal: Null<String> = standardContainer(
-			shape.keyedIterationTypes, iterable, root, shape, declaredTypes, index, file, importMap
-		);
+	public static function keyedIterationContainer(of: IteratedValue): Bool {
+		final nominal: Null<String> = standardContainer(of.shape.keyedIterationTypes, of);
+		final index: Null<SymbolIndex> = of.index;
 		if (nominal == null || index == null) return false;
-		final holders: Array<String> = shape.keyedIterationHolders?.get(nominal) ?? [nominal];
+		final holders: Array<String> = of.shape.keyedIterationHolders?.get(nominal) ?? [nominal];
 		return !holders.exists(holder -> index.subtypes.subtypeFiles(holder).exists(f -> !StdResolver.isStdFile(f)));
 	}
 
@@ -742,19 +774,20 @@ typedef IndexTyping = {
 	 * does not rebind it and the iterable is not a local written in its scope — the gates `valueIterationProvable`'s doc
 	 * gives — or null.
 	 */
-	private static function standardContainer(
-		types: Null<Map<String, String>>, iterable: QueryNode, root: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>,
-		index: Null<SymbolIndex>, file: String, importMap: Map<String, String>
-	): Null<String> {
-		final nominal: Null<String> = expressionTypeNominal(iterable, root, shape, declaredTypes, index, file);
-		if (types == null || nominal == null || index == null) return null;
-		final stdPath: Null<String> = types[nominal];
-		if (stdPath == null || shadowedByNonStdType(index, nominal)) return null;
-		final imported: Null<String> = importMap[nominal];
+	private static function standardContainer(types: Null<Map<String, String>>, of: IteratedValue): Null<String> {
+		final nominal: Null<String> = expressionTypeNominal(of.iterable, of.root, of.shape, of.declaredTypes, of.index, of.file);
+		final index: Null<SymbolIndex> = of.index;
+		final stdPath: Null<String> = nominal == null ? null : types?.get(nominal);
+		if (nominal == null || index == null || stdPath == null) return null;
+		final head: WrittenHead = CallReturns.annotationHead(
+			of.iterable, nominal, of.root, of.shape, of.declaredTypeSources, index.typeSyntax, of.file
+		);
+		if (shadowedByNonStdType(index, head.path, head.writer)) return null;
+		final imported: Null<String> = of.importMap[nominal];
 		if (imported != null && imported != stdPath) return null;
-		final aliasKinds: Array<String> = shape.importAliasKinds ?? [];
-		final rebound: Bool = root.children.exists(c -> aliasKinds.contains(c.kind) && c.name == nominal);
-		return rebound || reassignedLocal(iterable, root, shape) ? null : nominal;
+		final aliasKinds: Array<String> = of.shape.importAliasKinds ?? [];
+		final rebound: Bool = of.root.children.exists(c -> aliasKinds.contains(c.kind) && c.name == nominal);
+		return rebound || reassignedLocal(of.iterable, of.root, of.shape) ? null : nominal;
 	}
 
 	/**
@@ -1017,20 +1050,20 @@ typedef IndexTyping = {
 	}
 
 	/**
-	 * `tabledStaticCall`'s return source under the DEEP walk's shadow policy: refused when a NON-std
-	 * indexed file declares the type's simple name. The stdlib itself is normally indexed
+	 * `tabledStaticCall`'s return source under the DEEP walk's shadow policy: refused when the type, as
+	 * the call writes it in `file`, may mean a NON-std one. The stdlib itself is normally indexed
 	 * (`StdResolver` joins it to the resolution scope), so "declared at all" cannot be the test here —
 	 * what would make the table wrong is a PROJECT or LIBRARY type shadowing the stdlib name. With no
 	 * index the question cannot be asked and the table is trusted, matching every other
 	 * unindexed-run fallback.
 	 */
 	private static function tabledStaticCallTypeSource(
-		node: QueryNode, root: QueryNode, shape: RefShape, index: Null<SymbolIndex>
+		node: QueryNode, root: QueryNode, shape: RefShape, index: Null<SymbolIndex>, file: String
 	): Null<String> {
-		final hit: Null<{ typeName: String, returnSource: String }> = tabledStaticCall(node, root, shape);
+		final hit: Null<TabledStatic> = tabledStaticCall(node, root, shape);
 		return if (hit == null)
 			null
-		else if (shadowedByNonStdType(index, hit.typeName))
+		else if (shadowedByNonStdType(index, hit.path, file))
 			null
 		else
 			hit.returnSource;

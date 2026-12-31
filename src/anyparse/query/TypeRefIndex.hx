@@ -5,6 +5,8 @@ import anyparse.query.SymbolIndex.ImportInfo;
 import anyparse.query.SymbolIndex.ImportKind;
 import anyparse.query.SymbolIndex.ResolvedType;
 import anyparse.query.SymbolIndex.TypeDeclInfo;
+import anyparse.query.TypeNameBinding.NameTarget;
+import anyparse.query.TypeNameBinding.NameTargets;
 import anyparse.query.TypeNameBinding.Tier;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
 
@@ -366,6 +368,27 @@ using Lambda;
 		);
 	}
 
+	/**
+	 * Whether the std type name `path`, spelled so in `writer`, may bind a type outside the std on some build: the one answer to
+	 * "may a std name written in this file mean a project's namesake". A bare name is asked of `TypeNameBinding.bindingsOf`: every
+	 * type it lists counts, a `#if`-guarded statement's and an unread wildcard's included, and so does an ambient chain the index
+	 * could not bound; an import of a module the index does not hold counts only where it names the type. A qualified one is asked
+	 * of `dottedTierOf`, never of what its last segment means alone: `x.Array` is the project's in a file whose `Array` is the
+	 * std's. Every declaration of the name counts for an unknown `writer` (null).
+	 */
+	public function mayMeanNonStd(path: String, writer: Null<FileInfo>): Bool {
+		if (!declaredOutsideStd(SourceText.lastSegment(path))) return false;
+		if (writer == null || !writer.ambientImportsBounded) return true;
+		// a static call's receiver is read so too: its path names a type
+		if (SourceText.parentPath(path) != '') return switch names.dottedTierOf(path, writer, false) {
+			case Bound(decls): isOutsideStd(InIndex(decls));
+			case Unknown: true;
+			case Free: isOutsideStd(OutOfIndex(path));
+		};
+		final found: NameTargets = names.bindingsOf(path, writer);
+		return isOutsideStd(found.bound) || found.guarded.exists(isOutsideStd) || found.unlisted.exists(isOutsideStd);
+	}
+
 	/** Whether the type name `path` resolves in the file `to` to the declarations it resolves to in `from`. */
 	private function nameReadsAlike(path: String, from: FileInfo, to: FileInfo): Bool {
 		final there: Array<ResolvedType> = resolveTypeRefAll(path, from);
@@ -521,6 +544,20 @@ using Lambda;
 	/** The paths of the UNGUARDED `using` statements `fi` receives from its ambient chain — those that bind in every build. */
 	public static function unguardedAmbientUsings(fi: FileInfo): Array<String> {
 		return [ for (group in fi.ambientImports) for (imp in group.imports) if (imp.kind == ImportKind.Using && !imp.guarded) imp.raw ];
+	}
+
+	/** Whether `target` is a type outside the std: a declaration of a file that is no std one, or a path no std core module declares. */
+	private static function isOutsideStd(target: Null<NameTarget>): Bool {
+		return switch target {
+			case null: false;
+			case InIndex(decls): decls.exists(d -> !StdResolver.isStdFile(d.file.file));
+			case OutOfIndex(path):
+				// a main type sits at its module's path, a sub-type one segment below it
+				final module: String = SourceText.parentPath(path);
+				!TypeNameBinding.STD_TYPE_NAMES.contains(path)
+					&& StdTypes.declaresModule(module, SourceText.lastSegment(path)) != true
+					&& StdTypes.declaresModule(SourceText.parentPath(module), SourceText.lastSegment(module)) != true;
+		};
 	}
 
 }

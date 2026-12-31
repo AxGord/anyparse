@@ -57,6 +57,9 @@ typedef MemberTouches = {
 /** What `MemberTouchScan.isFresh` needs to type a method call's receiver: the file's tree and text. */
 typedef FreshContext = {
 
+	/** The file `tree` is read from. */
+	var file: String;
+
 	var tree: QueryNode;
 	var source: String;
 
@@ -836,16 +839,19 @@ private typedef TouchWalk = {
 		final chain: ChainTypeContext = {
 			declaredTypeSources: provider.declaredTypeSources(ctx.source),
 			source: ctx.source,
-			typeSyntax: _scope.plugin.typeSyntax
+			typeSyntax: _scope.plugin.typeSyntax,
+			constructs: _scope.plugin.constructs()
 		};
 		// no index: only the walk's arcs that need no file — a literal, a binding's annotation or initializer, a loop binder
 		final written: Null<String> = NominalTypes.expressionTypeSource(
 			node, ctx.tree, _scope.shape, provider.declaredTypes(ctx.source), null, '', chain
 		);
-		final outer: Null<String> = written == null ? null : NominalTypes.outerNominalOf(written, _scope.plugin.typeSyntax);
+		final path: Null<String> = written == null ? null : NominalTypes.outerPathOf(written, [], _scope.plugin.typeSyntax);
+		if (path == null) return null;
 		// the read-only view hands on its array's own methods, which build a new array as they do on the array
-		if (outer != null && isReadOnlyView(outer)) return arrays[0];
-		return outer != null && (arrays.contains(outer) || strings.contains(outer)) ? outer : null;
+		if (isReadOnlyView(path, ctx.file)) return arrays[0];
+		final outer: String = SourceText.lastSegment(path);
+		return arrays.contains(outer) || strings.contains(outer) ? outer : null;
 	}
 
 	/** The type names the grammar's string literals denote (`RefShape.literalTypeNames`). */
@@ -900,10 +906,15 @@ private typedef TouchWalk = {
 		return { reads: reads, changes: owns.changes };
 	}
 
-	/** Whether the simple type name `name` is the grammar's read-only view of the array type, and no project type's. */
-	private function isReadOnlyView(name: String): Bool {
+	/**
+	 * Whether the type name `path`, written so in the file `writer`, is the grammar's read-only view of the array type, and no
+	 * project type's.
+	 */
+	private function isReadOnlyView(path: String, writer: String): Bool {
 		final view: Null<String> = _scope.shape.execution?.readOnlyArrayType;
-		return view != null && SourceText.lastSegment(view) == name && !NominalTypes.shadowedByNonStdType(_scope.index, name);
+		return view != null
+			&& SourceText.lastSegment(view) == SourceText.lastSegment(path)
+			&& !NominalTypes.shadowedByNonStdType(_scope.index, path, writer);
 	}
 
 	/**
@@ -922,6 +933,11 @@ private typedef TouchWalk = {
 	/** The own methods of the grammar's built-in map types (`ExecutionShape.mapTypeNames`). */
 	public static function mapMethods(shape: RefShape): OwnMethods {
 		return { reads: shape.execution?.nonMutatingMapMethods ?? [], changes: shape.execution?.mutatingMapMethods ?? [] };
+	}
+
+	/** What a local of a function of `file`, read as `tree` and `source`, is judged fresh over; no call but a built-in one is. */
+	public static function contextOf(file: String, tree: QueryNode, source: String): FreshContext {
+		return { file: file, tree: tree, source: source };
 	}
 
 	/** Whether `span` shares a position with `region`; false when either is missing. */

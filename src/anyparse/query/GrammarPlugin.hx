@@ -2533,8 +2533,8 @@ import anyparse.runtime.Span;
 	 *
 	 * A consumer reads it as a FALLBACK behind the index — a written annotation always
 	 * wins — and must gate it on `NominalTypes.shadowedByNonStdType`, exactly as
-	 * `staticMethodReturns` is gated: the moment ANY non-std file declares the receiver's
-	 * simple name, the table is the WRONG answer, and an index that merely failed to
+	 * `staticMethodReturns` is gated: the moment the receiver's simple name may mean a non-std
+	 * file's type where it is written, the table is the WRONG answer, and an index that merely failed to
 	 * answer is no evidence that it was not (a project `Map` whose own `exists` is
 	 * unannotated resolves to null too). A method whose return depends on generics /
 	 * inference (`Map.get` → `Null<V>`) is deliberately ABSENT. Optional; unset disables

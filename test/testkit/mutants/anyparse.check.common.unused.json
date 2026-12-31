@@ -10,6 +10,14 @@
 			"site": "IfStmt:1",
 			"hash": "01b378ad0dd2bbe9ad99d37784b315c4",
 			"reason": "equivalent: opaqueCondRegionMentioning finds only raw regions, so asking it at any other node adds no name the region itself does not add; the guard only saves that walk"
+		},
+		{
+			"type": "anyparse.check.common.unused.UnusedPublicMember",
+			"member": "siteOf",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "d759cc02a1f7c99c33aa51b40cd7a334",
+			"reason": "equivalent: the condition is a memo, reading the types again pushes the same answer behind the one the closure reads"
 		}
 	]
 }

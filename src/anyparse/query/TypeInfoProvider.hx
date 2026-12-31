@@ -1,5 +1,16 @@
 package anyparse.query;
 
+/** The types a file's declarations are written with, by binding-span start: `TypeInfoProvider.declaredTypes` and `declaredTypeSources`. */
+typedef BindingTypes = {
+
+	/** The simple name of each nominal type. */
+	final nominals: Map<Int, String>;
+
+	/** Each type as the file writes it, its qualifier and arguments kept. */
+	final sources: Map<Int, String>;
+
+}
+
 /**
  * Optional capability a `GrammarPlugin` may ALSO implement to expose declared-
  * type information the simplified `QueryNode` projection drops. A grammar that

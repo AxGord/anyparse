@@ -118,20 +118,19 @@ using Lambda;
 	}
 
 	/**
-	 * A project type sharing the std name the receiver's type spells keeps the statement: the std listing answers only
-	 * for a name no project type takes (`NominalTypes.shadowedByNonStdType`), since the typer's nominal is a simple name.
+	 * A project type sharing the std name the receiver's type spells keeps the statement where the file sees it: the std listing
+	 * answers only for a name that means the std's own there (`NominalTypes.shadowedByNonStdType`).
 	 */
 	@:pin('control')
-	@:killer('M-MEMBER-DOOR-SHADOW')
+	@:killer('M-STD-NAME-SHADOW-PROJECT-WIDE')
 	public function testAProjectTypeSharingTheStdNameKeepsTheUsing(): Void {
 		if (StdResolver.stdDir() == null) {
 			Assert.pass('no std discovered');
 			return;
 		}
-		agree(
-			'Lambda', null, 'f(a:Array<Int>, b:Array<Int>):Array<Int> return a.concat(b);', true,
-			[{ file: 'q/Array.hx', source: 'package q;\n\nclass Array {}\n' }]
-		);
+		final concat: String = 'f(a:Array<Int>, b:Array<Int>):Array<Int> return a.concat(b);';
+		agree('Lambda', null, concat, true, [{ file: 'p/Array.hx', source: 'package p;\n\nclass Array {}\n' }]);
+		agree('Lambda', null, concat, false, [{ file: 'q/Array.hx', source: 'package q;\n\nclass Array {}\n' }]);
 	}
 
 	/**
@@ -157,6 +156,26 @@ using Lambda;
 		Assert.isFalse(StdTypes.declaresInstanceMember(plugin, 'haxe.http.HttpJs', 'async'), 'a type under `#if`');
 		Assert.isTrue(StdTypes.declaresInstanceMember(plugin, 'sys.Http', 'fileTransfer'));
 		Assert.isFalse(StdTypes.declaresInstanceMember(plugin, 'Http', 'fileTransfer'), 'every module the simple name may mean');
+	}
+
+	/** A receiver typed by a field of another file: the namesake that file sees is not visible here, and still counts. */
+	@:pin('control')
+	@:killer('M-MEMBER-DOOR-SHADOW', 'M-STD-NAME-ANNOTATION-ALWAYS-THE-FILE')
+	public function testAFieldOfAnotherFileTypedByANamesakeKeepsTheUsing(): Void {
+		if (StdResolver.stdDir() == null) {
+			Assert.pass('no std discovered');
+			return;
+		}
+		final concat: String = 'f(h:q.Holder, b:Array<Int>):Array<Int> return h.items.concat(b);';
+		final holder: String = 'package q;\n\nclass Holder {\n\tpublic final items:Array<Int> = [];\n}\n';
+		final local: String = 'f(h:q.Holder, b:Array<Int>):Array<Int> {\n\t\tfinal items = h.items;\n\t\treturn items.concat(b);\n\t}';
+		for (member in [concat, local]) {
+			agree('Lambda', null, member, false, [{ file: 'q/Holder.hx', source: holder }]);
+			agree('Lambda', null, member, true, [
+				{ file: 'q/Holder.hx', source: holder },
+				{ file: 'q/Array.hx', source: 'package q;\n\nclass Array {}\n' }
+			]);
+		}
 	}
 
 	/**

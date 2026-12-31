@@ -646,7 +646,7 @@ private typedef InheritedSeams = {
 		if (v == null || span == null) return null;
 		final bodies: Array<String> = s.shape.functionBodyKinds ?? [];
 		final body: Null<QueryNode> = fn.children.find(c -> bodies.contains(c.kind));
-		if (body == null || !macroReturnsExpr(body, s.shape, s.tree, s.index)) return decline(v, DECLINE_MACRO_RETURN);
+		if (body == null || !macroReturnsExpr(body, s.shape, s.tree, s.index, s.file)) return decline(v, DECLINE_MACRO_RETURN);
 		final at: Int = voidInsertPoint(fn, body, s.source);
 		if (at < 0) return decline(v, DECLINE_NO_RETURN_SLOT);
 		final site: AnnotationSite = { file: s.file, methodName: null };
@@ -664,16 +664,17 @@ private typedef InheritedSeams = {
 	 * `haxe.macro.Expr`, the `Dynamic` companion in either order (as Haxe 4.3.7 types them); a bare `return;`, any other value,
 	 * or no return at all is no proof.
 	 */
-	private static function macroReturnsExpr(body: QueryNode, shape: RefShape, tree: QueryNode, index: Null<SymbolIndex>): Bool {
+	private static function macroReturnsExpr(
+		body: QueryNode, shape: RefShape, tree: QueryNode, index: Null<SymbolIndex>, file: String
+	): Bool {
 		final returns: Array<String> = ShapeVocab.returnKinds(shape);
 		final stops: Array<String> = ShapeVocab.nestedFunctionKinds(shape).concat(shape.opaqueKinds ?? []);
 		var quoted: Bool = false;
 		var proven: Bool = true;
 		function walk(node: QueryNode): Void {
 			if (!proven || stops.contains(node.kind)) return;
-			if (returns.contains(node.kind)) switch node.children.length == 1 ? returnProof(
-				node.children[0], shape, tree, index
-			) : Unproven {
+			if (returns.contains(node.kind)) switch node.children.length == 1
+				? returnProof(node.children[0], shape, tree, index, file) : Unproven {
 				case Quoted:
 					quoted = true;
 				case Companion:
@@ -692,21 +693,23 @@ private typedef InheritedSeams = {
 	 * project type shadows, either through a parenthesis or through both arms of a ternary (`Quoted` when one arm is);
 	 * `Unproven` for anything else.
 	 */
-	private static function returnProof(value: QueryNode, shape: RefShape, tree: QueryNode, index: Null<SymbolIndex>): ReturnProof {
+	private static function returnProof(
+		value: QueryNode, shape: RefShape, tree: QueryNode, index: Null<SymbolIndex>, file: String
+	): ReturnProof {
 		final quotations: Map<String, String> = shape.quotationTypes ?? [];
 		final kids: Array<QueryNode> = value.children;
 		if (quotations[value.kind] == MACRO_RETURN_TYPE) return Quoted;
-		if (value.kind == shape.parenKind && kids.length == 1) return returnProof(kids[0], shape, tree, index);
+		if (value.kind == shape.parenKind && kids.length == 1) return returnProof(kids[0], shape, tree, index, file);
 		if (value.kind == shape.ternaryKind && BranchChain.hasElse(value)) return switch [
-			returnProof(BranchChain.thenOf(value), shape, tree, index),
-			returnProof(BranchChain.elseBranch(value), shape, tree, index)
+			returnProof(BranchChain.thenOf(value), shape, tree, index, file),
+			returnProof(BranchChain.elseBranch(value), shape, tree, index, file)
 		] {
 			case [Unproven, _], [_, Unproven]: Unproven;
 			case [Quoted, _], [_, Quoted]: Quoted;
 			case _: Companion;
 		};
-		final call: Null<{ typeName: String, returnSource: String }> = NominalTypes.tabledStaticCall(value, tree, shape);
-		return call != null && call.returnSource == 'Dynamic' && !NominalTypes.shadowedByNonStdType(index, call.typeName)
+		final call: Null<TabledStatic> = NominalTypes.tabledStaticCall(value, tree, shape);
+		return call != null && call.returnSource == 'Dynamic' && !NominalTypes.shadowedByNonStdType(index, call.path, file)
 			? Companion : Unproven;
 	}
 

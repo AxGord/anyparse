@@ -304,4 +304,18 @@ typedef FixScope = {
 		};
 	}
 
+	/** The types the declarations of `source` are written with, by name and as written; none without type information. */
+	public static function bindingTypesOf(plugin: GrammarPlugin, source: String): BindingTypes {
+		final provider: Null<TypeInfoProvider> = typeInfoOf(plugin);
+		return provider == null
+			? { nominals: [], sources: [] }
+			: { nominals: provider.declaredTypes(source), sources: provider.declaredTypeSources(source) };
+	}
+
+	/** The simple names the plain imports of `file`, whose text is `source`, bind, to their paths; none without type information. */
+	public static function importMapOf(plugin: GrammarPlugin, source: String, file: String): Map<String, String> {
+		final provider: Null<TypeInfoProvider> = typeInfoOf(plugin);
+		return provider == null ? [] : provider.importMap(source, file);
+	}
+
 }

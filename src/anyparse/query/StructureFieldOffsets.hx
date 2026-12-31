@@ -45,7 +45,7 @@ typedef LiteralSite = {
 		final sites: Array<LiteralSite> = target.isStatic ? [] : literalFieldSites(entry.tree, target.memberName, refShape);
 		final provider: Null<TypeInfoProvider> = plugin is TypeInfoProvider ? cast plugin : null;
 		if (sites.length == 0 || provider == null) return { offsets: [], error: null };
-		final typing: IndexTyping = fileTyping(entry.tree, entry.source, entry.file, provider, refShape, index);
+		final typing: IndexTyping = fileTyping(entry.tree, entry.source, entry.file, provider, plugin, index);
 		final typeParams: Array<String> = fileTypeParams(entry.source, provider);
 		final returns: Map<Int, String> = CallGraphNames.returnSourcesOf(plugin, entry.source);
 		final regions: Array<LexRegion> = plugin.lexicalRegions(entry.source);
@@ -107,7 +107,7 @@ typedef LiteralSite = {
 		final memberName: String = target.memberName;
 		final candidates: Array<{ recv: QueryNode, fa: QueryNode }> = structureReadCandidates(tree, memberName, refShape);
 		final provider: TypeInfoProvider = cast plugin;
-		final typing: IndexTyping = fileTyping(tree, source, file, provider, refShape, index);
+		final typing: IndexTyping = fileTyping(tree, source, file, provider, plugin, index);
 		final typeParams: Array<String> = fileTypeParams(source, provider);
 		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
 		final out: Array<Int> = [];
@@ -274,17 +274,18 @@ typedef LiteralSite = {
 
 	/** The typed view of one file a literal's expectation or a read's receiver is asked over. */
 	private static function fileTyping(
-		tree: QueryNode, source: String, file: String, provider: TypeInfoProvider, shape: RefShape, index: SymbolIndex
+		tree: QueryNode, source: String, file: String, provider: TypeInfoProvider, plugin: GrammarPlugin, index: SymbolIndex
 	): IndexTyping {
 		return {
 			root: tree,
-			shape: shape,
+			shape: plugin.refShape(),
 			declaredTypes: provider.declaredTypes(source),
 			chain: {
 				declaredTypeSources: provider.declaredTypeSources(source),
 				source: source,
 				castTargetSources: TypeInfoMemo.castTargetSources(provider, source),
-				typeSyntax: index.typeSyntax
+				typeSyntax: index.typeSyntax,
+				constructs: plugin.constructs()
 			},
 			index: index,
 			file: file,

@@ -71,7 +71,12 @@ typedef ReceiverJudgement = { final nominal: Null<String>; final verdict: Receiv
 			file: file,
 			symbols: symbols,
 			declaredTypes: typed.declaredTypes(source),
-			chain: { declaredTypeSources: typed.declaredTypeSources(source), source: source, typeSyntax: plugin.typeSyntax },
+			chain: {
+				declaredTypeSources: typed.declaredTypeSources(source),
+				source: source,
+				typeSyntax: plugin.typeSyntax,
+				constructs: plugin.constructs()
+			},
 			binder: () -> {
 				final index: Null<SymbolIndex> = symbols();
 				binder ??= index == null ? null : OperandBinder.forFile(plugin, file, source, root, index);

@@ -14,6 +14,7 @@ import anyparse.query.NamingPolicy.FrameworkContract;
 import anyparse.query.NamingPolicy.NamingSupport;
 import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
+import anyparse.query.TypeInfoProvider.BindingTypes;
 import anyparse.query.TypeResolver;
 import anyparse.runtime.LineIndex;
 
@@ -318,7 +319,7 @@ final class UnusedPublicMember extends RuleBase implements DefaultOff implements
 				plugin.refShape(), entry.source, plugin.lexicalRegions.bind(entry.source)
 			);
 			final regions: Array<LexRegion> = plugin.lexicalRegions(entry.source);
-			final site: Site = siteOf(entry.source, tree, scope, ctx.shape, plugin, regions);
+			final site: Site = siteOf(entry.file, entry.source, tree, scope, ctx.shape, plugin, regions);
 			for (cls in CheckScan.classBodies(tree)) considerClass(out, cls, entry.source, index, scope, info, ctx, branch, regions, site);
 		});
 	}
@@ -439,16 +440,16 @@ final class UnusedPublicMember extends RuleBase implements DefaultOff implements
 	 * the grammar's own comment regions.
 	 */
 	private static function siteOf(
-		source: String, tree: QueryNode, scope: SymbolIndex, shape: RefShape, plugin: GrammarPlugin, regions: Array<LexRegion>
+		file: String, source: String, tree: QueryNode, scope: SymbolIndex, shape: RefShape, plugin: GrammarPlugin, regions: Array<LexRegion>
 	): Site {
 		// One-slot memos: the first ask pays, the rest of the file's members read the answer.
-		final declared: Array<Map<Int, String>> = [];
+		final declared: Array<BindingTypes> = [];
 		final fences: Array<Array<Region>> = [];
 		final lines: Array<LineIndex> = [];
 		return {
 			pure: node -> {
-				if (declared.length == 0) declared.push(RunScan.typeInfoOf(plugin)?.declaredTypes(source) ?? []);
-				return TypeResolver.isDeletionPure(node, tree, shape, declared[0], scope);
+				if (declared.length == 0) declared.push(RunScan.bindingTypesOf(plugin, source));
+				return TypeResolver.isDeletionPure(node, tree, shape, declared[0], scope, file);
 			},
 			fenced: region -> {
 				if (fences.length == 0) {

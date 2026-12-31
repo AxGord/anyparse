@@ -338,7 +338,8 @@ private typedef Probe = {
 		final chain: ChainTypeContext = {
 			declaredTypeSources: plugin.declaredTypeSources(text),
 			source: text,
-			typeSyntax: plugin.typeSyntax
+			typeSyntax: plugin.typeSyntax,
+			constructs: plugin.constructs()
 		};
 		final index: SymbolIndex = SymbolIndex.build([{ file: 'p/C.hx', source: text }], plugin);
 		// the node of `kind` starting at the first character of `mark` the first `at` holds
@@ -638,7 +639,8 @@ private typedef Probe = {
 		final chain: ChainTypeContext = {
 			declaredTypeSources: plugin.declaredTypeSources(text),
 			source: text,
-			typeSyntax: plugin.typeSyntax
+			typeSyntax: plugin.typeSyntax,
+			constructs: plugin.constructs()
 		};
 		return {
 			plugin: plugin,

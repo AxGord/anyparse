@@ -1,6 +1,7 @@
 package anyparse.check.scan;
 
 import anyparse.query.ArgumentSlots.ArgumentFit;
+import anyparse.query.CallReturns;
 import anyparse.query.IndexScope;
 import anyparse.query.NominalTypes;
 import anyparse.query.OccurrenceScan;
@@ -28,6 +29,7 @@ private enum AccessSite {
 private typedef AccessDoor = {
 	final accesses: Map<Int, QueryNode>;
 	final typeOf: Null<(QueryNode) -> Null<String>>;
+	final headOf: (value: QueryNode, nominal: String) -> WrittenHead;
 	final tree: Null<QueryNode>;
 	final index: Null<SymbolIndex>;
 };
@@ -127,8 +129,7 @@ private typedef AccessDoor = {
 		final nominal: Null<String> = try typeOf(recv) catch (exception: Exception) null;
 		if (nominal == null) return Unknown;
 		final indexed: Null<Bool> = index?.typing.members.instanceMemberBinds(nominal, name, _file, at);
-		final member: Bool = indexed
-			?? (!NominalTypes.shadowedByNonStdType(index, nominal) && StdTypes.declaresInstanceMember(_plugin, nominal, name));
+		final member: Bool = indexed ?? stdMember(index, door.headOf(recv, nominal), nominal, name);
 		if (member) return NoUsing;
 		final fi: Null<FileInfo> = index?.fileInfo(_file);
 		final start: Null<ResolvedType> = index?.refs.resolveStartType(nominal, _file, at);
@@ -165,16 +166,25 @@ private typedef AccessDoor = {
 		if (tree == null) return {
 			accesses: accesses,
 			typeOf: null,
+			headOf: (_, nominal) -> { path: nominal, writer: null },
 			tree: null,
 			index: null
 		};
-		collectNamedAccesses(tree, _source, ShapeVocab.memberAccessKinds(_plugin.refShape()), accesses);
+		final shape: RefShape = _plugin.refShape();
+		final sources: Map<Int, String> = RunScan.bindingTypesOf(_plugin, _source).sources;
+		collectNamedAccesses(tree, _source, ShapeVocab.memberAccessKinds(shape), accesses);
 		return {
 			accesses: accesses,
 			typeOf: CheckScan.typeNominalResolver(_source, _plugin, tree, _file, _index, true),
+			headOf: CallReturns.annotationHead.bind(_, _, tree, shape, sources, _plugin.typeSyntax, _file),
 			tree: tree,
 			index: IndexScope.resolutionIndexOf(_plugin) ?? _index
 		};
+	}
+
+	/** Whether the std's type `nominal`, written as `head`, declares the instance member `name`, no project type standing for it there. */
+	private function stdMember(index: Null<SymbolIndex>, head: WrittenHead, nominal: String, name: String): Bool {
+		return !NominalTypes.shadowedByNonStdType(index, head.path, head.writer) && StdTypes.declaresInstanceMember(_plugin, nominal, name);
 	}
 
 	/**

@@ -1,6 +1,8 @@
 package anyparse.query;
 
 import anyparse.query.CallReturns.WrittenParameter;
+import anyparse.query.Constructs.Built;
+import anyparse.query.Constructs.Parameter;
 import anyparse.query.ExpectedTypes.ExpectationHost;
 import anyparse.query.GrammarPlugin.CoreValueTypes;
 import anyparse.query.GrammarPlugin.RefShape;
@@ -111,9 +113,9 @@ enum LiteralExpectation {
 		if (path == null) return null;
 		final head: String = SourceText.lastSegment(path);
 		if ((c.shape.arrayTypeNames ?? []).contains(head))
-			return args.length == 1 && !NominalTypes.shadowedByNonStdType(index, head) ? args[0] : null;
+			return args.length == 1 && !CallReturns.headMayBeNonStd(path, node.children[0], c) ? args[0] : null;
 		final key: Null<TypeEnd> = node.children.length == 2
-			? coreEnd(TypingService.typeWalk(node.children[1], c.shape, NominalTypes.INDEX_HOST, c), c) : null;
+			? coreEnd(TypingService.typeWalk(node.children[1], c.shape, NominalTypes.INDEX_HOST, c), node.children[1], c) : null;
 		final decls: Array<ResolvedType> = index.refs.mayAnswerFor(path, fi, node.span?.from);
 		var found: Null<String> = null;
 		for (decl in decls) {
@@ -137,7 +139,7 @@ enum LiteralExpectation {
 	public static function indexArithmetic(node: QueryNode, operands: Array<String>, c: IndexTyping): Null<String> {
 		final index: Null<SymbolIndex> = c.index;
 		if (index == null) return null;
-		final cores: Array<Null<String>> = operands.map(coreTypeOf.bind(_, c));
+		final cores: Array<Null<String>> = [ for (i => t in operands) coreTypeOf(t, node.children[i], c) ];
 		if (c.shape.execution?.compoundAssignOperators?.exists(node.kind) == true)
 			return TypingService.compoundKeepsTarget(node.kind, cores, c.shape) ? operands[0] : null;
 		final core: Null<String> = TypingService.coreOperatorType(node.kind, cores, c.shape);
@@ -154,7 +156,7 @@ enum LiteralExpectation {
 		if (integer == null || interval.children.length != 2) return null;
 		for (bound in interval.children) {
 			final t: Null<String> = TypingService.typeWalk(bound, c.shape, NominalTypes.INDEX_HOST, c);
-			if (t == null || coreTypeOf(t, c) != integer) return null;
+			if (t == null || coreTypeOf(t, bound, c) != integer) return null;
 		}
 		return integer;
 	}
@@ -207,8 +209,8 @@ enum LiteralExpectation {
 	public static function operatorOverload(node: QueryNode, operands: Array<String>, c: IndexTyping): Null<OperatorResult> {
 		final index: Null<SymbolIndex> = c.index;
 		if (index == null || operands.length != 2) return null;
-		final left: Null<TypeEnd> = operandEnd(operands[0], index, c);
-		final right: Null<TypeEnd> = operandEnd(operands[1], index, c);
+		final left: Null<TypeEnd> = operandEnd(operands[0], node.children[0], index, c);
+		final right: Null<TypeEnd> = operandEnd(operands[1], node.children[1], index, c);
 		return left == null || right == null ? null : index.typing.operators.binaryResult(node.kind, left, right);
 	}
 
@@ -236,6 +238,13 @@ enum LiteralExpectation {
 			receiver, c.root, c.shape, c.declaredTypes, c.index, c.file, c.chain
 		);
 		return written == null ? Unwritten : writtenExpectation(written, c.index?.fileInfo(c.file), typeParams, member, c);
+	}
+
+	/** The type `head` applied to the one argument `argument`, as the grammar writes it; null where it writes none. */
+	public static function applied(head: String, argument: String, build: Null<Constructs>): Null<String> {
+		final type: Null<Built> = build?.typeRef(head);
+		final arg: Null<Built> = build?.typeRef(argument);
+		return type == null || arg == null ? null : build?.appliedType(type, [arg])?.text;
 	}
 
 	/**
@@ -269,12 +278,13 @@ enum LiteralExpectation {
 	private static function branchesType(node: QueryNode, c: IndexTyping): Null<String> {
 		if (node.children.length != 3) return null;
 		final branches: Array<String> = [];
-		for (branch in node.children.slice(1)) {
+		final values: Array<QueryNode> = node.children.slice(1);
+		for (branch in values) {
 			final t: Null<String> = TypingService.typeWalk(branch, c.shape, NominalTypes.INDEX_HOST, c);
 			if (t == null) return null;
 			branches.push(t);
 		}
-		return unifiedType(branches, c);
+		return unifiedType(branches, values, c);
 	}
 
 	/**
@@ -284,21 +294,38 @@ enum LiteralExpectation {
 	 * identifier.
 	 */
 	private static function partsType(node: QueryNode, c: IndexTyping): Null<String> {
-		final object: Bool = node.kind == c.shape.objectLiteralKind;
 		// an empty literal's element is a monomorph, an empty object a structure of no field
 		if (node.children.length == 0) return null;
-		final names: Array<String> = [];
+		if (node.kind == c.shape.objectLiteralKind) return fieldsType(node, c);
 		final parts: Array<String> = [];
-		for (child in node.children) {
-			final name: Null<String> = object ? fieldName(child, c.shape) : '';
-			final value: Null<QueryNode> = object ? child.children[0] : child;
-			final t: Null<String> = name == null || value == null
-				? null : TypingService.typeWalk(value, c.shape, NominalTypes.INDEX_HOST, c);
-			if (name == null || t == null) return null;
-			names.push(name);
+		for (value in node.children) {
+			final t: Null<String> = TypingService.typeWalk(value, c.shape, NominalTypes.INDEX_HOST, c);
+			if (t == null) return null;
 			parts.push(t);
 		}
-		return object ? '{${[for (i in 0...names.length) '${names[i]}: ${parts[i]}'].join(', ')}}' : arrayOf(parts, c);
+		return arrayOf(parts, node.children, c);
+	}
+
+	/**
+	 * The structure type of the fields the object literal `node` writes, each of its value's own type; null where `partsType`
+	 * gives none.
+	 */
+	private static function fieldsType(node: QueryNode, c: IndexTyping): Null<String> {
+		final build: Null<Constructs> = c.chain.constructs;
+		if (build == null) return null;
+		final fields: Array<Parameter> = [];
+		for (field in node.children) {
+			final name: Null<String> = fieldName(field, c.shape);
+			if (name == null) return null;
+			final value: Null<String> = TypingService.typeWalk(field.children[0], c.shape, NominalTypes.INDEX_HOST, c);
+			final type: Null<Built> = value == null ? null : build.typeRef(value);
+			if (type == null) return null;
+			// a narrowing fact does not reach a structure literal
+			final named: String = name;
+			final typed: Built = type;
+			fields.push({ name: named, type: typed });
+		}
+		return build.anonymousStructure(fields)?.text;
 	}
 
 	/**
@@ -326,8 +353,8 @@ enum LiteralExpectation {
 		else if (array == null)
 			null
 		else
-			'$array<$dyn>';
-		if (!object) return arrayElementOf(peeled, c) == null ? null : peeled;
+			applied(array, dyn, c.chain.constructs);
+		if (!object) return arrayElementOf(peeled, expected.file, c) == null ? null : peeled;
 		final fields: Null<Array<MemberInfo>> = structureFields(peeled, expected.file, c);
 		// the fields' types are written in the file declaring the structure
 		final host: Null<ResolvedType> = fields == null ? null : structureDecl(peeled, expected.file, c);
@@ -401,10 +428,10 @@ enum LiteralExpectation {
 	 * The element type of the type source `text` when it is the std array type (`RefShape.arrayTypeNames`, no project type
 	 * shadowing it) applied to one argument; null otherwise.
 	 */
-	private static function arrayElementOf(text: String, c: IndexTyping): Null<String> {
+	private static function arrayElementOf(text: String, writer: Null<FileInfo>, c: IndexTyping): Null<String> {
 		return switch c.chain.typeSyntax(text)?.shape {
 			case Nominal(path, [element]) if (
-				(c.shape.arrayTypeNames ?? []).contains(path) && !NominalTypes.shadowedByNonStdType(c.index, path)
+				(c.shape.arrayTypeNames ?? []).contains(path) && !NominalTypes.shadowedByNonStdType(c.index, path, writer?.file)
 			):
 				element.text;
 			case _: null;
@@ -542,7 +569,9 @@ enum LiteralExpectation {
 		final peeled: String = NominalTypes.memberLookupReceiverSource(
 			container.text, c.shape.memberTransparentWrapperTypeNames ?? [], c.chain.typeSyntax
 		);
-		final element: Null<String> = peeled.trim() == c.shape.rawDynamicTypeName ? peeled.trim() : arrayElementOf(peeled, c);
+		final element: Null<String> = peeled.trim() == c.shape.rawDynamicTypeName
+			? peeled.trim()
+			: arrayElementOf(peeled, container.file, c);
 		return element == null ? null : {
 			text: element,
 			file: container.file,
@@ -596,20 +625,20 @@ enum LiteralExpectation {
 	 * The core value type (`RefShape.coreValueTypes`) the type source `text` names once its `Null<…>` wrappers are peeled,
 	 * when no project type shadows the name; null for any other type.
 	 */
-	private static function coreTypeOf(text: String, c: IndexTyping): Null<String> {
+	private static function coreTypeOf(text: String, value: QueryNode, c: IndexTyping): Null<String> {
 		final syntax: TypeSyntaxReader = c.chain.typeSyntax;
 		final peeled: String = NominalTypes.memberLookupReceiverSource(text, c.shape.memberTransparentWrapperTypeNames ?? [], syntax);
 		final name: Null<String> = switch syntax(peeled)?.shape {
 			case Nominal(path, args) if (args.length == 0): path;
 			case _: null;
 		};
-		return name != null && (c.shape.coreValueTypes?.names ?? []).contains(name) && !NominalTypes.shadowedByNonStdType(c.index, name)
+		return name != null && (c.shape.coreValueTypes?.names ?? []).contains(name) && !CallReturns.headMayBeNonStd(name, value, c)
 			? name : null;
 	}
 
 	/** `coreTypeOf` as an end of the cast graph; null for no type and any other type. */
-	private static function coreEnd(text: Null<String>, c: IndexTyping): Null<TypeEnd> {
-		final core: Null<String> = text == null ? null : coreTypeOf(text, c);
+	private static function coreEnd(text: Null<String>, value: QueryNode, c: IndexTyping): Null<TypeEnd> {
+		final core: Null<String> = text == null ? null : coreTypeOf(text, value, c);
 		return core == null ? null : Core(core);
 	}
 
@@ -619,8 +648,8 @@ enum LiteralExpectation {
 	 * resolves its name to, as the walk resolves a receiver's type, else the one declaration of its name, as the cast graph
 	 * reads it (`AbstractCasts.declEnd`). Null for any other type, and for a name several declarations may mean.
 	 */
-	private static function operandEnd(text: String, index: SymbolIndex, c: IndexTyping): Null<TypeEnd> {
-		final core: Null<TypeEnd> = coreEnd(text, c);
+	private static function operandEnd(text: String, value: QueryNode, index: SymbolIndex, c: IndexTyping): Null<TypeEnd> {
+		final core: Null<TypeEnd> = coreEnd(text, value, c);
 		if (core != null) return core;
 		final peeled: String = NominalTypes.memberLookupReceiverSource(
 			text, c.shape.memberTransparentWrapperTypeNames ?? [], c.chain.typeSyntax
@@ -640,10 +669,10 @@ enum LiteralExpectation {
 	}
 
 	/** The array type of the element types `parts` (`unifiedType`); null where they unify to no one type. */
-	private static function arrayOf(parts: Array<String>, c: IndexTyping): Null<String> {
+	private static function arrayOf(parts: Array<String>, values: Array<QueryNode>, c: IndexTyping): Null<String> {
 		final array: Null<String> = (c.shape.arrayTypeNames ?? [])[0];
-		final element: Null<String> = unifiedType(parts, c);
-		return array == null || element == null ? null : '$array<$element>';
+		final element: Null<String> = unifiedType(parts, values, c);
+		return array == null || element == null ? null : applied(array, element, c.chain.constructs);
 	}
 
 	/**
@@ -652,12 +681,17 @@ enum LiteralExpectation {
 	 * nullable one making it nullable (4.3.7: `[n, 1]` of a `Null<Int>` is `Array<Null<Int>>`, `[n, 1.0]`
 	 * `Array<Null<Float>>`). Null for several other types.
 	 */
-	private static function unifiedType(parts: Array<String>, c: IndexTyping): Null<String> {
+	private static function unifiedType(parts: Array<String>, values: Array<QueryNode>, c: IndexTyping): Null<String> {
 		final core: Null<CoreValueTypes> = c.shape.coreValueTypes;
-		final spelled: Array<String> = parts.map(p -> ~/\s+/g.replace(p, ''));
 		if (core == null || parts.length == 0) return null;
-		if (spelled.foreach(s -> s == spelled[0])) return parts[0];
-		final numbers: Array<Null<String>> = parts.map(coreTypeOf.bind(_, c));
+		if (parts.length == 1) return parts[0];
+		final read: Array<TypeSyntax> = [ for (p in parts) {
+			final type: Null<TypeSyntax> = c.chain.typeSyntax(p);
+			if (type != null) type;
+		} ];
+		if (read.length < parts.length) return null;
+		if (read.foreach(t -> t.spellsAs(read[0]))) return parts[0];
+		final numbers: Array<Null<String>> = [ for (i => p in parts) coreTypeOf(p, values[i], c) ];
 		if (!numbers.foreach(n -> n == core.integer || n == core.real)) return null;
 		final base: String = numbers.contains(core.real) ? core.real : core.integer;
 		final wrapper: Null<String> = c.shape.optionalValueTypeName;
@@ -667,7 +701,7 @@ enum LiteralExpectation {
 		else if (wrapper == null)
 			null
 		else
-			'$wrapper<$base>';
+			applied(wrapper, base, c.chain.constructs);
 	}
 
 	/**
@@ -725,7 +759,7 @@ enum LiteralExpectation {
 		if (path == shape.rawDynamicTypeName) return true;
 		final classes: Array<String> = (shape.coreValueTypes?.classNames ?? []).concat(shape.arrayTypeNames ?? []);
 		if ((shape.coreValueTypes?.names ?? []).contains(path) || classes.contains(path))
-			return NominalTypes.shadowedByNonStdType(index, path) ? null : classes.contains(path);
+			return NominalTypes.shadowedByNonStdType(index, path, file.file) ? null : classes.contains(path);
 		final decl: Null<ResolvedType> = throughAliases(index.refs.resolveTypeRef(path, file), index);
 		final objects: Map<String, String> = shape.typeValueTypeNames ?? [];
 		return decl != null && (decl.type.isAnonStruct || objects.exists(decl.type.kind)) ? true : null;

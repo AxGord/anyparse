@@ -82,7 +82,7 @@
 			"name": "M-EXPLICIT-TYPE-MACRO-SHADOW",
 			"type": "anyparse.check.common.types.ExplicitType",
 			"method": "returnProof",
-			"find": " && !NominalTypes.shadowedByNonStdType(index, call.typeName)",
+			"find": " && !NominalTypes.shadowedByNonStdType(index, call.path, file)",
 			"replace": "",
 			"note": "a project's own `Context.error` counts as the Dynamic macro-API one, so a return of whatever it answers is taken for an Expr companion"
 		},

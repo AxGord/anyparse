@@ -5,6 +5,7 @@ import anyparse.check.Check.RiskyFix;
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.PlainReadProof;
 import anyparse.check.scan.UsingScan;
+import anyparse.query.CallReturns;
 import anyparse.query.Constructs;
 import anyparse.query.ElementSpan;
 import anyparse.query.GrammarPlugin.EmptyAnswer;
@@ -271,11 +272,15 @@ private enum ClausePlace {
 		final plainRead: QueryNode -> Bool = PlainReadProof.prover(tree, source, file, plugin, index);
 		final resolved: Null<SymbolIndex> = index();
 		final nominal: Null<(QueryNode) -> Null<String>> = CheckScan.typeNominalResolver(source, plugin, tree, file, resolved, true);
+		final sources: Map<Int, String> = RunScan.bindingTypesOf(plugin, source).sources;
+		final headOf: (QueryNode, String) -> WrittenHead = CallReturns.annotationHead.bind(
+			_, _, tree, plugin.refShape(), sources, plugin.typeSyntax, file
+		);
 		return found.map(f -> {
 			if (f.refusal != null) return f;
 			final refusal: Null<String> = if (!plainRead(f.value))
 				UNPROVEN_READ;
-			else if (nominal != null && otherContainer(nominal(f.value), resolved, s))
+			else if (nominal != null && otherContainer(nominal(f.value), headOf.bind(f.value), resolved, s))
 				OTHER_CONTAINER;
 			else
 				null;
@@ -345,8 +350,12 @@ private enum ClausePlace {
 	 * Whether `type`, the resolved container of the iterated value, is
 	 * one the empty literal does not stand for; an unresolved type is not.
 	 */
-	private static function otherContainer(type: Null<String>, index: Null<SymbolIndex>, s: Seams): Bool {
-		return type != null && (!s.emptyTypes.contains(type) || NominalTypes.shadowedByNonStdType(index, type));
+	private static function otherContainer(
+		type: Null<String>, headOf: (nominal: String) -> WrittenHead, index: Null<SymbolIndex>, s: Seams
+	): Bool {
+		if (type == null) return false;
+		final head: WrittenHead = headOf(type);
+		return !s.emptyTypes.contains(type) || NominalTypes.shadowedByNonStdType(index, head.path, head.writer);
 	}
 
 	/**

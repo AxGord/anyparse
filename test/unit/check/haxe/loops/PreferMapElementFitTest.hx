@@ -100,8 +100,9 @@ class PreferMapElementFitTest extends Test {
 	@:killer('M-EF-SHADOWED-ARRAY')
 	public function testArrayOfTheProjectIsNotTheStandardOne(): Void {
 		final src: String = module('final ys: Array<Int> = [for (x in xs) local(x)];');
-		Assert.equals(1, beside('package q;\n\nclass Arrays {}\n', src).length);
-		Assert.equals(0, beside('package q;\n\nclass Array<T> {}\n', src).length);
+		final lib: String = 'package q;\n\nclass Array<T> {}\n';
+		Assert.equals(1, beside(lib, src).length);
+		Assert.equals(0, beside(lib, 'import q.Lib.Array;\n\n$src').length);
 	}
 
 	/** The element an abstract writes is a name of the abstract's own module. */

@@ -109,8 +109,11 @@ private enum ElementExpectation {
 
 	/** The argument of the standard `Array` that `written` is, where `written` is; null for any other type. */
 	private function arrayElementOf(written: Located): Null<Located> {
+		final writer: String = written.host?.file.file ?? _binder._file;
 		return switch _binder._index.typeSyntax(written.text)?.shape {
-			case Nominal(path, [element]) if (_arrayNames.contains(path) && !NominalTypes.shadowedByNonStdType(_binder._index, path)):
+			case Nominal(path, [element]) if (
+				_arrayNames.contains(path) && !NominalTypes.shadowedByNonStdType(_binder._index, path, writer)
+			):
 				WrittenTypeIdentity.partOf(written, element.text);
 			case _: null;
 		}

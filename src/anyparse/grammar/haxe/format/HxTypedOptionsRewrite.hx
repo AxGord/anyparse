@@ -444,7 +444,8 @@ private enum Retyping {
 		final chain: ChainTypeContext = {
 			declaredTypeSources: provider.declaredTypeSources(run.source),
 			source: run.source,
-			typeSyntax: typeSyntax
+			typeSyntax: typeSyntax,
+			constructs: run.plugin.constructs()
 		};
 		// no index: only what the file itself writes types the value — an annotation, an initializer, a parameter
 		final written: Null<String> = NominalTypes.expressionTypeSource(

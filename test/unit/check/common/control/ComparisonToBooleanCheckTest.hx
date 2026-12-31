@@ -454,10 +454,10 @@ class ComparisonToBooleanCheckTest extends Test {
 	 * non-std shadowing guard stands between that null and a `Bool` the project type never promised.
 	 */
 	public function testShadowedMapNameSkipped(): Void {
-		final own: String = 'package p;\n\nclass Map {\n\tpublic function exists(k:String) return null;\n}';
+		final own: String = 'class Map {\n\tpublic function exists(k:String) return null;\n}';
 		final files: Array<{ file: String, source: String }> = [
 			{ file: 'C.hx', source: mapFixture('m.exists(k) != false') },
-			{ file: 'p/Map.hx', source: own }
+			{ file: 'Map.hx', source: own }
 		];
 		Assert.equals(0, violationsAcross(files).length);
 	}

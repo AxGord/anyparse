@@ -28,7 +28,7 @@ typedef PurityCtx = {
 	final callKind: String;
 	final indexAccessKind: Null<String>;
 	final selfReferenceText: Null<String>;
-	final declaredTypes: Map<Int, String>;
+	final types: BindingTypes;
 
 	/** Every binding's outer nominal, parametric and optional types included: a receiver's type is what this asks. */
 	final receiverTypes: Map<Int, String>;
@@ -46,6 +46,9 @@ typedef PurityCtx = {
 	final report: SymbolIndex;
 
 	final root: QueryNode;
+
+	/** The file `root` is read from. */
+	final file: String;
 
 };
 
@@ -113,8 +116,8 @@ typedef PurityCtx = {
 	 * The per-file context `isPure` threads through its walk, or null when the grammar leaves the
 	 * field-access or call kind unset. `report` supplies the property-getter map, read through the run's resolution scope
 	 * when it has one, since whether a member runs code is what the name MEANS (`IndexScope`, a std `length` included), and
-	 * `declaredTypes` the receiver types; a plugin that is no `TypeInfoProvider` yields an empty
-	 * map, which leaves every non-`this` receiver unresolved. `file` is the file `source` is read from:
+	 * `types` the receiver types; a plugin that is no `TypeInfoProvider` yields empty
+	 * maps, which leave every non-`this` receiver unresolved. `file` is the file `source` is read from:
 	 * a lambda parameter takes its type only from a function type read in that file.
 	 */
 	public static function contextOf(
@@ -125,11 +128,10 @@ typedef PurityCtx = {
 		final fieldAccessKind: Null<String> = shape.fieldAccessKind;
 		final callKind: Null<String> = shape.callKind;
 		if (fieldAccessKind == null || callKind == null) return null;
-		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
-		final declaredTypes: Map<Int, String> = provider != null ? provider.declaredTypes(source) : [];
+		final types: BindingTypes = RunScan.bindingTypesOf(plugin, source);
 		final wrappers: Array<String> = shape.memberTransparentWrapperTypeNames ?? [];
 		final receiverTypes: Map<Int, String> = [];
-		if (provider != null) for (from => written in provider.declaredTypeSources(source)) {
+		for (from => written in types.sources) {
 			final nominal: Null<String> = NominalTypes.outerNominalOf(
 				NominalTypes.memberLookupReceiverSource(written, wrappers, index.typeSyntax), index.typeSyntax
 			);
@@ -143,13 +145,14 @@ typedef PurityCtx = {
 			callKind: callKind,
 			indexAccessKind: shape.indexAccessKind,
 			selfReferenceText: shape.selfReferenceText,
-			declaredTypes: declaredTypes,
+			types: types,
 			receiverTypes: receiverTypes,
 			boundReceiverType: CheckScan.typeNominalResolver(source, plugin, root, file, index, true, false),
 			wrappers: wrappers,
 			index: index,
 			report: report,
-			root: root
+			root: root,
+			file: file
 		};
 	}
 
@@ -201,7 +204,7 @@ typedef PurityCtx = {
 	 * function, a complex receiver) is unproven and therefore impure.
 	 */
 	private static inline function isPureCall(call: QueryNode, ctx: PurityCtx): Bool {
-		return StdlibPurity.isTransparentCallee(call, ctx.root, ctx.shape, ctx.declaredTypes, ctx.report, r -> readsStringField(r, ctx));
+		return StdlibPurity.isTransparentCallee(call, ctx.root, ctx.shape, ctx.types, ctx.report, ctx.file, r -> readsStringField(r, ctx));
 	}
 
 	/**
@@ -268,7 +271,7 @@ typedef PurityCtx = {
 	 */
 	private static function receiverTypeName(recv: QueryNode, ctx: PurityCtx): Null<String> {
 		if (recv.kind == ctx.callKind)
-			return StdlibPurity.answersString(recv, ctx.root, ctx.shape, ctx.declaredTypes, ctx.report, r -> readsStringField(r, ctx))
+			return StdlibPurity.answersString(recv, ctx.root, ctx.shape, ctx.types, ctx.report, ctx.file, r -> readsStringField(r, ctx))
 				? 'String' : null;
 		final path: Null<Array<String>> = NominalTypes.pathOf(recv, ctx.identKind, ctx.fieldAccessKind);
 		if (path == null) return null;

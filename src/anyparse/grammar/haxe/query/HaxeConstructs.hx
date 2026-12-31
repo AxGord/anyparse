@@ -461,16 +461,12 @@ using Lambda;
 	}
 
 	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
-		if (!isName(name)) return null;
-		final typed: Array<{ name: String, type: HxTypeT }> = [];
-		for (field in fields) {
-			final fieldType: Null<HxTypeT> = field.type.kind == TypeExpr && isName(field.name) ? HaxeNodes.typeOf(field.type.text) : null;
-			if (fieldType == null) return null;
-			typed.push({ name: field.name, type: fieldType });
-		}
-		return _parseBack.rooted(
-			HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBackKinds.TYPEDEF
-		);
+		final typed: Null<Array<{ name: String, type: HxTypeT }>> = isName(name) ? typedFields(fields) : null;
+		return typed == null
+			? null
+			: _parseBack.rooted(
+				HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBackKinds.TYPEDEF
+			);
 	}
 
 	/** The field is written as the one field of a structure, and cut out of it. */
@@ -757,6 +753,11 @@ using Lambda;
 		final params: Null<Array<HxTypeT>> = type.kind == TypeExpr && args.length > 0 ? typesOf(args) : null;
 		final applied: Null<HxTypeT> = params == null ? null : HaxeNodes.namedTypeOf(type.text, params);
 		return applied == null ? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(applied), TypeExpr);
+	}
+
+	public function anonymousStructure(fields: Array<Parameter>): Null<Built> {
+		final typed: Null<Array<{ name: String, type: HxTypeT }>> = typedFields(fields);
+		return typed == null ? null : _parseBack.whole(HaxeModuleTriviaWriter.writeHxTypeNode(HaxeNodes.structureOf(typed)), TypeExpr);
 	}
 
 	public function catchHead(name: String, type: Built): Null<Built> {
@@ -1138,7 +1139,6 @@ using Lambda;
 		return { patterns: matched, body: body, closing: closing };
 	}
 
-
 	/** `built` when it carries every comment of the `parts` it was built of; null when the grammar holds one nowhere. */
 	private function keepingComments(built: Null<Built>, parts: Array<Built>): Null<Built> {
 		inline function commentsIn(part: Built): Int return SourceComments.collectCommentTokens(_plugin.lexicalRegions(part.text)).length;
@@ -1216,6 +1216,17 @@ using Lambda;
 		} ];
 		final fallback: Null<String> = CondDirectives.bareBranchKeyword(shape);
 		return own.exists(directive -> directive.keyword == fallback) ? ends : ends.concat([false]);
+	}
+
+	/** The names and type nodes of `fields`, or null when a type is no type reference or a name is no identifier. */
+	private function typedFields(fields: Array<Parameter>): Null<Array<{ name: String, type: HxTypeT }>> {
+		final typed: Array<{ name: String, type: HxTypeT }> = [];
+		for (field in fields) {
+			final fieldType: Null<HxTypeT> = field.type.kind == TypeExpr && isName(field.name) ? HaxeNodes.typeOf(field.type.text) : null;
+			if (fieldType == null) return null;
+			typed.push({ name: field.name, type: fieldType });
+		}
+		return typed;
 	}
 
 	private static inline function isStatement(part: Built): Bool {

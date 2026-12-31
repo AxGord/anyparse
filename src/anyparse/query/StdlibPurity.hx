@@ -1,6 +1,9 @@
 package anyparse.query;
 
+import anyparse.query.CallReturns.WrittenHead;
 import anyparse.query.GrammarPlugin.RefShape;
+import anyparse.query.NominalTypes.TabledStatic;
+import anyparse.query.TypeInfoProvider.BindingTypes;
 
 /** How far a stdlib callee is proven pure (`StdlibPurity.calleePurity`). */
 private enum abstract StdCallPurity(Int) {
@@ -22,7 +25,7 @@ private enum abstract StdCallPurity(Int) {
  *
  * A POSITIVE whitelist on both axes. The functions are enumerated, never "every member but `random`" — a future impure
  * addition is never auto-trusted. And the callee is resolved, never read off its spelling: the receiver's root must bind
- * to no value (a same-named local makes it an instance call) and no project type may declare the simple name (its
+ * to no value (a same-named local makes it an instance call) and the simple name may mean no project type there (its
  * `Std.int` may do anything), and a `String` method needs a binding DECLARED `String`.
  *
  * PURITY is NOT derivable from a declaration — a signature never states side-effect freedom — so, unlike the
@@ -144,10 +147,10 @@ private enum abstract StdCallPurity(Int) {
 	 * leaves it out, since a deletion walk never asks the receiver.
 	 */
 	public static function isTransparentCallee(
-		callNode: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex,
+		callNode: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String,
 		?isStringReceiver: (QueryNode) -> Bool
 	): Bool {
-		return calleePurity(callNode, tree, shape, declaredTypes, index, isStringReceiver) == StdCallPurity.Transparent;
+		return calleePurity(callNode, tree, shape, types, index, file, isStringReceiver) == StdCallPurity.Transparent;
 	}
 
 	/**
@@ -155,12 +158,12 @@ private enum abstract StdCallPurity(Int) {
 	 * (`StringTools.trim(s).length`) is then known to have, which `PurityScan` cannot place on a call receiver otherwise.
 	 */
 	public static function answersString(
-		callNode: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex,
+		callNode: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String,
 		?isStringReceiver: (QueryNode) -> Bool
 	): Bool {
-		if (calleePurity(callNode, tree, shape, declaredTypes, index, isStringReceiver) != StdCallPurity.Transparent) return false;
+		if (calleePurity(callNode, tree, shape, types, index, file, isStringReceiver) != StdCallPurity.Transparent) return false;
 		// a tabled static is a type's own call, whose shadowing `calleePurity` has already refused; any other callee is a `String` method
-		final tabled: Null<{ typeName: String, returnSource: String }> = NominalTypes.tabledStaticCall(callNode, tree, shape);
+		final tabled: Null<TabledStatic> = NominalTypes.tabledStaticCall(callNode, tree, shape);
 		return tabled != null
 			? tabled.returnSource == STRING_TYPE
 			: shape.stringLiteralMethodReturns?.get(callNode.children[0].name ?? '') == STRING_TYPE;
@@ -168,24 +171,24 @@ private enum abstract StdCallPurity(Int) {
 
 	/** Whether `callNode`'s CALLEE is a side-effect-free stdlib function (a discarded call may go); callee only. */
 	public static function isEffectFreeCallee(
-		callNode: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex
+		callNode: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String
 	): Bool {
-		return calleePurity(callNode, tree, shape, declaredTypes, index) != null;
+		return calleePurity(callNode, tree, shape, types, index, file) != null;
 	}
 
 	/**
 	 * How far `callNode`'s CALLEE is proven pure, or null when it is not a proven stdlib function at all. A STATIC callee
 	 * requires: a field access `Type.method` whose flattened `Type.method` names a `TRANSPARENT_STATICS` entry
 	 * (`Transparent`) or an `EFFECT_FREE_STATICS` one (`EffectFree`); a receiver that is a genuine type / package
-	 * reference (`TypeResolver.receiverRootIsUnboundType`); and no type outside the std declaring the simple type name
-	 * (`NominalTypes.shadowedByNonStdType`: the std itself is indexed under a resolution scope). A `String` METHOD
-	 * qualifies on an identifier DECLARED `String` (`declaredTypes` at its binding — a `Null<String>` reads `Null` and is
+	 * reference (`TypeResolver.receiverRootIsUnboundType`); and a type path, as written, that means no type outside the std in
+	 * `file` (`NominalTypes.shadowedByNonStdType`: the std itself is indexed under a resolution scope). A `String` METHOD
+	 * qualifies on an identifier DECLARED `String` (`BindingTypes.nominals` at its binding — a `Null<String>` reads `Null` and is
 	 * refused), or on a receiver `isStringReceiver` vouches for, when no project type shadows
 	 * `String`; an instance field wins over a `using` extension of the same name, so the method IS the std one, and a
 	 * null receiver's throw is the exposure `TypeResolver.isPlainFieldRead` already accepts.
 	 */
 	private static function calleePurity(
-		callNode: QueryNode, tree: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: SymbolIndex,
+		callNode: QueryNode, tree: QueryNode, shape: RefShape, types: BindingTypes, index: SymbolIndex, file: String,
 		?isStringReceiver: (QueryNode) -> Bool
 	): Null<StdCallPurity> {
 		final fieldAccessKind: Null<String> = shape.fieldAccessKind;
@@ -194,22 +197,23 @@ private enum abstract StdCallPurity(Int) {
 		if (callee.kind != fieldAccessKind || callee.children.length != 1) return null;
 		final method: String = callee.name ?? '';
 		final receiver: QueryNode = callee.children[0];
-		final typeName: Null<String> = receiver.name;
+		final path: Null<String> = NominalTypes.pathOf(receiver, shape.identKind, fieldAccessKind)?.join('.');
 		if (
-			typeName != null
+			path != null
 			&& TypeResolver.receiverRootIsUnboundType(receiver, tree, shape)
-			&& !NominalTypes.shadowedByNonStdType(index, typeName)
+			&& !NominalTypes.shadowedByNonStdType(index, path, file)
 		) {
-			final qualified: String = '$typeName.$method';
+			final qualified: String = '${SourceText.lastSegment(path)}.$method';
 			if (TRANSPARENT_STATICS.contains(qualified)) return StdCallPurity.Transparent;
 			if (EFFECT_FREE_STATICS.contains(qualified)) return StdCallPurity.EffectFree;
 		}
 		if (!TRANSPARENT_STRING_METHODS.contains(method) && method != SPLIT_METHOD) return null;
 		final from: Null<Int> = TypeResolver.identBindingFrom(receiver, tree, shape);
 		final stringReceiver: Bool = from != null
-			? declaredTypes[from] == STRING_TYPE
+			? types.nominals[from] == STRING_TYPE
 			: isStringReceiver != null && isStringReceiver(receiver);
-		return if (!stringReceiver || NominalTypes.shadowedByNonStdType(index, STRING_TYPE))
+		final head: WrittenHead = CallReturns.annotationHead(receiver, STRING_TYPE, tree, shape, types.sources, index.typeSyntax, file);
+		return if (!stringReceiver || NominalTypes.shadowedByNonStdType(index, head.path, head.writer))
 			null
 		else if (method == SPLIT_METHOD)
 			StdCallPurity.EffectFree

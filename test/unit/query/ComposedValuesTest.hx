@@ -1,5 +1,8 @@
 package unit.query;
 
+import anyparse.query.ComposedValues;
+import anyparse.query.Constructs;
+
 /**
  * The index host's answers for a value composed of others (`ComposedValues`): a construction, an element read by index,
  * an operator over its operands, the element a loop over an interval binds, an enum-abstract value and an array or object
@@ -97,7 +100,7 @@ package unit.query;
 	@:killer('M-COMPOSED-PARTS-NULL')
 	public function testALiteralExpectedOfNothingIsOfItsParts(): Void {
 		Assert.equals('Array<Float>', source('FinalStmt', 'final xs'), 'core numbers widen');
-		Assert.equals('{a: Int, b: String}', source('FinalStmt', 'final o'), 'a structure of its fields');
+		Assert.equals('{a:Int, b:String}', source('FinalStmt', 'final o'), 'a structure of its fields, as the grammar writes it');
 		Assert.isNull(source('FinalStmt', 'final none'), 'an empty one is a monomorph');
 	}
 
@@ -157,6 +160,46 @@ package unit.query;
 	@:killer('M-OVERLOAD-GUARDED-SOURCE-ORDER')
 	public function testAnOverloadUnderAConditionLeavesTheOperatorUndecided(): Void {
 		Assert.isNull(source('Mul', 'w * w'), 'the compiler tries `#if` overloads in source order, the index lists them last');
+	}
+
+	public function testAnAppliedTypeIsTheGrammarsOwn(): Void {
+		final build: Null<Constructs> = new HaxeQueryPlugin().constructs();
+		Assert.equals('Array<Int>', ComposedValues.applied('Array', 'Int', build));
+		Assert.isNull(ComposedValues.applied('Array', 'Int', null), 'a grammar that builds none');
+		Assert.isNull(ComposedValues.applied('Array', 'Int<', build), 'an argument that is no type');
+		Assert.isNull(ComposedValues.applied('Array<', 'Int', build), 'a head that is no type');
+	}
+
+	public function testPartsOfOneTypeSpelledApartAreOfTheFirstsType(): Void {
+		final picked: (String, String) -> Null<String> = (a, b) ->
+			ValueDoorsTest.typedIn(
+				'package p;\n\nclass C {\n\n\tfunction f(q: Bool, a: $a, b: $b) {\n\t\tfinal r = q ? a : b;\n\t}\n\n}\n', 'p/C.hx', [],
+				'FinalStmt', 'final r'
+			)
+				.source;
+		Assert.equals('Map<Int, String>', picked('Map<Int, String>', 'Map<Int,String>'), 'blanks aside');
+		Assert.isNull(picked('Map<Int, String>', 'Map<Int, Int>'), 'another argument');
+		Assert.isNull(picked('Int', 'String'), 'no numbers');
+	}
+
+	public function testOneElementIsTheArraysElementType(): Void {
+		final text: String = 'package p;\n\nclass Item {}\n\nclass C {\n\n\tfunction f(it: Item) {\n\t\tfinal one = [it];\n\t}\n\n}\n';
+		Assert.equals('Array<Item>', ValueDoorsTest.typedIn(text, 'p/C.hx', [], 'FinalStmt', 'final one').source);
+	}
+
+	/** A branch whose type the grammar reads no syntax of is not taken to be of the other's type. */
+	public function testAnUnreadableTypeAgreesWithNone(): Void {
+		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+		final picked: (Null<String>) -> Null<String> = unread ->
+			ValueDoorsTest.typedIn(
+				'package p;\n\nclass A {}\n\nclass C {\n\n\tfunction f(q: Bool, a: A, b: Map<Int, A>) {\n\t\tfinal r = q ? a : b;\n'
+				+ '\t\tfinal s = q ? b : b;\n\t}\n\n}\n',
+				'p/C.hx', [], 'FinalStmt', unread == null ? 'final s' : 'final r', type -> type == unread ? null : plugin.typeSyntax(type)
+			)
+				.source;
+		Assert.equals('Map<Int, A>', picked(null), 'branches of one type');
+		Assert.isNull(picked('Map<Int, A>'), 'one branch unread');
+		Assert.isNull(picked('A'), 'the other branch unread');
 	}
 
 	/** The written-source answer for the node of `kind` starting at the first character of the first `at` of `SOURCE`. */

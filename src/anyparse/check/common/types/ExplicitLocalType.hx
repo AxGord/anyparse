@@ -22,6 +22,32 @@ import anyparse.query.TypeSyntax;
 
 using anyparse.util.Strings;
 
+/** What the structural arms of `ExplicitLocalType.inferLocalType` read of the file whose locals it types. */
+private typedef LocalInference = {
+
+	final file: String;
+	final source: String;
+	final shape: RefShape;
+	final tree: QueryNode;
+	final castTargets: () -> Map<Int, String>;
+	final declaredTypeSources: () -> Map<Int, String>;
+
+	/** The report scope: what declares a name here is what the file resolves. */
+	final index: Null<SymbolIndex>;
+
+	/** Report joined with the configured libraries and the std. */
+	final resolution: Null<SymbolIndex>;
+
+	/** The longest anonymous structure an annotation may spell. */
+	final maxAnonLen: Int;
+
+	final typeSyntax: TypeSyntaxReader;
+
+	/** The grammar's construct builder, null for a grammar that writes none. */
+	final build: Null<Constructs>;
+
+};
+
 /**
  * Flags a local `var` / `final` declared WITHOUT an explicit `:Type` annotation —
  * statement-position locals only (`RefShape.localDeclKinds`, Haxe `VarStmt` /
@@ -303,6 +329,20 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 		// std declares is undeclared here, and "undeclared" is not "non-generic" — see `bareNewType`.
 		final resolution: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin);
 		final build: Null<Constructs> = plugin.constructs();
+		final root: QueryNode = tree;
+		final inference: LocalInference = {
+			file: violations[0]?.file ?? '',
+			source: source,
+			shape: shape,
+			tree: root,
+			castTargets: castTargets,
+			declaredTypeSources: declaredTypeSources,
+			index: index,
+			resolution: resolution,
+			maxAnonLen: anonCap,
+			typeSyntax: plugin.typeSyntax,
+			build: build
+		};
 		final edits: Array<{ span: Span, text: String }> = [];
 		for (v in violations) {
 			final span: Null<Span> = v.span;
@@ -317,9 +357,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 				continue;
 			}
 			final init: QueryNode = node.children[0];
-			final typeSource: Null<String> = inferLocalType(
-				init, source, shape, tree, castTargets, declaredTypeSources, index, resolution, anonCap, plugin.typeSyntax
-			);
+			final typeSource: Null<String> = inferLocalType(init, inference);
 			// The admissibility gate covers BOTH arms, not just the oracle's: a structural arm can
 			// copy `Dynamic` or a `Void` return out of a declared type just as the compiler can
 			// answer them, and the annotation is as bad either way (see `inadmissibleType`).
@@ -517,20 +555,16 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 * position rather than the wrapper's — the same view it would have without the parens;
 	 * `insertPoint` still takes the ORIGINAL initializer.
 	 */
-	private static function inferLocalType(
-		rawInit: QueryNode, source: String, shape: RefShape, tree: QueryNode, castTargets: () -> Map<Int, String>,
-		declaredTypeSources: () -> Map<Int, String>, index: Null<SymbolIndex>, resolution: Null<SymbolIndex>, maxAnonLen: Int,
-		typeSyntax: TypeSyntaxReader
-	): Null<String> {
-		final init: QueryNode = BoolExprShape.unwrapParens(rawInit, shape.parenKind);
-		return LiteralInfer.inferType(init, source, shape, castTargets)
-			?? bareNewType(init, source, shape, index, resolution)
-			?? arrayType(init, shape)
-			?? methodReturnType(init, shape, tree, declaredTypeSources, typeSyntax)
-			?? staticMethodReturnType(init, shape, tree, index)
-			?? staticFieldType(init, shape, tree, index)
-			?? indexAccessType(init, shape, tree, declaredTypeSources, index, maxAnonLen, typeSyntax)
-			?? TypeResolver.identDeclaredTypeSource(init, shape, tree, declaredTypeSources, true);
+	private static function inferLocalType(rawInit: QueryNode, c: LocalInference): Null<String> {
+		final init: QueryNode = BoolExprShape.unwrapParens(rawInit, c.shape.parenKind);
+		return LiteralInfer.inferType(init, c.source, c.shape, c.castTargets)
+			?? bareNewType(init, c.source, c.shape, c.index, c.resolution)
+			?? arrayType(init, c.shape)
+			?? methodReturnType(init, c.shape, c.tree, c.declaredTypeSources, c.typeSyntax)
+			?? staticMethodReturnType(init, c.shape, c.tree, c.index)
+			?? staticFieldType(init, c.shape, c.tree, c.index)
+			?? indexAccessType(init, c)
+			?? TypeResolver.identDeclaredTypeSource(init, c.shape, c.tree, c.declaredTypeSources, true);
 	}
 
 	/**
@@ -560,7 +594,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 *
 	 *  - a container with no written arguments, or a nominal absent from the table (a user abstract
 	 *    with its own `@:arrayAccess`, whose return this cannot know);
-	 *  - a nominal a NON-std indexed file declares (`NominalTypes.shadowedByNonStdType`). The
+	 *  - a nominal that may mean a NON-std file's type here (`NominalTypes.shadowedByNonStdType`). The
 	 *    table is keyed on the SIMPLE name, so a project `Vector<T>` with its own `@:arrayAccess`
 	 *    would otherwise be read as the stdlib one; every sibling arm carries the same shadow gate;
 	 *  - a `Dynamic` element. `Array<Dynamic>[0]` does NOT infer `Dynamic` — the compiler leaves the
@@ -573,26 +607,29 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	 *    copy an annotation the reader has seen written out, while this one lifts a SUBSTRING out of
 	 *    a larger one, so the element never appeared standalone in the source.
 	 */
-	private static function indexAccessType(
-		init: QueryNode, shape: RefShape, tree: QueryNode, declaredTypeSources: () -> Map<Int, String>, index: Null<SymbolIndex>,
-		maxAnonLen: Int, typeSyntax: TypeSyntaxReader
-	): Null<String> {
+	private static function indexAccessType(init: QueryNode, c: LocalInference): Null<String> {
+		final shape: RefShape = c.shape;
 		final indexKind: Null<String> = shape.indexAccessKind;
 		final elementParams: Null<Map<String, Int>> = shape.indexedElementTypeParams;
 		if (indexKind == null || elementParams == null || init.kind != indexKind || init.children.length == 0) return null;
-		final containerSource: Null<String> =
-			TypeResolver.identDeclaredTypeSource(init.children[0], shape, tree, declaredTypeSources, true);
+		final containerSource: Null<String> = TypeResolver.identDeclaredTypeSource(
+			init.children[0], shape, c.tree, c.declaredTypeSources, true
+		);
 		if (containerSource == null) return null;
-		final container: String = NominalTypes.unwrapNullable(containerSource, shape.nullableWrapperTypeNames ?? [], typeSyntax);
-		final nominal: Null<String> = NominalTypes.outerNominalOf(container, typeSyntax);
-		final args: Null<Array<String>> = NominalTypes.typeArgumentSourcesOf(container, typeSyntax);
-		if (nominal == null || args == null) return null;
+		final container: String = NominalTypes.unwrapNullable(containerSource, shape.nullableWrapperTypeNames ?? [], c.typeSyntax);
+		final path: Null<String> = NominalTypes.outerPathOf(container, [], c.typeSyntax);
+		final args: Null<Array<String>> = NominalTypes.typeArgumentSourcesOf(container, c.typeSyntax);
+		if (path == null || args == null) return null;
+		final nominal: String = SourceText.lastSegment(path);
 		final at: Null<Int> = elementParams[nominal];
-		if (at == null || at >= args.length || NominalTypes.shadowedByNonStdType(index, nominal)) return null;
+		if (at == null || at >= args.length || NominalTypes.shadowedByNonStdType(c.index, path, c.file)) return null;
 		final element: String = args[at];
 		if (element == shape.rawDynamicTypeName) return null;
-		final annotation: String = (shape.nullableIndexTypeNames ?? []).contains(nominal) ? 'Null<$element>' : element;
-		return annotation.indexOf('{') != -1 && annotation.length > maxAnonLen ? null : annotation;
+		final annotation: Null<String> = (shape.nullableIndexTypeNames ?? []).contains(nominal) ? nullableOf(element, c.build) : element;
+		if (annotation == null) return null;
+		final structured: Bool = c.typeSyntax(annotation)?.descendants().exists(t -> t.shape.match(Structure(_))) == true;
+		// the cap counts no blanks: where the grammar's writer places them moves no type across it
+		return structured && TypeResolver.stripWs(annotation).length > c.maxAnonLen ? null : annotation;
 	}
 
 	/**
@@ -815,7 +852,7 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	private static function staticMethodReturnType(
 		init: QueryNode, shape: RefShape, tree: QueryNode, index: Null<SymbolIndex>
 	): Null<String> {
-		final hit: Null<{ typeName: String, returnSource: String }> = NominalTypes.tabledStaticCall(init, tree, shape);
+		final hit: Null<TabledStatic> = NominalTypes.tabledStaticCall(init, tree, shape);
 		// The table is the FALLBACK for a type absent from the resolution index (a config-less
 		// run): its values are deliberately import-safe (`sys.io.FileOutput` fully qualified).
 		// When the type IS indexed (std joined via `StdResolver`, or a same-named project type),
@@ -843,6 +880,12 @@ final class ExplicitLocalType extends RuleBase implements DefaultOff implements 
 	private static function functionKindsOf(shape: RefShape): Array<String> {
 		final fields: Array<String> = shape.fieldDeclKinds ?? [];
 		return [ for (k in (shape.memberDeclKinds ?? []).concat(shape.localFunctionKinds ?? [])) if (!fields.contains(k)) k ];
+	}
+
+	/** The nullable form of the type source `type`, as the grammar writes it; null when it writes none. */
+	private static function nullableOf(type: String, build: Null<Constructs>): Null<String> {
+		final ref: Null<Built> = build?.typeRef(type);
+		return ref == null ? null : build?.nullable(ref)?.text;
 	}
 
 }

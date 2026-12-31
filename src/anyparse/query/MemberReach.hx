@@ -762,7 +762,12 @@ private typedef ReflectedNames = {
 		}
 		final root: QueryNode = tree;
 		final text: String = source;
-		final context: FreshContext = { tree: root, source: text, call: freshCall.bind(file, root, _, 0) };
+		final context: FreshContext = {
+			file: file,
+			tree: root,
+			source: text,
+			call: freshCall.bind(file, root, _, 0)
+		};
 		final escape: Null<Span> = _touches.localEscape(context, fn, declaration, name, region, owns);
 		if (escape == null) return Proven;
 		// what follows asks how an ARRAY shared through another name is changed, which says nothing of another container
@@ -1015,8 +1020,11 @@ private typedef ReflectedNames = {
 	 */
 	private function memberIsMap(g: CallGraph, declaring: String, name: String): Bool {
 		final typeSource: Null<String> = g.types.memberOnChain(declaring, name)?.typeSource;
-		final outer: Null<String> = typeSource == null ? null : NominalTypes.outerNominalOf(typeSource, _plugin.typeSyntax);
-		return outer != null && (_shape.execution?.mapTypeNames ?? []).contains(outer) && !NominalTypes.shadowedByNonStdType(_index, outer);
+		final outer: Null<String> = typeSource == null ? null : NominalTypes.outerPathOf(typeSource, [], _plugin.typeSyntax);
+		if (outer == null || !(_shape.execution?.mapTypeNames ?? []).contains(SourceText.lastSegment(outer))) return false;
+		// the tables key a type by its simple name, so any declaration of the owner's may be the one writing the member
+		final owner: Null<String> = g.types.declaringTypeOf(declaring, name);
+		return owner != null && !_index.refs.declaringPaths(owner).exists(NominalTypes.shadowedByNonStdType.bind(_index, outer, _));
 	}
 
 	private function memberIsArray(g: CallGraph, declaring: String, name: String): Bool {
@@ -1255,16 +1263,17 @@ private typedef ReflectedNames = {
 	private function regionCulprit(
 		file: String, tree: QueryNode, source: String, fn: QueryNode, region: Span, callees: Array<CallEdge>
 	): Null<Span> {
+		final ctx: FreshContext = MemberTouchScan.contextOf(file, tree, source);
 		for (h in liveHazards(file, tree, source, region)) switch h.kind {
 			case ArrayChange:
-				if (!receiverIsFreshLocal(tree, source, fn, h.node, region)) return h.span;
+				if (!receiverIsFreshLocal(ctx, fn, h.node, region)) return h.span;
 			case _:
 				return h.span;
 		}
 		final calls: Array<QueryNode> = _hazards.callsIn(tree, region);
 		final g: CallGraph = graph();
 		final seeds: Seeds = seedsOf(g, Region(file, region));
-		for (u in seeds.unresolved) if (!onFreshLocalArray(tree, source, fn, u, calls, region)) return u.span ?? region;
+		for (u in seeds.unresolved) if (!onFreshLocalArray(ctx, fn, u, calls, region)) return u.span ?? region;
 		if (seeds.access.length > 0) return seeds.access[0].span ?? region;
 		for (e in seeds.edges) {
 			// a function value the region hands on may be run by whatever receives it, whenever it does
@@ -1272,7 +1281,7 @@ private typedef ReflectedNames = {
 			if (target == null || e.kind == Ref) return e.span ?? region;
 			final call: Null<QueryNode> = calls.find(c -> c.span?.from == e.span?.from);
 			// code a body spliced in is asked where that body is written
-			final benign: Bool = e.spliced == null ? benignCall(g, tree, source, fn, target, call, region) : benignWhereWritten(g, e);
+			final benign: Bool = e.spliced == null ? benignCall(g, ctx, fn, target, call, region) : benignWhereWritten(g, e);
 			if (!target.isExternal || !benign) callees.push(e);
 		}
 		return null;
@@ -1282,9 +1291,7 @@ private typedef ReflectedNames = {
 	 * Whether the unresolved call `u` is an array method on a fresh unshared local of `fn` — an unannotated
 	 * `final out = [];` leaves the graph no type to resolve `out.push` with, but a fresh local holds a new array.
 	 */
-	private function onFreshLocalArray(
-		tree: QueryNode, source: String, fn: QueryNode, u: UnresolvedCall, calls: Array<QueryNode>, region: Span
-	): Bool {
+	private function onFreshLocalArray(ctx: FreshContext, fn: QueryNode, u: UnresolvedCall, calls: Array<QueryNode>, region: Span): Bool {
 		final method: Null<String> = switch u.reason {
 			case UnresolvedReceiver(m): m;
 			case _: null;
@@ -1293,13 +1300,11 @@ private typedef ReflectedNames = {
 		final arrayMethod: Bool = (_shape.execution?.nonMutatingArrayMethods ?? []).contains(method)
 			|| (_shape.execution?.mutatingArrayMethods ?? []).contains(method);
 		final call: Null<QueryNode> = calls.find(c -> c.span?.from == u.span?.from);
-		return arrayMethod && call != null && receiverIsFreshLocal(tree, source, fn, call, region);
+		return arrayMethod && call != null && receiverIsFreshLocal(ctx, fn, call, region);
 	}
 
 	/** Whether a call of the external `target` (at `call`) cannot change a collection some other code shares. */
-	private function benignCall(
-		g: CallGraph, tree: QueryNode, source: String, fn: QueryNode, target: FnNode, call: Null<QueryNode>, region: Span
-	): Bool {
+	private function benignCall(g: CallGraph, ctx: FreshContext, fn: QueryNode, target: FnNode, call: Null<QueryNode>, region: Span): Bool {
 		final type: Null<String> = target.typeName;
 		final name: Null<String> = target.name;
 		if (type == null || name == null) return false;
@@ -1309,14 +1314,14 @@ private typedef ReflectedNames = {
 		if (g.types.memberOnChain(type, name)?.returnNominal == _g.library.stringTypeName()) return false;
 		if ((_shape.execution?.nonMutatingArrayMethods ?? []).contains(name)) return true;
 		if (!(_shape.execution?.mutatingArrayMethods ?? []).contains(name) || call == null) return false;
-		return receiverIsFreshLocal(tree, source, fn, call, region);
+		return receiverIsFreshLocal(ctx, fn, call, region);
 	}
 
 	/**
 	 * Whether the receiver the call or element write `site` acts on is a local of `fn` with a fresh initializer
 	 * that never escapes before the region can run again — no other code can hold it.
 	 */
-	private function receiverIsFreshLocal(tree: QueryNode, source: String, fn: QueryNode, site: QueryNode, region: Span): Bool {
+	private function receiverIsFreshLocal(ctx: FreshContext, fn: QueryNode, site: QueryNode, region: Span): Bool {
 		if (site.children.length == 0) return false;
 		final head: QueryNode = site.children[0];
 		final receiver: Null<QueryNode> = head.children.length > 0 ? head.children[0] : null;
@@ -1324,11 +1329,9 @@ private typedef ReflectedNames = {
 		final name: Null<String> = ident?.name;
 		final span: Null<Span> = ident?.span;
 		if (ident == null || name == null || span == null || ident.kind != _shape.identKind) return false;
-		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(name, span, tree, _shape);
+		final decl: Null<QueryNode> = TypeResolver.bindingNodeFrom(name, span, ctx.tree, _shape);
 		final fnSpan: Null<Span> = fn.span;
-		if (decl == null || fnSpan == null) return false;
-		final context: FreshContext = { tree: tree, source: source };
-		return within(decl.span, fnSpan) && _touches.localEscape(context, fn, decl, name, region) == null;
+		return decl != null && fnSpan != null && within(decl.span, fnSpan) && _touches.localEscape(ctx, fn, decl, name, region) == null;
 	}
 
 	/**
@@ -1465,7 +1468,7 @@ private typedef ReflectedNames = {
 			return false;
 		final fn: Null<QueryNode> = enclosingFunctionNode(tree, body.span);
 		final call: Null<QueryNode> = _hazards.callsIn(tree, at).find(c -> c.span?.from == at.from);
-		return fn != null && benignCall(g, tree, source, fn, target, call, body.span);
+		return fn != null && benignCall(g, MemberTouchScan.contextOf(body.file, tree, source), fn, target, call, body.span);
 	}
 
 	/**
@@ -1610,7 +1613,8 @@ private typedef ReflectedNames = {
 			final fn: Null<QueryNode> = node.span == null ? null : enclosingFunctionNode(tree, d.span);
 			for (h in liveHazards(d.file, tree, source, d.span)) switch h.kind {
 				case ArrayChange:
-					if (fn == null || !receiverIsFreshLocal(tree, source, fn, h.node, d.span)) return { file: d.file, span: h.span };
+					if (fn == null || !receiverIsFreshLocal(MemberTouchScan.contextOf(d.file, tree, source), fn, h.node, d.span))
+						return { file: d.file, span: h.span };
 				case ReflectiveName(literal) if (literal != null && !literalReflection):
 				case _:
 					return { file: d.file, span: h.span };
@@ -3100,7 +3104,12 @@ private typedef ReflectedNames = {
 		if (firstBlind(file, liveHazards(file, tree, source, span)) != null || _scope.facts?.blindIn(file, span) != null) return null;
 		final read: QueryNode = tree;
 		final text: String = source;
-		final ctx: FreshContext = { tree: read, source: text, call: freshCall.bind(file, read, _, depth + 1) };
+		final ctx: FreshContext = {
+			file: file,
+			tree: read,
+			source: text,
+			call: freshCall.bind(file, read, _, depth + 1)
+		};
 		final out: Array<FreshReturn> = [];
 		for (r in valueReturns(fn)) for (value in r.children.slice(0, 1).flatMap(operandValues)) {
 			final fresh: Null<FreshReturn> = freshValue(value, ctx, fn, span);

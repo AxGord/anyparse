@@ -1570,8 +1570,8 @@
 			"name": "M-ULB-VALUE-ITERATION-SHADOW-BLIND",
 			"type": "anyparse.query.NominalTypes",
 			"method": "standardContainer",
-			"find": "if (stdPath == null || shadowedByNonStdType(index, nominal)) return null;",
-			"replace": "if (stdPath == null) return null;",
+			"find": "if (shadowedByNonStdType(index, head.path, head.writer)) return null;",
+			"replace": "",
 			"note": "a project type named List is taken for the std one, so its key is dropped against an iterator() it may not have"
 		},
 		{
@@ -1585,7 +1585,7 @@
 			"name": "M-ULB-IMPORT-ALIAS-BLIND",
 			"type": "anyparse.query.NominalTypes",
 			"method": "standardContainer",
-			"find": "final rebound: Bool = root.children.exists(c -> aliasKinds.contains(c.kind) && c.name == nominal);",
+			"find": "final rebound: Bool = of.root.children.exists(c -> aliasKinds.contains(c.kind) && c.name == nominal);",
 			"replace": "final rebound: Bool = false;",
 			"note": "an import alias spelling List is taken for the std List, so a key is dropped over the aliased Map"
 		},
@@ -2285,8 +2285,8 @@
 			"name": "M-REACH-INHERITED-ARRAY-NOT-FRESH",
 			"type": "anyparse.query.MemberReach",
 			"method": "receiverIsFreshLocal",
-			"find": "if (decl == null || fnSpan == null) return false;",
-			"replace": "if (decl == null || fnSpan == null) return true;",
+			"find": "return decl != null && fnSpan != null && within(decl.span, fnSpan)",
+			"replace": "return decl == null || fnSpan != null && within(decl.span, fnSpan)",
 			"note": "an array the file declares nowhere, an inherited field, counts as a fresh local, so a change to it is taken to change nothing shared"
 		},
 		{
@@ -2425,7 +2425,7 @@
 			"name": "M-REACH-REGION-ARRAY-CHANGE",
 			"type": "anyparse.query.MemberReach",
 			"method": "regionCulprit",
-			"find": "if (!receiverIsFreshLocal(tree, source, fn, h.node, region)) return h.span;",
+			"find": "if (!receiverIsFreshLocal(ctx, fn, h.node, region)) return h.span;",
 			"replace": "",
 			"note": "an element write in the region is benign whatever array it writes, so a shared parameter written through an alias is proven"
 		},
@@ -2867,8 +2867,8 @@
 			"name": "M-REACH-SPLIT-FRESH",
 			"type": "anyparse.query.MemberTouchScan",
 			"method": "builtinTypeOf",
-			"find": "return outer != null && (arrays.contains(outer) || strings.contains(outer)) ? outer : null;",
-			"replace": "return outer != null && arrays.contains(outer) ? outer : null;",
+			"find": "return arrays.contains(outer) || strings.contains(outer) ? outer : null;",
+			"replace": "return arrays.contains(outer) ? outer : null;",
 			"note": "`split` of a String-typed value is not a fresh array"
 		},
 		{
@@ -4633,8 +4633,8 @@
 			"name": "M-REACH-SPLICED-CULPRIT",
 			"type": "anyparse.query.MemberReach",
 			"method": "regionCulprit",
-			"find": "e.spliced == null ? benignCall(g, tree, source, fn, target, call, region) : benignWhereWritten(g, e)",
-			"replace": "benignCall(g, tree, source, fn, target, call, region)",
+			"find": "e.spliced == null ? benignCall(g, ctx, fn, target, call, region) : benignWhereWritten(g, e)",
+			"replace": "benignCall(g, ctx, fn, target, call, region)",
 			"note": "(precision) an edge a splice in the region files is asked in the region, where it has no call, instead of where the spliced body is written"
 		},
 		{
@@ -11308,7 +11308,7 @@
 			"name": "M-STD-SHADOW-IGNORED",
 			"type": "anyparse.query.StdlibPurity",
 			"method": "calleePurity",
-			"find": "&& !NominalTypes.shadowedByNonStdType(index, typeName)",
+			"find": "&& !NominalTypes.shadowedByNonStdType(index, path, file)",
 			"replace": "",
 			"note": "a project type named `Std` passes for the std one, so its arbitrary `Std.int` is hoisted and a dead store of it deleted"
 		},
@@ -16635,15 +16635,15 @@
 			"name": "M-STDLIB-STATIC-SHADOW-COUNTS-STD",
 			"type": "anyparse.query.StdlibPurity",
 			"method": "calleePurity",
-			"find": "!NominalTypes.shadowedByNonStdType(index, typeName)",
-			"replace": "!index.refs.declaresName(typeName)",
+			"find": "!NominalTypes.shadowedByNonStdType(index, path, file)",
+			"replace": "!index.refs.declaresName(SourceText.lastSegment(path))",
 			"note": "the std's own indexed `Math` / `StringTools` shadows the static again, so under a resolution scope no stdlib static is transparent and a shared `Math.abs(n)` argument stays unjoined"
 		},
 		{
 			"name": "M-STDLIB-STATIC-SHADOW-IGNORED",
 			"type": "anyparse.query.StdlibPurity",
 			"method": "calleePurity",
-			"find": "!NominalTypes.shadowedByNonStdType(index, typeName)",
+			"find": "!NominalTypes.shadowedByNonStdType(index, path, file)",
 			"replace": "true",
 			"note": "a project type named `Math` / `StringTools` no longer shadows the stdlib static, so its own `abs` / `trim` is taken for the transparent one and the branches join"
 		},
@@ -20380,6 +20380,110 @@
 			"find": "for (c in node.children) place(c, true, armKinds, shape);",
 			"replace": "",
 			"note": "a switch has no subject and no arms"
+		},
+		{
+			"name": "M-STD-NAME-SHADOW-PROJECT-WIDE",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "mayMeanNonStd",
+			"find": "if (writer == null || !writer.ambientImportsBounded) return true;",
+			"replace": "if (writer != null || writer == null) return true;",
+			"note": "a namesake declared anywhere takes the std name in every file again, so one library class named `Array` silences each rule that reads the name"
+		},
+		{
+			"name": "M-STD-NAME-SHADOW-BOUND-UNSEEN",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "mayMeanNonStd",
+			"find": "isOutsideStd(found.bound) || ",
+			"replace": "",
+			"note": "the type the name is bound to where it is written is not looked at, so a namesake of the package, its parents, the module or an import reads as the std's own"
+		},
+		{
+			"name": "M-STD-NAME-SHADOW-BRANCH-UNSEEN",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "mayMeanNonStd",
+			"find": "found.guarded.exists(isOutsideStd) || ",
+			"replace": "",
+			"note": "a namesake one `#if` branch imports is not looked at, so the name reads as the std's own in both builds"
+		},
+		{
+			"name": "M-STD-NAME-SHADOW-UNLISTED-UNSEEN",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "mayMeanNonStd",
+			"find": " || found.unlisted.exists(isOutsideStd)",
+			"replace": "",
+			"note": "a wildcard over a package the run did not read is taken to bring no namesake"
+		},
+		{
+			"name": "M-STD-NAME-WRITER-ALWAYS-THE-FILE",
+			"type": "anyparse.query.CallReturns",
+			"method": "writerOf",
+			"find": "return writtenType(node, c) == null ? null : c.file;",
+			"replace": "return c.file;",
+			"note": "a type a member of another file writes is read as written in the file that uses it, so a namesake only the other file sees is missed"
+		},
+		{
+			"name": "M-STD-NAME-ANNOTATION-ALWAYS-THE-FILE",
+			"type": "anyparse.query.CallReturns",
+			"method": "annotationHead",
+			"find": "{ path: nominal, writer: null }",
+			"replace": "{ path: nominal, writer: file }",
+			"note": "a receiver typed by a member of another file is read as annotated in this one, so a namesake only the other file sees is missed"
+		},
+		{
+			"name": "M-STD-NAME-TABLED-STATIC-WRITER-UNKNOWN",
+			"type": "anyparse.query.NominalTypes",
+			"method": "tabledStaticCallTypeSource",
+			"find": "shadowedByNonStdType(index, hit.path, file)",
+			"replace": "shadowedByNonStdType(index, hit.path, null)",
+			"note": "a tabled static of a std type is refused beside a namesake its file does not see"
+		},
+		{
+			"name": "M-STD-NAME-QUALIFIED-READ-BARE",
+			"type": "anyparse.query.TypeRefIndex",
+			"method": "mayMeanNonStd",
+			"find": "if (SourceText.parentPath(path) != '') return",
+			"replace": "if (false) return",
+			"note": "a qualified spelling of a project type is asked as a bare name, which binds nothing, so `x.Array` counts as the std's and a fix drops what its members do"
+		},
+		{
+			"name": "M-STD-NAME-ANNOTATION-QUALIFIER-LOST",
+			"type": "anyparse.query.CallReturns",
+			"method": "annotationHead",
+			"find": "{ path: path, writer: file }",
+			"replace": "{ path: nominal, writer: file }",
+			"note": "an annotation is read by its last segment, so a value typed `x.String` counts as the std's string and a store of its method's answer is dropped"
+		},
+		{
+			"name": "M-STD-NAME-TABLED-STATIC-QUALIFIER-LOST",
+			"type": "anyparse.query.NominalTypes",
+			"method": "tabledStaticCall",
+			"find": "path: path, typeName: typeName",
+			"replace": "path: typeName, typeName: typeName",
+			"note": "a static of a project type written qualified is read as the tabled std one of the same last segment"
+		},
+		{
+			"name": "M-CASESLOT-CONSTRUCTS-DROPPED",
+			"type": "anyparse.query.CaseSlotTypes",
+			"method": "new",
+			"find": "_constructs = plugin.constructs();",
+			"replace": "_constructs = null;",
+			"note": "a subject whose type the walk composes, an array literal or a nullable choice, has no type, so none of its patterns is proven"
+		},
+		{
+			"name": "M-REACH-MAP-MEMBER-QUALIFIER-LOST",
+			"type": "anyparse.query.MemberReach",
+			"method": "memberIsMap",
+			"find": "bind(_index, outer, _)",
+			"replace": "bind(_index, SourceText.lastSegment(outer), _)",
+			"note": "a member written `x.Map` is read as the std's map, so a method of the project's own counts as a plain read of it"
+		},
+		{
+			"name": "M-REACH-VIEW-QUALIFIER-LOST",
+			"type": "anyparse.query.MemberTouchScan",
+			"method": "isReadOnlyView",
+			"find": "shadowedByNonStdType(_scope.index, path, writer)",
+			"replace": "shadowedByNonStdType(_scope.index, SourceText.lastSegment(path), writer)",
+			"note": "a value written `x.ReadOnlyArray` is read as the std's view, so a copy the project's own type makes counts as a fresh array"
 		}
 	]
 }

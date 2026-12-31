@@ -10,6 +10,14 @@
 			"site": "ExprStmt:1",
 			"hash": "782b304af64a5ed0d38357dcd151b81d",
 			"reason": "the statement only keeps the project index for the next declaration of the run: IndexScope.project answers an equal index on every call, so the findings are the same and only the lookup is repeated"
+		},
+		{
+			"type": "anyparse.check.common.types.ExplicitType",
+			"member": "returnProof",
+			"operator": "drop-right-operand",
+			"site": "And:0",
+			"hash": "dd2a219ee9afa2ab30bde09464f355de",
+			"reason": "equivalent: the grammar gives a parenthesis exactly one child, the count only guards the index"
 		}
 	]
 }

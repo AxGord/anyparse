@@ -283,10 +283,10 @@ private typedef ComparableType = {
 	}
 
 	/** Whether the written type `text` is the builtin `Iterable` applied to one argument, no project type shadowing its name. */
-	public function isBuiltinIterable(text: String): Bool {
+	public function isBuiltinIterable(text: String, decl: Null<ResolvedType>): Bool {
 		return switch _typeSyntax(text)?.shape {
 			case Nominal(path, [_]):
-				SourceText.lastSegment(path) == ITERABLE_TYPE_NAME && !shadowed(ITERABLE_TYPE_NAME);
+				SourceText.lastSegment(path) == ITERABLE_TYPE_NAME && !shadowed(ITERABLE_TYPE_NAME, decl);
 			case _: false;
 		};
 	}
@@ -296,19 +296,17 @@ private typedef ComparableType = {
 	 * structure's element to (4.3.7 `tUnification.ml`: the container's `iterator().next()` against the structure's): the
 	 * argument `elementParams` (`RefShape.iterationElementTypeParams`) names for a container no project type shadows that
 	 * satisfies `Iterable` — the declaration `givenDecl` its head resolves to, or its name — (`Array<Item>` 0, `Map<K, V>`
-	 * 1), where `wanted` is the builtin `Iterable` applied to one argument. Null otherwise: a type that is not iterable so
-	 * (`Iterator`, a vector), one the table does not name.
+	 * 1). Null otherwise: a type that is not iterable so (`Iterator`, a vector), one the table does not name. The caller has
+	 * read the other side as the builtin (`isBuiltinIterable`).
 	 */
-	public function iterableElementIndex(
-		wanted: String, given: String, givenDecl: Null<ResolvedType>, elementParams: Map<String, Int>
-	): Null<Int> {
-		final name: Null<String> = switch [_typeSyntax(wanted)?.shape, _typeSyntax(given)?.shape] {
-			case [Nominal(w, [_]), Nominal(g, _)] if (SourceText.lastSegment(w) == ITERABLE_TYPE_NAME): SourceText.lastSegment(g);
+	public function iterableElementIndex(given: String, givenDecl: Null<ResolvedType>, elementParams: Map<String, Int>): Null<Int> {
+		final name: Null<String> = switch _typeSyntax(given)?.shape {
+			case Nominal(path, _): SourceText.lastSegment(path);
 			case _: null;
 		};
 		final at: Null<Int> = name == null ? null : elementParams[name];
 		final arity: Int = (_typeSyntax(given)?.argumentTexts() ?? []).length;
-		if (name == null || at == null || at >= arity || shadowed(ITERABLE_TYPE_NAME) || shadowed(name)) return null;
+		if (name == null || at == null || at >= arity || shadowed(name, givenDecl)) return null;
 
 		final iterable: Bool = name == ITERABLE_TYPE_NAME
 			|| (givenDecl == null ? satisfiesIterable(name) : iterates(declaredMemberOf(givenDecl, ITERATOR_MEMBER_NAME, [])));
@@ -351,9 +349,12 @@ private typedef ComparableType = {
 			? Fits : MayFit;
 	}
 
-	/** Whether a project file outside the standard library declares a type named `name`, which a written `name` may then mean. */
-	private inline function shadowed(name: String): Bool {
-		return _refs.declaredOutsideStd(name);
+	/**
+	 * Whether the name `name` of a written type may mean a type outside the standard library: what `decl`, the declaration it resolves to
+	 * where it is written, is; any declaration of the name counts where that is not known.
+	 */
+	private function shadowed(name: String, decl: Null<ResolvedType>): Bool {
+		return decl != null && decl.type.name == name ? !StdResolver.isStdFile(decl.file.file) : _refs.mayMeanNonStd(name, null);
 	}
 
 	/**

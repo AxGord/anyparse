@@ -3,6 +3,8 @@ package unit.check.common.unused;
 import anyparse.check.Check;
 import anyparse.check.Linter;
 
+using StringTools;
+
 /**
  * A finding `unused-public-member` reports must either be deleted by `--fix` or carry the reason
  * it was not: an array-literal static field was reported and then skipped without a line.
@@ -59,6 +61,17 @@ import anyparse.check.Linter;
 		final user: String =
 			'class U {\n\tpublic static function main(c:C, suffix:String):Dynamic return Reflect.field(c, \'orphan$$suffix\');\n}';
 		assertAllNamed(violationsOf([{ file: 'C.hx', source: owner }, { file: 'U.hx', source: user }]), 1);
+	}
+
+	/** An initializer calling a method of a declared `String` is pure by that declaration; the same call on another type stays. */
+	public function testStringMethodInitializerIsPureByItsReceiversType(): Void {
+		final kept: String -> Bool = type ->
+			fixed(
+				'class C {\n\tstatic final word:$type = null;\n\tpublic static final zqxwvS:Dynamic = word.charAt(0);\n'
+				+ '\tpublic static function main():Void trace(word);\n}'
+			).contains('zqxwvS');
+		Assert.isFalse(kept('String'));
+		Assert.isTrue(kept('Dynamic'));
 	}
 
 	/** Every finding the fix keeps carries a reason: none is reported and then skipped without a line. */

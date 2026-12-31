@@ -76,6 +76,7 @@ private typedef LiveCtx = {
  */
 private typedef FixCtx = {
 
+	var file: String;
 	var source: String;
 	var root: QueryNode;
 	var shape: RefShape;
@@ -87,7 +88,7 @@ private typedef FixCtx = {
 	/** The blocks a standalone dead assignment may be deleted FROM (`ShapeVocab.statementBlockKinds`). */
 	var deletableBlockKinds: Array<String>;
 
-	var declaredTypes: Map<Int, String>;
+	var types: BindingTypes;
 	var index: Null<SymbolIndex>;
 	var flagged: Array<String>;
 
@@ -226,9 +227,9 @@ private typedef FixCtx = {
 		return (assignKind == null && mutableDeclKinds.length == 0) || MemberWriteScan.sourceCarriesBuildMacro(source, plugin)
 			? []
 			: RunScan.edits(plugin, source, tree -> {
-				final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 				final flow: Null<ControlFlowSupport> = plugin.controlFlowSupport();
 				final ctx: FixCtx = {
+					file: violations[0]?.file ?? '',
 					source: source,
 					root: tree,
 					shape: shape,
@@ -237,7 +238,7 @@ private typedef FixCtx = {
 					declTypeChildKinds: shape.declTypeChildKinds ?? [],
 					emptyFlagKinds: flow != null ? flow.emptyFlagKinds() : [],
 					deletableBlockKinds: ShapeVocab.statementBlockKinds(shape),
-					declaredTypes: provider != null ? provider.declaredTypes(source) : [],
+					types: RunScan.bindingTypesOf(plugin, source),
 					index: index,
 					flagged: RunScan.spanKeys(violations)
 				};
@@ -271,7 +272,7 @@ private typedef FixCtx = {
 		if (ctx.mutableDeclKinds.contains(kind) && isFlagged(ctx, node)) {
 			final init: Null<QueryNode> = NullFlow.declInit(node, ctx.declTypeChildKinds);
 			final initSpan: Null<Span> = init?.span;
-			if (init != null && initSpan != null && rhsSafeToDelete(init, ctx.root, ctx.shape, ctx.declaredTypes, ctx.index)) {
+			if (init != null && initSpan != null && rhsSafeToDelete(init, ctx.root, ctx.shape, ctx.types, ctx.index, ctx.file)) {
 				final strip: Null<Span> = initializerStripSpan(ctx.source, initSpan);
 				if (strip != null) edits.push({ span: strip, text: '' });
 			}
@@ -285,7 +286,7 @@ private typedef FixCtx = {
 					expr.kind == ctx.assignKind
 					&& isFlagged(ctx, expr)
 					&& expr.children.length >= 2 && stmtSpan != null
-					&& rhsSafeToDelete(expr.children[1], ctx.root, ctx.shape, ctx.declaredTypes, ctx.index)
+					&& rhsSafeToDelete(expr.children[1], ctx.root, ctx.shape, ctx.types, ctx.index, ctx.file)
 				)
 					deletions.push({ span: ElementSpan.lineExtendedSpan(ctx.source, stmtSpan), text: '' });
 			}
@@ -673,10 +674,10 @@ private typedef FixCtx = {
 	 * proven — not even a stdlib call, whose proof needs to know no project type shadows its receiver.
 	 */
 	private static function rhsSafeToDelete(
-		rhs: QueryNode, root: QueryNode, shape: RefShape, declaredTypes: Map<Int, String>, index: Null<SymbolIndex>
+		rhs: QueryNode, root: QueryNode, shape: RefShape, types: BindingTypes, index: Null<SymbolIndex>, file: String
 	): Bool {
 		return MemberKinds.isSideEffectFree(rhs, shape)
-			|| (index != null && TypeResolver.isDeletionPure(rhs, root, shape, declaredTypes, index));
+			|| (index != null && TypeResolver.isDeletionPure(rhs, root, shape, types, index, file));
 	}
 
 	/**

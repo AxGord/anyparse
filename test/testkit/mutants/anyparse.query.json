@@ -268,14 +268,6 @@
 			"reason": "equivalent: without a project root the path spelled is \"null/haxelib.json\", relative to the directory of the run, a file no project holds, so the answer is false either way; the operand states the contract for null safety"
 		},
 		{
-			"type": "anyparse.query.MemberReach",
-			"member": "receiverIsFreshLocal",
-			"operator": "drop-left-operand",
-			"site": "And:0",
-			"hash": "e751aee92f0101df9a12a100fff771b8",
-			"reason": "A declaration outside fn is an outer function's local only when fn is a nested function, and localEscape counts every mention inside a nested fn as an escape, the receiver itself among them; any other declaration outside fn is no local and escapes at once. The answer is false either way."
-		},
-		{
 			"type": "anyparse.query.ReplaceNode",
 			"member": "withPrefix",
 			"operator": "boundary-flip",
@@ -370,6 +362,150 @@
 			"site": "Ternary:0",
 			"hash": "f9c33700b28de68499ef86f2cbaa7528",
 			"reason": "equivalent: a plugin that is no SymbolIndexHost has no complete project, so projectIsComplete answers false before the host is asked; the test only types the receiver"
+		},
+		{
+			"type": "anyparse.query.TypeResolver",
+			"member": "isDeletionPure",
+			"operator": "drop-left-operand",
+			"site": "And:6",
+			"hash": "7033b069d40555ff563792df744fccc3",
+			"reason": "equivalent: a node always has a kind, so it never equals the call kind a grammar leaves out"
+		},
+		{
+			"type": "anyparse.query.MemberReach",
+			"member": "benignCall",
+			"operator": "return-true",
+			"site": "ReturnStmt:6",
+			"hash": "503c21572a770e9454457cbf3ac357df",
+			"reason": "no caller gets here with a shared receiver: each refuses the array-change hazard of the same mutating call before asking"
+		},
+		{
+			"type": "anyparse.query.MemberReach",
+			"member": "onFreshLocalArray",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "fca3ea0c7ba9706604be33d6a00835fe",
+			"reason": "equivalent: the escape scan of a fresh local refuses any method outside the same two tables"
+		},
+		{
+			"type": "anyparse.query.MemberReach",
+			"member": "receiverIsFreshLocal",
+			"operator": "drop-right-operand",
+			"site": "And:1",
+			"hash": "d934bdb3b311a0cccf3affda057d6728",
+			"reason": "equivalent: the escape scan refuses a field as no local declaration and an outer local as captured by the nested function"
+		},
+		{
+			"type": "anyparse.query.StructuralTypes",
+			"member": "iterableElementIndex",
+			"operator": "drop-right-operand",
+			"site": "Or:2",
+			"hash": "0b44700d46b933b1244ebac62f52d371",
+			"reason": "equivalent: with no index named for the type both paths answer null"
+		},
+		{
+			"type": "anyparse.query.CallReturns",
+			"member": "headMayBeNonStd",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "7b74045ca2bccdbe6f1e94a9d08d398f",
+			"reason": "equivalent: the shadow question asks declaredOutsideStd of the path's last segment first itself, the guard only spares the binding walk"
+		},
+		{
+			"type": "anyparse.query.CallReturns",
+			"member": "annotationHead",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "dc0cd877817cdb1a33f6c3377e1044f4",
+			"reason": "unreachable: the walk names a binding written with a type by the last segment of that same annotation, so the two names differ for no caller; the guard keeps the veto if one ever asks by another name"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "indexElement",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "a681065cb3c8ed46250fae579c1191b6",
+			"reason": "equivalent on valid code: an array type is written with one argument, and with none the first argument reads as absent"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "arrayOf",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "04f575b99777f24230d23480da7cf3be",
+			"reason": "unreachable: the grammar that types array literals declares its array type name"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "898d060310da0e0906b3500b5def9aac",
+			"reason": "unreachable: partsType answers for an empty literal before it asks, and a conditional has two branches"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "condition-false",
+			"site": "IfStmt:1",
+			"hash": "5737d6251a5903efe72634f7900ed237",
+			"reason": "equivalent: one part agrees with itself in the comparison below, the shortcut only spares reading its syntax"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "delete-statement",
+			"site": "IfStmt:1",
+			"hash": "5737d6251a5903efe72634f7900ed237",
+			"reason": "equivalent: one part agrees with itself in the comparison below, the shortcut only spares reading its syntax"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:1",
+			"hash": "19b5a64e687c7547c3d307d2d1a6b556",
+			"reason": "equivalent: one part agrees with itself in the comparison below, the shortcut only spares reading its syntax"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "condition-false",
+			"site": "IfStmt:3",
+			"hash": "df7ef507b8063c759a1f7fb0e3b058bd",
+			"reason": "unreachable: the walk that types the parts answers no type the grammar reads no syntax of (ComposedValuesTest.testAnUnreadableTypeAgreesWithNone), so every part is read"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "delete-statement",
+			"site": "IfStmt:3",
+			"hash": "df7ef507b8063c759a1f7fb0e3b058bd",
+			"reason": "unreachable: the walk that types the parts answers no type the grammar reads no syntax of (ComposedValuesTest.testAnUnreadableTypeAgreesWithNone), so every part is read"
+		},
+		{
+			"type": "anyparse.query.ComposedValues",
+			"member": "unifiedType",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:2",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "unreachable: the walk that types the parts answers no type the grammar reads no syntax of (ComposedValuesTest.testAnUnreadableTypeAgreesWithNone), so every part is read"
+		},
+		{
+			"type": "anyparse.query.MemberTouchScan",
+			"member": "builtinTypeOf",
+			"operator": "condition-true",
+			"site": "Ternary:2",
+			"hash": "36324e279c3249df6ee3c2c29120067b",
+			"reason": "equivalent: the one caller looks the name up in freshReturningMethods, which holds the array and the string type alone"
+		},
+		{
+			"type": "anyparse.query.TypeResolver",
+			"member": "isDeletionPure",
+			"operator": "drop-left-operand",
+			"site": "And:5",
+			"hash": "26ceb564543527e20d540c9ad71884f3",
+			"reason": "equivalent: a node always has a kind, so it never equals the field-access kind a grammar leaves out"
 		}
 	]
 }
