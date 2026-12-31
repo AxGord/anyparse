@@ -18,7 +18,7 @@ typedef ShardPlacement = {
 	parts: Int
 };
 
-/** A class's in-suite cost: its wall time in milliseconds and how many tests it ran (0 when unknown). */
+/** A class's in-suite cost in the run that measured it: its wall time in milliseconds and how many tests it ran there. */
 typedef ClassWeight = { ms: Int, tests: Int };
 
 /**
@@ -137,7 +137,7 @@ private typedef ShardEntry = {
 	private static final CONDITIONAL_REASON: String = 'registration inside a conditional-compilation region';
 
 	/**
-	 * In-suite self-times from a suite profile, in milliseconds, with the number of tests each class ran — the
+	 * In-suite self-times from a suite profile, in milliseconds — the
 	 * heaviest classes of a `dev shard --timings` profile; every other class is light. In-suite
 	 * rather than isolated: an isolated run re-pays the resolution warm-up that the monolith pays once,
 	 * which overstates every class touching the resolution library and produces a worse split. A run's own measurement
@@ -145,73 +145,73 @@ private typedef ShardEntry = {
 	 * machines (`dev shard --part`) are dealt by this table alone, so it is taken from a run with an empty fixture cache, as
 	 * theirs is.
 	 *
-	 * Stale weights cost BALANCE, never correctness — no gate reads them, so
-	 * a class whose cost has drifted lands on a busier shard and nothing else.
+	 * A stale weight, a row here or one measured elsewhere, costs BALANCE, never correctness — no gate reads it, and it says
+	 * nothing of how many tests a class has: that bounds its slices, and only the runner that will run the plan knows it.
 	 * That property is why this table needs no maintenance schedule, and it is
 	 * a property the TESTS have to preserve too: assert that the split is
 	 * balanced, never that a particular class count vector comes out.
 	 */
-	private static final CLASS_WEIGHTS: Map<String, ClassWeight> = [
-		'unit.query.MemberReachFactsTest' => { ms: 563468, tests: 279 },
-		'unit.dev.MutationAutoTest' => { ms: 121092, tests: 14 },
-		'unit.dev.LintWarnTest' => { ms: 87245, tests: 7 },
-		'unit.dev.MutationAutoResumeTest' => { ms: 52734, tests: 4 },
-		'unit.check.FactsFixGateE2ETest' => { ms: 48646, tests: 15 },
-		'unit.proc.PendingRunsTest' => { ms: 44290, tests: 9 },
-		'unit.dev.MutationReachTest' => { ms: 43849, tests: 11 },
-		'unit.macro.SpaceFlagTest' => { ms: 41218, tests: 8 },
-		'unit.dev.LandTest' => { ms: 38175, tests: 80 },
-		'unit.TestDiscoveryMutantsTest' => { ms: 38171, tests: 2 },
-		'unit.query.ApqAstIntegrationTest' => { ms: 32349, tests: 1 },
-		'unit.macro.OptionsRecordTest' => { ms: 31018, tests: 7 },
-		'unit.check.haxe.facts.TypedFactsProbeTest' => { ms: 28422, tests: 31 },
-		'unit.TestDiscoveryNarrowTest' => { ms: 28374, tests: 2 },
-		'unit.dev.SliceGateTest' => { ms: 28167, tests: 40 },
-		'unit.check.haxe.expressions.PreferStaticExtensionFactsTest' => { ms: 25407, tests: 25 },
-		'unit.check.haxe.oracle.OracleServerPortTest' => { ms: 24723, tests: 17 },
-		'unit.macro.ElemChainFlagTest' => { ms: 23926, tests: 11 },
-		'unit.TestDiscoveryAutoKillerTest' => { ms: 22418, tests: 1 },
-		'unit.macro.SiblingScopeTest' => { ms: 21719, tests: 8 },
-		'unit.dev.GateArmsTest' => { ms: 21193, tests: 45 },
-		'unit.check.haxe.oracle.RiddenProbeTest' => { ms: 20616, tests: 6 },
-		'unit.check.haxe.oracle.OracleGenerationTest' => { ms: 20424, tests: 46 },
-		'unit.proc.ProcessSpawnTest' => { ms: 20317, tests: 20 },
-		'unit.devkit.DevkitAmbientImportsTest' => { ms: 19814, tests: 1 },
-		'unit.run.RunTest' => { ms: 19728, tests: 34 },
-		'unit.devkit.CommandTest' => { ms: 19463, tests: 26 },
-		'unit.check.haxe.oracle.OracleRunMemoTest' => { ms: 17171, tests: 25 },
-		'unit.query.CompilerFactsPackedLineTest' => { ms: 17075, tests: 4 },
-		'unit.check.common.unused.PrivateAccessFormParityTest' => { ms: 16785, tests: 9 },
-		'unit.check.haxe.facts.FactsTypeOracleE2ETest' => { ms: 16497, tests: 3 },
-		'unit.dev.ShardTest' => { ms: 15176, tests: 23 },
-		'unit.MutationArmAddressTest' => { ms: 15000, tests: 4 },
-		'unit.cli.ApqOracleServerLifetimeCliTest' => { ms: 14845, tests: 5 },
-		'unit.check.CrossScopeSoundnessTest' => { ms: 14622, tests: 9 },
-		'unit.check.haxe.oracle.ReachBuildsCacheTest' => { ms: 13056, tests: 10 },
-		'unit.check.haxe.oracle.OracleConfigListE2ETest' => { ms: 12935, tests: 13 },
-		'unit.grammar.JsonWriteMetaCompileTest' => { ms: 12735, tests: 3 },
-		'unit.grammar.JsonKeyMetaCompileTest' => { ms: 12733, tests: 4 },
-		'unit.check.haxe.oracle.GenerateStepsRunTest' => { ms: 12063, tests: 34 },
-		'unit.dev.RedOnBaseRerunTest' => { ms: 11759, tests: 5 },
-		'unit.check.RuleOptionKeysCensusTest' => { ms: 11678, tests: 4 },
-		'unit.dev.MutationArmRenderBatchTest' => { ms: 11515, tests: 8 },
-		'unit.devkit.LeaseWaitTest' => { ms: 11499, tests: 6 },
-		'unit.dev.BaseBranchBudgetTest' => { ms: 11482, tests: 4 },
-		'unit.dev.TolerantPathsHonestyTest' => { ms: 11116, tests: 3 },
-		'unit.dev.TyperConformanceTest' => { ms: 10660, tests: 7 },
-		'unit.cli.ChangedCommandPathsTest' => { ms: 10506, tests: 3 },
-		'unit.check.haxe.facts.TypedFactsCacheTest' => { ms: 10451, tests: 8 },
-		'unit.macro.FormatReaderDisplayTest' => { ms: 10446, tests: 4 },
-		'unit.grammar.haxe.HxComprehensionAllmanFixedPointTest' => { ms: 9584, tests: 12 },
-		'unit.check.haxe.members.UnusedEnumAbstractValueCheckTest' => { ms: 9310, tests: 7 },
-		'unit.macro.TriviaTypeSynthTest' => { ms: 9130, tests: 3 },
-		'unit.LexicalRegionAgreementTest' => { ms: 8177, tests: 12 },
-		'unit.query.OwnerParaphraseTest' => { ms: 8025, tests: 1 },
-		'unit.dev.MutantOperatorsTest' => { ms: 8006, tests: 22 },
-		'unit.check.common.types.ExplicitTypeReturnOracleTest' => { ms: 7310, tests: 12 },
-		'unit.dev.LandSweepTest' => { ms: 7240, tests: 20 },
-		'unit.JvmStructureWidthTest' => { ms: 7166, tests: 2 },
-		'unit.query.OwnerIndexTest' => { ms: 6995, tests: 10 }
+	private static final CLASS_WEIGHTS: Map<String, Int> = [
+		'unit.query.MemberReachFactsTest' => 563468,
+		'unit.dev.MutationAutoTest' => 121092,
+		'unit.dev.LintWarnTest' => 87245,
+		'unit.dev.MutationAutoResumeTest' => 52734,
+		'unit.check.FactsFixGateE2ETest' => 48646,
+		'unit.proc.PendingRunsTest' => 44290,
+		'unit.dev.MutationReachTest' => 43849,
+		'unit.macro.SpaceFlagTest' => 41218,
+		'unit.dev.LandTest' => 38175,
+		'unit.TestDiscoveryMutantsTest' => 38171,
+		'unit.query.ApqAstIntegrationTest' => 32349,
+		'unit.macro.OptionsRecordTest' => 31018,
+		'unit.check.haxe.facts.TypedFactsProbeTest' => 28422,
+		'unit.TestDiscoveryNarrowTest' => 28374,
+		'unit.dev.SliceGateTest' => 28167,
+		'unit.check.haxe.expressions.PreferStaticExtensionFactsTest' => 25407,
+		'unit.check.haxe.oracle.OracleServerPortTest' => 24723,
+		'unit.macro.ElemChainFlagTest' => 23926,
+		'unit.TestDiscoveryAutoKillerTest' => 22418,
+		'unit.macro.SiblingScopeTest' => 21719,
+		'unit.dev.GateArmsTest' => 21193,
+		'unit.check.haxe.oracle.RiddenProbeTest' => 20616,
+		'unit.check.haxe.oracle.OracleGenerationTest' => 20424,
+		'unit.proc.ProcessSpawnTest' => 20317,
+		'unit.devkit.DevkitAmbientImportsTest' => 19814,
+		'unit.run.RunTest' => 19728,
+		'unit.devkit.CommandTest' => 19463,
+		'unit.check.haxe.oracle.OracleRunMemoTest' => 17171,
+		'unit.query.CompilerFactsPackedLineTest' => 17075,
+		'unit.check.common.unused.PrivateAccessFormParityTest' => 16785,
+		'unit.check.haxe.facts.FactsTypeOracleE2ETest' => 16497,
+		'unit.dev.ShardTest' => 15176,
+		'unit.MutationArmAddressTest' => 15000,
+		'unit.cli.ApqOracleServerLifetimeCliTest' => 14845,
+		'unit.check.CrossScopeSoundnessTest' => 14622,
+		'unit.check.haxe.oracle.ReachBuildsCacheTest' => 13056,
+		'unit.check.haxe.oracle.OracleConfigListE2ETest' => 12935,
+		'unit.grammar.JsonWriteMetaCompileTest' => 12735,
+		'unit.grammar.JsonKeyMetaCompileTest' => 12733,
+		'unit.check.haxe.oracle.GenerateStepsRunTest' => 12063,
+		'unit.dev.RedOnBaseRerunTest' => 11759,
+		'unit.check.RuleOptionKeysCensusTest' => 11678,
+		'unit.dev.MutationArmRenderBatchTest' => 11515,
+		'unit.devkit.LeaseWaitTest' => 11499,
+		'unit.dev.BaseBranchBudgetTest' => 11482,
+		'unit.dev.TolerantPathsHonestyTest' => 11116,
+		'unit.dev.TyperConformanceTest' => 10660,
+		'unit.cli.ChangedCommandPathsTest' => 10506,
+		'unit.check.haxe.facts.TypedFactsCacheTest' => 10451,
+		'unit.macro.FormatReaderDisplayTest' => 10446,
+		'unit.grammar.haxe.HxComprehensionAllmanFixedPointTest' => 9584,
+		'unit.check.haxe.members.UnusedEnumAbstractValueCheckTest' => 9310,
+		'unit.macro.TriviaTypeSynthTest' => 9130,
+		'unit.LexicalRegionAgreementTest' => 8177,
+		'unit.query.OwnerParaphraseTest' => 8025,
+		'unit.dev.MutantOperatorsTest' => 8006,
+		'unit.check.common.types.ExplicitTypeReturnOracleTest' => 7310,
+		'unit.dev.LandSweepTest' => 7240,
+		'unit.JvmStructureWidthTest' => 7166,
+		'unit.query.OwnerIndexTest' => 6995
 	];
 
 	/**
@@ -265,11 +265,13 @@ private typedef ShardEntry = {
 	 * optimal and needs no search — but only over pieces no heavier than a
 	 * shard, so a class heavier than its share is dealt as slices first
 	 * (`split`). `measured` (a run's own `--weights`) overrides `CLASS_WEIGHTS`
-	 * row by row. A `partial` list is a chosen subset of the registry, so it
-	 * need not hold the sticky classes.
+	 * row by row, by its milliseconds alone. `tests` is how many tests each class
+	 * holds in the tree that will run the plan, as its runner prints them; a class it does not name stays whole. A
+	 * `partial` list is a chosen subset of the registry, so it need not hold the sticky classes.
 	 */
 	public static function planClasses(
-		registered: Array<String>, shards: Int, source: String, ?measured: Map<String, ClassWeight>, partial: Bool = false
+		registered: Array<String>, shards: Int, source: String, ?measured: Map<String, ClassWeight>, ?tests: Map<String, Int>,
+		partial: Bool = false
 	): ShardPlanResult {
 		if (shards < 1) return Refused('${TAG}--shards must be >= 1, got $shards');
 		if (registered.length == 0) return Refused('$TAG$source names no test classes');
@@ -302,7 +304,7 @@ private typedef ShardEntry = {
 				if (!unique.contains(sticky))
 					return Refused('${TAG}pinned class $sticky is not registered in $source — renamed or removed? update the sticky list');
 
-		final placements: Array<ShardPlacement> = deal(unique, shards, measured ?? []);
+		final placements: Array<ShardPlacement> = deal(unique, shards, measured ?? [], tests ?? []);
 		final parity: Null<String> = checkParity(unique, placements, shards);
 		return parity == null ? Planned(placements) : Refused(parity);
 	}
@@ -327,7 +329,8 @@ private typedef ShardEntry = {
 	/**
 	 * The weights a timing file holds: `<ms>\t<tests>\t<class>` rows, what a runner writes under `APQ_TEST_TIMING`. A class
 	 * run as slices on several shards has a row per slice, summed here into the class's. A row of any other shape is
-	 * skipped — a weight only balances the split, so a damaged file costs balance and never correctness.
+	 * skipped — a weight only balances the split, so a damaged file costs balance and never correctness. The counts are those
+	 * of the run that wrote the file: a plan cuts no class by them.
 	 */
 	public static function parseWeights(text: String): Map<String, ClassWeight> {
 		final out: Map<String, ClassWeight> = [];
@@ -448,18 +451,20 @@ private typedef ShardEntry = {
 	}
 
 	/** Sticky group onto shard 0 as one block, then greedy longest-processing-time-first over the pieces `split` cuts. */
-	private static function deal(names: Array<String>, shards: Int, measured: Map<String, ClassWeight>): Array<ShardPlacement> {
-		final weights: Array<ClassWeight> = names.map(weightOf.bind(_, measured));
+	private static function deal(
+		names: Array<String>, shards: Int, measured: Map<String, ClassWeight>, tests: Map<String, Int>
+	): Array<ShardPlacement> {
+		final weights: Array<Int> = names.map(weightOf.bind(_, measured));
 		var total: Int = 0;
-		for (w in weights) total += w.ms;
+		for (ms in weights) total += ms;
 		final share: Int = Math.ceil(total / shards);
 		final entries: Array<ShardEntry> = [];
 		for (i in 0...names.length) {
 			final sticky: Bool = STICKY_CLASSES.contains(names[i]);
-			final parts: Int = sticky ? 1 : split(weights[i], share, shards);
+			final parts: Int = sticky ? 1 : split(weights[i], tests[names[i]] ?? 0, share, shards);
 			for (part in 0...parts) entries.push({
 				sticky: sticky,
-				weight: Math.ceil(weights[i].ms / parts),
+				weight: Math.ceil(weights[i] / parts),
 				cls: names[i],
 				part: part,
 				parts: parts
@@ -496,20 +501,24 @@ private typedef ShardEntry = {
 			a.part - b.part;
 	}
 
-	/** The measured weight of `name` — this run's own, else the table's — or the flat-tail default. */
-	private static function weightOf(name: String, measured: Map<String, ClassWeight>): ClassWeight {
-		return measured[name] ?? CLASS_WEIGHTS[name] ?? { ms: DEFAULT_WEIGHT, tests: 0 };
+	/**
+	 * What `name` weighs in milliseconds: the row of `measured`, else the table's, else the flat-tail default. Never nothing:
+	 * `deal` leaves a shard only for a strictly lighter one, so weightless classes would all land on one and leave another empty.
+	 */
+	private static function weightOf(name: String, measured: Map<String, ClassWeight>): Int {
+		final ms: Int = measured[name]?.ms ?? CLASS_WEIGHTS[name] ?? DEFAULT_WEIGHT;
+		return ms < 1 ? 1 : ms;
 	}
 
 	/**
-	 * How many slices a class weighing `w` is dealt as: enough that none outweighs `share`, a shard's part of the total, but
-	 * at most one per shard and one per test. A class of unknown test count (`tests` 0) stays whole, since a slice must
-	 * hold a test: a shard whose whole filter selects none makes the runner exit 1.
+	 * How many slices a class of `tests` tests weighing `ms` is dealt as: enough that none outweighs `share`, a shard's part of
+	 * the total, but at most one per shard and one per test. A class of unknown test count (`tests` 0) stays whole, since a slice
+	 * must hold a test: a shard whose whole filter selects none makes the runner exit 1.
 	 */
-	private static function split(w: ClassWeight, share: Int, shards: Int): Int {
-		if (w.tests < 2 || w.ms <= share) return 1;
-		final wanted: Int = Math.ceil(w.ms / share);
-		final bound: Int = shards < w.tests ? shards : w.tests;
+	private static function split(ms: Int, tests: Int, share: Int, shards: Int): Int {
+		if (tests < 2 || ms <= share) return 1;
+		final wanted: Int = Math.ceil(ms / share);
+		final bound: Int = shards < tests ? shards : tests;
 		return wanted < bound ? wanted : bound;
 	}
 

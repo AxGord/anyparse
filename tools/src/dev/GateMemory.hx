@@ -1,8 +1,9 @@
 package dev;
 
+import dev.GateTree.GateOptions;
 import devkit.Branches;
 import devkit.Command;
-import devkit.Lease.LeaseMode;
+import devkit.Lease;
 import devkit.LeaseHistory;
 
 /**
@@ -54,6 +55,14 @@ import devkit.LeaseHistory;
 			case Own(_, budget): MutationLease.byPhase(Branches.heavyShare(budget, branches, demand, SliceGate.kneeOf(rows)), budget);
 			case Held(_), Unpooled: false;
 		});
+	}
+
+	/**
+	 * What a suite run of a gate asked `options` calls with the shards that still run (`ShardJob.left`), so the threads of an ended
+	 * one go back to the pool; null under a lease the gate's process does not hold alone.
+	 */
+	public static function shardsLeft(options: GateOptions): Null<Int -> Void> {
+		return options.ownLease == true ? running -> if (Lease.keep(running, SUITE_PROCESS_MIB)) options.threads = running : null;
 	}
 
 }

@@ -36,6 +36,14 @@
 			"note": "a runner a test starts inherits the switch and stops early too"
 		},
 		{
+			"name": "M-RUNNER-TIMING-INHERITED",
+			"type": "RunTests",
+			"method": "main",
+			"find": "Sys.putEnv('APQ_TEST_TIMING', '');",
+			"replace": "",
+			"note": "a runner a test starts writes the timing file of the shard, which then reads as ended while it runs"
+		},
+		{
 			"name": "M-RUNNER-MEMORY-UNDECLARED",
 			"type": "RunTests",
 			"method": "main",
@@ -50,6 +58,14 @@
 			"find": "failFast ? ShardFilter.rank(className, all, filters) : 0",
 			"replace": "ShardFilter.rank(className, all, filters)",
 			"note": "every filtered run, a shard among them, takes its classes in the order of its filter"
+		},
+		{
+			"name": "M-RUNNER-LIST-WITHOUT-COUNTS",
+			"type": "RunTests",
+			"method": "countedClasses",
+			"find": "testNames(testCase).length",
+			"replace": "0",
+			"note": "the runner says of no class how many tests it has, so a shard plan can cut none into slices"
 		}
 	]
 }

@@ -127,6 +127,8 @@ class RunTests {
 		runner.onComplete.add(_ -> Sys.println('tests executed: $executed'));
 		MutationFixtureRecording.follow(runner, fixturePath, () -> executed);
 		final timingPath: Null<String> = Sys.getEnv('APQ_TEST_TIMING');
+		// a runner a test starts would write its own rows there, and `dev shard` reads the file as the end of this run
+		Sys.putEnv('APQ_TEST_TIMING', '');
 		if (timingPath != null && timingPath != '') recordTimings(runner, timingPath);
 		recordProgress(runner);
 		reach?.follow(runner);
@@ -154,12 +156,13 @@ class RunTests {
 	 * `dev shard` deals its shard plan off the first of them, so the
 	 * class list a shard is filtered by is the one the runner will actually
 	 * register. Nothing re-derives that list by parsing a source file — the
-	 * generated registry is the only place it exists.
+	 * generated registry is the only place it exists. With `--with-tests`
+	 * each class is followed by a tab and the number of its tests.
 	 */
 	private static function listing(): Bool {
 		final args: Array<String> = Sys.args();
 		final lines: Null<Array<String>> = if (args.contains('--list-classes'))
-			TestRegistry.classNames();
+			args.contains('--with-tests') ? countedClasses() : TestRegistry.classNames();
 		else if (args.contains('--list-dead'))
 			TestRegistry.deadTests();
 		else if (args.contains('--list-bases'))
@@ -276,6 +279,13 @@ class RunTests {
 		// stable: a class keeps the registry's place among those of its rank
 		cases.sort((a, b) -> a.rank - b.rank);
 		for (entry in cases) entry.add();
+	}
+
+	/** A `<class>\t<tests>` row per registered class: the tests a slice of it is taken from (`ShardFilter.selected`). */
+	private static function countedClasses(): Array<String> {
+		final rows: Array<String> = [];
+		TestRegistry.addAll(testCase -> rows.push('${Type.getClassName(Type.getClass(testCase))}\t${testNames(testCase).length}'));
+		return rows;
 	}
 
 }

@@ -5655,15 +5655,15 @@
 			"name": "M-SHARD-SPLIT-SLICE-WEIGHT",
 			"type": "dev.ShardPlan",
 			"method": "deal",
-			"find": "weight: Math.ceil(weights[i].ms / parts),",
-			"replace": "weight: weights[i].ms,",
+			"find": "weight: Math.ceil(weights[i] / parts),",
+			"replace": "weight: weights[i],",
 			"note": "each slice is weighed as the whole class, so the slices crowd every lighter class onto one shard"
 		},
 		{
 			"name": "M-SHARD-SPLIT-NO-TEST-CAP",
 			"type": "dev.ShardPlan",
 			"method": "split",
-			"find": "final bound: Int = shards < w.tests ? shards : w.tests;",
+			"find": "final bound: Int = shards < tests ? shards : tests;",
 			"replace": "final bound: Int = shards;",
 			"note": "a class is cut into more slices than it has tests, so a slice selects no test and a shard holding only it makes the runner exit 1"
 		},
@@ -5671,16 +5671,16 @@
 			"name": "M-SHARD-SPLIT-UNKNOWN-COUNT",
 			"type": "dev.ShardPlan",
 			"method": "split",
-			"find": "if (w.tests < 2 || w.ms <= share) return 1;",
-			"replace": "if (w.ms <= share) return 1;",
+			"find": "if (tests < 2 || ms <= share) return 1;",
+			"replace": "if (ms <= share) return 1;",
 			"note": "a class whose test count is unknown is sliced anyway, and the cap of zero tests deals it as no slice at all"
 		},
 		{
 			"name": "M-SHARD-SPLIT-STICKY",
 			"type": "dev.ShardPlan",
 			"method": "deal",
-			"find": "final parts: Int = sticky ? 1 : split(weights[i], share, shards);",
-			"replace": "final parts: Int = split(weights[i], share, shards);",
+			"find": "final parts: Int = sticky ? 1 : split(weights[i], tests[names[i]] ?? 0, share, shards);",
+			"replace": "final parts: Int = split(weights[i], tests[names[i]] ?? 0, share, shards);",
 			"note": "a pinned class is sliced like any other once it is measured heavy"
 		},
 		{
@@ -7582,9 +7582,9 @@
 		{
 			"name": "M-SHARD-PART-READS-WEIGHTS",
 			"type": "dev.Shard",
-			"method": "split",
-			"find": "job.part == null && FileSystem.exists(weights)",
-			"replace": "FileSystem.exists(weights)",
+			"method": "weightFiles",
+			"find": "job.part != null",
+			"replace": "false",
 			"note": "a part deals by the weights its own machine measured, so the machines plan differently and a class can land in no part"
 		},
 		{
@@ -7594,6 +7594,94 @@
 			"find": " || job.part != null) return;",
 			"replace": ") return;",
 			"note": "a part rewrites the class weights with its own classes, so the next whole run deals every other class by the default weight"
+		},
+		{
+			"name": "M-GATE-SHARDS-REFUSAL-IGNORED",
+			"type": "dev.GateMemory",
+			"method": "shardsLeft",
+			"find": "if (Lease.keep(running, SUITE_PROCESS_MIB)) options.threads = running",
+			"replace": "{ Lease.keep(running, SUITE_PROCESS_MIB); options.threads = running; }",
+			"note": "a gate the pool took nothing back from runs its later rows on fewer threads than it holds"
+		},
+		{
+			"name": "M-GATE-SHARDS-SHRINK-HELD",
+			"type": "dev.GateMemory",
+			"method": "shardsLeft",
+			"find": "options.ownLease == true",
+			"replace": "true",
+			"note": "a branch on a share of its caller's lease shrinks the one lease all its siblings run on"
+		},
+		{
+			"name": "M-BASESUITE-KEEPS-ENDED-SHARDS",
+			"type": "dev.BaseSuite",
+			"method": "measure",
+			"find": "GateMemory.shardsLeft(gate.options)",
+			"replace": "null",
+			"note": "the base branch holds the threads of its ended shards until the last one ends"
+		},
+		{
+			"name": "M-GATE-SUITE-KEEPS-ENDED-SHARDS",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "GateMemory.shardsLeft(_gate.options)",
+			"replace": "null",
+			"note": "the suite row holds the threads of its ended shards until the last one ends"
+		},
+		{
+			"name": "M-SHARD-LEFT-UNTOLD",
+			"type": "dev.Shard",
+			"method": "leaving",
+			"find": "now > 0 && now < running",
+			"replace": "false",
+			"note": "the caller is not told that a shard ended, so its thread stays leased while the others run"
+		},
+		{
+			"name": "M-SHARD-LEFT-HIDES-SIGN",
+			"type": "dev.Shard",
+			"method": "leaving",
+			"find": "follow();",
+			"replace": "",
+			"note": "a run that gives threads back shows its watch nothing, and is cut as silent"
+		},
+		{
+			"name": "M-SHARD-LEFT-TOLD-AGAIN",
+			"type": "dev.Shard",
+			"method": "leaving",
+			"find": "running = now;",
+			"replace": "",
+			"note": "an ended shard is told at every look of the run, a question to the pool each time"
+		},
+		{
+			"name": "M-SHARD-COLD-RUN-SHARES-WEIGHTS",
+			"type": "dev.Shard",
+			"method": "refreshTimings",
+			"find": "= replayed ? weightFiles(job)",
+			"replace": "= true ? weightFiles(job)",
+			"note": "a run that compiled everything for real tells the runs that replay what their classes cost"
+		},
+		{
+			"name": "M-SHARD-OWN-WEIGHTS-UNREAD",
+			"type": "dev.Shard",
+			"method": "weightFiles",
+			"find": "[Path.join([store, SHARED_WEIGHTS]), own]",
+			"replace": "[Path.join([store, SHARED_WEIGHTS])]",
+			"note": "a tree that measured its classes deals by the built-in table while the store holds no weights"
+		},
+		{
+			"name": "M-SHARD-SHARED-WEIGHTS-LAST",
+			"type": "dev.Shard",
+			"method": "weightFiles",
+			"find": "[Path.join([store, SHARED_WEIGHTS]), own]",
+			"replace": "[own, Path.join([store, SHARED_WEIGHTS])]",
+			"note": "a tree with an old measurement of its own never sees a newer one"
+		},
+		{
+			"name": "M-SHARD-SHARED-WEIGHTS-UNREAD",
+			"type": "dev.Shard",
+			"method": "weightFiles",
+			"find": "[Path.join([store, SHARED_WEIGHTS]), own]",
+			"replace": "[own]",
+			"note": "a checkout that ran nothing deals by the built-in table, whatever another checkout measured"
 		},
 		{
 			"name": "M-SHARD-PART-OUT-OF-RANGE",
@@ -9454,7 +9542,7 @@
 		{
 			"name": "M-SHARD-SIGN-IGNORED",
 			"type": "dev.Shard",
-			"method": "started",
+			"method": "watch",
 			"find": "job.sign?.follow(own.map(s -> progressFile(work, s)))",
 			"replace": "null",
 			"note": "the tests the shards start are not passed on to the watch of the run"
@@ -10572,6 +10660,38 @@
 			"find": "ran.signalled ?? 'the ${only.length} selected class(es) counted no tests'",
 			"replace": "'the ${only.length} selected class(es) counted no tests'",
 			"note": "the impact suite of a battery that crashed reads as one whose classes hold no tests"
+		},
+		{
+			"name": "M-SHARD-CUTS-BY-STORED-COUNT",
+			"type": "dev.ShardPlan",
+			"method": "deal",
+			"find": "tests[names[i]] ?? 0",
+			"replace": "measured[names[i]]?.tests ?? 0",
+			"note": "a class is cut by the number of tests it had in the checkout that measured it, so here a slice can hold none and its shard ends red"
+		},
+		{
+			"name": "M-SHARD-WEIGHTLESS-PILE",
+			"type": "dev.ShardPlan",
+			"method": "weightOf",
+			"find": "return ms < 1 ? 1 : ms;",
+			"replace": "return ms;",
+			"note": "classes measured at no cost all land on one shard, and the plan is refused for an empty one"
+		},
+		{
+			"name": "M-SHARD-LISTS-NO-COUNTS",
+			"type": "dev.Shard",
+			"method": "classesOf",
+			"find": " --with-tests",
+			"replace": "",
+			"note": "the runner is not asked how many tests a class has, so one heavier than a shard is dealt whole"
+		},
+		{
+			"name": "M-SHARD-LEFT-COUNTS-STARTED",
+			"type": "dev.Shard",
+			"method": "watch",
+			"find": "timingFile(work, s)",
+			"replace": "progressFile(work, s)",
+			"note": "a shard is taken as ended by a file it writes before its report, so one that died, or still runs, gives its thread back"
 		}
 	]
 }

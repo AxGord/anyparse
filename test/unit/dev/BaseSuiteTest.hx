@@ -20,6 +20,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
+import unit.devkit.DeclaredMemory;
 
 using StringTools;
 
@@ -337,6 +338,30 @@ using StringTools;
 		final stuck: String = cutOf('if(n===1)$starts');
 		Assert.stringContains('made no progress for 2 s', stuck);
 		Assert.stringContains('last started: base: unit.Fake.test1', stuck);
+	}
+
+	/** The base branch gives the thread of an ended shard back too. */
+	@:pin('control')
+	@:killer('M-BASESUITE-KEEPS-ENDED-SHARDS')
+	public function testTheBaseBranchGivesBackTheThreadOfAnEndedShard(): Void {
+		TempDir.with(dir -> {
+			final asked: Array<String> = ShardLease.asked(
+				dir, 0, () -> withCache(dir.file('base-cache'), () -> {
+					CliFixture.withEnvironment([GateTree.FORK_VAR => null], () -> {
+						final gate: GateTree = gateOf(dir, '', true, [
+							'bin/apq-js.hxml' => '--version',
+							'test-js.hxml' => '--version',
+							'bin/apq.js' => '',
+							'bin/test.js' => ShardLease.RUNNER
+						]);
+						gate.options.threads = 2;
+						gate.options.ownLease = true;
+						Assert.same(Passed, DeclaredMemory.with(0, () -> BaseSuite.branch(gate, Unpooled)));
+					});
+				})
+			);
+			Assert.same(['--shrink 1'], asked);
+		});
 	}
 
 	/**

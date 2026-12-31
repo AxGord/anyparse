@@ -154,6 +154,12 @@ typedef ShardJob = {
 	 */
 	final ?part: Int;
 
+	/**
+	 * Told how many shards still run, each time one ended while others run: the processes the caller's lease still has work for.
+	 * A shard that ended without its report is not seen ending, so the count is never too low.
+	 */
+	final ?left: Int -> Void;
+
 }
 
 /** How one `dev shard` run ended. */
@@ -186,6 +192,9 @@ typedef ShardSplit = {
 	var classes: Int;
 	var producerNote: String;
 }
+
+/** A class the runner registers and how many tests it has there, 0 when the runner does not say. */
+private typedef ListedClass = { final cls: String; final tests: Int; }
 
 /** A suite's test and assertion totals. */
 typedef SuiteCounts = { var tests: Int; var assertions: Int; }
@@ -225,7 +234,10 @@ typedef Summarised = {
 	/** The shard count when `-n` names none. */
 	public static inline final DEFAULT_SHARDS: Int = Lease.FAN_OUT_KNEE;
 
-	/** The last green run's per-class timings: the weights the next plan balances on. */
+	/**
+	 * The per-class timings of the tree's own last green run: what the next
+	 * plan balances on when the fixture-cache store holds none (`weightFiles`).
+	 */
 	public static inline final WEIGHTS: String = 'bin/.suite-timings.tsv';
 
 	/**
@@ -267,6 +279,9 @@ typedef Summarised = {
 
 	/** The prefix of the lines the process driver adds to a shard's stderr for what its process group left running. */
 	private static final ORPHAN_NOTE: String = 'orphan ';
+
+	/** The file of a fixture-cache store that holds the per-class timings of the last green run that replayed from it. */
+	private static final SHARED_WEIGHTS: String = 'suite-timings.tsv';
 
 	/**
 	 * The shard count of a run that named `asked` (`-n`): that, validated; else the threads its caller's lease `held` grants it,
@@ -484,7 +499,7 @@ typedef Summarised = {
 		final checked: Null<String> = crossCheck(job, work, sum, verdict, split.classes);
 		handFailing(job, verdict);
 		final parity: String = checked ?? 'counts not cross-checked (class parity OK: ${split.classes} placed; ${split.producerNote})';
-		refreshTimings(job, work, verdict);
+		refreshTimings(job, work, verdict, shim != null);
 		final stale: Null<String> = CliIo.testJsStaleness(job.testJs, job.repo);
 		if (stale != null) job.warn('dev shard: WARNING: $stale');
 		job.print('parity: $parity');
@@ -507,15 +522,11 @@ typedef Summarised = {
 	 * number of `*Test.hx` files on disk.
 	 */
 	private static function split(job: ShardJob, work: String): Null<ShardSplit> {
-		final listed: Result = cmd('node ${job.testJs} --list-classes').at(job.repo).run();
-		if (!listed.ok) {
-			job.warn((listed.err + listed.failure).rtrim());
-			job.warn('dev shard: ${job.testJs} could not list its registered classes');
-			return null;
-		}
 		final classesFile: String = Path.join([work, 'classes.txt']);
-		File.saveContent(classesFile, listed.out);
-		final registered: Array<String> = [ for (line in listed.out.split('\n')) if (line.trim() != '') line.trim() ];
+		final listed: Null<Array<ListedClass>> = classesOf(job, classesFile);
+		if (listed == null) return null;
+		final registered: Array<String> = listed.map(entry -> entry.cls);
+		final tests: Map<String, Int> = [ for (entry in listed) entry.cls => entry.tests ];
 		final only: Null<Array<String>> = job.only;
 		final classes: Array<String> = only == null ? registered : [ for (name in registered) if (only.contains(name)) name ];
 		if (classes.length == 0) {
@@ -524,15 +535,15 @@ typedef Summarised = {
 		}
 		// a subset deals over no more shards than it has classes
 		final shards: Int = only == null ? job.shards : Std.int(Math.min(job.shards, classes.length));
-		final weights: String = Path.join([job.repo, WEIGHTS]);
-		final measured: Null<Map<String, ClassWeight>> = job.part == null && FileSystem.exists(weights) && FileSystem.stat(weights).size > 0
-			? ShardPlan.parseWeights(File.getContent(weights)) : null;
-		final placements: Array<ShardPlacement> = switch ShardPlan.planClasses(classes, shards, classesFile, measured, only != null) {
-			case Planned(placements): placements;
-			case Refused(message):
-				job.warn(message);
-				return null;
-		};
+		final weights: Null<String> = weightFiles(job).find(file -> FileSystem.exists(file) && FileSystem.stat(file).size > 0);
+		final measured: Null<Map<String, ClassWeight>> = weights == null ? null : ShardPlan.parseWeights(File.getContent(weights));
+		final placements: Array<ShardPlacement> =
+			switch ShardPlan.planClasses(classes, shards, classesFile, measured, tests, only != null) {
+				case Planned(placements): placements;
+				case Refused(message):
+					job.warn(message);
+					return null;
+			};
 		File.saveContent(Path.join([work, 'assigned.txt']), ShardPlan.renderLines(placements));
 		final filters: Array<String> = ShardPlan.renderFilters(placements, shards).split('\n').slice(0, shards);
 		final total: Int = [ for (p in placements) p.cls => true ].count();
@@ -693,21 +704,25 @@ typedef Summarised = {
 
 	/**
 	 * Merge the shards' timing rows into `--timings` when asked, and into the plan's weights after a green, complete
-	 * run — a red or partial one under-weights what it never finished.
+	 * run — a red or partial one under-weights what it never finished. A run that `replayed` its probe compiles leaves them in its
+	 * fixture-cache store too, for every other checkout's plan.
 	 */
-	private static function refreshTimings(job: ShardJob, work: String, verdict: Verdict): Void {
+	private static function refreshTimings(job: ShardJob, work: String, verdict: Verdict, replayed: Bool): Void {
 		final merged: String = mergeTimings([ for (s in 0...job.shards) {
-			final file: String = Path.join([work, 'shard$s.timing']);
+			final file: String = timingFile(work, s);
 			FileSystem.exists(file) ? File.getContent(file) : '';
 		} ].join('\n'));
 		final timings: Null<String> = job.timings;
 		if (timings != null) File.saveContent(timings, merged);
 		if (verdict.red || verdict.partial || merged == '' || job.only != null || job.part != null) return;
-		// staged beside the target: a rename never crosses a filesystem, and a reader never sees half a file
-		final target: String = Path.join([job.repo, WEIGHTS]);
-		final staged: String = '$target.${js.Node.process.pid}.tmp';
-		File.saveContent(staged, merged);
-		FileSystem.rename(staged, target);
+		// a run that compiled everything for real says nothing of what the classes cost the runs that replay
+		final targets: Array<String> = replayed ? weightFiles(job) : [Path.join([job.repo, WEIGHTS])];
+		for (target in targets) {
+			// staged beside the target: a rename never crosses a filesystem, and a reader never sees half a file
+			final staged: String = '$target.${js.Node.process.pid}.tmp';
+			File.saveContent(staged, merged);
+			FileSystem.rename(staged, target);
+		}
 	}
 
 	/**
@@ -764,7 +779,7 @@ typedef Summarised = {
 
 	/** Shard `s`'s in-suite milliseconds: the sum of its `APQ_TEST_TIMING` rows, 0 when it wrote none. */
 	private static function shardMillis(work: String, s: Int): Int {
-		final file: String = Path.join([work, 'shard$s.timing']);
+		final file: String = timingFile(work, s);
 		if (!FileSystem.exists(file)) return 0;
 		var ms: Int = 0;
 		for (line in File.getContent(file).split('\n')) ms += Std.parseInt(line.split('\t')[0]) ?? 0;
@@ -834,12 +849,12 @@ typedef Summarised = {
 					.env('PATH', shim == null ? path : '$shim:$path')
 					.env(ProcessSpawn.ANSWER_ENV, FixtureCache.answer(shim))
 					.env('APQ_TEST', filters[s])
-					.env('APQ_TEST_TIMING', Path.join([work, 'shard$s.timing']))
+					.env('APQ_TEST_TIMING', timingFile(work, s))
 					.env('APQ_TEST_PROGRESS', progressFile(work, s))
 					.timeout(SHARD_TIMEOUT_MS)
 					.watched(idleLimit(job), progressFile(work, s))
 			)),
-			job.sign?.follow(own.map(s -> progressFile(work, s)))
+			watch(job, work, own)
 		);
 	}
 
@@ -859,6 +874,62 @@ typedef Summarised = {
 			signalled: null,
 			killed: null
 		};
+	}
+
+	/** The file shard `s`'s runner writes its classes' timings to as its report ends (`APQ_TEST_TIMING`). */
+	private static function timingFile(work: String, s: Int): String {
+		return Path.join([work, 'shard$s.timing']);
+	}
+
+	/** What to call while the shards `own` run: it moves the job's sign and tells its `left` of each end; null when it has neither. */
+	private static function watch(job: ShardJob, work: String, own: Array<Int>): Null<() -> Void> {
+		final follow: Null<() -> Void> = job.sign?.follow(own.map(s -> progressFile(work, s)));
+		final left: Null<Int -> Void> = job.left;
+		return left == null ? follow : leaving(own.map(s -> timingFile(work, s)), follow ?? () -> {}, left);
+	}
+
+	/**
+	 * The files that may hold the weights `job` deals by, the first that stands taken: what the last green run over the same
+	 * fixture-cache store measured, whichever checkout it ran in, then the tree's own last green run. A part has none.
+	 */
+	private static function weightFiles(job: ShardJob): Array<String> {
+		final own: String = Path.join([job.repo, WEIGHTS]);
+		final store: Null<String> = job.fixtureCache;
+		return if (job.part != null)
+			[]
+		else if (store == null)
+			[own]
+		else
+			[Path.join([store, SHARED_WEIGHTS]), own];
+	}
+
+	/** `follow`, then `left` told how many shards have not written their file of `timings`, whenever that is fewer than before but some. */
+	private static function leaving(timings: Array<String>, follow: () -> Void, left: Int -> Void): () -> Void {
+		var running: Int = timings.length;
+		return () -> {
+			follow();
+			final now: Int = timings.count(file -> !FileSystem.exists(file));
+			if (now > 0 && now < running) left(now);
+			running = now;
+		};
+	}
+
+	/**
+	 * The classes the runner of `job` registers, in its order, each with how many tests it has; the listing is left in `file`. An
+	 * older commit's runner prints the bare names, which reads as 0: unknown. Null, said on stderr, when it cannot list them.
+	 */
+	private static function classesOf(job: ShardJob, file: String): Null<Array<ListedClass>> {
+		final listed: Result = cmd('node ${job.testJs} --list-classes --with-tests').at(job.repo).run();
+		if (!listed.ok) {
+			job.warn((listed.err + listed.failure).rtrim());
+			job.warn('dev shard: ${job.testJs} could not list its registered classes');
+			return null;
+		}
+		File.saveContent(file, listed.out);
+		return [ for (line in listed.out.split('\n')) if (line.trim() != '') {
+			final cells: Array<String> = line.trim().split('\t');
+			{ cls: cells[0], tests: cells.length > 1 ? (Std.parseInt(cells[1]) ?? 0) : 0 };
+		} ];
 	}
 
 }

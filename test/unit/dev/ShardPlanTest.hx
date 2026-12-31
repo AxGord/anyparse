@@ -164,7 +164,7 @@ using Lambda;
 	 */
 	public function testEqualWeightsAreDealtInCodePointOrder(): Void {
 		final registered: Array<String> = ['unit.b', 'unit.B', 'unit.A', 'unit.a', 'unit._x', 'unit.0x'];
-		final rows: Array<ShardPlacement> = switch ShardPlan.planClasses(registered, 1, 'fixture', null, true) {
+		final rows: Array<ShardPlacement> = switch ShardPlan.planClasses(registered, 1, 'fixture', null, null, true) {
 			case Planned(placements): placements;
 			case Refused(message): throw message;
 		};
@@ -290,7 +290,7 @@ using Lambda;
 		final listed: Array<String> = ShardPlan.STICKY_CLASSES.concat(['unit.HeavyTest']).concat(generated(12).map(n -> 'unit.$n'));
 		final measured: Map<String, ClassWeight> = ['unit.HeavyTest' => { ms: 3000, tests: 40 }];
 		for (n in generated(12)) measured['unit.$n'] = { ms: 100, tests: 3 };
-		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 4, 'a list', measured));
+		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 4, 'a list', measured, ['unit.HeavyTest' => 40]));
 		final heavy: Array<ShardPlacement> = rows.filter(r -> r.cls == 'unit.HeavyTest');
 		// total 4200 over 4 shards is a share of 1050: 3000 needs three slices, and each lands on a shard of its own
 		Assert.equals(3, heavy.length);
@@ -311,11 +311,12 @@ using Lambda;
 	public function testSlicesAreBoundedByTheTestCount(): Void {
 		final listed: Array<String> = ShardPlan.STICKY_CLASSES.concat(['unit.PairTest', 'unit.BlindTest'])
 			.concat(generated(12).map(n -> 'unit.$n'));
+		// what the run that measured them counted says nothing here
 		final measured: Map<String, ClassWeight> = [
-			'unit.PairTest' => { ms: 5000, tests: 2 },
-			'unit.BlindTest' => { ms: 5000, tests: 0 }
+			'unit.PairTest' => { ms: 5000, tests: 9 },
+			'unit.BlindTest' => { ms: 5000, tests: 9 }
 		];
-		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 8, 'a list', measured));
+		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 8, 'a list', measured, ['unit.PairTest' => 2]));
 		Assert.equals(2, rows.filter(r -> r.cls == 'unit.PairTest').length);
 		Assert.equals(1, rows.filter(r -> r.cls == 'unit.BlindTest').length);
 	}
@@ -326,7 +327,8 @@ using Lambda;
 	public function testAPinnedClassIsNeverSliced(): Void {
 		final listed: Array<String> = ShardPlan.STICKY_CLASSES.concat(generated(12).map(n -> 'unit.$n'));
 		final measured: Map<String, ClassWeight> = [ for (s in ShardPlan.STICKY_CLASSES) s => { ms: 9000, tests: 20 } ];
-		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 4, 'a list', measured));
+		final tests: Map<String, Int> = [ for (s in ShardPlan.STICKY_CLASSES) s => 20 ];
+		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 4, 'a list', measured, tests));
 		for (s in ShardPlan.STICKY_CLASSES) Assert.equals(1, rows.filter(r -> r.cls == s).length);
 	}
 
@@ -404,7 +406,7 @@ using Lambda;
 	public function testOneShardDealsEveryClassWholeHoweverHeavy(): Void {
 		final listed: Array<String> = ShardPlan.STICKY_CLASSES.concat(['unit.HeavyTest']).concat(generated(6).map(n -> 'unit.$n'));
 		final measured: Map<String, ClassWeight> = ['unit.HeavyTest' => { ms: 9000, tests: 40 }];
-		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 1, 'a list', measured));
+		final rows: Array<ShardPlacement> = unwrap(ShardPlan.planClasses(listed, 1, 'a list', measured, ['unit.HeavyTest' => 40]));
 		Assert.equals(listed.length, rows.length);
 		Assert.isTrue(rows.foreach(r -> r.parts == 1 && r.shard == 0));
 		Assert.equals(-1, ShardPlan.renderFilters(rows, 1).indexOf('#'));

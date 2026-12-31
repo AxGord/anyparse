@@ -247,6 +247,17 @@ typedef Ask = {
 		return wfRun != null && Command.of([wfRun, '--shrink', '$threads']).timeout(STATUS_TIMEOUT_MS).run().ok;
 	}
 
+	/**
+	 * Lower the lease this process alone runs under to what `processes` of `memory` MiB each hold, counted as the ask that took
+	 * the lease counted them (`perProcessThreads`). False when nothing was given back (`shrink`).
+	 */
+	public static function keep(processes: Int, memory: Int): Bool {
+		return switch pooled() {
+			case Own(_, budget): shrink(processes * perProcessThreads({ min: 1, max: 1, processMemory: memory }, budget));
+			case Held(_), Unpooled: false;
+		};
+	}
+
 	/** The pool's budget as `wf-run --status` names it, or null when the status does not come. */
 	private static function budgetThrough(wfRun: String): Null<Int> {
 		final status: Result = Command.of([wfRun, '--status']).timeout(STATUS_TIMEOUT_MS).run();

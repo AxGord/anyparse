@@ -499,6 +499,7 @@ typedef GateDemand = {
 			warn: line -> lines.push(line),
 			counted: sum -> totals = sum,
 			sign: _gate.options.sign,
+			left: GateMemory.shardsLeft(_gate.options),
 			only: split.run
 		});
 		final log: String = _gate.log('suite.log');

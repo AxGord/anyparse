@@ -224,10 +224,12 @@ enum BaseRead {
 
 	/**
 	 * The classes `only` (every one when null) of `checkout`'s suite run in `shards` shards under that checkout's own engine, the
-	 * transcript saved to `log`; `failing` is handed the tests that went red as `Class.method`, and `sign` each test that starts.
+	 * transcript saved to `log`; `failing` is handed the tests that went red as `Class.method`, `sign` each test that starts, and
+	 * `left` how many shards still run as others end.
 	 */
 	public static function runIn(
-		checkout: String, shards: Int, only: Null<Array<String>>, log: String, ?failing: Array<String> -> Void, ?sign: BranchSign
+		checkout: String, shards: Int, only: Null<Array<String>>, log: String, ?failing: Array<String> -> Void, ?sign: BranchSign,
+		?left: Int -> Void
 	): BaseSuiteRun {
 		final lines: Array<String> = [];
 		var totals: Null<Tally> = null;
@@ -248,6 +250,7 @@ enum BaseRead {
 				counted: sum -> totals = sum,
 				failing: failing,
 				sign: sign,
+				left: left,
 				only: only
 			})
 		);
@@ -332,7 +335,8 @@ enum BaseRead {
 		GateTree.clearSnapshotIn(checkout);
 		var failing: Array<String> = [];
 		final run: BaseSuiteRun = runIn(
-			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names, gate.options.sign
+			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names, gate.options.sign,
+			GateMemory.shardsLeft(gate.options)
 		);
 		final killed: Null<String> = run.signalled;
 		if (killed != null) return Unread(GateTree.clip('the base suite did not finish: $killed — ${gate.log(SUITE_LOG)}'));
