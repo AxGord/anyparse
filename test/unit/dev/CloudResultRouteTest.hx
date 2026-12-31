@@ -1,6 +1,5 @@
 package unit.dev;
 
-import dev.CloudBrief;
 import dev.GateReuse;
 import dev.LandCloud;
 import devkit.Command;
@@ -49,7 +48,6 @@ private typedef CloudLine = {
 @:nullSafety(Strict) final class CloudResultRouteTest extends Test {
 
 	private static final PIPELINE: String = '.claude/workflows/slice-pipeline.yaml';
-	private static final REVIEW: String = '.claude/workflows/slice-review.yaml';
 	private static final WORKER: String = '.claude/workflows/slice-worker.yaml';
 	private static final LINE: String = 'CLOUD-RESULT-TEST';
 	private static final BRANCH: String = 'cloud/$LINE-result';
@@ -120,7 +118,6 @@ private typedef CloudLine = {
 			TABLE,
 			RUN
 		]) {
-			Assert.contains(name, CloudBrief.returned(), 'a session is not told to return $name');
 			final text: String = line.files[name] ?? '';
 			line.files.remove(name);
 			line.publish(BRANCH);
@@ -380,39 +377,9 @@ private typedef CloudLine = {
 	private static function recordOf(base: String, tip: String, sweep: Null<String>): String {
 		return TempDir.with(dir -> {
 			final file: String = dir.file(GateReuse.FILE);
-			GateReuse.write(file, {
-				tree: tip,
-				base: base,
-				tip: tip,
-				passed: true,
-				toolchain: '',
-				node: '',
-				fork: '',
-				allow: [],
-				rows: [],
-				tests: 1,
-				assertions: 1,
-				impact: 1,
-				sweep: sweep,
-				timings: null,
-				vouched: []
-			});
+			CloudResultFixture.record(file, base, tip, true, sweep);
 			return File.getContent(file);
 		});
-	}
-
-	/** The review of the commit in `tree` as `slice-review` files it. */
-	private static function reviewOf(tree: String, tip: String, verdict: String): String {
-		final writer: Null<WorkflowState> = WorkflowRoutes.statesOf(REVIEW)['write_review'];
-		if (writer == null) return '';
-		Command.of(['sh', '-c', WorkflowRoutes.blockOf(writer, 'command')])
-			.at(tree)
-			.env('REVIEW_LESSONS', '')
-			.env('REVIEW_TEXT', 'session a1\n$verdict\nNotes: none, MERGE after them')
-			.env('REVIEW_TIP', tip)
-			.env('VERDICT', verdict)
-			.check();
-		return File.getContent('$tree-logs/$REVIEW_FILE');
 	}
 
 	/** Gives `body` a line whose slice was gated in another clone and whose directory says so; nothing is published yet. */
@@ -441,7 +408,7 @@ private typedef CloudLine = {
 				GateReuse.FILE => recordOf(base, tip, '/elsewhere/${GateReuse.SWEEP}'),
 				GateReuse.SWEEP => '{}',
 				'report.md' => 'report\n',
-				REVIEW_FILE => reviewOf(cloud, tip, 'MERGE'),
+				REVIEW_FILE => CloudResultFixture.review(cloud, tip, 'MERGE'),
 				TABLE => 'PASS\n',
 				'lessons.json' => '{"lessons":[]}'
 			];
@@ -452,7 +419,7 @@ private typedef CloudLine = {
 				tip: tip,
 				files: files,
 				shims: shims,
-				review: verdict -> reviewOf(cloud, tip, verdict),
+				review: verdict -> CloudResultFixture.review(cloud, tip, verdict),
 				publish: name -> TempDir.with(result -> {
 					Command.of(['git', 'init', '-q', '-b', 'result', result.path]).check();
 					for (file => text in files) File.saveContent(result.file(file), text);

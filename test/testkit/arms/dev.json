@@ -9030,12 +9030,12 @@
 			"note": "the cloud line has no gate before its land, so the session goes on to land it there"
 		},
 		{
-			"name": "M-CLOUD-BRIEF-WITHOUT-FILES",
+			"name": "M-CLOUD-BRIEF-WITHOUT-RUN",
 			"type": "dev.CloudBrief",
 			"method": "marks",
-			"find": "LOG_FILES.join(' ')",
-			"replace": "LOG_FILES[0]",
-			"note": "the brief names one of the files a result needs, so the land refuses it as incomplete"
+			"find": "CloudResult.RUN",
+			"replace": "''",
+			"note": "the brief does not say whose word the first line of the account is"
 		},
 		{
 			"name": "M-CLOUD-BRIEF-TAKES-ANY-LINE",
@@ -9933,6 +9933,206 @@
 			"find": "if (lines.exists(line -> !copies.exists(copy -> inCopy(copy, line)))) continue;",
 			"replace": "",
 			"note": "a file whose own code reads as open loses its arms, though that code compiles"
+		},
+		{
+			"name": "M-CLOUD-RESULT-CLONE-INDEX",
+			"type": "dev.CloudResult",
+			"method": "commit",
+			"find": ".env('GIT_INDEX_FILE', index)",
+			"replace": "",
+			"note": "the clone's own index takes the files, so the branch holds the slice's tree beside the result"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-ACCOUNT",
+			"type": "dev.CloudResult",
+			"method": "give",
+			"find": "$first\\n${ask.account}",
+			"replace": "$first\\n",
+			"note": "what the session says of its run is not in the result"
+		},
+		{
+			"name": "M-CLOUD-RESULT-RED-GATE",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "!record.passed",
+			"replace": "false",
+			"note": "a red gate with a MERGE of its commit comes out READY"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FIXES",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "marks.verdict != MERGE",
+			"replace": "false",
+			"note": "any verdict on the gated commit comes out READY"
+		},
+		{
+			"name": "M-CLOUD-RESULT-OTHER-TIP",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "marks.tip != tip",
+			"replace": "false",
+			"note": "a MERGE of another commit than the gated one comes out READY"
+		},
+		{
+			"name": "M-CLOUD-RESULT-NO-TIP",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "if (tip == '')",
+			"replace": "if (false)",
+			"note": "a record that names no commit is not told as the reason"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOST-FILES",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "lost.length > 0",
+			"replace": "false",
+			"note": "a file the land needs is missing and the line does not name it"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOST-SNAPSHOT",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "(record.sweep ?? '') == ''",
+			"replace": "true",
+			"note": "a snapshot the record names is missing and the line is READY"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FOUND-REASON-WINS",
+			"type": "dev.CloudResult",
+			"method": "give",
+			"find": "ask.stopped ?? open",
+			"replace": "open ?? ask.stopped",
+			"note": "the reason the session gives is replaced by the one of the files"
+		},
+		{
+			"name": "M-CLOUD-RESULT-STOPS-AT-ONCE",
+			"type": "dev.CloudResult",
+			"method": "give",
+			"find": "!askedBefore(tree, dir)",
+			"replace": "false",
+			"note": "a proven result goes out as a stop at the first call"
+		},
+		{
+			"name": "M-CLOUD-RESULT-NEVER-STOPS",
+			"type": "dev.CloudResult",
+			"method": "give",
+			"find": "!askedBefore(tree, dir)",
+			"replace": "true",
+			"note": "a repeated stop is refused as the first one was"
+		},
+		{
+			"name": "M-CLOUD-RESULT-STOP-OF-ANOTHER-COMMIT",
+			"type": "dev.CloudResult",
+			"method": "askedBefore",
+			"find": "File.getContent(file) == tip",
+			"replace": "true",
+			"note": "a stop asked for an earlier commit counts for the next one"
+		},
+		{
+			"name": "M-CLOUD-RESULT-BLANK-REASON",
+			"type": "dev.CloudResult",
+			"method": "main",
+			"find": "stopped.trim() == ''",
+			"replace": "false",
+			"note": "a stop without a reason is pushed"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FORCES",
+			"type": "dev.CloudResult",
+			"method": "push",
+			"find": "push -q origin",
+			"replace": "push -q --force origin",
+			"note": "a second result takes the place of the pushed one"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FIRST-MARK",
+			"type": "dev.CloudResult",
+			"method": "marksOf",
+			"find": "verdicts.pop()",
+			"replace": "verdicts.shift()",
+			"note": "an earlier verdict of the review stands over its last one"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LANDED-THERE",
+			"type": "dev.CloudResult",
+			"method": "commitOf",
+			"find": "record?.tip",
+			"replace": "null",
+			"note": "a slice the clone's main already holds, or a head that left it, loses its patch"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-UNGATED",
+			"type": "dev.CloudResult",
+			"method": "commitOf",
+			"find": "'HEAD', ",
+			"replace": "",
+			"note": "a commit no gate judged is lost with its machine"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-REBASED",
+			"type": "dev.CloudResult",
+			"method": "commitOf",
+			"find": ", 'REBASE_HEAD'",
+			"replace": "",
+			"note": "a rebase stopped before the slice's commit sends an older commit or none"
+		},
+		{
+			"name": "M-CLOUD-RESULT-SENDS-THE-BASE",
+			"type": "dev.CloudResult",
+			"method": "aheadOfMain",
+			"find": "ahead.out.trim() != '0'",
+			"replace": "true",
+			"note": "a head that stands on main sends main's own last commit as the slice"
+		},
+		{
+			"name": "M-CLOUD-RESULT-SENDS-ORIGINS-MAIN",
+			"type": "dev.CloudResult",
+			"method": "aheadOfMain",
+			"find": " --remotes",
+			"replace": "",
+			"note": "a head on an origin main that the clone's own main lacks sends that main's commit as the slice"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FAILS-WHOLE",
+			"type": "dev.CloudResult",
+			"method": "collect",
+			"find": "Sys.println('the patch is not made: ${exception.message}')",
+			"replace": "throw exception",
+			"note": "a git that fails on the patch leaves no result branch at all"
+		},
+		{
+			"name": "M-CLOUD-RESULT-TWO-LINE-REASON",
+			"type": "dev.CloudResult",
+			"method": "give",
+			"find": ".replace('\\n', ' ')",
+			"replace": "",
+			"note": "a reason of two lines leaves its second one in the account"
+		},
+		{
+			"name": "M-CLOUD-RESULT-NAMES-A-MODEL",
+			"type": "dev.CloudResult",
+			"method": "nameNoModel",
+			"find": "authors.join('\\n') == CO_AUTHOR",
+			"replace": "authors.length > 0",
+			"note": "the patch goes out with the model's name in its trailer"
+		},
+		{
+			"name": "M-CLOUD-RESULT-MODEL-BESIDE-THE-PLAIN",
+			"type": "dev.CloudResult",
+			"method": "nameNoModel",
+			"find": "authors.join('\\n') == CO_AUTHOR",
+			"replace": "authors.contains(CO_AUTHOR)",
+			"note": "a model named beside the plain co-author stays in the patch"
+		},
+		{
+			"name": "M-CLOUD-RESULT-REMAKES-ALWAYS",
+			"type": "dev.CloudResult",
+			"method": "nameNoModel",
+			"find": "authors.join('\\n') == CO_AUTHOR",
+			"replace": "false",
+			"note": "a commit that names no model is made again"
 		}
 	]
 }

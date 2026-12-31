@@ -15,8 +15,8 @@ using StringTools;
 
 /**
  * `dev cloud-brief <ID>` — the one answer to "what brief does a cloud session get for a queue line": the committed template
- * `TEMPLATE` with the line as the task the session adds to its own queue, and with the names of the files it returns. The brief
- * alone goes to stdout (or to `--out`), everything else to stderr; a line the brief cannot carry whole is refused, exit 1.
+ * `TEMPLATE` with the line as the task the session adds to its own queue. The brief alone goes to stdout (or to `--out`),
+ * everything else to stderr; a line the brief cannot carry whole is refused, exit 1.
  */
 @:nullSafety(Strict) final class CloudBrief {
 
@@ -24,16 +24,6 @@ using StringTools;
 
 	/** What every brief says; its marks are the keys of `marks` and `TASK_MARK`. */
 	public static final TEMPLATE: String = 'tools/cloud/brief.md';
-
-	/** The session's own account of its run: line 1 says whether there is a result to land. */
-	public static final RUN: String = 'run.md';
-
-	public static final REVIEW: String = 'review.md';
-
-	/** The files a result takes from the slice's logs, each as what follows the worktree's path. `returned` names all. */
-	public static final LOG_FILES: Array<String> = [GateReuse.FILE, GateReuse.SWEEP, SliceGate.TABLE_FILE]
-		.map(name -> '${GateReuse.LOGS_SUFFIX}/$name')
-		.concat(['report.md', REVIEW, 'recon.md'].concat(LessonsFile.FILES).map(name -> '-logs/$name'));
 
 	private static inline final EXIT_REFUSED: Int = 1;
 
@@ -102,11 +92,6 @@ using StringTools;
 		return parts.join(CloudTaskJsonWriter.write(task, JsonFormat.instance.expandedWriteOptions).rtrim());
 	}
 
-	/** The names of every file a result may hold. */
-	public static function returned(): Array<String> {
-		return [RUN, LandCloud.PATCH].concat(LOG_FILES.map(Path.withoutDirectory));
-	}
-
 	/** The line as the session's queue takes it: alone there, so without its `after:`, and with the gate that stops it before the land. */
 	public static function task(line: QueueLine): CloudTaskJson {
 		return {
@@ -141,11 +126,9 @@ using StringTools;
 		return [
 			'{{ID}}' => task.id,
 			'{{DIGEST}}' => digest(task),
-			'{{LOG_FILES}}' => LOG_FILES.join(' '),
-			'{{PATCH}}' => LandCloud.PATCH,
 			'{{RECORD}}' => GateReuse.FILE,
-			'{{REVIEW}}' => REVIEW,
-			'{{RUN}}' => RUN,
+			'{{REVIEW}}' => CloudResult.REVIEW,
+			'{{RUN}}' => CloudResult.RUN,
 			'{{WORKFLOW}}' => WORKFLOW
 		];
 	}

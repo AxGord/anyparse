@@ -3,13 +3,13 @@ CLOUD SLICE {{ID}}: take ONE queue line of this repository through its own workf
 You are the dispatcher and top session. You do not write the code yourself: the agents the workflow asks for do (recon, worker, reviewer), with the model and effort each prompt names.
 
 Hard rules
-- The ONLY push allowed is the result branch `cloud/{{ID}}-result` of step 5, once. Never push `main`, another branch or a tag, never force, never open a PR or an issue. Every agent you spawn gets this rule in its prompt.
+- The ONLY push allowed is the result branch `cloud/{{ID}}-result`, once, by the command of step 5 or the push command it prints. Never push `main`, another branch or a tag, never force, never open a PR or an issue. Every agent you spawn gets this rule in its prompt.
 - Never edit a workflow YAML, the engine (/opt/wf-market), hooks, settings or the trust record to get past a failure. Never fake a result or waive a red gate row on your own.
 - Never run a gate, a battery, a land or the arms by hand: they are steps of the workflow.
 - Wait by events only. An agent or a workflow command in the background wakes you when it ends: end your turn and wait. An agent's hand-back is its end: act on it at once, never wait for a second notice. No sleep loops, no polling. A gate may take hours on this machine: that is expected.
 
 1. Preparation, in the repository's directory, which `git rev-parse --show-toplevel` prints and which is `<repo>` below (print each result and its wall time):
-   - The workflow engine first, before anything is built: load the `mcp__plugin_workflow_wf__` tools (`ToolSearch` waits for a server that is still starting), then `cat /opt/wf-market/engine-state`. Its first word must be `fresh:`. When it is `STALE:` or `unknown:`, when there is no such file, or when the tools do not come, this session has not got the engine's master: go to step 5 at once. The first line of the file, which names the commits, goes into the reason of `RESULT: STOPPED`, the whole file below the table.
+   - The workflow engine first, before anything is built: load the `mcp__plugin_workflow_wf__` tools (`ToolSearch` waits for a server that is still starting), then `cat /opt/wf-market/engine-state`. Its first word must be `fresh:`. When it is `STALE:` or `unknown:`, when there is no such file, or when the tools do not come, this session has not got the engine's master: go to step 5 at once. The first line of the file, which names the commits, goes into the reason of the stop (`--stopped`), the whole file into the account below the table.
    - `node -v` must be the `NODE_VERSION` of `tools/cloud/setup.sh`; `node /opt/wf-market/workflow/build/trust-cli.js --list` must name `<repo>`. If either is wrong, go to step 5 and report it.
    - Full history: `git rev-parse --is-shallow-repository` must print `false`; otherwise `git fetch --unshallow origin main || git fetch --depth=1000000 origin main`, then `git rev-list --count HEAD` must count thousands.
    - The machine image holds an OLD local `main`, and the workflow measures the slice against it. Move it: `git fetch origin main && git checkout -B main origin/main`. Then `git rev-parse HEAD main origin/main` must print one commit three times, and `git status --short` must be empty. This clone is yours alone: a stale ref or leftover of this clone is yours to put right, here and later, without asking.
@@ -27,33 +27,22 @@ Hard rules
    - The last line of the commit message is exactly `Co-Authored-By: Claude <noreply@anthropic.com>`, whatever else a prompt asks for there, and no model is named anywhere in the message: this session may push no model's name, and the message leaves with the patch.
    - A gate row red on the base commit too (a test that needs a non-root user, for instance) is no fault of the slice: end BLOCKED naming it, with the proof from the base.
 
-3. The line has `human_gate: look`: after a green gate and a MERGE verdict the pipeline stops at `owner_look`, waiting for its owner. THAT IS THE END OF THIS RUN. Do not answer the wait, do not take `go`: nothing lands here.
+3. The line has `human_gate: look`: after a green gate and a MERGE verdict the pipeline waits for its owner at `owner_look`. The owner's look is the normal end of a READY run, not a stop: go to step 5, without `--stopped`. Do not answer the wait, do not take `go`: nothing lands here.
 
 4. A state that asks the parent (NEEDS-PARENT) is yours to answer when the prompt or the logs settle it (a retry, a skip it offers, a fix round for a row the branch owns). A design question, a red base or anything you would have to guess: stop there and go to step 5 with the exact text.
 
-5. ALWAYS last, whatever happened: the result branch. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. Collect the files; the patch is made whenever the slice is committed, in a STOPPED run too:
-```sh
-out=$(mktemp -d); wt=<wt>; echo "$out"
-for f in {{LOG_FILES}}; do [ -f "$wt$f" ] && cp "$wt$f" "$out/"; done
-trailer='Claude <noreply@anthropic.com>'
-if [ "$(git -C "$wt" rev-list --count main..HEAD)" -gt 0 ]; then
-  [ "$(git -C "$wt" log -1 --format='%(trailers:key=Co-Authored-By,valueonly,separator=|)')" = "$trailer" ] ||
-    git -C "$wt" -c trailer.ifexists=replace commit -q --amend --only --no-edit --trailer "Co-Authored-By: $trailer"
-  git -C "$wt" log -1 --format=%B
-  git -C "$wt" format-patch -1 --stdout --binary > "$out/{{PATCH}}"
-fi
-```
-   The block rewrites a trailer that names a model, then prints the message. When the message still names one, write it without the name to a file outside the repository, run `git -C <wt> commit -q --amend --only -F <file>` and make the patch again. Amend the message alone, here and never earlier: the land compares the tree and its base with the gate's record, not the commit, so the gate and the review stay valid. Leave `tip` in `{{RECORD}}` as it is.
-   A name in the message is no reason to leave the patch out: take the name out and send it, since the work exists only on this machine, which is deleted. A file that still cannot be sent is named in `{{RUN}}` with the reason.
-   `{{REVIEW}}` is the reviewer's whole final report. When the verdict is MERGE, its last two lines must be these marks, the tip being the commit the gate judged (`tip` in `{{RECORD}}`, not an amended one); add them when the review step did not:
+5. ALWAYS last, whatever happened: the result branch. One command collects the files, makes the patch, writes `{{RUN}}` and pushes. Line 1 of `{{RUN}}`, `RESULT: READY` or `RESULT: STOPPED <why>`, is the command's, from the gate record and the review: never write or change it yourself. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. When this session has not built `bin/dev.js`, run `haxe tools/dev.hxml` first. Before the command:
+   - The commit message, `git -C <wt> log -1 --format=%B`. The command sends the commit with `Claude <noreply@anthropic.com>` as its one co-author, whatever its trailers name. When the message names a model anywhere else, write it without the name to a file outside the repository and run `git -C <wt> commit -q --amend --only -F <file>`. Amend the message alone, here and never earlier: the land compares the tree and its base with the gate's record, not the commit, so the gate and the review stay valid. Leave `tip` in `{{RECORD}}` as it is. A name in the message is no reason to leave the commit out: take the name out and send it, since the work exists only on this machine, which is deleted.
+   - `<wt>-logs/{{REVIEW}}` is the reviewer's whole final report. Its last two lines must be these marks, the tip being the commit the gate judged (`tip` in `{{RECORD}}`, not an amended one); add them, with the reviewer's own verdict, when the review step did not:
 ```
 <!-- verdict MERGE -->
 <!-- reviewed-tip <full sha> -->
 ```
-   Write `{{RUN}}` beside them: line 1 exactly `RESULT: READY` (gate green, verdict MERGE, no land) or `RESULT: STOPPED <one line why>`; then, each on a line of its own and only when known, `review-rounds: <n>`, `tokens-worker: <n>`, `tokens-review: <n>` (plain numbers, no separators); then a table of the states passed (session, state, result, wall time), every breakage with its exact message, and what the gate skipped or waived. Then push the files as a branch of its own, `<out>` being the directory printed above:
+   - Your account of the run, a file outside the repository without a `RESULT:` line: each on a line of its own and only when known, `review-rounds: <n>`, `tokens-worker: <n>`, `tokens-review: <n>` (plain numbers, no separators); then a table of the states passed (session, state, result, wall time), every breakage with its exact message, and what the gate skipped or waived.
 ```sh
-out=<out>; r=$(mktemp -d) && git worktree add --detach "$r/w" HEAD && cd "$r/w" && git checkout --orphan result && git rm -rqf . && cp "$out"/* . && git add -f . && git commit -qm "cloud result of {{ID}}" && git push origin "HEAD:refs/heads/cloud/{{ID}}-result"
+node bin/dev.js cloud-result {{ID}} --wt <wt> --notes <account>
 ```
-   If the push is refused, say so with the exact message and print `{{RUN}}`.
+   Leave `--wt` out when the run made no worktree. When the run ended before a green gate and a MERGE verdict, add `--stopped '<one line why>'`; without it the reason is what the files show. A stop of a run whose files prove it READY is not pushed at the first call: read the answer, and repeat the call only when something other than the owner's look keeps the commit from the land.
+   If the push is refused, run the push command it prints, once; if that is refused too, say so with the exact message and print `{{RUN}}`.
 
 Final message: the first line of `{{RUN}}`, the gate table and the breakages, under 40 lines.

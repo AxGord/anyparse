@@ -2,7 +2,7 @@ package unit.dev;
 
 import anyparse.grammar.json.JValueParser;
 import dev.CloudBrief;
-import dev.GateReuse;
+import dev.CloudResult;
 import dev.LandCloud;
 import dev.QueueFile;
 import dev.ReconFacts;
@@ -48,12 +48,12 @@ import unit.cli.CliFixture;
 	}
 
 	@:pin('control')
-	@:killer('M-CLOUD-BRIEF-WITHOUT-FILES')
-	public function testTheBriefNamesTheResultBranchAndEachFileOfTheResult(): Void {
+	@:killer('M-CLOUD-BRIEF-WITHOUT-RUN')
+	public function testTheBriefLeavesTheResultToItsCommand(): Void {
 		final text: String = brief(LINE);
-		Assert.stringContains('HEAD:refs/heads/cloud/C-1-result', text);
-		for (name in CloudBrief.returned()) Assert.stringContains(name, text);
-		Assert.stringContains('${GateReuse.LOGS_SUFFIX}/${GateReuse.FILE}', text);
+		Assert.stringContains('node bin/dev.js cloud-result C-1 --wt ', MarkdownFences.of(text, 'sh').join('\n'));
+		Assert.stringContains('Line 1 of `${CloudResult.RUN}`', text);
+		Assert.stringContains('The owner\'s look is the normal end of a READY run', text);
 	}
 
 	/** The version is written in one place, so the template may only point there. */

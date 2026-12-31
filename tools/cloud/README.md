@@ -85,8 +85,7 @@ writes it there instead and prints the path. The queue is the main checkout's, f
 another).
 
 `brief.md` says only what is true of this project: the preparation, the workflow to run, what the machine lacks, and the
-result. Its marks are filled by `dev.CloudBrief`, which takes the names of the returned files from the code that reads
-them. A mark that nothing fills is refused.
+result. Its marks are filled by `dev.CloudBrief`; a mark that nothing fills is refused.
 
 The task is the line with its notes, stopped before the land by `human_gate: look`. Its `after:` and
 `on_end_tell_parent:` stay behind: the session's queue holds that line alone. Exit 1, with the reason on stderr, for a
@@ -97,6 +96,9 @@ result comes back on a public branch. Without a list that check is skipped, and 
 The session does not copy the task by hand: `node bin/dev.js cloud-take <digest>`, a step of the brief, reads the brief
 from the session's transcript (or from `--brief <file>`), takes the one task with the digest the brief names, and adds it
 through the queue CLI. A task that changed on the way has another digest and is refused, exit 1.
+
+The session does not say itself how its run ended: `node bin/dev.js cloud-result <ID>`, the last step of the brief, collects
+the files, writes line 1 of `run.md` from the gate record and the review, and pushes `cloud/<ID>-result`.
 
 Starting the session and waiting for `cloud/<ID>-result` belong to the workflow engine. What happens to the result:
 `docs/testing.md`, "A commit gated in a cloud session lands on that gate's record".
