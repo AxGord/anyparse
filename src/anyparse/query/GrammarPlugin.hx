@@ -1467,6 +1467,13 @@ import anyparse.runtime.Span;
 	public var conditionExpr: Null<(condition: String) -> Null<CondExpr>>;
 
 	/**
+	 * The parentheses of one conditional-compilation condition that hold a single flag and can go without changing how the
+	 * condition reads, in source order, read from its delimited text (`conditionEnd`). Which pairs those are is the grammar's
+	 * answer. Optional; unset means no pair is known to be redundant.
+	 */
+	public var conditionFlagPairs: Null<(condition: String) -> Array<CondFlagPair>>;
+
+	/**
 	 * Every occurrence of a directive keyword (`conditionalIfKeyword`, `conditionalElseKeywords`,
 	 * `conditionalEndKeyword`) in a source, in source order — the generated lexical pass's `directives`. Comments and
 	 * literals are not masked here; `CondDirectives` applies its caller's mask. Optional; unset means no directive.

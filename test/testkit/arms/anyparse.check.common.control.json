@@ -1883,6 +1883,20 @@
 			"find": "WriteSites.writesWithin(operand, s.shape)",
 			"replace": "MemberKinds.subtreeContainsAnyKind(operand, s.shape.writeParentKinds)",
 			"note": "an element handed to target code in the rest is folded into a name bound before the write"
+		},
+		{
+			"name": "M-CONDCOMP-GAP-IGNORED",
+			"type": "anyparse.check.common.control.RedundantCondCompParens",
+			"method": "isInlineBlank",
+			"force": "true",
+			"note": "a comment or a line break between a parenthesis and its flag is dropped with the pair"
+		},
+		{
+			"name": "M-CONDCOMP-WELD-UNREAD",
+			"type": "anyparse.check.common.control.RedundantCondCompParens",
+			"method": "readsOn",
+			"force": "false",
+			"note": "no separator follows a flag whose pair was the only token boundary, so `#if (a).length` becomes the dotted define `a.length`"
 		}
 	]
 }

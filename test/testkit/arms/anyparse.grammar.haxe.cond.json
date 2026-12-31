@@ -294,6 +294,37 @@
 			"find": "markerGapSlots('conditionalStatementMarkerGaps')",
 			"replace": "markerGapSlots('conditionalMarkerGaps')",
 			"note": "the #elseif body of a statement region puts slots for the member counts, which an enclosing member region fills with its own"
+		},
+		{
+			"name": "M-CONDFLAG-OPERANDS-UNREAD",
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"method": "pairsWithin",
+			"force": "[]",
+			"note": "only the pair around the whole condition is read, so `((a) && (b))` keeps the pairs around its flags"
+		},
+		{
+			"name": "M-CONDFLAG-NEGATED-KEPT",
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"method": "flagPair",
+			"find": "joined && held.kind == NOT ? held.children[0] : held",
+			"replace": "held",
+			"note": "a negated flag's pair is never redundant, so `((!a) || b)` keeps it"
+		},
+		{
+			"name": "M-CONDFLAG-NEGATED-ANYWHERE",
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"method": "flagPair",
+			"find": "joined && held.kind == NOT",
+			"replace": "held.kind == NOT",
+			"note": "a negated flag's pair goes under a comparison and a negation too, so `((!a) == b)` becomes `(!a == b)`"
+		},
+		{
+			"name": "M-CONDFLAG-ANY-OPERAND",
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"method": "flagPair",
+			"find": " || !name.isIdentifier()",
+			"replace": "",
+			"note": "whatever a pair holds counts as a flag, so `((a || b) && c)` loses its group and a dotted define its pair"
 		}
 	]
 }

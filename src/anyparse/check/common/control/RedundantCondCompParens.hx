@@ -1,67 +1,44 @@
 package anyparse.check.common.control;
 
 import anyparse.query.CondDirectives;
+import anyparse.query.CondFlagPair;
 import anyparse.query.SymbolIndex;
+import anyparse.runtime.Input;
+import anyparse.runtime.StringInput;
 
 using anyparse.util.Strings;
-using StringTools;
 
-/** One flagged site: the condition span the fix replaces, and the bare flag it replaces it with. */
-private typedef FlagParens = { final condition: Span; final flag: String; };
+/** One flagged site: the pair of parentheses the fix replaces, and the text of the flag, negated or not, it replaces it with. */
+private typedef FlagParens = { final pair: Span; final flag: String; };
 
 /**
- * Flags the parentheses around a conditional-compilation condition that is one bare flag —
- * `#if (sys)`, `#elseif (mobile)` — and drops them (`#if sys`, `#elseif mobile`). A single
- * identifier is self-delimiting: nothing in the directive grammar can bind into it, so the pair
- * cannot affect how the condition parses. Cosmetic, hence `Info`.
+ * Flags the parentheses in a conditional-compilation condition that hold one flag and cannot change how it reads, and drops
+ * them: `#if (sys)` is `#if sys`, `#if ((debug) && (!js))` is `#if (debug && !js)`. Cosmetic, hence `Info`.
  *
  * ## Scope
  *
- * ONE bare flag and nothing else. A compound condition keeps its parentheses — `#if (cpp && debug)`,
- * `#if (haxe_ver >= "3.1.0")` — because the directive grammar accepts a single condition and the
- * outer pair is what makes the operators one. So does a negation (`#if (!flag)`): whether the
- * unparenthesised form is accepted is a per-grammar question this rule does not answer, and the pair
- * is one character of noise either way. So does a redundantly nested pair, whose interior is not a
- * bare identifier. So does a DOTTED define (`#if (target.unicode)`): the reader delimits it
- * correctly and unwrapping it would be provably safe, but "one bare flag" is the shape this rule
- * committed to, and widening it is a deliberate follow-up rather than a silent side effect.
+ * Which pairs those are is the grammar's answer (`RefShape.conditionFlagPairs`): the pair around the whole condition when it is
+ * one bare flag, and the pair around a flag, or a negated flag, that is an operand. A pair that groups an operator stays, the
+ * outer one of a compound condition included, because the directive grammar accepts a single condition. A pair that holds a
+ * comment or a line break beside its flag stays too.
  *
  * ## Why a rule of its own rather than an arm of `redundant-parens`
  *
- * `redundant-parens` is node-driven end to end: it walks `RefShape.parenKind` nodes, decides each
- * pair from its host kind and its content's precedence, and its `fix` re-indexes those nodes by span
- * to map a finding back to an edit. A directive is not a node — the condition text survives only as
- * trivia on the directive line — so a directive arm would share none of that machinery and would
- * have to be a second, disjoint detection and fix path inside a rule whose whole documented model is
- * expression precedence. The incompatibility is structural, not just cosmetic: `redundant-parens`
- * bails on a file it cannot parse, and an arm inside it would inherit that gate and lose the
- * unparseable-file reach this rule pins. Same charter ("parentheses that cannot affect the parse"),
- * answered from a different layer, so it is a separate rule. Default ON, like its expression
- * sibling.
- *
- * ## Grammar-agnostic
- *
- * The whole detection rides `CondDirectives`, whose keyword vocabulary comes from
- * `RefShape.conditionalIfKeyword` / `conditionalElseKeywords` / `conditionalEndKeyword`. A grammar
- * declaring no opener scans to nothing and the rule is a no-op — no separate opt-in.
+ * `redundant-parens` walks the expression nodes of a parsed file and maps a finding back to its node. A directive's condition is
+ * no node of that tree, and an arm there would inherit the parse gate and lose the unparseable files this rule reads.
  *
  * ## Detection and fix
  *
- * A pure source scan through `CondDirectives` — the shared directive reader, which excludes a `#if`
- * written inside a comment, a string or a regex, and delimits the condition without swallowing the
- * code that follows an inline region. No parse, so the rule reports on a file the grammar cannot
- * parse.
+ * A source scan through `CondDirectives`, the shared directive reader, which excludes a `#if` written inside a comment, a
+ * string or a regex and delimits the condition. A grammar declaring no opener scans to nothing.
  *
- * `fix` replaces the condition span with the bare flag and touches nothing else — the keyword, the
- * indentation, a trailing comment, an `#elseif` chain and any nested region are outside the span by
- * construction. A separator is inserted when the directive was written without one (`#if(sys)` →
- * `#if sys`, not `#ifsys`) or when the closing parenthesis was the only thing separating the flag
- * from the code after it on an inline region's line; the test is `CondDirectives.isIdentCharAt`, the
- * reader's own notion of what would lex into one token with the flag, so the two cannot drift.
+ * `fix` replaces the pair with its flag and touches nothing else. A separator is inserted when the parentheses were one:
+ * before the flag when a keyword would weld to it (`#if(sys)` is `#if sys`, not `#ifsys`), after it when the grammar's own
+ * condition reader (`RefShape.conditionEnd`) would read on into the code that follows (`#if (js).length` is
+ * `#if js .length`, since `js.length` is one dotted define).
  *
- * A finding lands on a directive LINE, which the writer keeps as its own line — so a trailing
- * `// noqa` is relocated off it during canonicalisation and cannot suppress this rule in a
- * canonically formatted project. Use a `CHECKSTYLE:OFF` / `ON` region, or disable the rule in
+ * A finding lands on a directive LINE, which the writer keeps as its own line — so a trailing `// noqa` is relocated off it
+ * during canonicalisation and cannot suppress this rule. Use a `CHECKSTYLE:OFF` / `ON` region, or disable the rule in
  * `apq.json`.
  */
 @:nullSafety(Strict) final class RedundantCondCompParens extends RuleBase {
@@ -76,58 +53,68 @@ private typedef FlagParens = { final condition: Span; final flag: String; };
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		return [ for (entry in files) for (site in sites(entry.source, plugin)) {
 			file: entry.file,
-			span: site.condition,
+			span: site.pair,
 			rule: ID,
 			severity: Severity.Info,
 			message: 'redundant parentheses around the conditional-compilation flag `${site.flag}`'
 		} ];
 	}
 
-	/** Replace each flagged condition with its bare flag, re-separated from its neighbours when the parentheses were the separator. */
+	/**
+	 * Replace each flagged pair with its flag, re-separated from its neighbours when the parentheses were the separator.
+	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
 		if (violations.length == 0) return [];
 		final flagged: Array<String> = RunScan.spanKeys(violations);
-		return [ for (site in sites(source, plugin)) if (flagged.contains('${site.condition.from}:${site.condition.to}')) {
-			final lead: String = CondDirectives.isIdentCharAt(source, site.condition.from - 1) ? ' ' : '';
-			final trail: String = CondDirectives.isIdentCharAt(source, site.condition.to) ? ' ' : '';
-			{ span: site.condition, text: '$lead${site.flag}$trail' };
+		final shape: RefShape = plugin.refShape();
+		return [ for (site in sites(source, plugin)) if (flagged.contains('${site.pair.from}:${site.pair.to}')) {
+			final lead: String = CondDirectives.isIdentCharAt(source, site.pair.from - 1) ? ' ' : '';
+			final trail: String = readsOn(site.flag, source, site.pair.to, shape) ? ' ' : '';
+			{ span: site.pair, text: '$lead${site.flag}$trail' };
 		} ];
 	}
 
-	/** Every parenthesised-single-flag condition in `source`, in source order. */
+	/** Every redundant pair of a condition in `source`, in source order. */
 	private static function sites(source: String, plugin: GrammarPlugin): Array<FlagParens> {
-		// Re-bound to non-null locals: strict null-safety narrowing does not reach into an
-		// anonymous struct literal.
-		return [ for (directive in CondDirectives.scan(source, plugin.refShape(), plugin.lexicalRegions.bind(source))) {
-			final condition: Null<Span> = directive.condition;
-			if (condition != null) {
-				final span: Span = condition;
-				final flag: Null<String> = soleFlag(source, span);
-				if (flag != null) {
-					final name: String = flag;
-					{ condition: span, flag: name };
-				}
-			}
-		} ];
+		final shape: RefShape = plugin.refShape();
+		final pairsOf: Null<(condition: String) -> Array<CondFlagPair>> = shape.conditionFlagPairs;
+		return pairsOf == null ? [] : [
+			for (directive in CondDirectives.scan(source, shape, plugin.lexicalRegions.bind(source)))
+				for (site in sitesIn(source, directive.condition, pairsOf)) site
+		];
 	}
 
 	/**
-	 * The bare flag `condition` wraps in one pair of parentheses, or null when the condition is
-	 * unparenthesised or holds anything other than a single identifier. Interior whitespace is
-	 * allowed (`#if ( sys )`); anything else — an operator, a second operand, a nested pair, a
-	 * comment — fails the shape and keeps its parentheses.
+	 * The redundant pairs of one condition, at their place in `source`. A pair that holds a comment or a line break beside its
+	 * flag is no site: dropping it would drop the comment, or a layout its author chose.
 	 */
-	private static function soleFlag(source: String, condition: Span): Null<String> {
-		final close: Int = condition.to - 1;
-		if (source.fastCodeAt(condition.from) != '('.code || source.fastCodeAt(close) != ')'.code) return null;
-		var from: Int = condition.from + 1;
-		while (from < close && source.fastCodeAt(from).isSpaceOrTab()) from++;
-		if (from >= close || !source.fastCodeAt(from).isIdentStart()) return null;
-		var to: Int = from;
-		while (to < close && source.fastCodeAt(to).isIdentChar()) to++;
-		final flag: String = source.substring(from, to);
-		while (to < close && source.fastCodeAt(to).isSpaceOrTab()) to++;
-		return to == close ? flag : null;
+	private static function sitesIn(
+		source: String, condition: Null<Span>, pairsOf: (condition: String) -> Array<CondFlagPair>
+	): Array<FlagParens> {
+		if (condition == null) return [];
+		final text: String = source.substring(condition.from, condition.to);
+		return [
+			for (found in pairsOf(text))
+				if (
+					isInlineBlank(text, found.pair.from + 1, found.operand.from) && isInlineBlank(text, found.operand.to, found.pair.to - 1)
+				)
+					{
+						pair: new Span(condition.from + found.pair.from, condition.from + found.pair.to),
+						flag: text.substring(found.operand.from, found.operand.to)
+					}
+		];
+	}
+
+	/** Whether `text` holds nothing but blanks of one line from `from` to `to`. */
+	private static function isInlineBlank(text: String, from: Int, to: Int): Bool {
+		final gap: String = text.substring(from, to);
+		return gap.indexOf('\n') == -1 && gap.isBlank();
+	}
+
+	/** Whether the grammar reads a condition ending in `flag` on into the text at `at` of `source`, were nothing between the two. */
+	private static function readsOn(flag: String, source: String, at: Int, shape: RefShape): Bool {
+		final conditionEnd: Null<(input: Input, at: Int) -> Int> = shape.conditionEnd;
+		return conditionEnd != null && conditionEnd(new StringInput(flag + source.substring(at)), 0) > flag.length;
 	}
 
 }

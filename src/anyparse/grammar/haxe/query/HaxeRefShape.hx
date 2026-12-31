@@ -1,6 +1,7 @@
 package anyparse.grammar.haxe.query;
 
 import anyparse.grammar.haxe.cond.HxCondExprReader;
+import anyparse.grammar.haxe.cond.HxCondFlagPairs;
 import anyparse.query.FactKinds;
 import anyparse.query.GrammarPlugin.EmptyAnswer;
 import anyparse.query.GrammarPlugin.IterationKey;
@@ -1183,6 +1184,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.conditionEnd = HaxeQueryWalker.conditionEnd;
 		table.conditionBlankEnd = HaxeQueryWalker.conditionBlankEnd;
 		table.conditionExpr = HxCondExprReader.read;
+		table.conditionFlagPairs = HxCondFlagPairs.read;
 		table.conditionalDirectives = HaxeLexicalRegions.directives;
 		table.condDeclPrefixKeywordKinds = ['EnumKw', 'AbstractKw', 'FinalKw'];
 		// DERIVED, not written. The macro walks each ctor's own production to the terminals it

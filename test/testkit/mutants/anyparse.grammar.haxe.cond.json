@@ -1,0 +1,31 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.grammar.haxe.cond. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"member": "flagPair",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "41acc6044412993f8bde333700c8216b",
+			"reason": "a null span is unreachable: every node HxCondValueWalker projects is an enum ctor of the span parser, which always carries one; the guard only narrows the nullable QueryNode.span"
+		},
+		{
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"member": "flagPair",
+			"operator": "drop-left-operand",
+			"site": "Or:1",
+			"hash": "71b350bc38515a7ff313de07514ca805",
+			"reason": "a null span is unreachable: every node HxCondValueWalker projects is an enum ctor of the span parser, which always carries one; the guard only narrows the nullable QueryNode.span"
+		},
+		{
+			"type": "anyparse.grammar.haxe.cond.HxCondFlagPairs",
+			"member": "flagPair",
+			"operator": "drop-right-operand",
+			"site": "Or:1",
+			"hash": "71b350bc38515a7ff313de07514ca805",
+			"reason": "a null span is unreachable: every node HxCondValueWalker projects is an enum ctor of the span parser, which always carries one; the guard only narrows the nullable QueryNode.span"
+		}
+	]
+}

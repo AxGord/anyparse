@@ -5489,6 +5489,55 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "CCP-DOT-FOLLOWER",
+			"note": "the code of an inline region starts with a dot right after the pair: the flag keeps a separator, else it reads as a dotted define and the code is swallowed",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"CondDotFollower.hx",
+				"--rule",
+				"redundant-condcomp-parens",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"CondDotFollower.hx": "class CondDotFollower {\n\n\tstatic function main():Void {\n\t\tvar n:Dynamic = \"abc\" #if !(aa).length #end;\n\t\ttrace(n);\n\t}\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"CondDotFollower",
+					"--interp"
+				],
+				"defines": [
+					[],
+					[
+						"-D",
+						"aa"
+					]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "814222c34e97e9fd",
+				"files": "9d4680fa2221bd30",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }
