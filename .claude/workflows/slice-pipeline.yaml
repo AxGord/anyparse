@@ -2158,8 +2158,11 @@ states:
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
       case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'"; exit 2;; esac
       [ -z "$(git -C "$WT" status --porcelain)" ] || { echo "the tree has uncommitted changes"; git -C "$WT" status --short | head -20; exit 2; }
+      # In a cloud checkout main first takes origin's, and the tools it left on the old main are built again before the rebase uses them.
+      node "$WF_PROJECT_ROOT/bin/dev.js" main-pull --repo "$WF_PROJECT_ROOT" 2>&1
       mkdir -p "$WT-logs"; before=$(git -C "$WT" merge-base HEAD main) || exit 1
       [ "$before" = "$(git rev-parse main)" ] && { echo "already on main $(git rev-parse --short main)"; exit 0; }
+      node "$WF_PROJECT_ROOT/bin/dev.js" main-pull --tools "$WT-logs/main-tools.log" --repo "$WF_PROJECT_ROOT" 2>&1
       if ! git -C "$WT" -c "merge.anyparse.driver=node '$WF_PROJECT_ROOT/bin/apq.js' merge-file %O %A %B --path %P" rebase -q main > "$WT-logs/sync-rebase.log" 2>&1; then
         git -C "$WT" diff --name-only --diff-filter=U | sed 's/^/  conflict: /'; tail -5 "$WT-logs/sync-rebase.log"
         git -C "$WT" rebase --abort 2>/dev/null
@@ -2170,7 +2173,7 @@ states:
     env:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
-    timeout: 900000
+    timeout: 1800000
     on_success: regate
     on_error: regate_failed
 

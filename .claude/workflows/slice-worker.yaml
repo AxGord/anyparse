@@ -82,15 +82,32 @@ states:
   sync_start:
     station: false
     type: exec
+    # In a cloud checkout local main first takes origin's; anywhere else the command asks nothing and prints nothing. It always ends 0:
+    # what it says goes to the file the steps below print first, and a run that did not get origin's main goes on with the one it has.
+    # `sync_from` is set by the two pull states only (`sync_start`, `sync_gate`): a step that ends in a conflict sets no key, and
+    # `sync_resume` routes by this one.
+    command: &main_pull |-
+      tree=$(pwd -P); mkdir -p "$tree-logs"
+      node "$WF_PROJECT_ROOT/bin/dev.js" main-pull --repo "$WF_PROJECT_ROOT" > "$tree-logs/main-pull.txt" 2>&1
+      exit 0
+    timeout: 180000
+    context_set:
+      sync_from: start
+    on_success: sync_start_probe
+    on_error: sync_start_probe
+
+  sync_start_probe:
+    station: false
+    type: exec
     # A lease-free probe: on main (or a dirty tree) is the common answer and costs no threads; only a real rebase + rebuild waits for the pool.
     command: &sync_probe |-
+      cat "$(pwd -P)-logs/main-pull.txt" 2>/dev/null
       if [ -n "$(git status --porcelain)" ]; then echo "sync skipped: the tree has uncommitted changes"; exit 0; fi
       base=$(git merge-base HEAD main); tip=$(git rev-parse main)
       [ "$base" = "$tip" ] && { echo "sync: on main $(git rev-parse --short main)"; exit 0; }
       exit 10
     timeout: 30000
     context_set:
-      sync_from: start
       sync_report: "{{stdout}}"
     cases:
       "0": baseline_kept
@@ -102,12 +119,14 @@ states:
     type: exec
     # A point with a clean tree (a new session, a fix round's start): main's slices come in here, not mid-edit.
     command: &sync_cmd |-
-      tree=$(pwd -P); mkdir -p "$tree-logs"
+      tree=$(pwd -P); mkdir -p "$tree-logs"; cat "$tree-logs/main-pull.txt" 2>/dev/null
       export OCAMLRUNPARAM="${OCAMLRUNPARAM:-s=16M,o=400}"  # the setting HaxeSpawn gives its own compiles; a plain `haxe` here has none
       if [ -n "$(git status --porcelain)" ]; then echo "sync skipped: the tree has uncommitted changes"; exit 0; fi
       base=$(git merge-base HEAD main); tip=$(git rev-parse main)
       [ "$base" = "$tip" ] && { echo "sync: on main $(git rev-parse --short main)"; exit 0; }
       came=$(git log --format='  %h %s' "$base..main" | cut -c1-120)
+      # The rebase merges through the main checkout's engine, and later steps run its dev.js: a pull left both on the old main.
+      node "$WF_PROJECT_ROOT/bin/dev.js" main-pull --tools "$tree-logs/main-tools.log" --repo "$WF_PROJECT_ROOT" 2>&1
       both=$(git diff --name-only "$base..HEAD" | sort > "$tree-logs/sync-mine.txt"; git diff --name-only "$base..main" | sort | comm -12 "$tree-logs/sync-mine.txt" -)
       if ! git -c "merge.anyparse.driver=node '$WF_PROJECT_ROOT/bin/apq.js' merge-file %O %A %B --path %P" rebase -q main > "$tree-logs/sync-rebase.log" 2>&1; then
         echo "SYNC CONFLICT rebasing onto main $(git rev-parse --short main) — the rebase is STOPPED, not aborted:"
@@ -119,10 +138,9 @@ states:
       echo "SYNCED onto main $(git rev-parse --short main); came from main:"; echo "$came"
       [ -n "$both" ] && { echo "files you touch that main changed too — re-read them before editing:"; echo "$both" | sed 's/^/  /'; }
       exit 0
-    timeout: 900000
+    timeout: 1800000
     resource: { threads: { min: 1, max: 2 } }
     context_set:
-      sync_from: start
       sync_report: "{{stdout}}"
     cases:
       "0": baseline_kept
@@ -132,10 +150,19 @@ states:
   sync_gate:
     station: false
     type: exec
+    command: *main_pull
+    timeout: 180000
+    context_set:
+      sync_from: gate
+    on_success: sync_gate_probe
+    on_error: sync_gate_probe
+
+  sync_gate_probe:
+    station: false
+    type: exec
     command: *sync_probe
     timeout: 30000
     context_set:
-      sync_from: gate
       sync_report: "{{stdout}}"
     cases:
       "0": gate_baseline
@@ -146,10 +173,9 @@ states:
     station: false
     type: exec
     command: *sync_cmd
-    timeout: 900000
+    timeout: 1800000
     resource: { threads: { min: 1, max: 2 } }
     context_set:
-      sync_from: gate
       sync_report: "{{stdout}}"
     cases:
       "0": gate_baseline

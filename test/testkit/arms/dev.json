@@ -10164,6 +10164,77 @@
 			"find": "authors.join('\\n') == CO_AUTHOR",
 			"replace": "false",
 			"note": "a commit that names no model is made again"
+		},
+		{
+			"name": "M-MAIN-PULL-NOT-MOVED",
+			"type": "dev.MainPull",
+			"method": "pull",
+			"find": "MainPush.holds(world, from, to)",
+			"replace": "true",
+			"note": "a cloud run measures and rebases over the main it was cloned with"
+		},
+		{
+			"name": "M-MAIN-PULL-DIVERGED-TRIED",
+			"type": "dev.MainPull",
+			"method": "pull",
+			"find": "!MainPush.holds(world, to, from)",
+			"replace": "false",
+			"note": "a main that parted from the published one is handed to git, whose refusal does not name the cause"
+		},
+		{
+			"name": "M-MAIN-PULL-RESETS",
+			"type": "dev.MainPull",
+			"method": "pull",
+			"find": "merge --quiet --ff-only",
+			"replace": "reset --quiet --hard",
+			"note": "an edit in the main checkout is lost to the pull"
+		},
+		{
+			"name": "M-MAIN-PULL-NO-ANSWER-UNSAID",
+			"type": "dev.MainPull",
+			"method": "pull",
+			"find": "!fetched.ok",
+			"replace": "false",
+			"note": "a pull that did not reach origin reads as a main with nothing newer"
+		},
+		{
+			"name": "M-MAIN-PULL-ANY-BRANCH",
+			"type": "dev.MainPull",
+			"method": "pull",
+			"find": "checkedOut != branch",
+			"replace": "false",
+			"note": "the pull moves whatever branch the main checkout stands on"
+		},
+		{
+			"name": "M-MAIN-PULL-EVERYWHERE",
+			"type": "dev.MainPull",
+			"method": "run",
+			"find": "!PrivateDeclaration.declared()",
+			"replace": "false",
+			"note": "a machine whose main moves by its own lands asks origin at every sync"
+		},
+		{
+			"name": "M-MAIN-PULL-TOOLS-NOT-BUILT",
+			"type": "dev.MainPull",
+			"method": "build",
+			"force": "null",
+			"note": "the rebase of a cloud run merges through the engine of the old main"
+		},
+		{
+			"name": "M-MAIN-PULL-REPO-IGNORED",
+			"type": "dev.MainPull",
+			"method": "main",
+			"find": "args.option('--repo')",
+			"replace": "null",
+			"note": "the command run in a worktree does not move the main checkout it is given"
+		},
+		{
+			"name": "M-MAIN-PULL-TOOLS-TWO-CALLS",
+			"type": "dev.MainPull",
+			"method": "build",
+			"find": "return switch Binaries.compileBuilds(repo, log, TOOLS, Lease.ofEnvironment())",
+			"replace": "Binaries.compileBuilds(repo, log, [TOOLS[0]], Lease.ofEnvironment());\n\t\treturn switch Binaries.compileBuilds(repo, log, [TOOLS[1]], Lease.ofEnvironment())",
+			"note": "each build undoes the stamp of the other one, so tools that are current are built again"
 		}
 	]
 }

@@ -40,6 +40,12 @@ enum PushEnd {
 	/** The branch that is pushed, here and on origin. */
 	public static final BRANCH: String = 'main';
 
+	/** Where main is published. */
+	public static final REMOTE: String = 'origin';
+
+	/** The ref a `fetch` leaves the published main in. */
+	public static final PUBLISHED: String = 'refs/remotes/$REMOTE/$BRANCH';
+
 	/** How many times origin is tried: a push that lost a race against another land's finds on the next try that it is carried. */
 	private static inline final TRIES: Int = 3;
 
@@ -47,8 +53,6 @@ enum PushEnd {
 
 	/** The limit of one git call that reaches origin. */
 	private static inline final CALL_LIMIT_MS: Int = 120000;
-
-	private static final REMOTE: String = 'origin';
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -82,6 +86,20 @@ enum PushEnd {
 		}
 	}
 
+	/** Reads the published main into `PUBLISHED`; not ok when origin did not answer. */
+	public static function fetch(world: ReleaseWorld): Result {
+		return reach(world, ['fetch', '--quiet', '--no-tags', REMOTE, '+refs/heads/$BRANCH:$PUBLISHED']);
+	}
+
+	/** Whether the history of `commit` holds `other`. */
+	public static function holds(world: ReleaseWorld, commit: String, other: String): Bool {
+		return cmd('git -C ${world.repo} merge-base --is-ancestor $other $commit').run().ok;
+	}
+
+	public static function commitOf(world: ReleaseWorld, ref: String): String {
+		return cmd('git -C ${world.repo} rev-parse --verify $ref^{commit}').text().trim();
+	}
+
 	/** Tries until origin has main or must not get it; only a failure is tried again. */
 	private static function push(world: ReleaseWorld): PushEnd {
 		var end: PushEnd = attempt(world, null);
@@ -96,10 +114,9 @@ enum PushEnd {
 
 	/** One try; `sent` is the commit an earlier one sent in a push that failed. */
 	private static function attempt(world: ReleaseWorld, sent: Null<String>): PushEnd {
-		final published: String = 'refs/remotes/$REMOTE/$BRANCH';
-		final fetched: Result = reach(world, ['fetch', '--quiet', '--no-tags', REMOTE, '+refs/heads/$BRANCH:$published']);
+		final fetched: Result = fetch(world);
 		if (!fetched.ok) return Failed('$REMOTE did not answer, ${fetched.firstError()}', sent);
-		final from: String = commitOf(world, published);
+		final from: String = commitOf(world, PUBLISHED);
 		final to: String = commitOf(world, 'refs/heads/$BRANCH');
 		if (holds(world, from, to)) return Carried(to, from == sent);
 		if (!holds(world, to, from))
@@ -108,15 +125,6 @@ enum PushEnd {
 		if (unclean != null) return Refused(unclean);
 		final pushed: Result = reach(world, ['push', '--quiet', '--no-follow-tags', REMOTE, '$to:refs/heads/$BRANCH']);
 		return pushed.ok ? Pushed(to) : Failed('$REMOTE did not take it, ${pushed.firstError()}', to);
-	}
-
-	/** Whether the history of `commit` holds `other`. */
-	private static function holds(world: ReleaseWorld, commit: String, other: String): Bool {
-		return cmd('git -C ${world.repo} merge-base --is-ancestor $other $commit').run().ok;
-	}
-
-	private static function commitOf(world: ReleaseWorld, ref: String): String {
-		return cmd('git -C ${world.repo} rev-parse --verify $ref^{commit}').text().trim();
 	}
 
 	/** Runs git on origin; a server that never answers ends the call at its limit. */

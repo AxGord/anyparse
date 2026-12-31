@@ -1,7 +1,6 @@
 package unit.dev;
 
 import anyparse.grammar.json.JValue;
-import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
 import anyparse.grammar.json.JValueWriter;
 import devkit.Command;
@@ -41,14 +40,6 @@ private typedef FixRound = {
 	@:optional
 	final noEngine: Bool;
 
-}
-
-/** What the engine's fixture runner gives an exec state. */
-private typedef ExecFixture = {
-	final cwd: String;
-	final env: Map<String, String>;
-	final visits: Map<String, String>;
-	final context: Map<String, String>;
 }
 
 /**
@@ -121,7 +112,7 @@ private typedef ExecFixture = {
 		withScratch((root, dir) -> {
 			final tree: String = sliceIn(dir);
 			final context: Map<String, String> = roundOf(dir, tree, { fixes: DOCS, wrote: [README] });
-			function round(visits: Map<String, String>): JValue return execState(root, dir, PIPELINE, 'fix_scope', {
+			function round(visits: Map<String, String>): JValue return WorkflowExec.run(root, PIPELINE, 'fix_scope', {
 				cwd: '$dir/main',
 				env: ['STATE_DIR' => dir],
 				visits: visits,
@@ -146,7 +137,7 @@ private typedef ExecFixture = {
 		withScratch((root, dir) -> {
 			recordReview(dir, ['verdict' => 'FIXES']);
 			final kept: Null<JValue> = JValueTools.field(
-				execState(root, dir, PIPELINE, 'review_end', {
+				WorkflowExec.run(root, PIPELINE, 'review_end', {
 					cwd: dir,
 					env: ['STATE_DIR' => dir],
 					visits: ['fixes' => '1', 'blocked' => '2'],
@@ -166,7 +157,7 @@ private typedef ExecFixture = {
 			final tree: String = sliceIn(dir);
 			final tip: String = headOf(tree);
 			function commit(): Null<String> return JValueTools.stringAt(
-				execState(root, dir, WORKER, 'commit', {
+				WorkflowExec.run(root, WORKER, 'commit', {
 					cwd: tree,
 					env: [],
 					visits: [],
@@ -237,7 +228,7 @@ private typedef ExecFixture = {
 		withScratch((root, dir) -> {
 			final tree: String = sliceIn(dir);
 			final context: Map<String, String> = roundOf(dir, tree, round);
-			final reply: JValue = execState(root, dir, PIPELINE, 'fix_scope', {
+			final reply: JValue = WorkflowExec.run(root, PIPELINE, 'fix_scope', {
 				cwd: '$dir/main',
 				env: [
 					'STATE_DIR' => dir,
@@ -252,42 +243,13 @@ private typedef ExecFixture = {
 		}, pos);
 	}
 
-	/** Runs one exec state through the engine's own fixture runner and gives its reply. */
-	private static function execState(root: String, dir: String, workflow: String, state: String, fixture: ExecFixture): JValue {
-		final vars: JValue = JObject([
-			JValueTools.entry('visits', object(fixture.visits)),
-			JValueTools.entry('context', object(fixture.context))
-		]);
-		writeJson('$dir/fixture.json', JObject([
-			JValueTools.entry('cwd', JString(fixture.cwd)),
-			JValueTools.entry('env', object(fixture.env)),
-			JValueTools.entry('vars', vars)
-		]));
-		return JValueParser.parse(
-			Command.of([
-				'$root/scripts/wf-validate',
-				'--exec-state',
-				FileSystem.absolutePath(workflow),
-				state,
-				'--fixture',
-				'$dir/fixture.json'
-			])
-				.check()
-				.out
-		);
-	}
-
 	/** The state file of a review session that ended with `context`. */
 	private static function recordReview(dir: String, context: Map<String, String>): Void {
 		writeJson('$dir/$SESSION.json', JObject([
 			JValueTools.entry('outcome', JString('completed')),
-			JValueTools.entry('stack', JArray([object(['current_state' => 'finish'])])),
-			JValueTools.entry('context', object(context))
+			JValueTools.entry('stack', JArray([WorkflowExec.object(['current_state' => 'finish'])])),
+			JValueTools.entry('context', WorkflowExec.object(context))
 		]));
-	}
-
-	private static function object(fields: Map<String, String>): JValue {
-		return JObject([ for (key => value in fields) JValueTools.entry(key, JString(value)) ]);
 	}
 
 	private static function writeJson(file: String, document: JValue): Void {
@@ -331,20 +293,9 @@ private typedef ExecFixture = {
 		Command.of(identity.concat(args)).at(tree).check();
 	}
 
-	/**
-	 * Runs `body` with the workflow engine's root and a scratch directory. A plain suite run outside a workflow names no
-	 * engine: the test passes and says on stderr that it skipped, since the runner counts a warning as a failure.
-	 */
+	/** Runs `body` with the workflow engine's root and a scratch directory; without an engine the test is skipped. */
 	private static function withScratch(body: (root: String, dir: String) -> Void, ?pos: PosInfos): Void {
-		final root: Null<String> = Sys.getEnv('WF_PLUGIN_ROOT');
-		if (root == null || root == '') {
-			Sys.stderr()
-				.writeString('ProseFixRoundTest.${pos?.methodName ?? 'withScratch'} skipped: WF_PLUGIN_ROOT names no workflow engine\n');
-			utest.Assert.pass();
-			return;
-		}
-		final engine: String = root;
-		TempDir.with(dir -> body(engine, FileSystem.fullPath(dir.path)));
+		WorkflowExec.withEngine(root -> TempDir.with(dir -> body(root, FileSystem.fullPath(dir.path))), pos);
 	}
 
 }

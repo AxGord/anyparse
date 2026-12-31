@@ -41,12 +41,6 @@ using StringTools;
 	private static inline final LAST_REPORT: String =
 		'prints the last successful sync report; the failure prompts carry the live output of the failing step as {{stdout}}';
 
-	private static inline final CAME_FROM_TEXT: String =
-		'names where the worker came from in a prompt; stale or empty after a failed step, part of the sync_from defect below';
-
-	private static inline final RESUME_ROUTES_BY_STALE_KEY: String =
-		'DEFECT, own queue line: sync_resume routes the resumed worker by sync_from, which a failed or conflicting step never sets';
-
 	private static inline final SPLITTER_DELIVERS: String =
 		'the design route passes split_design or split_retry, whose splitter delivers split_lines by its own context_set';
 
@@ -56,6 +50,9 @@ using StringTools;
 
 	private static inline final COUNT_KEPT: String = 'the count prints `-` and ends 0 whatever it cannot read, so only a killed step '
 		+ 'leaves the count of the round before: at most a grown agent is asked once more, or a note names an older number';
+
+	private static inline final PULL_ALWAYS_ENDS_WELL: String = 'the pull before a sync ends 0 whatever happens, and its git call ends before the '
+		+ 'step\'s own limit: only a killed step leaves the sync point the session came from before';
 
 	private static final ROOT: String = '.claude/workflows';
 	private static final PIPELINE: String = '$ROOT/slice-pipeline.yaml';
@@ -101,26 +98,20 @@ using StringTools;
 		'slice-pipeline.yaml:worker_end/gate_flags/land' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/regate' => FLAGS_ACCUMULATE,
 		'slice-pipeline.yaml:worker_end/gate_flags/round_not_started' => FLAGS_ACCUMULATE,
-		'slice-worker.yaml:sync_start/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_start/sync_report/implement' => LAST_REPORT,
+		'slice-worker.yaml:sync_start_probe/sync_report/fix' => LAST_REPORT,
+		'slice-worker.yaml:sync_start_probe/sync_report/implement' => LAST_REPORT,
 		'slice-worker.yaml:sync_start_run/sync_report/fix' => LAST_REPORT,
 		'slice-worker.yaml:sync_start_run/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate/sync_report/implement' => LAST_REPORT,
+		'slice-worker.yaml:sync_gate_probe/sync_report/fix' => LAST_REPORT,
+		'slice-worker.yaml:sync_gate_probe/sync_report/implement' => LAST_REPORT,
 		'slice-worker.yaml:sync_gate_run/sync_report/fix' => LAST_REPORT,
 		'slice-worker.yaml:sync_gate_run/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_start/sync_from/sync_conflict' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_start/sync_from/sync_failed' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_start/sync_from/sync_resume' => RESUME_ROUTES_BY_STALE_KEY,
-		'slice-worker.yaml:sync_start_run/sync_from/sync_conflict' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_start_run/sync_from/sync_failed' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_start_run/sync_from/sync_resume' => RESUME_ROUTES_BY_STALE_KEY,
-		'slice-worker.yaml:sync_gate/sync_from/sync_conflict' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_gate/sync_from/sync_failed' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_gate/sync_from/sync_resume' => RESUME_ROUTES_BY_STALE_KEY,
-		'slice-worker.yaml:sync_gate_run/sync_from/sync_conflict' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_gate_run/sync_from/sync_failed' => CAME_FROM_TEXT,
-		'slice-worker.yaml:sync_gate_run/sync_from/sync_resume' => RESUME_ROUTES_BY_STALE_KEY,
+		'slice-worker.yaml:sync_start/sync_from/sync_conflict' => PULL_ALWAYS_ENDS_WELL,
+		'slice-worker.yaml:sync_start/sync_from/sync_failed' => PULL_ALWAYS_ENDS_WELL,
+		'slice-worker.yaml:sync_start/sync_from/sync_resume' => PULL_ALWAYS_ENDS_WELL,
+		'slice-worker.yaml:sync_gate/sync_from/sync_conflict' => PULL_ALWAYS_ENDS_WELL,
+		'slice-worker.yaml:sync_gate/sync_from/sync_failed' => PULL_ALWAYS_ENDS_WELL,
+		'slice-worker.yaml:sync_gate/sync_from/sync_resume' => PULL_ALWAYS_ENDS_WELL,
 		'slice-pipeline.yaml:recon_split/split_lines/split_apply' => SPLITTER_DELIVERS,
 		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS,
 		'slice-pipeline.yaml:split_codex_end/split_lines/split_apply' => 'a failed split answer reaches apply only after a new Codex '
