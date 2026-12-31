@@ -18,6 +18,38 @@
 			"site": "And:0",
 			"hash": "f99fa9786c093442ca62730f5e71ed05",
 			"reason": "hasElse only counts children, and a statement other than an if with that many is no push, so the function answers null for it with or without the left operand"
+		},
+		{
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"member": "armEdit",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "d192fa32f11fe84e3f7c4bb91bec39dc",
+			"reason": "a statement of a parsed file always has a span; the test is what strict null safety asks for"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"member": "tryMatch",
+			"operator": "condition-false",
+			"site": "IfStmt:1",
+			"hash": "0191e3f3900018a489391e30f721515d",
+			"reason": "speed only: a gap statement that is neither loop nor branching statement is no arm of ComprehensionArms.switchValue either, so the pair is declined later at the cost of scanning the gap"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"member": "tryMatch",
+			"operator": "delete-statement",
+			"site": "IfStmt:1",
+			"hash": "0191e3f3900018a489391e30f721515d",
+			"reason": "speed only: a gap statement that is neither loop nor branching statement is no arm of ComprehensionArms.switchValue either, so the pair is declined later at the cost of scanning the gap"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"member": "tryMatch",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:1",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "speed only: a gap statement that is neither loop nor branching statement is no arm of ComprehensionArms.switchValue either, so the pair is declined later at the cost of scanning the gap"
 		}
 	]
 }

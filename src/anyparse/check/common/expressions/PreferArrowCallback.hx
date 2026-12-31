@@ -224,11 +224,12 @@ private enum Verdict {
 	 */
 	private static function walkArgHosts(ctx: Ctx, node: QueryNode, handle: (call: QueryNode, arg: QueryNode, span: Span) -> Bool): Void {
 		if ((ctx.shape.opaqueKinds ?? []).contains(node.kind)) return;
-		final consumed: Array<QueryNode> = [];
-		if (isArgHost(ctx, node)) for (arg in argsOf(ctx, node)) if (arg.kind == ctx.fnKind) {
-			final span: Null<Span> = arg.span;
-			if (span != null && handle(node, arg, span)) consumed.push(arg);
-		}
+		final consumed: Array<QueryNode> = isArgHost(ctx, node) ? [
+			for (arg in argsOf(ctx, node)) if (arg.kind == ctx.fnKind) {
+				final span: Null<Span> = arg.span;
+				if (span != null && handle(node, arg, span)) arg;
+			}
+		] : [];
 		for (c in node.children) if (!consumed.contains(c)) walkArgHosts(ctx, c, handle);
 	}
 

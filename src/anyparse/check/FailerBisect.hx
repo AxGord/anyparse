@@ -66,11 +66,9 @@ import haxe.Exception;
 		final right: Array<Int> = indices.slice(mid);
 		final leftPasses: Bool = countedProbe(left, probe, budget, spent);
 		final rightPasses: Bool = countedProbe(right, probe, budget, spent);
-		if (leftPasses && rightPasses) return right.copy();
-		final failers: Array<Int> = [];
-		if (!leftPasses) for (i in bisectRec(left, probe, budget, spent)) failers.push(i);
-		if (!rightPasses) for (i in bisectRec(right, probe, budget, spent)) failers.push(i);
-		return failers;
+		return leftPasses && rightPasses
+			? right.copy()
+			: (leftPasses ? [] : bisectRec(left, probe, budget, spent)).concat(rightPasses ? [] : bisectRec(right, probe, budget, spent));
 	}
 
 	/** One budget-guarded probe; the call that would exceed `budget` throws `BudgetExceeded`. */

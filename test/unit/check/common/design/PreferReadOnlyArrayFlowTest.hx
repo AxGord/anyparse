@@ -181,6 +181,13 @@ class PreferReadOnlyArrayFlowTest extends Test {
 		Assert.same([], labels(handled));
 	}
 
+	/** The parentheses stand where the type's name is retyped, so the retyped head would swallow one of them. */
+	@:pin('guard')
+	public function testACallbackParameterTypeInParenthesesIsNotFlagged(): Void {
+		Assert.isTrue(labels(CHAIN).contains('list (callback parameter)'));
+		Assert.isFalse(labels(CHAIN.replace('list:Array<Int>', 'list:(Array<Int>)')).contains('list (callback parameter)'));
+	}
+
 	private function labels(source: String): Array<String> {
 		return violations(source).map(label);
 	}

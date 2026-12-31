@@ -75,7 +75,7 @@ private typedef Match = {
 	var span: Span;
 	var edits: Array<{ span: Span, text: String }>;
 	var holes: Array<Span>;
-	var keyed: Bool;
+	var message: String;
 }
 
 /** Per-file inputs the walkers share: the source, the resolved seams and the file's comment tokens (lexed once). */
@@ -234,6 +234,11 @@ private typedef Use = {
  * A body that is a `switch`, or ends in one after kept statements, folds when every arm ends in the push or is empty
  * (`ComprehensionFills.switchText`): `case A(v): a.push(v); case _:` becomes `case A(v): v; case _: continue;`.
  *
+ * ## A switch or an if around the loop
+ *
+ * A `switch` or an `if` whose every arm is one such loop or does nothing is itself the array (`ComprehensionArms`):
+ * `switch s { case A(xs): for (x in xs) a.push(x); case _: }` becomes `final a = switch s { case A(xs): [for (x in xs) x]; case _: []; }`.
+ *
  * ## Comment hoisting
  *
  * A comment sitting in a GAP of the dissolved body's statement list — before the
@@ -383,9 +388,7 @@ private typedef Use = {
 					span: m.span,
 					rule: 'prefer-comprehension',
 					severity: Severity.Info,
-					message: m.keyed
-						? 'this map declaration and the loop filling it by key can be a map comprehension ([for … k => v])'
-						: 'this empty-array declaration and the loop filling it can be an array comprehension ([for] / [while])'
+					message: m.message
 				});
 		});
 	}
@@ -432,6 +435,28 @@ private typedef Use = {
 	/** The one answer to "which comment tokens lie fully inside this span". */
 	public static function commentsIn(span: Span, ctx: ComprehensionCtx): Array<CommentTok> {
 		return [ for (tok in ctx.comments) if (tok.from >= span.from && tok.to <= span.to) tok ];
+	}
+
+	/** Whether `node` is a loop the rule folds: a `for` or a `while`. */
+	public static function isLoop(node: QueryNode, s: ComprehensionSeams): Bool {
+		return node.kind == s.forStmtKind || node.kind == s.whileStmtKind;
+	}
+
+	/** The comprehension the loop `loop` fills `name` with, or null when the rule folds no such loop. */
+	public static function loopValue(
+		loop: QueryNode, name: String, annotation: Null<String>, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<String> {
+		final inner: Null<String> = ComprehensionFills.loopText(loop, name, annotation, ctx, acc);
+		return inner == null ? null : '[$inner]';
+	}
+
+	/** The value `node`, a loop or a branching statement, fills `name` with, or null when it does anything else. */
+	private static function filledValue(
+		node: QueryNode, name: String, annotation: Null<String>, ctx: ComprehensionCtx, acc: ComprehensionAcc
+	): Null<String> {
+		return isLoop(node, ctx.seams)
+			? loopValue(node, name, annotation, ctx, acc)
+			: ComprehensionArms.valueText(node, name, annotation, ctx, acc);
 	}
 
 	/** Bundle the required + optional `RefShape` kinds, or null when a required one is unset (the check is then a no-op). */
@@ -589,7 +614,7 @@ private typedef Use = {
 		final s: ComprehensionSeams = ctx.seams;
 		final source: String = ctx.source;
 		if (!isEmptyArrayLocal(decl, ctx)) return null;
-		if (forNode.kind != s.forStmtKind && forNode.kind != s.whileStmtKind) return null;
+		if (!isLoop(forNode, s) && !ComprehensionArms.isBranching(forNode, s)) return null;
 		final declName: Null<String> = decl.name;
 		final declSpan: Null<Span> = decl.span;
 		final initSpan: Null<Span> = decl.children[0].span;
@@ -612,8 +637,8 @@ private typedef Use = {
 		// is hoisted above the result like a body comment; one trailing the declaration still refuses
 		// (`gapAdmits`), and a gapped pair leaves its gap untouched.
 		if (!gapped) hoistCommentsIn(new Span(declSpan.to, forSpan.from), ctx, acc);
-		final inner: Null<String> = ComprehensionFills.loopText(forNode, declName, annotation, ctx, acc);
-		if (inner == null) return null;
+		final value: Null<String> = filledValue(forNode, declName, annotation, ctx, acc);
+		if (value == null) return null;
 		for (cn in acc.checks) if (referencesName(cn, declName, s)) return null;
 		if (!OccurrenceScan.referencedInRange(source, declName, forSpan.to, scopeSpan.to, [])) return null;
 		final lead: Null<String> = hoistLeadOrRefuse(gapped ? forSpan : declSpan, ctx, acc);
@@ -633,8 +658,8 @@ private typedef Use = {
 		// sibling scope's write of the same name keeps `var`.
 		final upgrade: Bool = keyword == VAR_KEYWORD && !CtorFieldWrite.reassignedInScope(declName, ctx.tree, ctx.shape, scopeSpan);
 		final normalized: String = upgrade ? 'final${prefix.substring(VAR_KEYWORD.length)}' : prefix;
-		final head: String = '$lead$normalized[$inner';
-		return assemble(source, declSpan, forSpan, '$head];', gapped, ComprehensionFills.keyHoles(head, acc), acc.keyed != null);
+		final text: String = '$lead$normalized$value';
+		return assemble(source, declSpan, forSpan, '$text;', gapped, ComprehensionFills.keyHoles(text, acc), messageOf(forNode, s, acc));
 	}
 
 	/**
@@ -656,7 +681,7 @@ private typedef Use = {
 
 	/** The match for an assembled replacement `text`: one edit over both statements, or the two of `gappedEdits`. */
 	private static function assemble(
-		source: String, declSpan: Span, forSpan: Span, text: String, gapped: Bool, holes: Array<Span>, keyed: Bool
+		source: String, declSpan: Span, forSpan: Span, text: String, gapped: Bool, holes: Array<Span>, message: String
 	): Null<Match> {
 		final span: Span = new Span(declSpan.from, forSpan.to);
 		final edits: Null<Array<{ span: Span, text: String }>> = gapped
@@ -666,7 +691,7 @@ private typedef Use = {
 			span: span,
 			edits: edits,
 			holes: holes,
-			keyed: keyed
+			message: message
 		};
 	}
 
@@ -1238,6 +1263,16 @@ private typedef Use = {
 		if (callee.kind != s.fieldAccessKind || callee.name != 'push' || callee.children.length != 1) return null;
 		final receiver: QueryNode = callee.children[0];
 		return receiver.kind == s.identKind && receiver.name == name ? call.children[1] : null;
+	}
+
+	/** What a match reports: the statement that fills the binding, and what the two can be. */
+	private static function messageOf(filling: QueryNode, s: ComprehensionSeams, acc: ComprehensionAcc): String {
+		return if (!isLoop(filling, s))
+			'this empty-array declaration and the branches filling it can be one value, each branch an array comprehension or []'
+		else if (acc.keyed != null)
+			'this map declaration and the loop filling it by key can be a map comprehension ([for … k => v])'
+		else
+			'this empty-array declaration and the loop filling it can be an array comprehension ([for] / [while])';
 	}
 
 }

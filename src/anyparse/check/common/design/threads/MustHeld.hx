@@ -588,11 +588,10 @@ using StringTools;
 			final at: Null<Span> = call.span;
 			if (_conditions.carried(call, s.valuation, s.ctx) == 0 || _conditions.bind(call, s.valuation) != valuation) continue;
 			if (!_entry.exists('${call.from}|${s.valuation}')) continue;
-			final held: Array<String> = [];
-			if (at != null) for (h in this.at(call.from, s.valuation, call.file, at.from)) {
+			final held: Array<String> = at != null ? [ for (h in this.at(call.from, s.valuation, call.file, at.from)) {
 				final object: Null<String> = carried(objectOf(h), call);
-				if (object != null) held.push(lockOf(h) + ON + object);
-			}
+				if (object != null) lockOf(h) + ON + object;
+			} ] : [];
 			final known: Null<Array<String>> = meet;
 			meet = known == null ? held : known.filter(h -> held.contains(h));
 		}

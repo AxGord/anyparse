@@ -22,7 +22,10 @@ private typedef KeptStep = { var text: String; var terminated: Bool; }
 private typedef KeyedWrite = { var key: QueryNode; var value: QueryNode; }
 
 /** A piece of a copied `switch` and what stands in its place; `isElement` when that is a pushed value. */
-private typedef ArmEdit = { final span: Span; final by: Built; final isElement: Bool; }
+typedef ArmEdit = { final span: Span; final by: Built; final ?isElement: Bool; }
+
+/** What an arm of a `switch` holds: its statements, and where the body stands, an empty span at its end when there is none. */
+typedef ArmBody = { final at: Span; final stmts: Array<QueryNode>; }
 
 /** What reading and rewriting the arms of a `switch` body needs of a grammar. */
 typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; final build: Constructs; }
@@ -131,7 +134,7 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
 		if (innerName == null || declSpan == null || initSpan == null) return null;
 		if (LexicalRegions.commentIntersects(declSpan.from, declSpan.to, ctx.regions)) return null;
 		if (pushed == null || pushed.kind != s.identKind || pushed.name != innerName) return null;
-		if (fill.kind != s.forStmtKind && fill.kind != s.whileStmtKind) return null;
+		if (!PreferComprehension.isLoop(fill, s)) return null;
 		final annotation: Null<String> = CtorFieldFold.declaredTypeAnnotation(ctx.source, decl);
 		final innerAcc: ComprehensionAcc = {
 			checks: [],
@@ -220,11 +223,11 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
 	}
 
 	/**
-	 * The character ranges of the pair operands inside the replacement `head + '];'` of a keyed match, which
-	 * `ParenGuard` may wrap: the pair is the last thing `head` holds.
+	 * The character ranges of the pair operands inside the replacement `text` of a keyed match, which
+	 * `ParenGuard` may wrap: the pair is the last thing `text` holds ahead of the closing `]`.
 	 */
-	public static function keyHoles(head: String, acc: ComprehensionAcc): Array<Span> {
-		final from: Int = head.length - acc.pairLength;
+	public static function keyHoles(text: String, acc: ComprehensionAcc): Array<Span> {
+		final from: Int = text.length - 1 - acc.pairLength;
 		return acc.pairHoles.map(h -> new Span(from + h.from, from + h.to));
 	}
 
@@ -252,17 +255,39 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
 	): Null<String> {
 		final span: Null<Span> = node.span;
 		final edits: Array<ArmEdit> = switchEdits(node, name, arms, ctx, acc) ?? return null;
-		if (span == null || !edits.exists(e -> e.isElement)) return null;
+		if (span == null || !edits.exists(e -> e.isElement == true)) return null;
 		// The first push types an unannotated array and converts the later values to that type; the arms of a value unify unaided.
-		if (acc.elementType == null && edits.count(e -> e.isElement) > 1) return null;
-		var built: Null<Built> = arms.build.copied(ctx.source, span, Statement);
+		if (acc.elementType == null && edits.count(e -> e.isElement == true) > 1) return null;
+		return rewritten(span, edits, Statement, arms, ctx)?.text;
+	}
+
+	/** The `switch` at `span` as a construct of `kind`, each of `edits`, given in source order, standing where its span was. */
+	public static function rewritten(
+		span: Span, edits: Array<ArmEdit>, kind: ConstructKind, arms: ArmSeams, ctx: ComprehensionCtx
+	): Null<Built> {
+		var built: Null<Built> = arms.build.copied(ctx.source, span, kind);
 		// Arms are read in source order, so from the last edit to the first each offset still holds when it is replaced.
 		edits.reverse();
 		for (e in edits) {
 			final part: Span = new Span(e.span.from - span.from, e.span.to - span.from);
-			built = built == null ? null : arms.build.substituted(built.text, new Span(0, built.text.length), part, e.by, Statement);
+			built = built == null ? null : arms.build.substituted(built.text, new Span(0, built.text.length), part, e.by, kind);
 		}
-		return built?.text;
+		return built;
+	}
+
+	/**
+	 * The body of one arm of a `switch`, read through its braces, or null when `branch` is no plain arm (a conditional region),
+	 * its header mentions `name`, or it does nothing and a comment inside its braces says why.
+	 */
+	public static function armBody(branch: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx): Null<ArmBody> {
+		final span: Null<Span> = branch.span;
+		if (span == null || (branch.kind != arms.tree.caseBranchKind && branch.kind != arms.tree.defaultBranchKind)) return null;
+		final body: Array<QueryNode> = branch.children.slice(CasePatterns.bodyStart(branch, ctx.shape));
+		final bodySpan: Null<Span> = body.length == 0 ? new Span(span.to, span.to) : body[0].span;
+		if (bodySpan == null || OccurrenceScan.referencedInRange(ctx.source, name, span.from, bodySpan.from, [])) return null;
+		final stmts: Array<QueryNode> = body.length == 1 && body[0].kind == ctx.seams.blockStmtKind ? body[0].children : body;
+		final at: Span = bodySpan;
+		return stmts.length == 0 && LexicalRegions.commentIntersects(at.from, at.to, ctx.regions) ? null : { at: at, stmts: stmts };
 	}
 
 	/**
@@ -396,16 +421,11 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
 	private static function armEdits(
 		branch: QueryNode, name: String, arms: ArmSeams, ctx: ComprehensionCtx, acc: ComprehensionAcc
 	): Null<Array<ArmEdit>> {
-		final span: Null<Span> = branch.span;
-		if (span == null || (branch.kind != arms.tree.caseBranchKind && branch.kind != arms.tree.defaultBranchKind)) return null;
-		final body: Array<QueryNode> = branch.children.slice(CasePatterns.bodyStart(branch, ctx.shape));
-		final bodySpan: Null<Span> = body.length == 0 ? new Span(span.to, span.to) : body[0].span;
-		if (bodySpan == null || OccurrenceScan.referencedInRange(ctx.source, name, span.from, bodySpan.from, [])) return null;
-		final stmts: Array<QueryNode> = body.length == 1 && body[0].kind == ctx.seams.blockStmtKind ? body[0].children : body;
+		final body: ArmBody = armBody(branch, name, arms, ctx) ?? return null;
+		final stmts: Array<QueryNode> = body.stmts;
 		if (stmts.length == 0) {
 			final next: Null<Built> = arms.build.continuing();
-			return next == null || LexicalRegions.commentIntersects(bodySpan.from, bodySpan.to, ctx.regions)
-				? null : soleEdit(bodySpan, next, false);
+			return next == null ? null : soleEdit(body.at, next, false);
 		}
 		final last: Int = stmts.length - 1;
 		return stmts.slice(0, last).foreach(stmt -> keptStatementText(stmt, name, ctx, acc.checks) != null)

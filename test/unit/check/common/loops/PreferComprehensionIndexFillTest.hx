@@ -174,6 +174,18 @@ using StringTools;
 		Assert.equals(0, count(fn('final out:Array<Int> = []; // seed\n\t\tfor (j in 0...n) out[j] = j;')));
 	}
 
+	@:pin('control')
+	@:killer('M-COMPR-NESTED-FILL-ANY')
+	public function testAnInnerArrayFilledByOneConditionalPushIsRefused(): Void {
+		Assert.equals(
+			0,
+			count(fn(
+				'final out:Array<Array<Int>> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal arr = [];\n\t\t\tif (x > 0) arr.push(x);\n'
+				+ '\t\t\tout.push(arr);\n\t\t}'
+			))
+		);
+	}
+
 	/**
 	 * The OUTER build of a refused cell stays a loop. The inner declaration and its fill are a pair of
 	 * their own, which the rule folds on its own merits, so the cell asserts what it refuses rather than a count.

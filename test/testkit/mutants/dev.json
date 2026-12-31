@@ -106,6 +106,22 @@
 			"site": "GtEq:0",
 			"hash": "20e15cb63bc31d2461d2d323762ac2ec",
 			"reason": "a clock reading equal to the bound: the two forms differ for one look a second apart, and end the same wait with the same reason"
+		},
+		{
+			"type": "dev.LandProse",
+			"member": "search",
+			"operator": "condition-true",
+			"site": "Ternary:0",
+			"hash": "4f868a72465ef53de95cb76621927e10",
+			"reason": "with no names to look for a scan of the prose files finds nothing; the test only saves reading them"
+		},
+		{
+			"type": "dev.LandProse",
+			"member": "search",
+			"operator": "boundary-flip",
+			"site": "Gt:0",
+			"hash": "319655defb1d3862af153b2bd3e8fe73",
+			"reason": "with no names to look for a scan of the prose files finds nothing; the test only saves reading them"
 		}
 	]
 }

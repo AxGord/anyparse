@@ -974,9 +974,9 @@
 		{
 			"name": "M-COMPR-MAPFILL-MESSAGE-ARRAY",
 			"type": "anyparse.check.common.loops.PreferComprehension",
-			"method": "run",
-			"find": "message: m.keyed",
-			"replace": "message: m.keyed && m.span == null",
+			"method": "messageOf",
+			"find": "acc.keyed != null",
+			"replace": "false",
 			"note": "a map site reports the array-comprehension message"
 		},
 		{
@@ -1371,7 +1371,7 @@
 		{
 			"name": "M-SWBODY-EDITS-FORWARD",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "switchText",
+			"method": "rewritten",
 			"find": "edits.reverse();",
 			"replace": "",
 			"note": "the arms are replaced first to last, so each replacement moves the offsets of the next"
@@ -1379,7 +1379,7 @@
 		{
 			"name": "M-SWBODY-BRACED-BLIND",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
+			"method": "armBody",
 			"find": "body.length == 1 && body[0].kind == ctx.seams.blockStmtKind ? body[0].children : body",
 			"replace": "body",
 			"note": "an arm written in braces is declined where the bare one folds"
@@ -1419,7 +1419,7 @@
 		{
 			"name": "M-SWBODY-GUARD-AS-BODY",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
+			"method": "armBody",
 			"find": "CasePatterns.bodyStart(branch, ctx.shape)",
 			"replace": "CasePatterns.patternRun(branch, ctx.shape).length",
 			"note": "the guard of a case is read as the first statement of its arm"
@@ -1444,7 +1444,7 @@
 			"name": "M-SWBODY-NEVER-PUSHES",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
 			"method": "switchText",
-			"find": " || !edits.exists(e -> e.isElement)",
+			"find": " || !edits.exists(e -> e.isElement == true)",
 			"replace": "",
 			"note": "a loop that adds nothing to the array becomes a comprehension with no element"
 		},
@@ -1475,7 +1475,7 @@
 		{
 			"name": "M-SWBODY-HEADER-UNGATED",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
+			"method": "armBody",
 			"find": " || OccurrenceScan.referencedInRange(ctx.source, name, span.from, bodySpan.from, [])",
 			"replace": "",
 			"note": "a case guard may read the array being built, and a pattern may bind its name"
@@ -1507,8 +1507,8 @@
 		{
 			"name": "M-SWBODY-EMPTY-BLOCK-COMMENT",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
-			"find": "LexicalRegions.commentIntersects(bodySpan.from, bodySpan.to, ctx.regions)",
+			"method": "armBody",
+			"find": "LexicalRegions.commentIntersects(at.from, at.to, ctx.regions)",
 			"replace": "false",
 			"note": "the comment explaining an empty block arm is lost by the fold"
 		},
@@ -1523,7 +1523,7 @@
 		{
 			"name": "M-SWBODY-DEFAULT-DECLINED",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
+			"method": "armBody",
 			"find": " && branch.kind != arms.tree.defaultBranchKind",
 			"replace": "",
 			"note": "a switch whose catch-all is written default is declined"
@@ -1531,7 +1531,7 @@
 		{
 			"name": "M-SWBODY-ANY-ARM-KIND",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
-			"method": "armEdits",
+			"method": "armBody",
 			"find": "span == null || (branch.kind != arms.tree.caseBranchKind && branch.kind != arms.tree.defaultBranchKind)",
 			"replace": "span == null",
 			"note": "an empty conditional region standing among the arms is read as an arm that does nothing"
@@ -1540,9 +1540,169 @@
 			"name": "M-SWBODY-UNANNOTATED-ARMS",
 			"type": "anyparse.check.common.loops.ComprehensionFills",
 			"method": "switchText",
-			"find": "if (acc.elementType == null && edits.count(e -> e.isElement) > 1) return null;",
+			"find": "if (acc.elementType == null && edits.count(e -> e.isElement == true) > 1) return null;",
 			"replace": "",
 			"note": "an array typed by its first push folds into arms that need not unify, so the fixed file may not compile"
+		},
+		{
+			"name": "M-ARMS-SWITCH-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "isBranching",
+			"find": " || seams.arms?.switchKinds.contains(node.kind) == true",
+			"replace": "",
+			"note": "a switch filling the array by a loop in an arm stays as it was"
+		},
+		{
+			"name": "M-ARMS-IF-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "isBranching",
+			"find": "seams.ifKinds.contains(node.kind) || ",
+			"replace": "",
+			"note": "an if around a loop filling the array stays as it was"
+		},
+		{
+			"name": "M-ARMS-BRANCH-BRACES-BLIND",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "statementsOf",
+			"find": "branch.kind == _ctx.seams.blockStmtKind ? branch.children : [branch]",
+			"replace": "[branch]",
+			"note": "a branch of an if written in braces is declined where the bare one folds"
+		},
+		{
+			"name": "M-ARMS-ELSE-LOST",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "ifValue",
+			"find": "BranchChain.hasElse(node) ? statementsOf(BranchChain.elseBranch(node)) : []",
+			"replace": "[]",
+			"note": "the else of an if is read as doing nothing, so what it does is lost"
+		},
+		{
+			"name": "M-ARMS-NESTED-DECLINED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "armValue",
+			"find": "isBranching(stmt, _ctx.seams) ? branchingValue(stmt) : loopValue(stmt)",
+			"replace": "loopValue(stmt)",
+			"note": "an arm that is itself an if or a switch, an else-if link included, is declined"
+		},
+		{
+			"name": "M-ARMS-ANY-STATEMENT",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "armValue",
+			"find": "if (stmts.length > 1) return null;",
+			"replace": "",
+			"note": "the statements after the loop of an arm are lost"
+		},
+		{
+			"name": "M-ARMS-BARE-PUSH",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "loopValue",
+			"find": "if (!PreferComprehension.isLoop(loop, _ctx.seams)) return null;",
+			"replace": "",
+			"note": "an arm that is one push and no loop is read as a loop"
+		},
+		{
+			"name": "M-ARMS-LOOP-COMMENT",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "loopValue",
+			"find": " || _acc.hoisted.length > hoisted",
+			"replace": "",
+			"note": "a comment of a loop inside an arm is lifted above the declaration"
+		},
+		{
+			"name": "M-ARMS-MAP-FILL",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "loopValue",
+			"find": " || _acc.keyed != null",
+			"replace": "",
+			"note": "a map filled by key in one arm folds, its other arm an empty array"
+		},
+		{
+			"name": "M-ARMS-UNANNOTATED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "valueText",
+			"find": "(reader._fills == 1 || acc.elementType != null)",
+			"replace": "true",
+			"note": "an array typed by its first push folds into two filling arms that need not unify"
+		},
+		{
+			"name": "M-ARMS-NEVER-FILLS",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "valueText",
+			"find": "reader._fills > 0 && ",
+			"replace": "",
+			"note": "a branching statement that adds nothing to the array folds into a choice of empty arrays"
+		},
+		{
+			"name": "M-ARMS-NO-CATCH-ALL",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "switchValue",
+			"find": " || !branches.exists(b -> AssignmentTreeHoist.isDefaultArm(b, _arms.tree))",
+			"replace": "",
+			"note": "a switch with no catch-all arm becomes a value the compiler may refuse as not exhaustive"
+		},
+		{
+			"name": "M-ARMS-SUBJECT-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "switchValue",
+			"find": "_acc.checks.push(node.children[0]);",
+			"replace": "",
+			"note": "the subject of the switch may read the array being built"
+		},
+		{
+			"name": "M-ARMS-COND-UNGATED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "ifValue",
+			"find": "_acc.checks.push(cond);",
+			"replace": "",
+			"note": "the condition of the if may read the array being built"
+		},
+		{
+			"name": "M-ARMS-IF-COMMENT",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "ifValue",
+			"find": " || LexicalRegions.commentIntersects(span.from, span.to, _ctx.regions)",
+			"replace": "",
+			"note": "a comment inside the if is lost by the fold"
+		},
+		{
+			"name": "M-COMPR-WHILE-BLIND",
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"method": "isLoop",
+			"find": " || node.kind == s.whileStmtKind",
+			"replace": "",
+			"note": "a while filling the array is no longer read as a loop"
+		},
+		{
+			"name": "M-ARMS-ANNOTATION-DROPPED",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "new",
+			"find": "_annotation = annotation;",
+			"replace": "_annotation = null;",
+			"note": "an arm no longer knows what the binding is declared as, so a map filled by index in one arm folds into an array"
+		},
+		{
+			"name": "M-COMPR-NESTED-FILL-ANY",
+			"type": "anyparse.check.common.loops.ComprehensionFills",
+			"method": "nestedBuild",
+			"find": "if (!PreferComprehension.isLoop(fill, s)) return null;",
+			"replace": "",
+			"note": "a nested build whose inner array one conditional push fills folds into an array literal holding an if with no else"
+		},
+		{
+			"name": "M-ARMS-MESSAGE-LOOP",
+			"type": "anyparse.check.common.loops.PreferComprehension",
+			"method": "messageOf",
+			"find": "!isLoop(filling, s)",
+			"replace": "false",
+			"note": "a switch or an if filling the array is reported as a loop"
+		},
+		{
+			"name": "M-ARMS-SWITCH-IN-ARM",
+			"type": "anyparse.check.common.loops.ComprehensionArms",
+			"method": "armEdit",
+			"find": "_arms.build.evaluating(value)",
+			"replace": "_arms.build.evaluating(value) ?? value",
+			"note": "a switch directly in an arm of a switch is written there as a statement, not declined"
 		}
 	]
 }

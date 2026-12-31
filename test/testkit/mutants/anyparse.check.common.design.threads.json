@@ -26,6 +26,14 @@
 			"site": "ExprStmt:0",
 			"hash": "2029a1dd857dcb552e1d05bcd3d34cf1",
 			"reason": "callOf only remembers what readCall answers for an edge, and readCall is a pure reading of an unchanged graph: without the memo the same answer is read again, slower, never a different one"
+		},
+		{
+			"type": "anyparse.check.common.design.threads.MustHeld",
+			"member": "meetInto",
+			"operator": "condition-true",
+			"site": "IfStmt:3",
+			"hash": "90e379b31738185941404c92fdeb15d2",
+			"reason": "a hold carried onto no object of the callee would be entered on the object null, which no take names: every reader compares the object with one it knows"
 		}
 	]
 }

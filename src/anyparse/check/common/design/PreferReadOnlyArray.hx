@@ -1173,24 +1173,26 @@ final class PreferReadOnlyArray extends RuleBase implements RiskyFix implements 
 		final span: Null<Span> = type?.span;
 		final read: Null<TypeSyntax> = span == null ? null : seams.typeSyntax(source.substring(span.from, span.to));
 		if (span == null || read == null) return [];
-		final found: Array<CallbackParam> = [];
-		switch read.shape {
-			case Function(params, _, _):
-				for (i => param in params) switch param.type.shape {
-					case Nominal(path, [_]) if (seams.arrayNames.contains(path)):
-						final from: Int = span.from + param.type.span.from;
-						if (source.substr(from, path.length) == path)
-							found.push({
-								index: i,
-								name: param.name,
-								at: new Span(from, span.from + param.type.span.to),
-								head: new Span(from, from + path.length)
-							});
-					case _:
-				}
-			case _:
-		}
-		return found;
+		return switch read.shape {
+			case Function(params, _, _): [
+				for (i => param in params)
+					switch param.type.shape {
+						case Nominal(path, [_]) if (seams.arrayNames.contains(path)):
+							final from: Int = span.from + param.type.span.from;
+							if (source.substr(from, path.length) == path)
+								{
+									index: i,
+									name: param.name,
+									at: new Span(from, span.from + param.type.span.to),
+									head: new Span(from, from + path.length)
+								};
+							else
+								continue;
+						case _: continue;
+					}
+			];
+			case _: [];
+		};
 	}
 
 	/** The return type `fn` is written with: its first type child, the parameters' types being theirs. */

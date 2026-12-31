@@ -66,8 +66,8 @@ private typedef ProseFile = { var path: String; var label: String; }
 		if (!changes.ok || !tree.ok) return Skipped('the paths of the commit cannot be read');
 		final surviving: Array<String> = tree.lines();
 		final names: Array<String> = needles(vanished(changes.lines(), surviving), surviving);
-		final hits: Array<String> = [];
-		if (names.length > 0) for (file in proseFiles()) for (hit in scan(file.label, File.getContent(file.path), names)) hits.push(hit);
+		final hits: Array<String> = names.length > 0
+			? [ for (file in proseFiles()) for (hit in scan(file.label, File.getContent(file.path), names)) hit ] : [];
 		if (hits.length == 0) {
 			_summary.detail('none');
 			return Passed;

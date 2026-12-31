@@ -580,9 +580,7 @@ using StringTools;
 	}
 
 	private static function workflowFiles(): Array<String> {
-		final out: Array<String> = [];
-		if (FileSystem.exists(ROOT)) for (entry in FileSystem.readDirectory(ROOT)) if (entry.endsWith('.yaml')) out.push('$ROOT/$entry');
-		return out;
+		return FileSystem.exists(ROOT) ? [ for (entry in FileSystem.readDirectory(ROOT)) if (entry.endsWith('.yaml')) '$ROOT/$entry' ] : [];
 	}
 
 }
