@@ -3987,6 +3987,14 @@
 			"find": "unknown || handsOver(node, tree, name, from)",
 			"replace": "unknown || false",
 			"note": "a parameter target code writes still holds only what the calls hand it"
+		},
+		{
+			"name": "M-TS-ARM-ORDER",
+			"type": "anyparse.check.common.design.threads.MustHeld",
+			"method": "towardTake",
+			"find": " || ShapeVocab.switchArmKinds(_shape).contains(common.kind)",
+			"replace": "",
+			"note": "a lock a statement of a switch arm takes is not held at the arm's later statements"
 		}
 	]
 }

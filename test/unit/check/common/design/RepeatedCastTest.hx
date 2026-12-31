@@ -349,6 +349,21 @@ class RepeatedCastTest extends Test {
 		Assert.equals(0, run.edits.length);
 	}
 
+	/** An arm whose label is spelled once per `#if` branch is a statement list, so the bound local goes into it. */
+	@:pin('control')
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
+	public function testARawLabelArmTakesTheHoist(): Void {
+		Assert.equals(
+			'class C { function m(o:Dynamic, k:Int) { switch k { #if a case 1, 2: #else case 1: #end'
+			+ ' final b: B = cast(o, B); b.a(); b.c(); case _: } } }',
+			CheckFixture.fixedSource(
+				new RepeatedCast(),
+				'class C { function m(o:Dynamic, k:Int) { switch k { #if a case 1, 2: #else case 1: #end'
+				+ ' cast(o, B).a(); cast(o, B).c(); case _: } } }'
+			)
+		);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new RepeatedCast(), src);
 	}

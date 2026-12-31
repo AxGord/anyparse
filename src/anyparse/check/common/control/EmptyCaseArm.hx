@@ -77,7 +77,8 @@ private typedef Ctx = {
  *    of the arms, holding arms this scan cannot enumerate, and it defeats the two gates
  *    around it at once: a catch-all may hide inside it (gate 6 unprovable), and the arms
  *    outside it may be the only ones a given build keeps, so deleting the candidate could
- *    leave `switch x { #if … #end }` (gate 2 unprovable). A macro reification inside the
+ *    leave `switch x { #if … #end }` (gate 2 unprovable). An arm whose LABEL is raw text
+ *    (`rawLabelCaseKind`) may hold the catch-all too. A macro reification inside the
  *    candidate arm is refused for the neighbouring reason — it may splice code no source scan
  *    resolves.
  * 6. NO OTHER CATCH-ALL in the switch. With a `default:` / `case _:` above it the trailing
@@ -294,7 +295,7 @@ private typedef Ctx = {
 	/**
 	 * Whether `branch` can still match a value every arm above it declined — a `default:`, a bare `_`,
 	 * or a WHOLE-pattern capture binder (`case x:` / `case var x:`), which matches everything the same
-	 * way. A pattern shape `CasePatternScan` cannot model counts as open too, and a guard on the run is
+	 * way. A raw label or a pattern shape `CasePatternScan` cannot model counts as open too, and a guard on the run is
 	 * deliberately ignored: reading an arm as a catch-all only ever REFUSES a candidate, and a refusal
 	 * costs nothing but a finding.
 	 *
@@ -305,6 +306,7 @@ private typedef Ctx = {
 	 */
 	private static function isOpenBranch(seams: CaseSeams, branch: QueryNode): Bool {
 		if (seams.defaultBranchKind != null && branch.kind == seams.defaultBranchKind) return true;
+		if (branch.kind == seams.shape.rawLabelCaseKind) return true;
 		if (branch.kind != seams.caseBranchKind) return false;
 		final bound: Null<Array<PatternBinder>> = CasePatternScan.binders(seams, branch);
 		if (bound == null) return true;

@@ -3,6 +3,7 @@ package anyparse.check.scan;
 import anyparse.query.BinderScan;
 import anyparse.query.BoolExprShape;
 import anyparse.query.CasePatterns;
+import anyparse.query.CondRegionScan;
 import anyparse.query.MemberKinds;
 import anyparse.query.NodeShape;
 import anyparse.query.RefactorSupport;
@@ -1227,7 +1228,7 @@ private typedef FlowCtx = {
 		var hasDefault: Bool = false;
 		var subjectName: Null<String> = null;
 		for (c in node.children) {
-			if (c.kind == ctx.caseBranchKind) {
+			if (c.kind == ctx.caseBranchKind || c.kind == ctx.shape.rawLabelCaseKind) {
 				branches.push(c);
 				if (isWildcardCase(c, ctx)) hasDefault = true;
 			} else if (c.kind == ctx.defaultBranchKind) {
@@ -1238,10 +1239,7 @@ private typedef FlowCtx = {
 				walk(c, state, ctx);
 			}
 		}
-		for (b in branches) {
-			final guard: Null<QueryNode> = caseGuard(b, ctx);
-			if (guard != null) killWritten(guard, state, ctx);
-		}
+		for (b in branches) clearGuardWrites(b, state, ctx);
 		// Once a `case null:` branch consumes the null value, every LATER branch has a
 		// plain-identifier subject non-null, and a branch's own `!= null` guard proves its
 		// operands non-null in the body. Both narrowings live in `walkBranch` and are
@@ -1376,9 +1374,11 @@ private typedef FlowCtx = {
 	 * Whether `b` is an unguarded case whose pattern matches the null literal
 	 * (`case null:` / `case null, x:`) — so it consumes the null value and every LATER
 	 * branch sees a plain-identifier subject non-null. A guard could fail to match, so a
-	 * guarded null case does not count (conservative).
+	 * guarded null case does not count (conservative). A raw label may be one, so it counts:
+	 * that only drops a `maybe`, never adds a fact.
 	 */
 	private static function isNullConsumingCase(b: QueryNode, ctx: FlowCtx): Bool {
+		if (b.kind == ctx.shape.rawLabelCaseKind) return true;
 		final nl: Null<String> = ctx.nullLitKind;
 		if (b.kind != ctx.caseBranchKind || nl == null || caseGuard(b, ctx) != null) return false;
 		for (c in b.children)
@@ -1442,10 +1442,11 @@ private typedef FlowCtx = {
 
 	/** The plain identifiers among the storage `node` itself writes. */
 	private static function writtenNames(node: QueryNode, ctx: FlowCtx): Array<String> {
-		return [ for (target in WriteSites.targets(node, ctx.shape)) {
+		final written: Array<String> = [ for (target in WriteSites.targets(node, ctx.shape)) {
 			final name: Null<String> = target.name;
 			if (target.kind == ctx.identKind && name != null) name;
 		} ];
+		return written.concat(labelNames(node, ctx));
 	}
 
 	/**
@@ -1637,6 +1638,7 @@ private typedef FlowCtx = {
 			add(node.name);
 			for (c in node.children) if (ctx.binderKinds.contains(c.kind)) add(c.name);
 		}
+		for (n in labelNames(node, ctx)) add(n);
 		if (node.kind == ctx.caseBranchKind && node.children.length > 0) for (i in 0...node.children.length) {
 			final c: QueryNode = node.children[i];
 			if (i == 0 || CasePatterns.isElement(c, ctx.shape))
@@ -2110,6 +2112,23 @@ private typedef FlowCtx = {
 			cur = receiver;
 		}
 		return null;
+	}
+
+	/**
+	 * The names of the unit the raw label of `arm` spells, none for any other node (`RefShape.rawLabelCaseKind`): the label
+	 * may bind each for the arm or write it in a guard, and nothing tells which, so every reader takes it as both.
+	 */
+	private static function labelNames(arm: QueryNode, ctx: FlowCtx): Array<String> {
+		return arm.kind == ctx.shape.rawLabelCaseKind
+			? ctx.ownNames.filter(name -> CondRegionScan.opaqueCondRegionMentioning(arm, ctx.source, name, ctx.shape) != null)
+			: [];
+	}
+
+	/** Clear every name the guard of the arm `b` writes; a raw label may hold a guard, so the arm itself writes each name it spells. */
+	private static function clearGuardWrites(b: QueryNode, state: FlowState, ctx: FlowCtx): Void {
+		clearWritten(b, state, ctx);
+		final guard: Null<QueryNode> = caseGuard(b, ctx);
+		if (guard != null) killWritten(guard, state, ctx);
 	}
 
 }

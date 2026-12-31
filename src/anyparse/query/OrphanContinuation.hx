@@ -131,9 +131,7 @@ private typedef OrphanScan = {
 	 * compiles under `-D a`).
 	 */
 	private static function sequenceKinds(plugin: GrammarPlugin, shape: RefShape): Array<String> {
-		final kinds: Array<String> = (plugin.controlFlowSupport()?.blockKinds() ?? []).copy();
-		for (arm in [shape.caseBranchKind, shape.defaultBranchKind]) if (arm != null) kinds.push(arm);
-		return kinds;
+		return (plugin.controlFlowSupport()?.blockKinds() ?? []).concat(ShapeVocab.switchArmKinds(shape));
 	}
 
 	private static function collect(node: QueryNode, ctx: OrphanScan, out: Array<QueryNode>): Void {

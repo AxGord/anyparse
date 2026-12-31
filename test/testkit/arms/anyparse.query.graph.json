@@ -249,6 +249,14 @@
 			"find": "holdsAlternatives(body) ? [body] : body.children",
 			"replace": "body.children",
 			"note": "the bodies of a conditional-compilation body are run one after the other, so the #else body is drawn after the #if one or dropped as dead code"
+		},
+		{
+			"name": "M-FLOW-NO-ARM-KINDS",
+			"type": "anyparse.query.graph.FlowBuilder",
+			"method": "new",
+			"find": "_arms = ShapeVocab.switchArmKinds(shape);",
+			"replace": "_arms = [];",
+			"note": "no arm of a switch is drawn as one: each is a single step of its own text"
 		}
 	]
 }

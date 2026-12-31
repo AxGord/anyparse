@@ -8278,7 +8278,7 @@
 			"name": "M-ORPHAN-NO-CASE-ARMS",
 			"type": "anyparse.query.OrphanContinuation",
 			"method": "sequenceKinds",
-			"find": "\t\tfor (arm in [shape.caseBranchKind, shape.defaultBranchKind]) if (arm != null) kinds.push(arm);\n",
+			"find": ".concat(ShapeVocab.switchArmKinds(shape))",
 			"replace": "",
 			"note": "a case arm is not a statement sequence, so an else after a #if region inside a case body counts as stranded"
 		},
@@ -20317,6 +20317,14 @@
 			"find": "if (!opaque.contains(kid.kind))",
 			"replace": "if (true)",
 			"note": "reified code is asked to close its statements"
+		},
+		{
+			"name": "M-VOCAB-RAW-LABEL-NO-ARM",
+			"type": "anyparse.query.ShapeVocab",
+			"method": "switchArmKinds",
+			"find": "one(shape.rawLabelCaseKind), ",
+			"replace": "",
+			"note": "an arm whose label is raw text is no arm of its switch for any reader of the vocabulary"
 		}
 	]
 }

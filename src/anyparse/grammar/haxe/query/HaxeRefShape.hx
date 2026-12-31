@@ -206,7 +206,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 	 * `POSITION_SCOPED_SCOPE_KINDS` because an arm is NOT a `scopeKinds` entry (a dozen checks
 	 * read that vocabulary as "lexical container of a declaration", which an arm is not).
 	 */
-	private static final BRANCH_SCOPE_KINDS: Array<String> = ['CaseBranch', 'DefaultBranch'];
+	private static final BRANCH_SCOPE_KINDS: Array<String> = ['CaseBranch', 'CondSpliceCase', 'DefaultBranch'];
 
 	/**
 	 * The value-position hosts a conditional chain may be rewritten inside. Shared so
@@ -363,6 +363,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 			'ForStmt',
 			'ForExpr',
 			'CaseBranch',
+			'CondSpliceCase',
 			'CatchClause',
 			'And',
 			'Or',
@@ -378,6 +379,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.addAssignKind = 'AddAssign';
 		table.callKind = 'Call';
 		table.caseBranchKind = 'CaseBranch';
+		table.rawLabelCaseKind = 'CondSpliceCase';
 		table.orPatternKind = 'BitOr';
 		table.switchKinds = ['SwitchStmt', 'SwitchStmtBare', 'SwitchExpr', 'SwitchExprBare'];
 		// The two statement-position forms of the four above: a bare subject and a parenthesised one. Their

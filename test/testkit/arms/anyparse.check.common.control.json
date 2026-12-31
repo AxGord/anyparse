@@ -1897,6 +1897,14 @@
 			"method": "readsOn",
 			"force": "false",
 			"note": "no separator follows a flag whose pair was the only token boundary, so `#if (a).length` becomes the dotted define `a.length`"
+		},
+		{
+			"name": "M-ECA-RAW-LABEL",
+			"type": "anyparse.check.common.control.EmptyCaseArm",
+			"method": "isOpenBranch",
+			"find": "if (branch.kind == seams.shape.rawLabelCaseKind) return true;",
+			"replace": "",
+			"note": "a trailing empty arm is deleted beside a raw label that may hold the catch-all"
 		}
 	]
 }

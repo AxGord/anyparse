@@ -76,6 +76,7 @@ using anyparse.util.Arrays;
 
 	/** A `switch` leaves by one edge per arm, labelled by the arm's own text with its guard; an empty arm goes straight on. */
 	@:killer('M-FLOW-SWITCH-ARM-LABEL')
+	@:killer('M-FLOW-NO-ARM-KINDS')
 	@:pin('control')
 	public function testSwitchArmsAreLabelledEdges(): Void {
 		Assert.equals(
@@ -225,6 +226,17 @@ using anyparse.util.Arrays;
 			'n0 start start|n1 switch switch a|n2 return return 3|n3 loop while (a > 0)|n4 steps a--|n5 end end'
 			+ ' # n0>n1 n1-case []>n2 n1-default>n3 n3-body>n4 n4>n3 n3-done>n5 n2>n5',
 			render('switch (a) { case []: // note\n return 3; default: }\n while (a > 0 /* note */) // note\n a--;')
+		);
+	}
+
+	/** An arm whose label is spelled once per `#if` branch is drawn as an arm: its own `if` and `return`, under the label's text. */
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
+	@:pin('control')
+	public function testARawLabelArmIsDrawnAsAnArm(): Void {
+		Assert.equals(
+			'n0 start start|n1 switch switch a|n2 decision b|n3 return return 1|n4 steps a()|n5 return return 2|n6 end end'
+			+ ' # n0>n1 n1-#if js case 1, 2: #else case 1: #end>n2 n2-yes>n3 n2-no>n4 n1-case 3>n5 n4>n6 n1-no match>n6 n3>n6 n5>n6',
+			render('switch (a) { #if js case 1, 2: #else case 1: #end if (b) return 1; a(); case 3: return 2; }')
 		);
 	}
 

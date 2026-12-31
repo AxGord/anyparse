@@ -4,6 +4,7 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.NoAutofix;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.Check.VolatileMessage;
+import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
 
 /**
@@ -15,7 +16,7 @@ import anyparse.query.SymbolIndex;
 private typedef ComplexityCfg = {
 	final functionKinds: Array<String>;
 	final branchKinds: Array<String>;
-	final caseBranchKind: String;
+	final armKinds: Array<String>;
 	final switchKinds: Array<String>;
 };
 
@@ -96,7 +97,7 @@ final class Complexity extends RuleBase implements ConfigAware implements NoAuto
 		final cfg: ComplexityCfg = {
 			functionKinds: measured,
 			branchKinds: shape.branchKinds ?? [],
-			caseBranchKind: shape.caseBranchKind ?? '',
+			armKinds: ShapeVocab.switchArmKinds(shape),
 			switchKinds: shape.switchKinds ?? []
 		};
 		return RunScan.collect(files, plugin, (entry, tree, violations) -> {
@@ -180,7 +181,7 @@ final class Complexity extends RuleBase implements ConfigAware implements NoAuto
 		var count: Int = 0;
 		if (cognitive && cfg.switchKinds.contains(node.kind))
 			count++;
-		else if (cfg.branchKinds.contains(node.kind) && !(cognitive && node.kind == cfg.caseBranchKind))
+		else if (cfg.branchKinds.contains(node.kind) && !(cognitive && cfg.armKinds.contains(node.kind)))
 			count++;
 		for (child in node.children) count += countIn(child, cfg);
 		return count;

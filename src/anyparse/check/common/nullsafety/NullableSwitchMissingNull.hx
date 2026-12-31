@@ -85,7 +85,8 @@ private typedef FileCtx = {
  * (1) No branch is a wildcard: a `default:` (`defaultBranchKind`) or a `case _:` whose
  * pattern is a `wildcardPatternKind` node. A GUARD does not weaken it —
  * `case _ if (false)` over a null enum was measured surviving on hxcpp, so the mere
- * presence of the arm is what makes the compiler emit the null check. (2) No branch
+ * presence of the arm is what makes the compiler emit the null check. An arm whose label is
+ * raw text (`rawLabelCaseKind`) may hold either, so the switch is left alone. (2) No branch
  * mentions `null`
  * (`case null:` / `case null, _:` / any null-literal pattern, guarded or not). (3) The subject
  * is provably nullable. (4) The subject's declared type is a `runtimeTaggedTypeKinds`
@@ -242,6 +243,8 @@ private typedef FileCtx = {
 				hasWildcard = true;
 				continue;
 			}
+			// a raw label may hold the `null` alternative or the wildcard this looks for
+			if (branch.kind == s.shape.rawLabelCaseKind) return;
 			if (branch.kind != s.caseBranchKind) continue;
 			for (p in branch.children)
 				if (CasePatterns.isWildcard(p, s.shape))

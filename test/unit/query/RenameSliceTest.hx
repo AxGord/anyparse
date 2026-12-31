@@ -935,6 +935,14 @@ class RenameSliceTest extends Test {
 		assertRenameErr(src, 3, 14, 'w', 'the declaration at 5:3 sits on a conditional-compilation arm');
 	}
 
+	/** A `case` label spelled once per `#if` branch is raw text, so a rename of a name it spells refuses. */
+	@:pin('guard')
+	public function testARawCaseLabelOccurrenceRefused(): Void {
+		final src: String = 'class B {\n\tstatic function f(c:Int):Void {\n\t\tvar tag:Int = 1;\n'
+			+ '\t\tswitch c {\n\t\t\t#if flash case 1 if (tag > 1): #else case 1: #end\n\t\t\t\ttrace(tag);\n\t\t}\n\t}\n}';
+		assertRenameErr(src, 3, 7, 'label', 'unparsed conditional-compilation region');
+	}
+
 	private function assertRename(source: String, line: Int, col: Int, newName: String, expected: String): Void {
 		final result: RenameResult = renameOf(source, line, col, newName);
 		switch result {

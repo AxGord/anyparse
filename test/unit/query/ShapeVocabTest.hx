@@ -82,7 +82,7 @@ import anyparse.query.ShapeVocab;
 		Assert.same(['TryCatchStmt', 'TryCatchStmtBare', 'TryExpr'], ShapeVocab.tryKinds(shape));
 		Assert.same(['IfStmt', 'IfExpr'], ShapeVocab.ifKinds(shape));
 		Assert.same(['IfStmt', 'IfExpr', 'Ternary'], ShapeVocab.conditionalKinds(shape));
-		Assert.same(['CaseBranch', 'DefaultBranch'], ShapeVocab.switchArmKinds(shape));
+		Assert.same(['CaseBranch', 'CondSpliceCase', 'DefaultBranch'], ShapeVocab.switchArmKinds(shape));
 	}
 
 	/**
@@ -145,6 +145,15 @@ import anyparse.query.ShapeVocab;
 				shape.typeAliasDeclKind
 			]
 		);
+	}
+
+	/** An arm whose label is raw text runs only on some paths, so it is a decision point (`branchKinds`) as `CaseBranch` is. */
+	@:pin('control')
+	@:killer('M-HXSHAPE-RAW-LABEL-NOT-BRANCH')
+	public function testTheHaxeRawLabelArmIsABranch(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final branches: Array<String> = shape.branchKinds ?? [];
+		Assert.isTrue(branches.contains(shape.rawLabelCaseKind ?? ''), 'the raw-label arm is not in branchKinds');
 	}
 
 	/** A shape naming only the seams `RefShape` requires. */

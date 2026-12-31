@@ -64,6 +64,7 @@ class OrphanContinuationTest extends Test {
 		'if (c) f(); #if a else g(); #end',
 		'if (c) f(); #if a else g(); #else else f(); #end',
 		'switch (x) { case 1: #if a if (c) f(); #end else g(); case _: }',
+		'switch (x) { #if a case 1, 2: #else case 1: #end f(); #if a if (c) f(); #end else g(); case _: }',
 		'#if a if (c) { #else if (d) { #end f(); } else g();',
 		// openfl `TextEngine`: the region closes an expression statement's value, not a statement.
 		'x = if (!c) 1; #if !html5 else if (d)\n2; #end\nelse 3;'

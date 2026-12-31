@@ -86,9 +86,9 @@ using anyparse.util.Groups;
 		return union([shape.ifStatementKinds, shape.ifExpressionKinds]);
 	}
 
-	/** The arms of a `switch` — `caseBranchKind` and `defaultBranchKind`, each when set. */
+	/** The arms of a `switch` — `caseBranchKind`, `rawLabelCaseKind` and `defaultBranchKind`, each when set. */
 	public static function switchArmKinds(shape: RefShape): Array<String> {
-		return union([one(shape.caseBranchKind), one(shape.defaultBranchKind)]);
+		return union([one(shape.caseBranchKind), one(shape.rawLabelCaseKind), one(shape.defaultBranchKind)]);
 	}
 
 	/** The short-circuit binaries — `logicalAndKind`, `logicalOrKind`, `nullCoalesceKind`: the right operand runs only on some paths. */

@@ -3003,6 +3003,70 @@
 			"find": "[shape.ternaryKind].concat(shape.ifExpressionKinds ?? [])",
 			"replace": "[shape.ternaryKind].slice(1)",
 			"note": "no kind is a conditional, so a ternary body is judged as a whole and kept"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-NO-ARM",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "handleSwitch",
+			"find": " || c.kind == ctx.shape.rawLabelCaseKind",
+			"replace": "",
+			"note": "the body of an arm whose label is raw text is walked before every other arm, so what it proves reaches them and the code after the switch"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-NAMES",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "labelNames",
+			"find": "arm.kind == ctx.shape.rawLabelCaseKind",
+			"replace": "false",
+			"note": "a name a raw label binds keeps the fact of the outer variable of that name"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-EVERY-NAME",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "labelNames",
+			"find": ".filter(name -> CondRegionScan.opaqueCondRegionMentioning(arm, ctx.source, name, ctx.shape) != null)",
+			"replace": "",
+			"note": "every fact dies at an arm whose label is raw text, though the label spells another name"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-GUARD-WRITE",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "clearGuardWrites",
+			"find": "clearWritten(b, state, ctx);",
+			"replace": "",
+			"note": "a name the guard of a raw label writes keeps its fact in a later arm"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-NO-SCOPE",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "boundNames",
+			"find": "for (n in labelNames(node, ctx)) add(n);",
+			"replace": "",
+			"note": "what an arm proves about a name its raw label binds outlives the arm as a fact about the outer name"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-NO-WRITE",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "writtenNames",
+			"find": "written.concat(labelNames(node, ctx))",
+			"replace": "written",
+			"note": "a loop around a switch keeps the fact of a name the guard of a raw label writes, so its next round reads a stale one"
+		},
+		{
+			"name": "M-NULLFLOW-RAW-LABEL-KEEPS-NULL",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "isNullConsumingCase",
+			"find": "if (b.kind == ctx.shape.rawLabelCaseKind) return true;",
+			"replace": "",
+			"note": "the arms after a raw label that spells null still read the subject as maybe null"
+		},
+		{
+			"name": "M-KEPT-BODY-LATER-READ",
+			"type": "anyparse.check.scan.CheckScan",
+			"method": "keptBodyText",
+			"find": "TailScan.capturesLaterRead(body.children, later, tail)",
+			"replace": "false",
+			"note": "dropping the braces of an always-true `if` rebinds a later read of the list to the local its body declares"
 		}
 	]
 }

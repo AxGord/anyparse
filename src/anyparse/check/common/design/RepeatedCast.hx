@@ -194,9 +194,7 @@ private typedef Scan = {
 			locals: locals,
 			chains: new StableChain(tree, shape, locals, TypeInfoMemo.declaredTypeSources(typeInfo, source), symbols, file),
 			units: ShapeVocab.functionLikeKinds(shape),
-			blockKinds: (plugin.controlFlowSupport()?.blockKinds() ?? []).concat(
-				[ for (k in [shape.caseBranchKind, shape.defaultBranchKind]) if (k != null) k ]
-			),
+			blockKinds: (plugin.controlFlowSupport()?.blockKinds() ?? []).concat(ShapeVocab.switchArmKinds(shape)),
 			loopKinds: ShapeVocab.loopKinds(shape),
 			inOrderKinds: inOrderKinds(shape, shortCircuit),
 			conditionKinds: branching.concat(shortCircuit),

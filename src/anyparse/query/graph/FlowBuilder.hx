@@ -95,6 +95,9 @@ private typedef FlowLoop = {
 	private final _blocks: Array<String>;
 	private final _declarations: Array<String>;
 
+	/** The arms of a `switch` (`ShapeVocab.switchArmKinds`). */
+	private final _arms: Array<String>;
+
 	private function new(name: String, shape: RefShape, source: String, regions: Array<LexRegion>) {
 		_shape = shape;
 		_source = source;
@@ -102,6 +105,7 @@ private typedef FlowLoop = {
 		_chart = new FlowGraph(name);
 		_blocks = [ for (kind in [shape.blockStmtKind, shape.blockBodyKind]) if (kind != null) kind ];
 		_declarations = (shape.localDeclKinds ?? []).concat(ShapeVocab.localFunctionScopeKinds(shape));
+		_arms = ShapeVocab.switchArmKinds(shape);
 		register(_blocks, Block);
 		register(ShapeVocab.ifKinds(shape), Branch);
 		register(shape.loopStatementKinds, WhileLoop);
@@ -228,7 +232,7 @@ private typedef FlowLoop = {
 		var left: Array<FlowTail> = [];
 		var covered: Bool = false;
 		for (arm in s.children.slice(1)) {
-			if (arm.kind != _shape.caseBranchKind && arm.kind != _shape.defaultBranchKind) {
+			if (!_arms.contains(arm.kind)) {
 				// an arm under conditional compilation is no arm node: the text it holds is one statement of its own
 				left = left.concat(statements([arm], [tail(node, limit(textOf(arm)))]));
 				continue;

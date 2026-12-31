@@ -687,6 +687,14 @@
 			"method": "readsRunMemos",
 			"force": "[]",
 			"note": "the last reader of the recordings does not say so, so it records them again after the release and holds them to the end of the run"
+		},
+		{
+			"name": "M-NSMN-RAW-LABEL",
+			"type": "anyparse.check.common.nullsafety.NullableSwitchMissingNull",
+			"method": "checkSwitch",
+			"find": "if (branch.kind == s.shape.rawLabelCaseKind) return;",
+			"replace": "",
+			"note": "a switch whose raw label holds the null alternative is reported as matching no null"
 		}
 	]
 }

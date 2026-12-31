@@ -258,11 +258,19 @@ class EmptyCaseArmCheckTest extends Test {
 		CheckFixture.assertRegistered('empty-case-arm');
 	}
 
+	/** A label spelled once per `#if` branch is raw text, so the catch-all it may hold cannot be ruled out. */
+	@:pin('control')
+	@:killer('M-ECA-RAW-LABEL')
+	public function testRawLabelArmHidingCatchAllRefused(): Void {
+		Assert.equals(
+			0, violations(sw('Int', '#if debug\n\t\t\tcase _:\n\t\t\t#else\n\t\t\tcase 1:\n\t\t\t#end\n\t\t\tt();\n\t\t\tcase 2:')).length
+		);
+	}
+
 	/** A statement switch over a `type`-annotated parameter, holding `branches`. */
 	private function sw(type: String, branches: String): String {
 		return 'class C {\n\tfunction f(v: $type): Void {\n\t\tswitch v {\n\t\t\t$branches\n\t\t}\n\t}\n}';
 	}
-
 
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new EmptyCaseArm(), src);
@@ -274,7 +282,6 @@ class EmptyCaseArmCheckTest extends Test {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		return CheckFixture.edits(check, src, plugin);
 	}
-
 
 	/** Run `empty-case-arm`'s fix and re-emit through the canonical writer. */
 	private function applyFixOnce(src: String): String {

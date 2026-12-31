@@ -6,6 +6,7 @@ import anyparse.check.common.design.Complexity;
 import anyparse.grammar.haxe.checkstyle.CheckstyleConfigLoader;
 import sys.FileSystem;
 import sys.io.File;
+import unit.check.haxe.expressions.RefusingConstructsPlugin;
 
 /**
  * The `complexity` check: a function whose cyclomatic complexity (1 + decision
@@ -240,6 +241,32 @@ class ComplexityCheckTest extends Test {
 			final vs: Array<Violation> = violations('class C {\n\tfunction big(a:Bool):Bool {\n\t\t$loop\n\t\treturn $chain;\n\t}\n}');
 			Assert.equals(1, vs.length, loop);
 		}
+	}
+
+	/** A switch is one decision whatever its arms are, one whose label is spelled once per `#if` branch included. */
+	@:pin('control')
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
+	public function testARawLabelArmIsNoDecisionOfItsOwn(): Void {
+		final chain: String = [ for (_ in 0...19) 'a' ].join(' && ');
+		Assert.equals(
+			0,
+			violations(
+				'class C { function f(a:Bool, x:Int):Void { final b = $chain'
+				+ '; switch x { #if d case 1, 2: #else case 1: #end p(); case 3: q(); } } }'
+			).length
+		);
+	}
+
+	/** A grammar that names no `switch` counts each arm instead, as many decisions as the `switch` has cases. */
+	public function testWithoutASwitchKindEachCaseCounts(): Void {
+		final plugin: RefusingConstructsPlugin = new RefusingConstructsPlugin(real -> real, shape -> {
+			shape.switchKinds = null;
+			shape;
+		});
+		final chain: String = [ for (_ in 0...19) 'a' ].join(' && ');
+		final src: String = 'class C { function f(a:Bool, x:Int):Void { final b = $chain; switch x { case 1: p(); case 2: q(); } } }';
+		Assert.equals(1, CheckFixture.violations(new Complexity(), src, plugin).length);
+		Assert.equals(0, violations(src).length);
 	}
 
 	private function violations(src: String): Array<Violation> {

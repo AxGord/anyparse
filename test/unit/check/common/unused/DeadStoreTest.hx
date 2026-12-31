@@ -585,6 +585,18 @@ class DeadStoreTest extends Test {
 		Assert.equals(8, bodies.length, 'unit bodies were: ' + bodies.join(', '));
 	}
 
+	/** A store in an arm whose label is spelled once per `#if` branch is not overwritten by the next arm's. */
+	@:pin('guard')
+	public function testAStoreInARawLabelArmSurvivesTheNextArmsStore(): Void {
+		Assert.equals(
+			0,
+			violations(
+				'class C { function f(a:Int):Int { var n:Int; switch a { #if d case 1, 2: #else case 1: #end n = 1; case 3: n = 2;'
+				+ ' case _: n = 3; } return n; } }'
+			).length
+		);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new DeadStore(), src);
 	}

@@ -249,6 +249,19 @@ class NullableSwitchMissingNullCheckTest extends Test {
 		Assert.equals(0, CheckFixture.violations(new NullableSwitchMissingNull(), noCatchAll, unset).length, 'no catch-all');
 	}
 
+	/** A label spelled once per `#if` branch is raw text, so the null alternative it may hold cannot be ruled out. */
+	@:pin('control')
+	@:killer('M-NSMN-RAW-LABEL')
+	public function testARawLabelMayMatchNull(): Void {
+		for (label in ['case null, Red: #else case null:', 'case Red, Green: #else case Red:'])
+			Assert.equals(
+				0,
+				violations(mod('function f(e:Null<Colour>):Void { switch e { #if a $label #end trace(1); case Green: trace(2); } }'))
+					.length,
+				label
+			);
+	}
+
 	private function violations(source: String): Array<Violation> {
 		return CheckFixture.violations(new NullableSwitchMissingNull(), source);
 	}

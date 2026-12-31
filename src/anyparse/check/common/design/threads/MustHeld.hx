@@ -493,10 +493,9 @@ using StringTools;
 			final cT: Null<QueryNode> = common.children.find(c -> c.span != null && c.span.from <= site.from && c.span.to >= site.to);
 			final cA: Null<QueryNode> = common.children.find(c -> c.span != null && c.span.from <= at && at < c.span.to);
 			if (cT == null || cA == null) return null;
-			// a `case`'s statements run in order after its patterns, which make no call
+			// an arm of a `switch` runs its patterns, its guard and its statements in order
 			if (cT != cA)
-				return _sequenceKinds.contains(common.kind) || (common.kind == _shape.caseBranchKind && common.children.indexOf(cT) > 0)
-					? cT : null;
+				return _sequenceKinds.contains(common.kind) || ShapeVocab.switchArmKinds(_shape).contains(common.kind) ? cT : null;
 			common = cT;
 		}
 		return null;

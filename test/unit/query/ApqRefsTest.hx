@@ -1205,6 +1205,17 @@ class ApqRefsTest extends Test {
 			Assert.equals(source.indexOf('var h:Int'), trailing.bindingSpan?.from ?? -1, 'binds outward - got ${describe(hits)}');
 	}
 
+	/** An arm whose label is spelled once per `#if` branch frames its body as any other arm: its local captures no later read. */
+	@:pin('control')
+	@:killer('M-HXSHAPE-RAW-LABEL-NO-FRAME')
+	public function testARawLabelArmLocalCapturesNoReadPastTheArm(): Void {
+		final src: String = 'class X { var n:Int = 0; function f(v:Int) { switch v {'
+			+ ' #if a case 0, 1: #else case 0: #end var n:Int = 1; case 2: trace(n); case _: } return n; } }';
+		final reads: Array<RefHit> = findIn(src, 'n').filter(h -> h.kind == RefKind.Read);
+		Assert.equals(2, reads.length);
+		for (h in reads) Assert.equals(src.indexOf('var n:Int = 0'), h.bindingSpan?.from);
+	}
+
 	/**
 	 * Two sibling local functions declared with `keyword` bind their same-named parameters
 	 * separately. Shared by the plain and the `inline` form: the grammar gives them different

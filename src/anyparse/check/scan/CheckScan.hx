@@ -1,5 +1,6 @@
 package anyparse.check.scan;
 
+import anyparse.check.scan.TailScan.TailSeams;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.Constructs;
 import anyparse.query.ControlFlow.ControlFlowSupport;
@@ -57,6 +58,7 @@ private typedef CondSimplifySeams = {
 	final spliceKinds: Array<String>;
 	final exprStmtKind: Null<String>;
 	final annotationKinds: Array<String>;
+	final tail: Null<TailSeams>;
 	final regions: () -> Array<LexRegion>;
 };
 
@@ -351,6 +353,7 @@ typedef LeadingRun = {
 			spliceKinds: shape.spliceKinds ?? [],
 			exprStmtKind: shape.exprStatementKind,
 			annotationKinds: shape.prefixAnnotationKinds ?? [],
+			tail: TailScan.resolveSeams(plugin),
 			regions: ElementSpan.lazyRegions(source, plugin)
 		};
 		final parents: Map<QueryNode, QueryNode> = [];
@@ -954,7 +957,7 @@ typedef LeadingRun = {
 		if (alwaysTrue)
 			return LexicalRegions.commentIntersects(ns.from, bs.from, seams.regions())
 				|| LexicalRegions.commentIntersects(bs.to, ns.to, seams.regions())
-				? null : { span: ns, text: keptBodyText(body, bs, ifParent, frames, source, seams) };
+				? null : { span: ns, text: keptBodyText(ifNode, body, bs, parents, frames, source, seams) };
 		if (LexicalRegions.commentIntersects(ns.from, ns.to, seams.regions())) return null;
 		final inBlock: Bool = ifParent != null && seams.blockKinds.contains(ifParent.kind);
 		// A collapsed-away `if` is a PURE deletion like a member removal, so it gives back its
@@ -1069,25 +1072,31 @@ typedef LeadingRun = {
 	 * used to manufacture the bare blocks `unnecessary-block` then had to clean up on a later pass. So the
 	 * braces are dropped when the parent is a statement-list container AND the body's own top-level bindings do
 	 * not collide with that container's frame — the same gate, and the same scope model, `unnecessary-block`
-	 * applies (`ScopeFrames.collidesWithScope` documents why a collision must refuse rather than shadow).
+	 * applies (`ScopeFrames.collidesWithScope` documents why a collision must refuse rather than shadow). Nor may a
+	 * later statement of the list read one of those names (`TailScan.capturesLaterRead`): a name the frame does not
+	 * hold, such as the capture of a `switch` arm's pattern, would silently rebind.
 	 *
 	 * An empty body keeps its braces: splicing nothing would delete the statement, which is `empty-block`'s
 	 * call to make, not this one's. So does an over-weight one, at the same threshold `unnecessary-block`
 	 * applies — see `BARE_BLOCK_MAX_STATEMENTS`.
 	 */
 	private static function keptBodyText(
-		body: QueryNode, bs: Span, ifParent: Null<QueryNode>, frames: Map<QueryNode, Array<String>>, source: String,
-		seams: CondSimplifySeams
+		ifNode: QueryNode, body: QueryNode, bs: Span, parents: Map<QueryNode, QueryNode>, frames: Map<QueryNode, Array<String>>,
+		source: String, seams: CondSimplifySeams
 	): String {
 		final whole: String = source.substring(bs.from, bs.to);
+		final parent: Null<QueryNode> = parents[ifNode];
+		final tail: Null<TailSeams> = seams.tail;
 		if (
-			ifParent == null || body.kind != seams.blockStmtKind || body.children.length == 0
-			|| body.children.length > BARE_BLOCK_MAX_STATEMENTS
+			parent == null || tail == null
+			|| !seams.containerKinds.contains(parent.kind)
+			|| body.kind != seams.blockStmtKind || body.children.length == 0 || body.children.length > BARE_BLOCK_MAX_STATEMENTS
 		)
 			return whole;
-		final parent: QueryNode = ifParent;
-		return seams.containerKinds.contains(parent.kind) && !ScopeFrames.collidesWithScope(body.children, seams, frames[parent] ?? [])
-			? source.substring(bs.from + 1, bs.to - 1).trim() : whole;
+		final later: Array<QueryNode> = parent.children.slice(parent.children.indexOf(ifNode) + 1);
+		return ScopeFrames.collidesWithScope(body.children, seams, frames[parent] ?? [])
+			|| TailScan.capturesLaterRead(body.children, later, tail)
+			? whole : source.substring(bs.from + 1, bs.to - 1).trim();
 	}
 
 	/**

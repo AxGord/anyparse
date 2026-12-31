@@ -1449,6 +1449,22 @@
 			"find": "stated.lineEndStated ? stated.lineEnd : null",
 			"replace": "null",
 			"note": "the ending a config names in lineEnds.lineEndCharacter no longer wins over the one the file has"
+		},
+		{
+			"name": "M-HXSHAPE-RAW-LABEL-NO-FRAME",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "shape",
+			"find": "table.branchScopeKinds = BRANCH_SCOPE_KINDS;",
+			"replace": "table.branchScopeKinds = BRANCH_SCOPE_KINDS.filter(kind -> kind != 'CondSpliceCase');",
+			"note": "a local declared in an arm whose label is raw text captures a field read in a later arm"
+		},
+		{
+			"name": "M-HXSHAPE-RAW-LABEL-NOT-BRANCH",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "shape",
+			"find": "'CaseBranch',\n\t\t'CondSpliceCase',\n\t\t'CatchClause',",
+			"replace": "'CaseBranch',\n\t\t'CatchClause',",
+			"note": "an arm whose label is raw text is no decision point, so code is moved into it as if it always ran"
 		}
 	]
 }

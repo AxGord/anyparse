@@ -779,6 +779,27 @@ class UnguardedNullableDerefTest extends Test {
 		);
 	}
 
+	/** A label spelled once per `#if` branch may be `case null:`, so the arms after it do not read the subject as maybe null. */
+	@:pin('control')
+	@:killer('M-NULLFLOW-RAW-LABEL-KEEPS-NULL')
+	public function testARawLabelMayConsumeNull(): Void {
+		Assert.equals(
+			0,
+			violations(
+				'class C { function f(m:Map<String,Foo>) { var u = m[k]; switch (u) { #if a case null, 1: #else case null: #end return;'
+				+ ' case _: u.foo; } } }'
+			).length
+		);
+	}
+
+	/** An arm that matches no null leaves the subject maybe null for the arms after it. */
+	public function testAnArmWithoutNullLeavesTheSubjectMaybeNull(): Void {
+		Assert.equals(
+			1,
+			violations('class C { function f(m:Map<String,Foo>) { var u = m[k]; switch (u) { case A: return; case _: u.foo; } } }').length
+		);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new UnguardedNullableDeref(), src);
 	}

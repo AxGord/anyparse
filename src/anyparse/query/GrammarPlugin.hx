@@ -265,6 +265,15 @@ import anyparse.runtime.Span;
 	public var caseBranchKind: Null<String>;
 
 	/**
+	 * The `switch` arm whose LABEL is raw text and whose children are its body statements alone (Haxe
+	 * `CondSpliceCase`: `#if a case 1, 2: #else case 1: #end body`). An arm like any other for control flow and
+	 * scope (`ShapeVocab.switchArmKinds`), kept apart from `caseBranchKind` because no pattern can be read or
+	 * rewritten there: it is never provably a catch-all, may match null, and may bind or write any name its bytes
+	 * spell. Optional; unset for a grammar whose every label is a node.
+	 */
+	public var rawLabelCaseKind: Null<String>;
+
+	/**
 	 * The OR-PATTERN node kind (Haxe `BitOr` — `case A | B:` projects as ONE case
 	 * pattern whose direct child is this, a 3+ chain nesting left-associatively) — the
 	 * `case-pattern-separator` check normalises a case label's TOP-LEVEL alternatives

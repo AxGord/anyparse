@@ -401,6 +401,42 @@ class ThreadSafetyDominanceTest extends Test {
 		#end
 	}
 
+	/** The statements of a `switch` arm run in order, whatever its label is: a `case`, one spelled once per `#if` branch, a `default`. */
+	@:pin('control')
+	@:killer('M-TS-ARM-ORDER')
+	public function testATakeInASwitchArmDominatesTheRestOfTheArm(): Void {
+		#if (sys || nodejs)
+		for (label in ['case 1:', '#if a case 1, 2: #else case 1: #end', 'default:'])
+			Assert.same(
+				['info B D.quick | D._outer', 'warning B D.slow | D._outer'],
+				holds(run(
+					'public function slow(n:Int):Void { switch n { $label _outer.acquire(); _inner.acquire(); Sys.sleep(1);'
+					+ ' _inner.release(); _outer.release(); } }',
+					'd.slow(1);'
+				)),
+				label
+			);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A take in one branch of an `if` is not held in the other: the long hold of `_inner` there does not hold `_outer`. */
+	public function testATakeInTheOtherBranchDominatesNothing(): Void {
+		#if (sys || nodejs)
+		Assert.same(
+			['warning B D.quick | D._outer'],
+			holds(run(
+				'public function slow(n:Int):Void { if (Sys.time() > n) _outer.acquire(); else {'
+				+ ' _inner.acquire(); Sys.sleep(1); _inner.release(); } }',
+				'd.slow(1);'
+			))
+		);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
 	/**
 	 * `D` whose worker runs `slow(params)` — `_outer`, `_inner`, then `rest` — beside `members`, and whose main thread runs
