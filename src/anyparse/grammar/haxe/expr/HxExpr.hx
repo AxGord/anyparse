@@ -347,9 +347,12 @@ import anyparse.grammar.haxe.types.HxType;
 
 	/**
 	 * Token-splice fallback for `#if` regions no structural
-	 * conditional can represent — see `HxCondSpliceExpr`.
+	 * conditional can represent — see `HxCondSpliceExpr`. A region led by a
+	 * `case` / `default` label opens a switch arm, see
+	 * `HxStatement.CondSpliceStmt`.
 	 */
 	@:kw('#if')
+	@:rejectCondLedBy('case', 'default')
 	CondSpliceExpr(inner: HxCondSpliceExpr);
 
 	/**

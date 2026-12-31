@@ -90,8 +90,9 @@ import utest.Assert;
 	 */
 	public function testCaseLabelSpliceSharedBodyRoundTrips(): Void {
 		final src: String = 'class C {\n\tfunction texture(asset:String):Tile {\n\t\treturn switch ext(asset) {\n\t\t\t#if hxbitmini\n'
-			+ '\t\t\tcase ATLAS, BINATLAS:\n\t\t\t#else\n\t\t\tcase ATLAS:\n\t\t\t#end\n\t\t\tif (name == null) throw ERROR;\n\t\t\tvar '
-			+ 'p:Atlas = atlases[asset];\n\t\t\tp.get(name);\n\t\t\tcase PNG: tiles[asset];\n\t\t\tcase _: throw ERROR;\n\t\t};\n\t}\n}';
+			+ '\t\t\tcase ATLAS, BINATLAS:\n\t\t\t#else\n\t\t\tcase ATLAS:\n\t\t\t#end\n\t\t\t\tif (name == null)\n'
+			+ '\t\t\t\t\tthrow ERROR;\n\t\t\t\tvar p:Atlas = atlases[asset];\n\t\t\t\tp.get(name);\n'
+			+ '\t\t\tcase PNG: tiles[asset];\n\t\t\tcase _: throw ERROR;\n\t\t};\n\t}\n}';
 		Assert.equals(src, triviaWrite(src));
 	}
 
@@ -102,13 +103,13 @@ import utest.Assert;
 	public function testCaseLabelSpliceDifferingArityRoundTrips(): Void {
 		final src: String = 'class C {\n\tfunction repl(e:Expr):Expr {\n\t\treturn switch e.expr {\n\t\t\t#if (haxe_ver >= "4.0.0")\n'
 			+ '\t\t\tcase EBinop(OpIn, e1, e2):\n\t\t\t#else\n\t\t\tcase EIn(e1, e2):\n\t\t\t#end\n'
-			+ '\t\t\tmacro $$e2.indexOf($$e1) != -1;\n\t\t\tcase EFor(_, _): e;\n\t\t\tcase _: map(e, repl);\n\t\t};\n\t}\n}';
+			+ '\t\t\t\tmacro $$e2.indexOf($$e1) != -1;\n\t\t\tcase EFor(_, _): e;\n\t\t\tcase _: map(e, repl);\n\t\t};\n\t}\n}';
 		Assert.equals(src, triviaWrite(src));
 	}
 
 	/**
 	 * The shared body binds to the splice element, not to the enclosing
-	 * case list: `tail` takes the first statement and `rest` the others.
+	 * case list.
 	 */
 	public function testCaseLabelSpliceOwnsTheSharedBody(): Void {
 		final sw: HxSwitchStmt = parseSwitch(
@@ -117,7 +118,7 @@ import utest.Assert;
 		Assert.equals(2, sw.cases.length);
 		switch sw.cases[0] {
 			case CondSpliceCase(inner):
-				Assert.equals(1, inner.rest.length);
+				Assert.equals(2, inner.body.length);
 			case null, _:
 				Assert.fail('expected CondSpliceCase');
 		}

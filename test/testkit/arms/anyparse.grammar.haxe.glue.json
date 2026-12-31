@@ -633,6 +633,14 @@
 			"find": "[0 => '_i'], inner)",
 			"replace": "[0 => '_i'], macro false)",
 			"note": "a ternary in parens is not read as nested, so it joins beside a light then branch"
+		},
+		{
+			"name": "M-SPLICE-MARKER-ANY-LABEL",
+			"type": "anyparse.grammar.haxe.glue.HxCasePredLowering",
+			"method": "condSpliceHoldsCaseLabelField",
+			"find": "macro anyparse.grammar.haxe.cond.HxCondLabelledFragmentScan.endAt(new anyparse.runtime.StringInput(raw), 0) > 0",
+			"replace": "macro raw.indexOf('case') != -1",
+			"note": "a label of a nested switch counts as the region's own, so the `#if` of a dangling else holding a switch leaves the statement's indent"
 		}
 	]
 }

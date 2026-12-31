@@ -589,5 +589,10 @@ final class WriterLoweringSupport {
 		});
 	}
 
+	/** The break before a statement of a `nestBody` Star; under `padLeading` the pad placed the first statement already. */
+	private static function nestBodyBreakExpr(padLeading: Bool): Expr {
+		return padLeading ? macro if (_si > 0) _docs.push(_dhl()) : macro _docs.push(_dhl());
+	}
+
 }
 #end

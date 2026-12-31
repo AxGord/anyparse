@@ -20,9 +20,6 @@ import haxe.macro.Expr;
  *  - `caseBodyRefusesFlat` / `caseBodyControlFlowRoot` /
  *    `caseBodyControlFlowExpr` — per-BODY shape gates. The first refuses
  *    inline emission, the other two refuse the GLUE.
-
- *  - `condSpliceRawWrapsCases` — the raw-fragment scan that tells a
- *    case-label splice from a statement splice.
  *
  * Type-path constants shared with `HxAstPredLowering` are aliased rather
  * than restated, so the two files cannot drift on what `HxStatement` is.
@@ -94,8 +91,7 @@ final class HxCasePredLowering extends AstPredLowering {
 			caseBodyRefusesFlatField(),
 			caseBodyControlFlowRootField(),
 			caseBodyControlFlowExprField(),
-
-			condSpliceRawWrapsCasesField()
+			condSpliceHoldsCaseLabelField()
 		];
 	}
 
@@ -179,56 +175,19 @@ final class HxCasePredLowering extends AstPredLowering {
 	}
 
 	/**
-	 * `condSpliceRawWrapsCases(raw) → Bool` — true iff a `#if <cond> …
-	 * #end` token-splice raw fragment wraps whole `case` / `default`
-	 * clauses (a switch-case-label splice) rather than statements or
-	 * expressions (a dangling-else splice). Drives the writer-side
-	 * `@:fmt(condSpliceCaseMarkerDedent)` marker dedent on
-	 * `HxStatement.CondSpliceStmt`: a case-label splice's leading `#if`
-	 * aligns one indent level shallower (the case-list level, matching
-	 * its verbatim `case` / `#else` / `#end` markers) than the case
-	 * body it parses inside, while a dangling-else splice keeps its
-	 * `#if` at the enclosing statement indent. Scans for a line whose
-	 * first non-whitespace token is the `case` / `default` keyword —
-	 * a pure `String` predicate, identical across AST families
-	 * (`HxCondSpliceRaw` is an abstract over `String`).
+	 * `condSpliceHoldsCaseLabel(raw) → Bool` — true when a raw region's text
+	 * holds a `case` / `default` label outside every brace, read by the reader
+	 * generated from `HxCondLabelledFragment`. Drives the
+	 * `@:fmt(keywordMarkerDedentIf)` of `HxStatement.CondSpliceStmt`: such a
+	 * region's markers stand at the column of the labels, one level left of the
+	 * case body it is parsed in, while a dangling `else` holding a whole nested
+	 * switch is a statement and keeps the statement's column.
 	 */
-	private function condSpliceRawWrapsCasesField(): Field {
-		final body: Expr = macro {
-			// NOT `inline`: the early returns make it un-inlinable
-			// ("Cannot inline a not final return").
-			function kwAt(s: String, at: Int, kw: String): Bool {
-				final kl: Int = kw.length;
-				if (at + kl > s.length) return false;
-				for (k in 0...kl) if (StringTools.fastCodeAt(s, at + k) != StringTools.fastCodeAt(kw, k)) return false;
-				if (at + kl >= s.length) return true;
-				final next: Int = StringTools.fastCodeAt(s, at + kl);
-				return !(
-					(next >= 'a'.code && next <= 'z'.code)
-					|| (next >= 'A'.code && next <= 'Z'.code)
-					|| (next >= '0'.code && next <= '9'.code)
-					|| next == '_'.code
-				);
-			}
-			final n: Int = raw.length;
-			var atLineStart: Bool = true;
-			var hit: Bool = false;
-			var i: Int = 0;
-			while (i < n && !hit) {
-				final c: Int = StringTools.fastCodeAt(raw, i);
-				if (c == '\n'.code) {
-					atLineStart = true;
-				} else if (atLineStart && c != ' '.code && c != '\t'.code) {
-					hit = kwAt(raw, i, 'case') || kwAt(raw, i, 'default');
-					atLineStart = false;
-				}
-				i++;
-			}
-			hit;
-		};
+	private function condSpliceHoldsCaseLabelField(): Field {
 		return predField(
-			'condSpliceRawWrapsCases', [{ name: 'raw', type: macro : String }],
-			macro : Bool, body, 'True iff a token-splice raw fragment has a line starting with the `case` / `default` keyword.'
+			'condSpliceHoldsCaseLabel', [{ name: 'raw', type: macro : String }],
+			macro : Bool, macro anyparse.grammar.haxe.cond.HxCondLabelledFragmentScan.endAt(new anyparse.runtime.StringInput(raw), 0) > 0,
+			'True iff a raw region\'s text holds a `case` / `default` label outside every brace.'
 		);
 	}
 

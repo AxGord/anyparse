@@ -658,6 +658,24 @@ class DeadStoreTest extends Test {
 		assertStores(1, 'n = 1; switch a { case 1: trace(1); case _: trace(a); } n = 2; return n;');
 	}
 
+	/** An arm whose label is spelled once per `#if` branch is another path: its store does not overwrite the previous arm's. */
+	@:pin('guard')
+	public function testAStoreBeforeAnArmLabelledByARegionIsLive(): Void {
+		final arms: String = "case 'p': n = 1; #if foo case 'a', 'b': #else case 'a': #end n = 2; case _:";
+		Assert.equals(0, violations('class C { function f(a: String): Int { var n = 0; switch a { $arms } return n; } }').length);
+	}
+
+	/** The region's shared body is the body of its own arm, so the flow inside it is read. */
+	@:pin('control')
+	@:killer('M-SPLICE-EXPR-TAKES-A-LABEL')
+	public function testAStoreOverwrittenInAnArmLabelledByARegionIsDead(): Void {
+		final arms: String = "case 'p': k(a); #if foo case 'a', 'b': #else case 'a': #end n = 1; n = 2; trace(n); case _:";
+		final source: String = 'class C { function f(a: String): Int { var n = 0; switch a { $arms } return n; } }';
+		final found: Array<Violation> = violations(source);
+		Assert.equals(1, found.length);
+		Assert.equals(source.indexOf('n = 1'), found[0].span?.from);
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new DeadStore(), src);
 	}

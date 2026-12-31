@@ -1205,6 +1205,7 @@ final class StructSeqLowering {
 				emitStarFieldSteps(
 					sc, child, node.annotations[AnnotationKeys.BASE_TYPE_PATH], fieldName, localName, parseSteps, isLastField
 				);
+				appendNonEmptyStep(parseSteps, child, localName);
 			case Terminal:
 				final binFixedLen: Null<Int> = child.annotations['bin.fixedLen'];
 				final binEncoding: Null<String> = child.annotations['bin.encoding'];

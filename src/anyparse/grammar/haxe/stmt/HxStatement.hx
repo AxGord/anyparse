@@ -233,19 +233,17 @@ import anyparse.grammar.haxe.meta.HxMetaStmt;
 
 	/**
 	 * Token-splice fallback for `#if` statement regions the structured
-	 * `Conditional` fail-rewinds on (dangling-else if-heads) — see
-	 * `HxCondSpliceStmt`. Tried directly after it. Also catches a `#if`
-	 * wrapping switch `case` / `default` labels with a shared body after
-	 * `#end` (no case-list-scope production represents that shape); the
-	 * `@:fmt(condSpliceCaseMarkerDedent)` flag then dedents the `#if`
-	 * marker one level to the case-list indent when the raw fragment wraps
-	 * case clauses (see `WriterLowering.kwRefParts` /
-	 * the generated `condSpliceRawWrapsCases`), aligning it with the verbatim
-	 * `case` / `#else` / `#end` markers; a dangling-else splice is left at
-	 * the statement indent.
+	 * `Conditional` fail-rewinds on (dangling-else if-heads), see
+	 * `HxCondSpliceStmt`. Tried directly after it. A region led by a `case` /
+	 * `default` label, directly or behind further branch directives, is no
+	 * statement: the enclosing case body ends before it and
+	 * `HxSwitchCase.CondSpliceCase` takes it. Only the first token decides, since a
+	 * dangling-else fragment may hold a whole nested switch. A region led by a
+	 * statement that goes on to a label stays here, its `#if` at the labels' column.
 	 */
 	@:kw('#if')
-	@:fmt(condSpliceCaseMarkerDedent)
+	@:rejectCondLedBy('case', 'default')
+	@:fmt(keywordMarkerDedentIf('condSpliceHoldsCaseLabel'))
 	CondSpliceStmt(inner: HxCondSpliceStmt);
 
 	/**

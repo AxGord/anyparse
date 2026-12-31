@@ -1163,5 +1163,13 @@ final class StarFieldLowering {
 		});
 	}
 
+	/**
+	 * Field-level `@:nonEmpty` on a mandatory Star: a run that matched no element fails the struct, so its branch
+	 * backtracks. A `@:tryparse` Star succeeds on nothing, which a rule tried before a more general one cannot afford.
+	 */
+	private static function appendNonEmptyStep(parseSteps: Array<Expr>, starNode: ShapeNode, localName: String): Void {
+		if (starNode.hasMeta(':nonEmpty')) parseSteps.push(macro if ($i{localName}.length == 0) throw anyparse.runtime.ParseError.backtrack);
+	}
+
 }
 #end

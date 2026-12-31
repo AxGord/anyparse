@@ -490,6 +490,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 		final leadCommentEmit: Expr = triviaTryparseLeadCommentSepExpr(regionGapDecide);
 		final linedBlanks: Expr = triviaTryparseLinedBlanksExpr(regionGapDecide);
 		final forceInlineCond: Expr = triviaTryparseForceInlineSepCond(_plan.forceInlineSep());
+		final nestBreak: Expr = WriterLoweringSupport.nestBodyBreakExpr(_plan.padLeading());
 		final metaSep: Expr = WriterMetaLineEndLowering.fitSepExpr(macro _si - 1, macro _si);
 		final metaNoneBreak: Expr = WriterMetaLineEndLowering.noneKeepsBreakExpr(_plan.metaLineEndInline(), macro _t.newlineBefore);
 		return macro {
@@ -515,7 +516,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
 				// statement stays hugged under `case X:` / `default:` with no leading
 				// blank. `$cascadeBlanksCount` reduces to `_t.blankBefore ? 1 : 0`
 				// (case / default bodies carry no cascade infos).
-				_docs.push(_dhl());
+				$nestBreak;
 				if (_si > 0) {
 					final _blanks: Int = $_cascadeBlanksCount;
 					var _bli: Int = 0;

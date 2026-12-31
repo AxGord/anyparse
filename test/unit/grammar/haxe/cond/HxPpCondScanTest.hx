@@ -1,8 +1,6 @@
 package unit.grammar.haxe.cond;
 
 import anyparse.grammar.haxe.cond.HxPpCondScan;
-import anyparse.runtime.StringInput;
-import utest.Assert;
 
 /**
  * `HxPpCondScan`, the reader generated from the declared condition `HxPpCond`, read directly: the operand forms a

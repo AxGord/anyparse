@@ -58,6 +58,9 @@ typedef KwRefCtx = {
 @:access(anyparse.macro.WriterBlankLowering, anyparse.macro.WriterLoweringSupport, anyparse.macro.WriterPolicyLowering)
 final class WriterKwRefLowering {
 
+	/** The flag that puts a conditional region's markers in the scope of `opt.conditionalPolicy`. */
+	private static final MARKER_DEDENT: String = 'conditionalMarkerDedent';
+
 	/**
 	 * Lit / kw zero-or-one-arg branches (Cases 0/1/2): zero-arg kw
 	 * (`@:kw` no children), zero-arg single lit, and the multi-lit Bool
@@ -760,24 +763,7 @@ final class WriterKwRefLowering {
 				parts.push(macro _dt($v{kwLead}));
 				parts.push(macro _dop(' '));
 			} else {
-				final kwText: String = stripKwTrailingSpace ? kwLead : '$kwLead ';
-				final kwDoc: Expr = macro _dt($v{kwText});
-				// condsplice-case-marker-dedent: a `#if` token-splice wrapping switch
-				// case/default clauses parses as a CondSpliceStmt INSIDE the case body's
-				// nest, so its leading `#if` lands one level too deep vs the verbatim
-				// `case`/`#else`/`#end` (source-preserved at the case-list level). When
-				// the generated `condSpliceRawWrapsCases` predicate confirms case clauses
-				// (vs a dangling-else splice), dedent the `#if` marker one level via
-				// ConditionalMarkerDecrease.
-				if (branch.fmtHasFlag('condSpliceCaseMarkerDedent')) {
-					final rawAccess: Expr = macro $i{argNames[0]}.raw;
-					final wrapsCases: Expr = AstPredLowering.predCallExpr(
-						kw.shape.root, kw.ctx.trivia, false, 'condSpliceRawWrapsCases', [rawAccess]
-					);
-					parts.push(macro $wrapsCases ? _dcmd($kwDoc) : $kwDoc);
-				} else {
-					parts.push(kwDoc);
-				}
+				parts.push(kwRefKeywordDoc(kw, c, macro _dt($v{stripKwTrailingSpace ? kwLead : '$kwLead '})));
 			}
 		}
 		if (leadText != null) parts.push(kwRefLeadDoc(branch, leadText, leadIsWord));
@@ -873,8 +859,8 @@ final class WriterKwRefLowering {
 	/**
 	 * Finalises the kw-Ref Doc (Case 3): concats the parts, then wraps the
 	 * whole construct in the `@:fmt(conditionalMarkerDedent)` render-time
-	 * marker scope (`#if … #end` FixedZero / AlignedDecrease policies);
-	 * every other policy leaves it unwrapped (byte-identical).
+	 * marker scope (`markerPolicyDoc`), unless the flag names the keyword
+	 * alone, whose scope `kwRefKeywordDoc` already set.
 	 */
 	private static function kwRefFinalDoc(kw: KwRefCtx, c: WriterLowering.LowerBranchCtx, parts: Array<Expr>): Expr {
 		final concatDoc: Expr = parts.length == 1 ? parts[0] : dcCall(parts);
@@ -894,22 +880,7 @@ final class WriterKwRefLowering {
 		// reads the seams the broken group printed — as hardlines.
 		final case3Doc: Expr = c.branch.fmtHasFlag('condExprFitGroup') && kw.ctx.trivia
 			? macro (opt.conditionalExprFit ? anyparse.core.BreakCommits.namedRegion($concatDoc) : $concatDoc) : concatDoc;
-		// ω-cond-indent-policy FixedZero/AlignedDecrease: a cond-comp ctor
-		// opting into `@:fmt(conditionalMarkerDedent)` (the `#if … #end`
-		// Conditional ctors) wraps its whole construct Doc in a render-time
-		// marker scope — FixedZero flushes `#`-leading lines at column 0;
-		// AlignedDecrease shifts every fresh line one level shallower. Every
-		// other policy leaves the ctor unwrapped → byte-identical.
-		return c.branch.fmtHasFlag('conditionalMarkerDedent')
-			? macro (
-				if (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.FixedZero)
-					_dcmz($case3Doc)
-				else if (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.AlignedDecrease)
-					_dcmd($case3Doc)
-				else
-					$case3Doc
-			)
-			: case3Doc;
+		return c.branch.fmtHasFlag(MARKER_DEDENT) && !dedentsKeywordOnly(c.branch) ? markerPolicyDoc(case3Doc) : case3Doc;
 	}
 
 	/**
@@ -1155,6 +1126,40 @@ final class WriterKwRefLowering {
 	 */
 	private static function kwValueGap(kw: KwRefCtx, c: WriterLowering.LowerBranchCtx): Bool {
 		return kw.ctx.trivia && kw.isTriviaBearing(c.typePath) && TriviaPairAltCtor.isCtorKwValueBranch(c.branch);
+	}
+
+	/** Whether `@:fmt(conditionalMarkerDedent('keyword'))` narrows the marker scope of `branch` to its keyword. */
+	private static function dedentsKeywordOnly(branch: ShapeNode): Bool {
+		return branch.fmtReadStringArgs(MARKER_DEDENT)?.contains('keyword') ?? false;
+	}
+
+	/**
+	 * `doc` in the render-time marker scope the policy asks for: FixedZero flushes `#`-leading lines at column 0,
+	 * AlignedDecrease shifts every fresh line one level shallower, every other policy leaves `doc` as it is.
+	 */
+	private static function markerPolicyDoc(doc: Expr): Expr {
+		return macro (
+			if (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.FixedZero)
+				_dcmz($doc)
+			else if (opt.conditionalPolicy == anyparse.format.ConditionalIndentationPolicy.AlignedDecrease)
+				_dcmd($doc)
+			else
+				$doc
+		);
+	}
+
+	/**
+	 * The keyword of a region whose other markers are raw text and keep their source columns, so only the keyword's line
+	 * follows a marker rule. `conditionalMarkerDedent('keyword')` puts it under the policy, without moving the parsed
+	 * body behind it; `keywordMarkerDedentIf('<predicate>')` sets it one level shallower when the predicate holds for the
+	 * payload's `raw`, under every policy.
+	 */
+	private static function kwRefKeywordDoc(kw: KwRefCtx, c: WriterLowering.LowerBranchCtx, kwDoc: Expr): Expr {
+		if (dedentsKeywordOnly(c.branch)) return markerPolicyDoc(kwDoc);
+		final predicate: Null<Array<String>> = c.branch.fmtReadStringArgs('keywordMarkerDedentIf');
+		if (predicate == null) return kwDoc;
+		final holds: Expr = AstPredLowering.predCallExpr(kw.shape.root, kw.ctx.trivia, false, predicate[0], [macro $i{c.argNames[0]}.raw]);
+		return macro $holds ? _dcmd($kwDoc) : $kwDoc;
 	}
 
 }

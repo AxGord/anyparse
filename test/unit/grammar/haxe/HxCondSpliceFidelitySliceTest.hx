@@ -37,12 +37,9 @@ import utest.Test;
 	}
 
 	/**
-	 * A `#if … #end` token-splice wrapping switch `case` labels (with a
-	 * shared body after `#end`) parses as a `CondSpliceStmt` inside the
-	 * case body's nest; its leading `#if` marker must render at the
-	 * case-list indent (dedented one level), aligning with the verbatim
-	 * `case` / `#else` / `#end` markers. Fork-parity: haxe-formatter emits
-	 * `#if` at the case-list level. Fails on the un-dedented writer.
+	 * A `#if … #end` region wrapping switch `case` labels, with the shared body after `#end`, is an arm of the switch
+	 * (`HxSwitchCase.CondSpliceCase`), so its `#if` marker stands at the case-list indent beside the verbatim
+	 * `case` / `#else` / `#end` lines. Fork-parity: haxe-formatter emits `#if` at the case-list level.
 	 */
 	public function testSwitchCaseLabelSpliceIfMarkerAtCaseListLevel(): Void {
 		final src: String = 'class C {\n\tfunction f(x) {\n\t\tswitch (x) {\n\t\t\tcase A:\n\t\t\t\tg();\n\t\t\t#if flag\n\t\t\tcase B:\n'
@@ -53,8 +50,7 @@ import utest.Test;
 
 	/**
 	 * A dangling-else token-splice (fragment is a statement head, not
-	 * `case` clauses) keeps its `#if` at the enclosing statement indent —
-	 * the dedent must NOT fire for non-case splices.
+	 * `case` clauses) keeps its `#if` at the enclosing statement indent.
 	 */
 	public function testDanglingElseSpliceIfMarkerStaysAtStatementLevel(): Void {
 		final src: String =

@@ -43,12 +43,12 @@ import anyparse.grammar.haxe.cond.HxConditionalBlock;
 	 * because `Conditional` parses the same bytes successfully and only
 	 * strands the shared body afterwards, at which point the enclosing
 	 * `HxSwitchStmt.cases` Star can no longer re-dispatch this element.
-	 * The mandatory `tail` statement inside `HxCondSpliceCase` is the
-	 * guard that hands every ordinary whole-clause region back to
-	 * `Conditional` via `tryBranch` rollback.
+	 * The `@:nonEmpty` body of `HxCondSpliceCase` is the guard that hands
+	 * every ordinary whole-clause region back to `Conditional` via
+	 * `tryBranch` rollback.
 	 */
 	@:kw('#if')
-	@:fmt(conditionalMarkerDedent)
+	@:fmt(conditionalMarkerDedent('keyword'))
 	CondSpliceCase(inner: HxCondSpliceCase);
 
 	/**

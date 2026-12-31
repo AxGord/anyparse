@@ -42,9 +42,7 @@ import anyparse.grammar.haxe.decl.HxTopLevelDecl;
  * element whose leading trivia holds a comment or whose metadata sits on its own line — for the
  * element the before-rule fires on only: the previous element's veto reads the after-rule's answer.
  */
-@:peg @:schema(anyparse.grammar.haxe.HaxeFormat) @:ws
-@:condDirectives('#if', ['#else', '#elseif'], '#end')
-typedef HxModule = {
+@:peg @:schema(anyparse.grammar.haxe.HaxeFormat) @:ws typedef HxModule = {
 
 	/**
 	 * ω-measured-multiline-decl — the RENDERED half of the same `multiline`

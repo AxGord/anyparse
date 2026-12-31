@@ -46,5 +46,15 @@ final class CondConditionReader {
 		return found;
 	}
 
+	/** Whether the grammar writes `keyword` right before a condition on a field of its own: a branch directive that takes one. */
+	public static function takesCondition(shape: ShapeBuilder.ShapeResult, keyword: String): Bool {
+		for (node in shape.rules) for (field in node.children) if (MetaInspect.readMetaString(field, ':kw') == keyword) {
+			final target: Null<String> = field.annotations[AnnotationKeys.BASE_REF];
+			final rule: Null<ShapeNode> = target == null ? null : shape.rules[target];
+			if (rule != null && MetaInspect.hasMeta(rule, META)) return true;
+		}
+		return false;
+	}
+
 }
 #end

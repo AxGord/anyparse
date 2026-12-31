@@ -493,7 +493,7 @@ using StringTools;
 	 * from the body they share after `#end`. Those labels are captured
 	 * byte-verbatim in an `HxCondSpliceRaw`, so there is no inner
 	 * case-element list and the region stays ONE unit — but that unit IS a
-	 * structural trigger: `HxCondSpliceCase.tail` is mandatory, so the shared
+	 * structural trigger: `HxCondSpliceCase.body` is never empty, so the shared
 	 * body always renders on the line(s) below the labels, and the
 	 * per-switch rule takes the plain sibling down with it.
 	 *
@@ -687,6 +687,18 @@ using StringTools;
 				out.indexOf('case 2:\n\t\t\t\tcc(dd);') != -1, 'a fitting sibling follows a flat-less control-flow branch: <$out>'
 			);
 		}
+	}
+
+	/**
+	 * The label region has a slot of its own after an arm as well, and its body below the label brings the arm before it down.
+	 */
+	@:pin('control')
+	@:killer('M-SPLICE-CASE-NO-LEAD')
+	public function testALabelRegionAfterAnArmTriggersSpread(): Void {
+		final src: String = 'class M {\n\tfunction f():Void {\n\t\tvar w = switch ext(a) {\n\t\t\tcase PNG: tiles[a];\n#if hxbitmini\n'
+			+ '\t\t\tcase ATLAS, BINATLAS:\n#else\n\t\t\tcase ATLAS:\n#end\n\t\t\t\tcc(ddddddddddddddd);\n\t\t};\n\t}\n}\n';
+		final out: String = write(src, json(39));
+		Assert.isTrue(out.indexOf('case PNG:\n\t\t\t\ttiles[a];') != -1, 'a label-splice region must spread the arm before it: <$out>');
 	}
 
 	private inline function jsonCaseBody(maxLineLength: Int): String {

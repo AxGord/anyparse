@@ -16,13 +16,15 @@ package anyparse.grammar.haxe.cond;
  * `@:condRegionBlank` names the reader of the blank between a directive keyword and its condition and after the
  * condition (`HxPpCondBlankScan.endAt`, generated from `HxPpCondBlank`).
  *
+ * `@:condDirectives` names the directive keywords. It stands here and not on a module root, so a parser rooted at any
+ * rule that holds a region reads them.
+ *
  * `@:writeNormalize('condOperatorSpacing')` spaces the `&&` / `||` of the condition under
  * `opt.condDirectiveOpSpacing` (`DirectiveCondition.spaceOperators`). The condition is one verbatim text terminal, not an
  * expression tree, so `whitespace.binopPolicy`, which acts on operator nodes, never reaches it and the authored spelling
  * survives unless the knob says otherwise.
  */
-@:scan('anyparse.grammar.haxe.cond.HxPpCondScan.endAt')
-@:rawString
-@:condRegionCondition
-@:condRegionBlank('anyparse.grammar.haxe.cond.HxPpCondBlankScan.endAt')
-@:writeNormalize('condOperatorSpacing') abstract HxPpCondLit(String) from String to String {}
+@:scan('anyparse.grammar.haxe.cond.HxPpCondScan.endAt') @:rawString @:condRegionCondition
+@:condDirectives('#if', ['#else', '#elseif'], '#end')
+@:condRegionBlank('anyparse.grammar.haxe.cond.HxPpCondBlankScan.endAt') @:writeNormalize('condOperatorSpacing')
+abstract HxPpCondLit(String) from String to String {}

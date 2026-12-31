@@ -3243,9 +3243,10 @@
 		},
 		{
 			"name": "M-DIRECTIVES-UNDECLARED",
-			"type": "anyparse.macro.LexicalLowering",
-			"method": "directives",
-			"force": "{ open: null, branches: [], close: null }",
+			"type": "anyparse.macro.Build",
+			"method": "buildLexicalScan",
+			"find": "LexicalLowering.directives(shape)",
+			"replace": "{ open: null, branches: [], close: null }",
 			"note": "the generated directive walk reports no keyword and publishes none, so neither grammar declares a directive"
 		},
 		{
@@ -4583,7 +4584,7 @@
 		{
 			"name": "M-FOLLOWED-BY-NO-WORD-BOUNDARY",
 			"type": "anyparse.macro.KwBranchLowering",
-			"method": "appendFollowedByStep",
+			"method": "peekAnyExpr",
 			"find": "endsWithWordChar(token) ? macro peekKw(ctx, $v{token}) : macro peekLit(ctx, $v{token})",
 			"replace": "macro peekLit(ctx, $v{token})",
 			"note": "a word-like follower is peeked as a bare literal, so `if` matches the head of `iff` and `_ iff` takes the wildcard"
@@ -4591,7 +4592,7 @@
 		{
 			"name": "M-FOLLOWED-BY-FIRST-TOKEN-ONLY",
 			"type": "anyparse.macro.KwBranchLowering",
-			"method": "appendFollowedByStep",
+			"method": "peekAnyExpr",
 			"find": "for (i in 1...peeks.length) hit = macro $hit || ${peeks[i]};",
 			"replace": "",
 			"note": "only the first listed follower is peeked, so `_` before `,` or `if` falls through to the name branch"
@@ -4955,6 +4956,84 @@
 			"find": "macro $maxSum > 0 || $maxTail > 0",
 			"replace": "macro $maxSum > 0",
 			"note": "the light tail cap acts only beside the shared line cap"
+		},
+		{
+			"name": "M-COND-LED-COMMENT-BLIND",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendRejectCondLedByStep",
+			"find": "skipWs(ctx);",
+			"replace": "",
+			"note": "the leading token is peeked right after the condition, so a blank or a comment before a label hides it"
+		},
+		{
+			"name": "M-COND-LED-ANY-TOKEN",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendRejectCondLedByStep",
+			"find": "${peekAnyExpr(tokens)}",
+			"replace": "ctx.input.substring(ctx.pos, ctx.input.length).indexOf($v{tokens[0]}) != -1",
+			"note": "a token anywhere after the condition refuses the region, so a dangling else that holds a nested switch is no statement"
+		},
+		{
+			"name": "M-NEST-PAD-TWICE",
+			"type": "anyparse.macro.WriterLoweringSupport",
+			"method": "nestBodyBreakExpr",
+			"find": "padLeading ? macro if (_si > 0) _docs.push(_dhl()) : ",
+			"replace": "",
+			"note": "the first statement of a padded nested body gets a break after its pad, so one written on the marker line leaves it"
+		},
+		{
+			"name": "M-COND-LED-NESTED-BLIND",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendRejectCondLedByStep",
+			"find": "(${stepAnyWordExpr(conditioned)} && $stepCondition)",
+			"replace": "false",
+			"note": "a nested opener or a further branch with a condition is not stepped over, so a label behind one does not lead the region"
+		},
+		{
+			"name": "M-COND-LED-ELSE-BLIND",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "appendRejectCondLedByStep",
+			"find": "${stepAnyWordExpr(bare)} || ",
+			"replace": "",
+			"note": "a branch directive without a condition is not stepped over, so a label behind an empty first branch does not lead the region"
+		},
+		{
+			"name": "M-COND-LED-ELSEIF-BARE",
+			"type": "anyparse.macro.CondConditionReader",
+			"method": "takesCondition",
+			"force": "false",
+			"note": "no branch directive is known to take a condition, so the condition of an else-if branch is read as the token that leads the region"
+		},
+		{
+			"name": "M-SPLICE-MARKER-IGNORES-LABEL",
+			"type": "anyparse.macro.WriterKwRefLowering",
+			"method": "kwRefKeywordDoc",
+			"find": "return macro $holds ? _dcmd($kwDoc) : $kwDoc;",
+			"replace": "return kwDoc;",
+			"note": "the `#if` of a region led by a statement and holding a label stands at the case body, one level right of the labels"
+		},
+		{
+			"name": "M-KEYWORD-MARKER-MOVES-BODY",
+			"type": "anyparse.macro.WriterKwRefLowering",
+			"method": "dedentsKeywordOnly",
+			"force": "false",
+			"note": "the marker scope covers the whole label region, so alignedDecrease moves its shared body to the label column"
+		},
+		{
+			"name": "M-KEYWORD-MARKER-NO-POLICY",
+			"type": "anyparse.macro.WriterKwRefLowering",
+			"method": "kwRefKeywordDoc",
+			"find": "if (dedentsKeywordOnly(c.branch)) return markerPolicyDoc(kwDoc);",
+			"replace": "",
+			"note": "the `#if` of a label region stands at the labels whatever conditionalPolicy says, away from its own `#else` and `#end`"
+		},
+		{
+			"name": "M-COND-LED-FIRST-WORD-ONLY",
+			"type": "anyparse.macro.KwBranchLowering",
+			"method": "stepAnyWordExpr",
+			"find": "words.fold(",
+			"replace": "words.slice(0, 1).fold(",
+			"note": "only the first word of a list is stepped over, so an else-if branch after an empty one hides the label behind it"
 		}
 	]
 }

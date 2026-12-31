@@ -325,6 +325,96 @@
 			"find": " || !name.isIdentifier()",
 			"replace": "",
 			"note": "whatever a pair holds counts as a flag, so `((a || b) && c)` loses its group and a dotted define its pair"
+		},
+		{
+			"name": "M-SPLICE-CASE-MAY-BE-EMPTY",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": "@:nonEmpty\n\t",
+			"replace": "",
+			"note": "a label region commits with no shared body, so a region of whole clauses is raw bytes instead of a structured Conditional"
+		},
+		{
+			"name": "M-SPLICE-CASE-BODY-FLAT",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": "@:fmt(padLeading, nestBody, ",
+			"replace": "@:fmt(padLeading, ",
+			"note": "the shared body stands at the level of the case labels instead of one level below them"
+		},
+		{
+			"name": "M-SPLICE-CASE-BODY-ALL-VALUES",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": "clearExprPositionNonTail, ",
+			"replace": "",
+			"note": "every statement of the shared body is laid out in value position, so an `if` before the last one keeps its body on its line where a plain arm breaks it"
+		},
+		{
+			"name": "M-SPLICE-CASE-BODY-NO-VALUE",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": "propagateExprPosition, ",
+			"replace": "",
+			"note": "the last statement of the shared body is laid out in statement position, so a nested switch there reads caseBody where a plain arm reads expressionCase"
+		},
+		{
+			"name": "M-SPLICE-CASE-BODY-LOOSE-SEMI",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": ", glueToPrevious('EmptyStmt')",
+			"replace": "",
+			"note": "a stray semicolon after a block of the shared body takes a line of its own"
+		},
+		{
+			"name": "M-SPLICE-CASE-NO-LEAD",
+			"type": "anyparse.grammar.haxe.cond.HxCondSpliceCase",
+			"method": "HxCondSpliceCase",
+			"kind": "TypedefDecl",
+			"find": "glueToPrevious('EmptyStmt'),\n\t\tsiblingLead('anyparse.format.SiblingShare.placedSlot', 'caseSiblings')",
+			"replace": "glueToPrevious('EmptyStmt')",
+			"note": "the shared body does not say it left its label, so the arms beside a label region stay on their lines"
+		},
+		{
+			"name": "M-FRAGMENT-NO-INTERPOLATION",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentTemplatePiece",
+			"method": "HxCondFragmentTemplatePiece",
+			"kind": "EnumDecl",
+			"find": "@:lead('$')",
+			"replace": "@:lead('$$$')",
+			"note": "an interpolated block is read as string text, so a quote in it closes the string and the label behind the string is missed"
+		},
+		{
+			"name": "M-FRAGMENT-NO-LINE-COMMENT",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
+			"method": "HxCondFragmentItem",
+			"kind": "EnumDecl",
+			"find": "LineComment(text: HxCondFragmentLineComment);",
+			"replace": "",
+			"note": "a line comment is read as code, so an apostrophe in it opens a string and the label below is missed"
+		},
+		{
+			"name": "M-FRAGMENT-NO-REGEX",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
+			"method": "HxCondFragmentItem",
+			"kind": "EnumDecl",
+			"find": "Regex(text: HxRegexLit);",
+			"replace": "",
+			"note": "a regex is read as code, so a quote in it opens a string and the label behind it is missed"
+		},
+		{
+			"name": "M-FRAGMENT-NO-META",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
+			"method": "HxCondFragmentItem",
+			"kind": "EnumDecl",
+			"find": "Meta(name: HxMetaName);",
+			"replace": "",
+			"note": "a metadata tag is read as a character and a word, so a tag named by a label word counts as a label"
 		}
 	]
 }

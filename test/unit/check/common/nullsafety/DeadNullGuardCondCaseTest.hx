@@ -121,6 +121,23 @@ class DeadNullGuardCondCaseTest extends Test {
 		assertFixed('final b: Int = 1; @', block, block);
 	}
 
+	/** The arm before the region ends there, so what it proves holds in neither the arm the region opens nor a later one. */
+	@:pin('control')
+	@:killer('M-SPLICE-STMT-TAKES-A-LABEL', 'M-SPLICE-EXPR-TAKES-A-LABEL')
+	public function testAnArmBeforeTheRegionProvesNothingInIt(): Void {
+		silent('switch a { case "p": if (name == null) return 2; trace(name); $LABEL if (name != null) return 1; case _: } return 0;');
+		silent('switch a { case "p": if (name == null) return 2; $LABEL final n = 1; if (name != null) return n; } return 0;');
+		silent('switch a { case "p": $LABEL if (name == null) return 1; trace(name); case _: if (name != null) return 2; } return 0;');
+	}
+
+	/** A label behind a nested `#if` leads the region all the same, so the arm before it ends there too. */
+	@:pin('control')
+	@:killer('M-COND-LED-NESTED-BLIND')
+	public function testAnArmBeforeARegionLedByANestedRegionProvesNothingInIt(): Void {
+		final label: String = '#if foo\n#if bar\ncase "a", "b":\n#else\ncase "b":\n#end\n#else\ncase "a":\n#end\n';
+		silent('switch a { case "p": if (name == null) return 2; trace(name); $label if (name != null) return 1; case _: } return 0;');
+	}
+
 	/** The body `body` draws no finding, and no edit. */
 	private function silent(body: String): Void {
 		Assert.equals(0, violations(body).length, body);

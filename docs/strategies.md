@@ -116,15 +116,15 @@ capturePostfixOpSpace, captureRhsTrail, captureSource(…),
 captureSourceNewlineAfter, captureTernaryTrail, captureTrailComment, captureWrapOpenNewline,
 catchParensGap, catchParensInsideClose, chainNestSuppress,
 clearElseIfBranch, clearExprPosition, clearExprPositionNonTail, clearTypedefContext, compactUnlessNested, complexItems, condExprFitBreak,
-condExprFitGroup, conditionalBodyIndent, conditionalMarkerDedent, condParensInside(…),
-condSpliceCaseMarkerDedent, condSwitchOpenCasesNest, condWrap(…), condWrapEnd, constructFitBody,
+condExprFitGroup, conditionalBodyIndent, conditionalMarkerDedent[(…)], condParensInside(…),
+condSwitchOpenCasesNest, condWrap(…), condWrapEnd, constructFitBody,
 constructFitGroup(…), constructFitSep, ctorKwTrivia, cuddle, deferKwSpace, dropSingleStmtBraces, elemSelfTrailsNewline,
 elemChainOp(…), elementPerLine, elseIf, elseIfCommentReflow, elseSwitch(…), emptyBlockBreak, emptyCurlyBreak[(…)], existingBetweenFields(…),
 expressionParenHardFlatten, exprIfElseLadder, fillItems, fillParts, fillSeam, flatChildOpt(…), forceInlineSep,
 forceMultiInTypedef, forPolicy, forwardNewlineForBody, funcParamParens, functionTypeHaxe3,
 gapRule(…), glueCommentedGroups(…), groupRestProbe, ifElseLadder, ifPolicy, ignoreSourceNewlinesForWrap, indentCaseLabels, indentValueIfCtor(…),
 inlineBlockBodyIfFlag(…), inlineElemTrivia, inlineSep, interMemberBlankLines(…), interMemberCondLookThrough(…), intervalPolicy,
-keepBlankAfterStarCtor(…), keepCurlyBlanks, keepInnerWhenEmpty(…), kwPolicy(…), leftCurly[(…)],
+keepBlankAfterStarCtor(…), keepCurlyBlanks, keepInnerWhenEmpty(…), keywordMarkerDedentIf(…), kwPolicy(…), leftCurly[(…)],
 leftCurlyAnonFnOverride(…), lineLengthAwareSeps, liftNoSemi(…), listLayout(…), loopBodyIfElseNext(…), mapWrapRules(…),
 matrixCollapseRules(…), measuredMultilineDecls, metaBlockGlue(…), metaLineEndInline, metaLineEndPolicy(…), methodChain(…), moduleOnlyTypedefs, multilineCtor,
 multilineWhenFieldCtorAndOpt(…), multilineWhenFieldNonEmpty(…), multilineWhenFieldShape(…),
@@ -154,6 +154,10 @@ so a flag added to a grammar shows up without anyone maintaining a second copy. 
 cannot tell you is whether the macro still READS a given flag: a declaration whose handler
 was removed keeps parsing and does nothing. That is the other half of the audit, and it is
 the table below.
+
+### The marker column of a conditional region
+
+`conditionalMarkerDedent` puts a region's whole construct in the scope of `indentation.conditionalPolicy` (`fixedZero`, `alignedDecrease`): the ctor of a region parsed as a tree. `conditionalMarkerDedent('keyword')` narrows the scope to the opening keyword, for a region whose other markers are raw text at their source columns and whose parsed body must keep its place (`HxSwitchCase.CondSpliceCase`). `keywordMarkerDedentIf('<predicate>')` sets the opening keyword one level shallower under every policy when the generated predicate holds for the payload's `raw` (`HxStatement.CondSpliceStmt`: the region holds a switch label outside braces).
 
 ### A new layout rule on a hooked shape is a function behind a hook
 
@@ -299,6 +303,10 @@ A branch-level `@:rejectFollowLit('<text>')` on a `@:lit` ctor makes the branch 
 
 A branch-level `@:followedBy('<token>', …)` on a zero-arg `@:lit` or `@:kw` ctor is the positive counterpart: the branch is taken only when one of the listed tokens comes next after trivia, else it backtracks and the next branch is tried, so a word can be a construct of its own before some tokens and a plain name before the rest (a case-pattern wildcard `_` before `:`, `,` or `if`). A word-like token is peeked with its word boundary (`if` never matches `iff`), a symbolic one as a literal; the peek restores the position, so nothing is consumed and the writer is unaffected. `KwBranchLowering.appendFollowedByStep` emits it; a `@:followedBy` without string arguments is a compile error. Fixture: `test/unit/macro/FollowedByType.hx`.
 
+A branch-level `@:rejectCondLedBy('<token>', …)` on a keyword-led conditional-region ctor makes the branch backtrack when one of the tokens leads the region: the first token that is no directive opening a region or a branch (`#if` / `#elseif` with its condition, `#else`), trivia skipped; a closing directive is not stepped over. A raw region that keeps its fragment as text refuses by it a fragment another rule owns (`HxStatement.CondSpliceStmt` refuses `case` and `default`, so a region of case labels ends the case body before it). The directive words are the grammar's `@:condDirectives`, and one of them takes a condition when the grammar writes it as the `@:kw` of a condition field; each condition ends where the `@:condRegionCondition` reader says. The position is restored, and a grammar without that reader or those words is a compile error.
+
+A field-level `@:nonEmpty` on a mandatory struct Star fails the struct when the run matched no element. A `@:tryparse` Star otherwise succeeds on nothing, and a ctor tried before a more general one would take that one's input (`HxCondSpliceCase.body`).
+
 `blockEnded('<predicate>')` names a predicate the Star primitive calls on the just-pushed element to decide separator elision by AST shape, over and above the byte check for `}` / `;`. For a format declaring `astPreds = true` (Haxe), the string names a GENERATED typed function on the per-family `AstPreds` / `AstPredsT` / `AstPredsS` marker classes (tables in `HxAstPredLowering`, machinery in `AstPredLowering`); other formats keep the legacy schema-instance channel — a method on the plugin's format-shaped class, reached through the same channel as `unescapeChar`. Both channels are wired by `Lowering.buildBlockEndedPredicateCall`; the same split applies to the `trailOptParseGate` writer/parser gates. The shape channel exists because the byte check cannot safely cover ident-terminated statements (`x is String`) or `]`-terminated ones (`[1, 2, 3]` — accepting `]` would silently accept `arr[0] foo()`).
 
 ### Re
@@ -350,7 +358,7 @@ Nothing about a grammar survives as a literal in either module: every character 
 
 Reads `@:lead`, `@:trail`, `@:lit`, `@:optional` and the terminals' `@:re`; refuses any other metadata on a part, a `@:lead`/`@:trail` around an optional part (the parser reads that lead as "lead present => part present", which the reader does not implement) and a field's `@:lit` (only a constructor's literal is part of an extent).
 
-A PASS like Lexical, run for the `Build.buildExtentScan(<root>)` entry point only (`ExtentScanLowering`). It answers "where does a match of this declared shape end" over raw text and an offset, for a construct a grammar keeps as verbatim text but must still delimit in a file that may not parse — a preprocessor condition. The shape is read as a PEG with no implicit blank skipping: an enum tries its constructors in order and takes the first that matches, a part matches its lead, itself and its trail, an `Array<T>` repeats while it advances, a `Null<T>` part may be absent, and a terminal's `@:re` is scanned in one committed pass (`RegexScanPlan`; a pattern that needs backtracking is a compile error). The generated `endAt(input, at)` is a `@:scan` reader. `unit.macro.ExtentFixtures` declares a second, C-like line condition to prove nothing about Haxe lives in the pass.
+A PASS like Lexical, run for the `Build.buildExtentScan(<root>)` entry point only (`ExtentScanLowering`). It answers "where does a match of this declared shape end" over raw text and an offset, for a construct a grammar keeps as verbatim text but must still delimit in a file that may not parse — a preprocessor condition. The shape is read as a PEG with no implicit blank skipping: an enum tries its constructors in order and takes the first that matches, a part matches its lead, itself and its trail, an `Array<T>` repeats while it advances, a `Null<T>` part may be absent, and a terminal's `@:re` is scanned in one committed pass (`RegexScanPlan`; a pattern that needs backtracking is a compile error). The generated `endAt(input, at)` is a `@:scan` reader. `HxCondLabelledFragment` declares a second Haxe extent, a raw region's text up to the first switch label outside braces, which the splice-marker predicate asks for. `unit.macro.ExtentFixtures` declares a C-like line condition to prove nothing about Haxe lives in the pass.
 
 ### Kw
 

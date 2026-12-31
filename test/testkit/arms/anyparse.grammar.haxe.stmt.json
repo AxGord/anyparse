@@ -65,6 +65,24 @@
 			"find": "@:followedBy(':', ',', 'if')",
 			"replace": "@:followedBy(':', ',', 'if', '|', '=>')",
 			"note": "the or-pattern and extractor operators become followers, so `case _ | 1:` and `case _ => v:` commit to the wildcard and fail to parse"
+		},
+		{
+			"name": "M-SPLICE-STMT-TAKES-A-LABEL",
+			"type": "anyparse.grammar.haxe.stmt.HxStatement",
+			"method": "CondSpliceStmt",
+			"kind": "ParamCtor",
+			"find": "@:rejectCondLedBy('case', 'default')",
+			"replace": "",
+			"note": "a region of case labels after an arm is a statement of that arm, with the shared body under it"
+		},
+		{
+			"name": "M-SPLICE-STMT-TAKES-A-DEFAULT",
+			"type": "anyparse.grammar.haxe.stmt.HxStatement",
+			"method": "CondSpliceStmt",
+			"kind": "ParamCtor",
+			"find": "@:rejectCondLedBy('case', 'default')",
+			"replace": "@:rejectCondLedBy('case')",
+			"note": "a region led by `default` is a statement of the arm before it"
 		}
 	]
 }

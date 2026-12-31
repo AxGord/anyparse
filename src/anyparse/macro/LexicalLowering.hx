@@ -67,7 +67,7 @@ typedef LexRegionSpec = {
 };
 /**
  * The conditional-compilation directive keywords a grammar declares with `@:condDirectives(<open>, [<branch>, …],
- * <close>)` on its root rule — the vocabulary the generated walk reports as directive events in CODE.
+ * <close>)` on one of its rules — the vocabulary the generated walk reports as directive events in CODE.
  */
 typedef LexDirectiveSpec = {
 
@@ -246,24 +246,26 @@ class LexicalLowering {
 	}
 
 	/**
-	 * The directive keywords `@:condDirectives` declares on `shape`'s root rule; every field empty when the grammar
-	 * declares none, so a grammar without conditional compilation reports no directive.
+	 * The directive keywords `@:condDirectives` declares on the one rule of `shape` that carries it, so every root that
+	 * reaches the rule reads the same words; every field empty when the grammar declares none, so a grammar without
+	 * conditional compilation reports no directive.
 	 */
 	public static function directives(shape: ShapeBuilder.ShapeResult): LexDirectiveSpec {
-		final none: LexDirectiveSpec = { open: null, branches: [], close: null };
-		final root: Null<ShapeNode> = shape.rules[shape.root];
-		final meta: Null<Metadata> = root?.annotations[AnnotationKeys.BASE_META];
-		if (meta == null) return none;
-		for (entry in meta) if (entry.name == ':condDirectives') {
-			if (entry.params.length != 3)
-				Context.fatalError('@:condDirectives expects an opener, an array of branch keywords and a closer', entry.pos);
-			final branches: Array<String> = switch entry.params[1].expr {
-				case EArrayDecl(values): [ for (v in values) keywordOf(v) ];
-				case _: fail('@:condDirectives branch keywords must be an array of string literals', entry.params[1].pos);
-			};
-			return { open: keywordOf(entry.params[0]), branches: branches, close: keywordOf(entry.params[2]) };
+		var found: Null<LexDirectiveSpec> = null;
+		for (node in shape.rules) {
+			final meta: Null<Metadata> = node.annotations[AnnotationKeys.BASE_META];
+			if (meta != null) for (entry in meta) if (entry.name == ':condDirectives') {
+				if (found != null) Context.fatalError('a grammar declares @:condDirectives on one rule', entry.pos);
+				if (entry.params.length != 3)
+					Context.fatalError('@:condDirectives expects an opener, an array of branch keywords and a closer', entry.pos);
+				final branches: Array<String> = switch entry.params[1].expr {
+					case EArrayDecl(values): [ for (v in values) keywordOf(v) ];
+					case _: fail('@:condDirectives branch keywords must be an array of string literals', entry.params[1].pos);
+				};
+				found = { open: keywordOf(entry.params[0]), branches: branches, close: keywordOf(entry.params[2]) };
+			}
 		}
-		return none;
+		return found ?? { open: null, branches: [], close: null };
 	}
 
 	/** The `@:re` pattern on `node`, or null. */

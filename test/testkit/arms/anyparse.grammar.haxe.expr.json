@@ -146,6 +146,15 @@
 			"find": "chainHeadLift('chainHeadLift')",
 			"replace": "chainHeadLift('chainHeadLift'), chainWeights('opNullCoalChainMaxWeight', 'opNullCoalChainLightTailMaxWeight', 'exprAdditiveWeight')",
 			"note": "an `&&` chain reads the weight caps of the `??` chain"
+		},
+		{
+			"name": "M-SPLICE-EXPR-TAKES-A-LABEL",
+			"type": "anyparse.grammar.haxe.expr.HxExpr",
+			"method": "CondSpliceExpr",
+			"kind": "ParamCtor",
+			"find": "@:rejectCondLedBy('case', 'default')",
+			"replace": "",
+			"note": "a region of case labels before an expression statement is the head of that expression, inside the arm before it"
 		}
 	]
 }

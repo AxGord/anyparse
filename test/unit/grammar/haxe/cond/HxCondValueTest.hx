@@ -2,7 +2,6 @@ package unit.grammar.haxe.cond;
 
 import anyparse.grammar.haxe.cond.HxCondValue;
 import anyparse.grammar.haxe.cond.HxCondValueParser;
-import utest.Assert;
 
 /**
  * `HxCondValue` — the generated reader of a `#if` condition's value: its precedence ladder, its single-token operands

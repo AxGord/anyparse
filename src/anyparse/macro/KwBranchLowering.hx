@@ -6,6 +6,7 @@ import anyparse.macro.ParseDispatchLowering.*;
 import haxe.macro.Context;
 import haxe.macro.Expr;
 
+using Lambda;
 using anyparse.macro.MetaInspect;
 
 /**
@@ -363,11 +364,7 @@ using anyparse.macro.MetaInspect;
 				Context.fatalError('Lowering: @:followedBy takes one or more string literals', Context.currentPos());
 			return;
 		}
-		final peeks: Array<Expr> = [
-			for (token in follow) endsWithWordChar(token) ? macro peekKw(ctx, $v{token}) : macro peekLit(ctx, $v{token})
-		];
-		var hit: Expr = peeks[0];
-		for (i in 1...peeks.length) hit = macro $hit || ${peeks[i]};
+		final hit: Expr = peekAnyExpr(follow);
 		steps.push(macro {
 			final _followPos: Int = ctx.pos;
 			skipWs(ctx);
@@ -385,6 +382,70 @@ using anyparse.macro.MetaInspect;
 		appendFollowedByStep(steps, branch);
 		steps.push(macro return $ctorRef);
 		return macro $b{steps};
+	}
+
+	/**
+	 * Whether one of `tokens`, a non-empty list, stands at `ctx.pos`: a
+	 * word-like token with its word boundary, a symbolic one as a literal.
+	 */
+	private static function peekAnyExpr(tokens: Array<String>): Expr {
+		final peeks: Array<Expr> = [
+			for (token in tokens) endsWithWordChar(token) ? macro peekKw(ctx, $v{token}) : macro peekLit(ctx, $v{token})
+		];
+		var hit: Expr = peeks[0];
+		for (i in 1...peeks.length) hit = macro $hit || ${peeks[i]};
+		return hit;
+	}
+
+	/**
+	 * Branch-level `@:rejectCondLedBy('<token>', …)` on a conditional-region ctor led by its opening keyword: the branch
+	 * backtracks when one of the tokens leads the region: the first token that is no directive opening a region or a
+	 * branch, trivia skipped. It lets a raw region refuse a fragment another rule owns by the fragment's FIRST token, where
+	 * a scan of the whole fragment would also meet a nested construct's. A closing directive is not stepped over. The
+	 * words are the grammar's `@:condDirectives`, its own reader ends each condition, and the peek restores `ctx.pos`.
+	 */
+	private static function appendRejectCondLedByStep(steps: Array<Expr>, branch: ShapeNode, shape: ShapeBuilder.ShapeResult): Void {
+		if (!branch.hasMeta(':rejectCondLedBy')) return;
+		final tokens: Null<Array<String>> = branch.readMetaStringArgs(':rejectCondLedBy');
+		if (tokens == null || tokens.length == 0)
+			Context.fatalError('Lowering: @:rejectCondLedBy takes one or more string literals', Context.currentPos());
+		final readers: CondConditionReader.CondReaders = CondConditionReader.of(shape)
+			?? Context.fatalError('Lowering: @:rejectCondLedBy needs a grammar that declares its condition reader', Context.currentPos());
+		final reader: Expr = macro $p{readers.condition.split('.')};
+		final blank: Expr = macro $p{readers.blank.split('.')};
+		final directives: LexicalLowering.LexDirectiveSpec = LexicalLowering.directives(shape);
+		final opener: String = directives.open
+			?? Context.fatalError('Lowering: @:rejectCondLedBy needs a grammar that declares its @:condDirectives', Context.currentPos());
+		final bare: Array<String> = directives.branches.filter(word -> !CondConditionReader.takesCondition(shape, word));
+		final conditioned: Array<String> = [opener].concat(directives.branches.filter(word -> !bare.contains(word)));
+		final stepCondition: Expr = macro {
+			final _cond: Null<anyparse.runtime.Span> = anyparse.runtime.CondCondition.conditionIn(ctx.input, ctx.pos, $reader, $blank);
+			if (_cond != null) ctx.pos = _cond.to;
+			_cond != null;
+		};
+		steps.push(macro {
+			final _condPos: Int = ctx.pos;
+			var _condStepped: Bool = $stepCondition;
+			while (_condStepped) {
+				skipWs(ctx);
+				_condStepped = ${stepAnyWordExpr(bare)} || (${stepAnyWordExpr(conditioned)} && $stepCondition);
+			}
+			final _condHit: Bool = ${peekAnyExpr(tokens)};
+			ctx.pos = _condPos;
+			if (_condHit) throw anyparse.runtime.ParseError.backtrack;
+		});
+	}
+
+	/** Whether one of `words` stands at `ctx.pos`, which is then moved past it; false for an empty list. */
+	private static function stepAnyWordExpr(words: Array<String>): Expr {
+		final step: Expr = words.fold(
+			(word, rest) -> macro if (peekKw(ctx, $v{word})) {
+				ctx.pos += $v{word.length};
+				true;
+			} else $rest,
+			macro false
+		);
+		return macro ($step);
 	}
 
 }

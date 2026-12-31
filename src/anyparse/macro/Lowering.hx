@@ -1151,6 +1151,7 @@ class Lowering {
 		// `while`, `for`, `switch`, `throw`, etc.).
 		final forwardNewlineForBody: Bool = branch.fmtHasFlag('forwardNewlineForBody');
 		appendKwRefLeadSteps(steps, kwLead, leadText, forwardNewlineForBody, triviaWrapOpenNewline, triviaKwValue);
+		appendRejectCondLedByStep(steps, branch, _shape);
 		// Capture _start_pos AFTER any lead literal AND its skipWs, so
 		// the substring spans only what lives between lead and trail.
 		// In `@:raw` rules the `skipWs` call gets stripped by the rule-
