@@ -18706,9 +18706,9 @@
 			"name": "M-SELECT-MISSING-KIND-TYPE",
 			"type": "anyparse.query.Selector",
 			"method": "toSegment",
-			"find": "case MissingKind(segment): throw 'selector: missing kind in \"$segment\"';",
-			"replace": "case MissingKind(segment): throw new Exception('selector: missing kind in \"$segment\"');",
-			"note": "a missing kind throws an Exception instead of the legacy String"
+			"find": "case MissingKind(segment): throw new Exception('selector: missing kind in \"$segment\"');",
+			"replace": "case MissingKind(segment): throw 'selector: missing kind in \"$segment\"';",
+			"note": "a missing kind throws a raw String instead of an Exception"
 		},
 		{
 			"name": "M-MEMBER-KINDS-METHOD-HOST-NARROWED",

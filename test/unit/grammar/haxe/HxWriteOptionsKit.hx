@@ -5,6 +5,7 @@ import anyparse.grammar.haxe.HxModuleWriteOptions;
 import anyparse.grammar.haxe.format.HaxeFormatConfigDiagnostics;
 import anyparse.grammar.haxe.format.HaxeFormatConfigIssues;
 import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
+import haxe.Exception;
 
 /**
  * The one answer to "how does a test hand the writer typed `HxModuleWriteOptions` instead of a hxformat.json string, and how does a
@@ -39,7 +40,7 @@ import anyparse.grammar.haxe.format.HaxeFormatConfigLoader;
 	public static function strictJson(json: String): HxModuleWriteOptions {
 		final issues: HaxeFormatConfigIssues = HaxeFormatConfigDiagnostics.diagnose(json);
 		final ignored: Array<String> = HaxeFormatConfigDiagnostics.ignored(issues);
-		if (ignored.length > 0) throw 'hxformat.json settings the loader does not act on: ${ignored.join('; ')}';
+		if (ignored.length > 0) throw new Exception('hxformat.json settings the loader does not act on: ${ignored.join('; ')}');
 		return HaxeFormatConfigLoader.loadHxFormatJson(json);
 	}
 

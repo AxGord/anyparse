@@ -78,7 +78,7 @@ import haxe.Exception;
 			case Colon(value): new SelectorSegment(value.kind, value.name, descendant);
 			case Named(value): new SelectorSegment(value.kind, value.name, descendant);
 			case Bare(kind): new SelectorSegment(kind, null, descendant);
-			case MissingKind(segment): throw 'selector: missing kind in "$segment"';
+			case MissingKind(segment): throw new Exception('selector: missing kind in "$segment"');
 			case MissingName(segment): throw new Exception('selector: missing name after colon in "$segment"; $QUOTED_NAME_HINT');
 			case Empty(_): throw new Exception('selector: empty segment in "$source"; $QUOTED_NAME_HINT');
 		};

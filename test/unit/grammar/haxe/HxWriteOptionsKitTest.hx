@@ -3,6 +3,7 @@ package unit.grammar.haxe;
 import anyparse.format.BodyPolicy;
 import anyparse.format.IndentChar;
 import anyparse.grammar.haxe.HxModuleWriteOptions;
+import haxe.Exception;
 import utest.Assert;
 import utest.Test;
 
@@ -67,8 +68,8 @@ import utest.Test;
 		var refusal: Null<String> = null;
 		try {
 			HxWriteOptionsKit.strictJson('{"wrapping": {"maxLineLenght": 40}}');
-		} catch (exception: String) {
-			refusal = exception;
+		} catch (exception: Exception) {
+			refusal = exception.message;
 		}
 		Assert.notNull(refusal);
 		Assert.isTrue(refusal != null && refusal.indexOf('maxLineLenght') != -1, 'the refusal must name the key: <$refusal>');
@@ -88,8 +89,8 @@ import utest.Test;
 		var refusal: Null<String> = null;
 		try {
 			HxWriteFixture.triviaWrite(IF_SOURCE, '{"sameLine": {"ifBodee": "next"}}');
-		} catch (exception: String) {
-			refusal = exception;
+		} catch (exception: Exception) {
+			refusal = exception.message;
 		}
 		Assert.isTrue(refusal != null && refusal.indexOf('ifBodee') != -1, 'the refusal must name the key: <$refusal>');
 	}

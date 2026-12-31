@@ -15,6 +15,7 @@ import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Lease.LeaseMode;
 import devkit.Summary.Outcome;
+import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -107,7 +108,7 @@ using StringTools;
 			Assert.equals(3, status);
 			Assert.equals('/base/bin/apq.js', seen);
 			Assert.equals('/tip/bin/apq.js', Sys.getEnv(GateTree.ENGINE_VAR));
-			Assert.raises(() -> BaseSuite.withEngine('/base', () -> throw 'red'), String);
+			Assert.raises(() -> BaseSuite.withEngine('/base', () -> throw new Exception('red')), Exception);
 			Assert.equals('/tip/bin/apq.js', Sys.getEnv(GateTree.ENGINE_VAR));
 		});
 	}

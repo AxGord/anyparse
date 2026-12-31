@@ -5,6 +5,8 @@ import anyparse.query.Pattern.KindEquivalence;
 import anyparse.query.QueryNode;
 import anyparse.query.Selector;
 import anyparse.runtime.Span;
+import haxe.Exception;
+import haxe.ValueException;
 
 /**
  * Unit tests for the `--select` selector grammar (parser + matcher).
@@ -301,27 +303,25 @@ class ApqSelectorTest extends Test {
 	public function testSelectorDiagnosticCompatibility(): Void {
 		final hint: String = 'use Kind="value" for a name containing >';
 		final lineSeparator: String = 'A="x"${String.fromCharCode(0x2028)}';
-		final cases: Array<{ source: String, message: String, raw: Bool }> = [
-			{ source: '', message: 'selector: empty segment in ""; $hint', raw: false },
-			{ source: ' \t \r\n', message: 'selector: empty segment in " \t \r\n"; $hint', raw: false },
-			{ source: 'A>>>B', message: 'selector: empty segment in "A>>>B"; $hint', raw: false },
-			{ source: 'A > > B', message: 'selector: empty segment in "A > > B"; $hint', raw: false },
-			{ source: 'A >> \t', message: 'selector: empty segment in "A >> \t"; $hint', raw: false },
-			{ source: 'A> :  second  >', message: 'selector: missing kind in ":  second"', raw: true },
-			{ source: ' A \t: \r >> >', message: 'selector: missing name after colon in "A \t:"; $hint', raw: false },
-			{ source: 'A="a>b', message: 'selector: unterminated quoted name in "A="a>b"', raw: false },
-			{ source: 'A="a\nb"', message: 'selector: unterminated quoted name in "A="a\nb""', raw: false },
-			{ source: 'A="b" junk >>', message: 'selector: expected a combinator after the quoted name in "A="b" junk >>"', raw: false },
-			{ source: lineSeparator, message: 'selector: expected a combinator after the quoted name in "$lineSeparator"', raw: false }
+		final cases: Array<{ source: String, message: String }> = [
+			{ source: '', message: 'selector: empty segment in ""; $hint' },
+			{ source: ' \t \r\n', message: 'selector: empty segment in " \t \r\n"; $hint' },
+			{ source: 'A>>>B', message: 'selector: empty segment in "A>>>B"; $hint' },
+			{ source: 'A > > B', message: 'selector: empty segment in "A > > B"; $hint' },
+			{ source: 'A >> \t', message: 'selector: empty segment in "A >> \t"; $hint' },
+			{ source: 'A> :  second  >', message: 'selector: missing kind in ":  second"' },
+			{ source: ' A \t: \r >> >', message: 'selector: missing name after colon in "A \t:"; $hint' },
+			{ source: 'A="a>b', message: 'selector: unterminated quoted name in "A="a>b"' },
+			{ source: 'A="a\nb"', message: 'selector: unterminated quoted name in "A="a\nb""' },
+			{ source: 'A="b" junk >>', message: 'selector: expected a combinator after the quoted name in "A="b" junk >>"' },
+			{ source: lineSeparator, message: 'selector: expected a combinator after the quoted name in "$lineSeparator"' }
 		];
 		for (fixture in cases) try {
 			final segmentCount: Int = Selector.parse(fixture.source).segments.length;
 			Assert.fail('expected a rejected selector, got $segmentCount segments');
-		} catch (exception: String) {
-			Assert.isTrue(fixture.raw, fixture.source);
-			Assert.equals(fixture.message, exception);
-		} catch (exception: haxe.Exception) {
-			Assert.isFalse(fixture.raw, fixture.source);
+		} catch (exception: Exception) {
+			// A raw thrown value arrives here wrapped, with the same message: only its type tells it apart.
+			Assert.isFalse(exception is ValueException, fixture.source);
 			Assert.equals(fixture.message, exception.message);
 		}
 	}
