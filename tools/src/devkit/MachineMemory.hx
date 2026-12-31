@@ -52,9 +52,13 @@ package devkit;
 		return holds(mib) ? null : 'needs $mib MiB of memory, and this machine has ${bound()} MiB to give';
 	}
 
-	/** What a row says of a process a signal ended (`Result.killed`). */
-	public static function killed(): String {
-		return 'killed by a signal, most likely for memory (this machine has ${total()} MiB)';
+	/**
+	 * What a row says of a process `signal` ended (`Result.killed`; null when the run cannot name it). Memory is named only for the
+	 * signal the kernel ends a process with, and only where it does so (`bound`): elsewhere someone else sent it.
+	 */
+	public static function killed(signal: Null<String>): String {
+		final memory: String = signal == Result.KILL && bound() != null ? ', probably out of memory (this machine has ${total()} MiB)' : '';
+		return 'killed by ${signal ?? 'a signal'}$memory';
 	}
 
 	/** The memory the system reports, in MiB. */

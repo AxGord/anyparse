@@ -284,7 +284,7 @@ typedef LintMove = {
 			final why: String = if (LintHeap.diedOnHeapIn(errors))
 				'lint of $tree was killed by the node heap limit'
 			else if (run.killed)
-				'lint of $tree was ${MachineMemory.killed()}'
+				'lint of $tree was ${MachineMemory.killed(run.signal)}'
 			else if (run.failure.indexOf('timed out') >= 0)
 				'timeout at load ${hostLoad()}: lint of $tree outlived its limit'
 			else if (run.out.trim() == '')

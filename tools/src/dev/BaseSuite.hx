@@ -1,6 +1,7 @@
 package dev;
 
 import dev.BaseBranch.BaseGot;
+import dev.Shard.ShardRun;
 import dev.Shard.Tally;
 import devkit.Cmd.cmd;
 import devkit.Command;
@@ -19,8 +20,16 @@ using StringTools;
 /** What the base commit's whole suite counted and, when a corpus ran, where its sweep snapshot is kept. */
 typedef BaseReading = { var tests: Int; var assertions: Int; var sweep: Null<String>; }
 
-/** One run of a base checkout's suite: its exit status, its totals when it counted any, and the transcript lines. */
-typedef BaseSuiteRun = { var status: Int; var totals: Null<Tally>; var lines: Array<String>; }
+/**
+ * One run of a base checkout's suite: its exit status, its totals when it counted any, the transcript lines,
+ * and the process a signal ended when that is all it is red for (`ShardRun.signalled`).
+ */
+typedef BaseSuiteRun = {
+	var status: Int;
+	var totals: Null<Tally>;
+	var lines: Array<String>;
+	var signalled: Null<String>;
+}
 
 /** A base suite reading, or why there is none. */
 enum BaseRead {
@@ -222,7 +231,7 @@ enum BaseRead {
 	): BaseSuiteRun {
 		final lines: Array<String> = [];
 		var totals: Null<Tally> = null;
-		final status: Int = withEngine(
+		final ran: ShardRun = withEngine(
 			checkout,
 			() -> Shard.run({
 				repo: checkout,
@@ -243,7 +252,12 @@ enum BaseRead {
 			})
 		);
 		File.saveContent(log, lines.join('\n') + '\n');
-		return { status: status, totals: totals, lines: lines };
+		return {
+			status: ran.status,
+			totals: totals,
+			lines: lines,
+			signalled: ran.signalled
+		};
 	}
 
 	/** The state of the corpus tree, for a run that will `offer` its suite, or null when it cannot be told: a land is not judged by it. */
@@ -320,6 +334,8 @@ enum BaseRead {
 		final run: BaseSuiteRun = runIn(
 			checkout, gate.options.threads ?? Shard.DEFAULT_SHARDS, null, gate.log(SUITE_LOG), names -> failing = names, gate.options.sign
 		);
+		final killed: Null<String> = run.signalled;
+		if (killed != null) return Unread(GateTree.clip('the base suite did not finish: $killed — ${gate.log(SUITE_LOG)}'));
 		final sum: Null<Tally> = run.totals;
 		if (sum == null || sum.tests == 0) return Unread(GateTree.clip('the base suite counted no tests — ${gate.log(SUITE_LOG)}'));
 		if (run.status != 0) {

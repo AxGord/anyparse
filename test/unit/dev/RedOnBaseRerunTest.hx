@@ -100,6 +100,22 @@ using StringTools;
 		});
 	}
 
+	/** A base re-run a signal ended says so: it is neither red nor green there. */
+	@:pin('control')
+	@:killer('M-REDONBASE-KILL-UNSEEN')
+	public function testAKilledBaseRerunIsUnknownAndNamesTheKill(): Void {
+		for (signal in ['SIGKILL', 'SIGABRT']) TempDir.with(dir -> {
+			final repo: String = suiteRepo(dir);
+			final kill: String = 'if (!process.argv.includes("--list-classes")) process.kill(process.pid, "$signal");\n';
+			File.saveContent(Path.join([repo, 'bin', 'test.js']), kill + RUNNER);
+			commit(repo, 'a runner that is killed');
+			Assert.same(
+				OnBase.Unknown('the base re-run did not finish: shard 0 was killed by $signal'),
+				RedOnBase.suite(requestOf(repo, base(repo), dir), ['unit.A.testOne'])
+			);
+		});
+	}
+
 	/**
 	 * A failing kit row is red on the base only where the same row of the same area fails there: another row of an area that is
 	 * red on the base is the candidate's own, and a kit is read from the base's own built engine.

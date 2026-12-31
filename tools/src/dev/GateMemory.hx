@@ -11,8 +11,11 @@ import devkit.LeaseHistory;
  */
 @:nullSafety(Strict) final class GateMemory {
 
-	/** The MiB one process of a suite run holds at its peak, the compiles its tests start included. */
-	public static inline final SUITE_PROCESS_MIB: Int = 3 * 1024;
+	/**
+	 * The MiB one process of a suite run holds at its peak, the compiles its tests start included: a shard of a
+	 * plain suite, of the base suite or of a reach recording. Never below a measured peak: the pool admits by it.
+	 */
+	public static inline final SUITE_PROCESS_MIB: Int = 6 * 1024;
 
 	/**
 	 * The MiB the branch running `rows` holds at its peak: a heavy branch's per process, a light one's as a whole; null for one

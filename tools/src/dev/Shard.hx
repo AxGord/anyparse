@@ -10,6 +10,7 @@ import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.FixtureCache;
 import devkit.Lease;
+import devkit.MachineMemory;
 import devkit.Pool;
 import devkit.Result;
 import devkit.TmpLifecycle;
@@ -30,13 +31,30 @@ private final class Verdict {
 	/** The tests the red shards name as not passing, `Class.method`. */
 	public final failing: Array<String> = [];
 
+	/** The first failure a red shard names, after the shard. */
+	public var locus: Null<String> = null;
+
 	public var red: Bool = false;
 	public var partial: Bool = false;
 
 	/** Whether `failing` names the whole of the red: false once any reason no failing test carries is recorded. */
 	public var whole: Bool = true;
 
+	/** The first process of the run a signal from outside ended, and which; null when none did. */
+	private var _killed: Null<String> = null;
+
+	/** The first process that crashed or died on the node heap limit, and the signal: an end the tree answers for; null when none did. */
+	private var _crashed: Null<String> = null;
+
+	/** Whether the run is red for something its processes answered, beside any that was killed. */
+	private var _answered: Bool = false;
+
 	public function new() {}
+
+	/** Whether a signal ended any process of the run. */
+	public inline function cut(): Bool {
+		return (_crashed ?? _killed) != null;
+	}
 
 	/** Record `reason`, which makes the run red on something `failing` does not name. */
 	public function fail(reason: String): Void {
@@ -46,6 +64,33 @@ private final class Verdict {
 
 	/** Record `reason`, which makes the run red on tests `failing` names. */
 	public function named(reason: String): Void {
+		_answered = true;
+		add(reason);
+	}
+
+	/** Record that a signal ended `process`, whose run is `result`: the run is red, and what that process did not run is not known. */
+	public function kill(process: String, result: Result): Void {
+		final reason: String = '$process was ${MachineMemory.killed(result.signal)}';
+		if (PhaseEnd.cutShort(result))
+			_killed ??= reason
+		else
+			_crashed ??= reason;
+		whole = false;
+		partial = true;
+		add(reason);
+	}
+
+	/** A process a signal ended, one that crashed first, and which signal, when the run is red for such ends alone; null otherwise. */
+	public function signalled(): Null<String> {
+		return _answered ? null : _crashed ?? _killed;
+	}
+
+	/** Why the run is no answer about the tree: what `signalled` names, when every such end came from outside. */
+	public function unanswered(): Null<String> {
+		return _crashed == null ? signalled() : null;
+	}
+
+	private function add(reason: String): Void {
 		red = true;
 		reasons.push(reason);
 	}
@@ -108,6 +153,29 @@ typedef ShardJob = {
 	 * run reads no class weights of its tree: the machines agree on the plan only because each computes it from the commit alone.
 	 */
 	final ?part: Int;
+
+}
+
+/** How one `dev shard` run ended. */
+typedef ShardRun = {
+
+	/** The exit status: 0 for a green run or a printed plan. */
+	final status: Int;
+
+	/** The verdict line the run printed last; null when it ended before it had one. */
+	final verdict: Null<String>;
+
+	/** The first failure a red shard names, after the shard; null when none does. */
+	final locus: Null<String>;
+
+	/** Which process of the run a signal ended, a crash included, when the run is red for nothing else; null otherwise. */
+	final signalled: Null<String>;
+
+	/**
+	 * What `signalled` names, when the signal came from outside: such a run is a fault of the machine and no answer about the
+	 * tree. Null otherwise, also for a process that crashed or died on the node heap limit.
+	 */
+	final killed: Null<String>;
 
 }
 
@@ -259,25 +327,25 @@ typedef Summarised = {
 			fixtureCache: fixtureCacheOfEnv(),
 			print: Sys.println,
 			warn: line -> Sys.stderr().writeString('$line\n')
-		});
+		}).status;
 	}
 
 	/**
 	 * Run `job` in a work directory of its own, claimed after the startup sweep: removed when the run is green and not
-	 * kept, otherwise kept and named on stderr. Answers the exit status.
+	 * kept, otherwise kept and named on stderr.
 	 */
-	public static function run(job: ShardJob): Int {
+	public static function run(job: ShardJob): ShardRun {
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final work: String = dirs.claimAfterSweep(WORK_PREFIX, job.repo);
 		final keep: Bool = job.keep || job.planOnly;
-		final status: Int = try {
+		final ended: ShardRun = try {
 			execute(job, work);
 		} catch (exception: Exception) {
 			release(dirs, work, keep, 1, job.warn);
 			throw exception;
 		};
-		release(dirs, work, keep, status, job.warn);
-		return status;
+		release(dirs, work, keep, ended.status, job.warn);
+		return ended;
 	}
 
 	/** The fixture-cache store the shards replay their probe compiles from, as the environment names it; null when it says not to. */
@@ -371,14 +439,14 @@ typedef Summarised = {
 		return job.idleMs ?? IDLE_MS;
 	}
 
-	/** Plan, run and report; answers the exit status. Every file it writes goes into `work`. */
-	private static function execute(job: ShardJob, work: String): Int {
+	/** Plan, run and report. Every file it writes goes into `work`. */
+	private static function execute(job: ShardJob, work: String): ShardRun {
 		final split: Null<ShardSplit> = split(job, work);
-		if (split == null) return 1;
+		if (split == null) return withoutVerdict(1);
 		final shards: Int = split.lists.length;
 		if (job.planOnly) {
 			printPlan(job, work, split);
-			return 0;
+			return withoutVerdict(0);
 		}
 		final tally: String = Path.join([work, 'fixture-cache.tally']);
 		final shim: Null<String> = job.fixtureCache == null ? null : fixtureShim(job, work, tally);
@@ -420,12 +488,17 @@ typedef Summarised = {
 		final stale: Null<String> = CliIo.testJsStaleness(job.testJs, job.repo);
 		if (stale != null) job.warn('dev shard: WARNING: $stale');
 		job.print('parity: $parity');
-		job.print(
-			verdict.red
-				? 'suite-shard: FAILED — ${verdict.reasons.length == 0 ? 'see the messages above' : verdict.reasons.join('; ')}'
-				: 'suite-shard: PASS — $classes classes / ${sum.tests} tests / ${sum.assertions} assertions over $where'
-		);
-		return verdict.red ? 1 : 0;
+		final line: String = verdict.red
+			? 'suite-shard: FAILED — ${verdict.reasons.length == 0 ? 'see the messages above' : verdict.reasons.join('; ')}'
+			: 'suite-shard: PASS — $classes classes / ${sum.tests} tests / ${sum.assertions} assertions over $where';
+		job.print(line);
+		return {
+			status: verdict.red ? 1 : 0,
+			verdict: line,
+			locus: verdict.locus,
+			signalled: verdict.signalled(),
+			killed: verdict.unanswered()
+		};
 	}
 
 	/**
@@ -523,13 +596,16 @@ typedef Summarised = {
 		saveLog(log, result);
 		for (line in result.err.split('\n')) if (line.startsWith(ORPHAN_NOTE)) job.warn('dev shard: shard $s: $line');
 		if (result.failure != '') verdict.fail('shard $s: ${result.failure}');
+		// what a killed shard left is no report to complain about: the kill is the reason for all of it
+		final killed: Bool = result.killed;
+		if (killed) verdict.kill('shard $s', result);
 		final summary: Summarised = summarise(log, exit, job.warn);
 		if (summary.rc == 1) {
 			job.warn('dev shard: shard $s log is at $log');
-			verdict.fail('shard $s could not be summarised');
+			if (!killed) verdict.fail('shard $s could not be summarised');
 		}
 		final counts: Tally = summary.counts;
-		if (summary.rc == 2) {
+		if (summary.rc == 2 && !killed) {
 			verdict.partial = true;
 			verdict.fail('shard $s exited $exit with no failing test in its report — it did not finish');
 		}
@@ -540,7 +616,10 @@ typedef Summarised = {
 		);
 		if (counts.failures != 0 || counts.errors != 0) {
 			final locus: Null<String> = summary.locus;
-			if (locus != null) job.print('  shard $s $locus');
+			if (locus != null) {
+				job.print('  shard $s $locus');
+				verdict.locus ??= 'shard $s $locus';
+			}
 			if (summary.failing.length > 1) job.print('  shard $s ${failingLine(summary.failing)}');
 			for (name in summary.failing) verdict.failing.push(name);
 			final why: String = 'shard $s is red (${counts.failures} failures / ${counts.errors} errors)';
@@ -549,7 +628,7 @@ typedef Summarised = {
 			else
 				verdict.named(why);
 		}
-		if (counts.tests == 0) {
+		if (counts.tests == 0 && !killed) {
 			job.warn('dev shard: shard $s reported 0 tests — its filter matched nothing, or the run aborted before the report (see $log)');
 			verdict.fail('shard $s reported 0 tests');
 		}
@@ -564,7 +643,7 @@ typedef Summarised = {
 	 * in-order one-process run a monolith would be.
 	 */
 	private static function crossCheck(job: ShardJob, work: String, sum: Tally, verdict: Verdict, classes: Int): Null<String> {
-		if (job.only != null) return null;
+		if (job.only != null || verdict.cut()) return null;
 		final expect: Null<SuiteCounts> = job.expect;
 		if (expect != null) {
 			final asked: String = '${expect.tests}/${expect.assertions}';
@@ -581,6 +660,10 @@ typedef Summarised = {
 		final exit: Int = mono.ok ? 0 : mono.status ?? 1;
 		final log: String = Path.join([work, 'mono.log']);
 		saveLog(log, mono);
+		if (mono.killed) {
+			verdict.kill('the monolith run', mono);
+			return 'the monolith run did not finish';
+		}
 		final summary: Summarised = summarise(log, exit, job.warn);
 		final m: Tally = summary.counts;
 		if (summary.rc == 1) {
@@ -765,6 +848,17 @@ typedef Summarised = {
 		job.print('dev shard: ${split.classes} classes over ${split.lists.length} shards (class parity OK)');
 		job.print('  plan: ${Path.join([work, 'assigned.txt'])}');
 		for (s => list in split.lists) job.print('  shard $s: ${list.length} classes -> ${Path.join([work, 'shard$s.list'])}');
+	}
+
+	/** The end of a run that started no shard. */
+	private static function withoutVerdict(status: Int): ShardRun {
+		return {
+			status: status,
+			verdict: null,
+			locus: null,
+			signalled: null,
+			killed: null
+		};
 	}
 
 }

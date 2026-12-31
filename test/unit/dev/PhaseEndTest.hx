@@ -12,7 +12,8 @@ import devkit.Summary.Outcome;
 	@:killer('M-PHASE-CUT-IS-JUDGED')
 	@:killer('M-PHASE-SIGNAL-STATUS-IS-JUDGED')
 	public function testAPhaseCutAtItsLimitOrKilledFromOutsideIsNotRun(): Void {
-		Assert.isTrue(verdictOf(null, '', 'lint timed out after 5 ms').match(NotRun(_)), 'cut at the limit');
+		Assert.isTrue(verdictOf(null, '', null, 'lint timed out after 5 ms').match(NotRun(_)), 'cut at the limit');
+		Assert.isTrue(verdictOf(null, '', 'SIGTERM').match(NotRun(_)), 'a signal the run names');
 		for (signal in [1, 2, 9, 15]) Assert.isTrue(verdictOf(128 + signal, '').match(NotRun(_)), 'signal $signal');
 	}
 
@@ -23,6 +24,7 @@ import devkit.Summary.Outcome;
 		Assert.isTrue(verdictOf(1, 'lint exploded').match(Failed('judged')));
 		for (crash in [134, 139]) Assert.isTrue(verdictOf(crash, '').match(Failed('judged')), 'exited $crash');
 		Assert.isTrue(verdictOf(null, 'FATAL ERROR: JavaScript heap out of memory').match(Failed('judged')), 'the heap limit');
+		Assert.isTrue(verdictOf(null, '', 'SIGSEGV').match(Failed('judged')), 'a crash the run names');
 	}
 
 	@:pin('control')
@@ -66,13 +68,14 @@ import devkit.Summary.Outcome;
 		});
 	}
 
-	private static function verdictOf(status: Null<Int>, err: String, failure: String = ''): Outcome {
+	private static function verdictOf(status: Null<Int>, err: String, ?signal: String, failure: String = ''): Outcome {
 		final run: Result = new Result('lint', {
 			status: status,
 			out: '',
 			err: err,
 			failure: failure,
-			overflowed: false
+			overflowed: false,
+			signal: signal
 		});
 		return PhaseEnd.verdict(run, 'the lint', () -> Failed('judged'));
 	}

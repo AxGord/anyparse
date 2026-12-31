@@ -23,6 +23,7 @@ import unit.devkit.DeclaredMemory;
 	/** Each process leases the threads whose part of the memory holds it, and one where nothing bounds the memory. */
 	@:pin('control')
 	@:killer('M-MUTLEASE-BUILD-MEMORY-DROPPED', 'M-MUTLEASE-PROCESS-MEMORY-DROPPED', 'M-MUTLEASE-TREE-UNNAMED')
+	@:killer('M-GATE-SUITE-MEMORY-BELOW-PEAK')
 	public function testEachProcessLeasesTheThreadsThatHoldIt(): Void {
 		final asked: Int -> Array<String> = mib -> DeclaredMemory.with(mib, () -> {
 			final lease: MutationLease = new MutationLease(Own(WF_RUN, 4), '/w/tree/');
@@ -30,7 +31,7 @@ import unit.devkit.DeclaredMemory;
 		});
 		Assert.same([
 			'2 mutation-auto tree build',
-			'1 mutation-auto tree reach',
+			'2 mutation-auto tree reach',
 			'2 mutation-auto tree runs'
 		], asked(CLOUD_MIB));
 		Assert.same([
@@ -51,7 +52,7 @@ import unit.devkit.DeclaredMemory;
 			final lease: MutationLease = new MutationLease(Own(WF_RUN, budget), 'tree');
 			'${lease.reaching()} ${lease.shards()} ${lease.jobs()} ${lease.unleased(8)}';
 		});
-		Assert.equals('4 8 2 1', fanned(CLOUD_MIB, 4));
+		Assert.equals('2 4 2 1', fanned(CLOUD_MIB, 4));
 		Assert.equals('4 8 4 1', fanned(0, 4));
 		Assert.equals('4 8 6 1', fanned(0, 18));
 		Assert.equals('1 2 1 1', fanned(CLOUD_MIB, 1));

@@ -18,7 +18,7 @@ using StringTools;
 /** The recording run itself, over a scratch repository: what its suite reads, which classes it runs, what a red one leaves. */
 @:nullSafety(Strict) final class MutationReachRunTest extends Test {
 
-	/** The variable whose value `1` turns the test that reaches the changed member red. */
+	/** The variable whose value `1` turns the test that reaches the changed member red, and `killed` ends its process by a signal. */
 	private static final RED: String = 'APQ_REACH_FIXTURE_RED';
 
 	/** The variable whose value `1` turns the test class no change of `p.Probe` reaches red. */
@@ -58,6 +58,19 @@ using StringTools;
 			Sys.putEnv(RED, null);
 			Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
 			Assert.isFalse(FileSystem.exists(log));
+		});
+	}
+
+	/** A recording whose suite a signal ended names the signal beside its log, and certifies no fixture. */
+	@:pin('control')
+	@:killer('M-REACH-KILL-UNNAMED')
+	public function testAKilledReachRunNamesTheSignal(): Void {
+		withRepo((repo, base, out) -> {
+			change(repo, 'src/p/Probe.hx', module('Probe', 2));
+			Sys.putEnv(RED, 'killed');
+			final said: String = CliFixture.captureStdout(() -> MutationReach.run(repo, 'HEAD', base, out, false));
+			Assert.stringContains('was killed by SIGKILL; see ${MutationReach.logOf(out)}', said);
+			Assert.isFalse(reachOf(out).match(Fixtures(_)));
 		});
 	}
 
@@ -167,6 +180,7 @@ using StringTools;
 				'package p;',
 				'class ProbeFixtureTest extends utest.Test {',
 				'    public function testValue() {',
+				'        if (Sys.getEnv("$RED") == "killed") js.Node.process.kill(js.Node.process.pid, "SIGKILL");',
 				'        utest.Assert.equals(Sys.getEnv("$RED") == "1" ? 3 : 2, Probe.value());',
 				'    }',
 				'    public function testPlainSource() {',

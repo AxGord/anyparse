@@ -59,6 +59,15 @@ import sys.io.File;
 			overflowed: false
 		});
 		Assert.equals('exited 134', LintHeap.endOf(exited));
+		final killed: Result = new Result('sh', {
+			status: null,
+			out: '',
+			err: '',
+			failure: '',
+			overflowed: false,
+			signal: 'SIGKILL'
+		});
+		Assert.equals('ended by SIGKILL', LintHeap.endOf(killed));
 	}
 
 	/**

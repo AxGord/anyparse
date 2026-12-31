@@ -18,7 +18,13 @@ using Lambda;
 using StringTools;
 
 /** What one fake `dev shard` run returned and said. */
-private typedef Ran = { final status: Int; final printed: Array<String>; final warned: Array<String>; }
+private typedef Ran = {
+	final status: Int;
+	final printed: Array<String>;
+	final warned: Array<String>;
+	final signalled: Null<String>;
+	final killed: Null<String>;
+}
 
 /**
  * `dev shard` end to end over a FAKE runner: a node script that lists the real registry, then answers each shard's
@@ -30,7 +36,9 @@ private typedef Ran = { final status: Int; final printed: Array<String>; final w
 
 	/**
 	 * The fake runner. It counts a class once however it is sliced (only slice `0/k` counts), so a monolith run of it and
-	 * any shard split of it agree; `mode` beside it picks how the shard holding the first class ends, and `runs` gets a
+	 * any shard split of it agree; `mode` beside it picks how the shard holding
+	 * the first class ends (`red-die` and `red-kill` end the others too,
+	 * `mono-kill` the monolith run), and `runs` gets a
 	 * `shard` or `mono` line per run it is started for (a monolith run has an empty `APQ_TEST`). It sets its exit
 	 * status instead of calling `process.exit`, which would cut off output still queued for a pipe.
 	 */
@@ -55,6 +63,12 @@ if (mode === 'stall' && hit) {
   return setInterval(() => {}, 1000);
 }
 if (hit ? mode === 'die' : mode === 'red-die') { process.exitCode = 1; return process.stdout.write('  testA: OK .\\n'); }
+if (hit ? mode === 'kill' : mode === 'red-kill') return process.kill(process.pid, 'SIGKILL');
+if (mode === 'mono-kill' && tokens.length === 0) return process.kill(process.pid, 'SIGKILL');
+if (mode === 'heap' && hit) fs.writeSync(2, 'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\\n');
+if (mode === 'heap' && hit) return process.kill(process.pid, 'SIGKILL');
+if (mode === 'kill-crash') return process.kill(process.pid, hit ? 'SIGKILL' : 'SIGSEGV');
+if (mode.startsWith('SIG') && hit) return process.kill(process.pid, mode);
 if (process.env.APQ_TEST_TIMING) fs.writeFileSync(process.env.APQ_TEST_TIMING, run.map(t => '3\\t1\\t' + t.split('#')[0] + '\\n').join(''));
 const failed = hit && mode.startsWith('red') ? 1 : 0;
 const n = counted.length;
@@ -186,6 +200,47 @@ process.exitCode = failed;
 			);
 			Assert.isTrue(run.warned.exists(l -> l.contains('SUM OF WHAT RAN')), run.warned.join('\n'));
 		});
+	}
+
+	/**
+	 * A shard a signal ended is named with the signal and is the one reason of the run, which compares its partial counts with no
+	 * monolith: such a run is no answer about the tree.
+	 */
+	@:pin('control')
+	@:killer('M-SHARD-KILL-UNSEEN', 'M-SHARD-KILLED-RUN-COMPARED')
+	public function testAKilledShardIsTheOneReasonOfTheRun(): Void {
+		TempDir.with(dir -> {
+			final run: Ran = runFake(dir, 'kill', 2, true);
+			Assert.equals(1, run.status);
+			final killed: String = run.killed ?? '';
+			Assert.isTrue(~/^shard [01] was killed by SIGKILL$/.match(killed), killed);
+			Assert.equals('suite-shard: FAILED — $killed', run.printed[run.printed.length - 1]);
+			Assert.same(['shard', 'shard'], runsOf(dir));
+		});
+	}
+
+	/** A killed shard beside a red one excuses nothing: the red tests are an answer about the tree. */
+	@:pin('control')
+	@:killer('M-SHARD-KILL-EXCUSES-RED')
+	public function testAKilledShardBesideARedOneIsAnAnswer(): Void {
+		TempDir.with(dir -> {
+			final run: Ran = runFake(dir, 'red-kill', 2, false);
+			Assert.isNull(run.killed);
+			Assert.stringContains('was killed by SIGKILL', run.printed[run.printed.length - 1]);
+		});
+	}
+
+	/** A monolith run a signal ended is named as a killed shard is, and is no parity failure. */
+	@:pin('control')
+	@:killer('M-SHARD-MONOLITH-KILL-UNSEEN')
+	public function testAKilledMonolithRunIsNamed(): Void {
+		TempDir.with(dir -> Assert.equals('the monolith run was killed by SIGKILL', runFake(dir, 'mono-kill', 2, true).killed));
+	}
+
+	/** A run that ended by itself, green or red, names no kill. */
+	@:pin('guard')
+	public function testARunThatEndedByItselfNamesNoKill(): Void {
+		for (mode in ['green', 'red', 'die']) TempDir.with(dir -> Assert.isNull(runFake(dir, mode, 2, false).killed, mode));
 	}
 
 	public function testAProducerThatDisagreesWithTheTestFilesIsRefusedBeforeAnyShardRuns(): Void {
@@ -433,6 +488,37 @@ process.exitCode = failed;
 		});
 	}
 
+	/** A shard that ends by a signal of its own or on the node heap limit is an answer about the tree, and the run names the signal. */
+	@:pin('control')
+	@:killer('M-SHARD-CRASH-READ-AS-KILL', 'M-SHARD-CRASH-UNNAMED')
+	public function testACrashedShardIsAnAnswerThatNamesItsSignal(): Void {
+		final ends: Map<String, String> = [
+			'SIGABRT' => 'SIGABRT',
+			'SIGSEGV' => 'SIGSEGV',
+			'heap' => 'SIGKILL',
+			'kill-crash' => 'SIGSEGV'
+		];
+		for (mode => signal in ends) TempDir.with(dir -> {
+			final run: Ran = runFake(dir, mode, 2, true);
+			Assert.equals(1, run.status, mode);
+			Assert.isNull(run.killed, mode);
+			final named: String = run.signalled ?? '';
+			Assert.isTrue(new EReg('^shard [01] was killed by $signal$$', '').match(named), '$mode: $named');
+			Assert.stringContains(named, run.printed[run.printed.length - 1]);
+			Assert.same(['shard', 'shard'], runsOf(dir), 'the counts of a run cut short are compared with none');
+		});
+	}
+
+	/** A shard something outside asked to end is no answer about the tree, as one the kernel killed is none. */
+	@:pin('guard')
+	public function testATerminatedShardIsNoAnswer(): Void {
+		TempDir.with(dir -> {
+			final run: Ran = runFake(dir, 'SIGTERM', 2, false);
+			Assert.stringContains('was killed by SIGTERM', run.killed ?? '');
+			Assert.equals(run.killed, run.signalled);
+		});
+	}
+
 	/** `dev shard` over the fake runner in `dir` in `mode`; a kept work directory is removed again. */
 	private static function runFake(
 		dir: TempDir, mode: String, shards: Int, verify: Bool, ?expect: SuiteCounts, ?idleMs: Int, ?only: Array<String>,
@@ -441,7 +527,7 @@ process.exitCode = failed;
 		writeFake(dir, mode);
 		final printed: Array<String> = [];
 		final warned: Array<String> = [];
-		final status: Int = Shard.run({
+		final run: ShardRun = Shard.run({
 			repo: dir.path,
 			testJs: dir.file('fake.js'),
 			shards: shards,
@@ -464,7 +550,13 @@ process.exitCode = failed;
 			js.Syntax.code(
 				"require('fs').rmSync({0}, { recursive: true, force: true })", line.substr('dev shard: work files kept in '.length)
 			);
-		return { status: status, printed: printed, warned: warned };
+		return {
+			status: run.status,
+			printed: printed,
+			warned: warned,
+			signalled: run.signalled,
+			killed: run.killed
+		};
 	}
 
 	/** The runs the fake runner was started for, sorted: `mono` or `shard` each. */

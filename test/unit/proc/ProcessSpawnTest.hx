@@ -420,6 +420,22 @@ using StringTools;
 		#end
 	}
 
+	/** A program run in this process, with no driver between, names the signal that ended it, and none when it ended by itself. */
+	@:pin('control')
+	@:killer('M-EXEC-SIGNAL-DROPPED')
+	public function testAProgramRunHereNamesTheSignalThatEndedIt(): Void {
+		#if nodejs
+		final ran: String -> ProcessRun = script -> ProcessSpawn.exec({ cmd: 'sh', args: ['-c', script] }, ROOMY);
+		final killed: ProcessRun = ran('kill -9 $$$$');
+		Assert.isNull(killed.status);
+		Assert.equals('', killed.failure);
+		Assert.equals('SIGKILL', killed.signal);
+		Assert.isNull(ran('exit 1').signal);
+		#else
+		Assert.pass('a signal is named on the node target');
+		#end
+	}
+
 	/**
 	 * Start the process driver on the one shell job `shell` in a fresh directory holding `files`, wait for the job to write
 	 * its child's pid to `child.txt`, SIGTERM the driver, and answer whether the child was gone within `waitMs`; false when

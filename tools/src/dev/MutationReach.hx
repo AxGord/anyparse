@@ -7,6 +7,7 @@ import anyparse.query.QueryNode;
 import anyparse.util.Compare;
 import dev.MutationSchema;
 import dev.Shard.ShardJob;
+import dev.Shard.ShardRun;
 import dev.SuiteImpact.SuiteScope;
 import devkit.Cmd.cmd;
 import devkit.Command;
@@ -553,14 +554,16 @@ private typedef ReachSuite = {
 		job.sign = sign;
 		job.lease = lease.shard;
 		FileSystem.createDirectory(Path.directory(out));
-		final status: Int = Shard.run(job);
+		final ended: ShardRun = Shard.run(job);
+		final status: Int = ended.status;
 		final log: String = logOf(out);
 		if (status != 0) {
 			final said: Array<String> = transcript.concat(red.map(name -> 'red: $name'));
 			if (!engine.ok) said.push('the engine did not build:\n$engineLog');
 			File.saveContent(log, said.join('\n') + '\n');
 		}
-		final verdict: String = status == 0 ? 'passed' : 'FAILED (${red.length == 0 ? '' : '${Shard.failingLine(red)}; '}see $log)';
+		final why: Null<String> = ended.signalled ?? (red.length == 0 ? null : Shard.failingLine(red));
+		final verdict: String = status == 0 ? 'passed' : 'FAILED (${why == null ? '' : '$why; '}see $log)';
 		final ran: String = only == null ? 'every class' : 'the ${only.length} class(es) the change reaches';
 		return {
 			line: '$verdict in ${Math.round(Sys.time() - started)}s over $count shard(s), $ran'

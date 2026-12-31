@@ -7,6 +7,7 @@ import dev.ArmRegistry.ArmRegistryError;
 import dev.BaseBranch.BaseGot;
 import dev.GateArms.ArmPlan;
 import dev.GateTree.GateOptions;
+import dev.Shard.ShardRun;
 import dev.Shard.Tally;
 import dev.SuiteImpact.DeclaredTypes;
 import dev.SuiteImpact.ImpactSource;
@@ -484,7 +485,7 @@ typedef GateDemand = {
 		final lines: Array<String> = [];
 		var totals: Null<Tally> = null;
 		final shards: Int = Shard.shardCount(null, _gate.options.threads);
-		final status: Int = Shard.run({
+		final ran: ShardRun = Shard.run({
 			repo: _gate.tree,
 			testJs: Path.join([_gate.tree, 'bin/test.js']),
 			shards: shards,
@@ -500,16 +501,19 @@ typedef GateDemand = {
 			sign: _gate.options.sign,
 			only: split.run
 		});
-		File.saveContent(_gate.log('suite.log'), lines.join('\n') + '\n');
+		final log: String = _gate.log('suite.log');
+		File.saveContent(log, lines.join('\n') + '\n');
+		final killed: Null<String> = ran.killed;
+		if (killed != null) return NotRun(GateTree.clip('the suite did not finish: $killed — $log'));
 		final sum: Null<Tally> = totals;
 		if (sum == null || sum.tests == 0) {
 			_gate.summary.excerpt(GateExcerpt.suite(lines));
-			return Failed(GateTree.clip('no suite totals: ${lines[0] ?? ''} — ${_gate.log('suite.log')}'));
+			return Failed(GateTree.clip('no suite totals: ${ran.signalled ?? lines[0] ?? ''} — $log'));
 		}
 		// a check reads them too: its gate record hands them to a land of the same tree
 		_readings['tests'] = sum.tests;
 		_readings['assertions'] = sum.assertions;
-		final delta: BaseGot<String> = BaseSuite.delta(_gate, _mode, sum, status, only);
+		final delta: BaseGot<String> = BaseSuite.delta(_gate, _mode, sum, ran.status, only);
 		final counts: String = switch delta {
 			case Got(note): note;
 			case NotGot(_): '';
@@ -517,7 +521,7 @@ typedef GateDemand = {
 		_gate.summary.detail(GateTree.clip(
 			'${sum.tests} tests / ${sum.assertions} assertions / ${sum.failures}F / ${sum.errors}E$counts, $shards shard(s); $mode$kept'
 		));
-		if (status == 0) {
+		if (ran.status == 0) {
 			SuiteReuse.ran(_gate.options.logs, only);
 			return switch delta {
 				case Got(_): Passed;
@@ -525,9 +529,9 @@ typedef GateDemand = {
 			};
 		}
 		_gate.summary.excerpt(GateExcerpt.suite(lines));
-		final verdict: String = lines.find(l -> l.startsWith('suite-shard: FAILED')) ?? 'dev shard exited $status';
-		final locus: Null<String> = lines.find(l -> ~/^  shard \d+ /.match(l));
-		return Failed(GateTree.clip(locus == null ? verdict : '$verdict — ${locus.trim()}'));
+		final verdict: String = ran.verdict ?? 'dev shard exited ${ran.status}';
+		final locus: Null<String> = ran.locus;
+		return Failed(GateTree.clip(locus == null ? verdict : '$verdict — $locus'));
 	}
 
 	/** The lists row of `--baseline`: every registry's count, kept for the baseline. */

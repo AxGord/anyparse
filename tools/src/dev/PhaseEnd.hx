@@ -21,7 +21,12 @@ import devkit.Summary.Outcome;
 	 * on the node heap limit or by a signal of its own is the program's own end.
 	 */
 	public static function verdict(run: Result, phase: String, judged: () -> Outcome): Outcome {
-		return run.cut && !LintHeap.diedOnHeap(run.err) ? NotRun('$phase was cut before its verdict: ${LintHeap.endOf(run)}') : judged();
+		return cutShort(run) ? NotRun('$phase was cut before its verdict: ${LintHeap.endOf(run)}') : judged();
+	}
+
+	/** Whether `run` was ended from outside, so it is no answer about the code; a crash or a death on the node heap limit is one. */
+	public static function cutShort(run: Result): Bool {
+		return run.cut && !LintHeap.diedOnHeap(run.err);
 	}
 
 	/**

@@ -24,6 +24,7 @@ typedef DriverBatch = { var dir: String; var jobs: String; }
 /** What `ProcessSpawn.capturedSpawn` left: the spawn's result, both streams read back and whether either was cut at the cap. */
 typedef CapturedRun = {
 	var status: Null<Int>;
+	var signal: Null<String>;
 	var error: Null<Any>;
 	var out: String;
 	var err: String;
@@ -146,9 +147,10 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * The node program a `tethered` job runs under, between the driver and the job: `argv[1]` is `1` when the tether leads
 	 * a process group of its own, `argv[2]` the job as JSON (`cmd`, `args`, `shell`). The job's streams are the tether's,
 	 * its stdin is a pipe the driver alone holds, and its exit status is the job's (127 when the job could not be
-	 * launched). Once that pipe closes — the driver is gone, by whatever means — or a SIGINT, SIGTERM or SIGHUP reaches
-	 * it, the tether kills its whole group (the job and everything the job started), or the job alone when it leads no
-	 * group, and exits. Holds no single quote and no backslash: the driver carries it inside a single-quoted literal.
+	 * launched, a shell's status for a signal when one ended it). Once that pipe closes — the driver is gone, by whatever
+	 * means — or a SIGINT, SIGTERM or SIGHUP reaches it, the tether kills its whole group (the job and everything the job
+	 * started), or the job alone when it leads no group, and exits. Holds no single
+	 * quote and no backslash: the driver carries it inside a single-quoted literal.
 	 */
 	private static inline final TETHER: String = 'const cp = require("child_process");'
 		+ 'const lead = process.argv[1] === "1"; const job = JSON.parse(process.argv[2]);'
@@ -158,7 +160,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ ' catch (err) { try { c.kill("SIGKILL"); } catch (ignored) {} } process.exit(1); }'
 		+ 'process.stdin.on("end", end); process.stdin.on("close", end); process.stdin.on("error", end); process.stdin.resume();'
 		+ 'for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, end);'
-		+ 'c.on("error", () => process.exit(127)); c.on("exit", code => process.exit(code === null ? 1 : code));';
+		+ 'c.on("error", () => process.exit(127));'
+		+ 'c.on("exit", (code, sig) => process.exit(code === null ? 128 + (require("os").constants.signals[sig] || 0) : code));';
 
 	/**
 	 * The node program `runAll` drives its jobs with: reads the jobs as JSON from the file `argv[5]` names and deletes
@@ -266,7 +269,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ "', overflowed: false,"
 		+ ' cancelled: true, unstarted: true }; done++; } } next = jobs.length; }'
 		+ "function flush() { if (flushed) return; flushed = true; emit('{\"runs\":' + JSON.stringify(out) + '}'); }"
-		+ 'function finish(i, rec) { if (out[i]) return; if (rec.status === null) delete rec.status; out[i] = rec;'
+		+ 'function finish(i, rec) { if (out[i]) return; if (rec.status === null) delete rec.status; if (rec.signal === null) delete rec.signal; out[i] = rec;'
 		+ ' if (kids[i] && kids[i].timer) clearTimeout(kids[i].timer);'
 		+ ' if (kids[i]) { clearTimeout(kids[i].grace); clearTimeout(kids[i].stuck); clearInterval(kids[i].watch); clearInterval(kids[i].grant); }'
 		+ ' kids[i] = null; running--; done++; if (dying) { settle(); return; }'
@@ -324,7 +327,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		+ " err: c.orphans ? text + (text === '' || text.endsWith('\\n') ? '' : '\\n') + c.orphans : text,"
 		+ " failure: c.cancelled ? 'cancelled — an earlier job failed' : c.timedOut ? what + ' timed out after ' + bound + ' ms'"
 		+ " : c.stalled ? what + ' made ' + c.stalled : over ? what + ' out-wrote its ' + max + ' byte output buffer' : '',"
-		+ ' overflowed: over, cancelled: c.cancelled === true }); };'
+		+ ' overflowed: over, cancelled: c.cancelled === true,'
+		+ ' signal: over || c.cancelled || c.timedOut || c.stalled ? null : c.signalCode }); };'
 		+ " c.on('close', code => afterKill(c, () => answer(code)));"
 		+ " c.on('exit', () => afterKill(c, () => lingering(i, c, j.reap === true, answer))); }"
 		+ ' if (!dying && done === jobs.length) flush(); }'
@@ -403,7 +407,8 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 			out: out,
 			err: err,
 			failure: '',
-			overflowed: false
+			overflowed: false,
+			signal: captured.signal
 		};
 		final code: String = launchError == null ? OVERFLOW : '${Reflect.field(launchError, 'code')}';
 		final reason: String = launchError == null ? '' : '${Reflect.field(launchError, 'message')}';
@@ -821,6 +826,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 		for (fd in fds) Fs.closeSync(fd);
 		final captured: CapturedRun = {
 			status: (res.status: Null<Int>),
+			signal: (res.signal: Null<String>),
 			error: (res.error: Dynamic),
 			out: streamHead(outFile, maxBuffer),
 			err: streamHead(errFile, maxBuffer),
@@ -834,6 +840,7 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	private static function unscratched(): CapturedRun {
 		return {
 			status: null,
+			signal: null,
 			error: { code: 'ECAPTURE', message: 'no scratch file for its output' },
 			out: '',
 			err: '',

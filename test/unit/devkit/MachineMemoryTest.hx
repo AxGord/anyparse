@@ -32,15 +32,32 @@ import devkit.Result;
 		Assert.equals(1, MachineMemory.threadsOf(null, 4, 12000), 'it names no size');
 	}
 
-	/** A run the driver ended itself says why, so only one ended from outside counts as killed. */
+	/** A run the driver ended itself says why, so only one ended by a signal the driver did not send counts as killed. */
 	@:pin('control')
 	@:killer('M-RESULT-KILLED-UNSEEN')
-	public function testOnlyARunEndedFromOutsideIsKilled(): Void {
+	public function testOnlyARunEndedByASignalNotOurOwnIsKilled(): Void {
 		Assert.isTrue(ended(null, '').killed);
-		Assert.isTrue(ended(137, '').killed, 'a shell passes on the status of its killed child');
+		for (signal in [9, 11, 15]) Assert.isTrue(ended(128 + signal, '').killed, 'a shell passes on the status of its killed child');
 		Assert.isFalse(ended(null, 'node timed out after 5 ms').killed);
 		Assert.isFalse(ended(1, '').killed);
 		Assert.isFalse(ended(0, '').killed);
+	}
+
+	/** A run names the signal that ended it: its own, or the one whose status a shell passed on. */
+	@:pin('control')
+	@:killer('M-RESULT-SHELL-SIGNAL-UNNAMED')
+	public function testAKilledRunNamesItsSignal(): Void {
+		final named: Map<Int, String> = [
+			129 => 'SIGHUP',
+			130 => 'SIGINT',
+			134 => 'SIGABRT',
+			137 => 'SIGKILL',
+			139 => 'SIGSEGV',
+			143 => 'SIGTERM'
+		];
+		for (status => signal in named) Assert.equals(signal, ended(status, '').signal);
+		Assert.isNull(ended(null, '').signal, 'a run that cannot say which');
+		Assert.isNull(ended(1, '').signal);
 	}
 
 	/** A machine holds what fills its bound exactly, and a process a MiB larger is refused with both sizes. */
@@ -53,11 +70,18 @@ import devkit.Result;
 		Assert.equals('needs ${most + 1} MiB of memory, and this machine has $most MiB to give', why);
 	}
 
-	/** A row that says a process was killed names the memory the system reports. */
-	@:pin('guard')
+	/**
+	 * A row that says a process was killed names the signal, and the memory only for a SIGKILL on a machine that kills for it.
+	 */
+	@:pin('control')
+	@:killer('M-MEMORY-BLAMED-FOR-ANY-KILL')
 	public function testAKilledProcessNamesTheMachinesMemory(): Void {
 		final reported: Int = Std.int(js.node.Os.totalmem() / (1024 * 1024));
-		Assert.isTrue(MachineMemory.killed().indexOf('has $reported MiB') >= 0, MachineMemory.killed());
+		final said: (Int, Null<String>) -> String = (mib, signal) -> DeclaredMemory.with(mib, MachineMemory.killed.bind(signal));
+		Assert.equals('killed by SIGKILL, probably out of memory (this machine has $reported MiB)', said(CLOUD_MIB, 'SIGKILL'));
+		Assert.equals('killed by SIGKILL', said(0, 'SIGKILL'), 'no kernel kills for memory here');
+		Assert.equals('killed by SIGSEGV', said(CLOUD_MIB, 'SIGSEGV'), 'a crash is no lack of memory');
+		Assert.equals('killed by a signal', said(CLOUD_MIB, null));
 	}
 
 	public function testATestThatDeclaresNothingSeesNoBound(): Void {

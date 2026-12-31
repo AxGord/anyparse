@@ -8,6 +8,7 @@ import dev.GateReuse.GateOffer;
 import dev.JvmProbeRow.ProbeRun;
 import dev.JvmProbeRow.RedFiling;
 import dev.LintScope.WholeReport;
+import dev.Shard.ShardRun;
 import dev.Shard.Tally;
 import dev.ShardPlan;
 import dev.SquashCensus.SquashVerdict;
@@ -270,7 +271,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		var failing: Array<String> = [];
 		var whole: Bool = false;
 		final corpus: Null<String> = BaseSuite.corpusState();
-		final status: Int = Shard.run({
+		final ran: ShardRun = Shard.run({
 			repo: _plan.repo,
 			testJs: Path.join([_plan.repo, 'bin/test.js']),
 			shards: BatteryBranch.suiteShards(_plan.ownLease, _plan.quick, PoolLease.threads(), _plan.shards),
@@ -292,16 +293,19 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			_readings[ASSERTIONS] = sum.assertions;
 			_summary.detail('${sum.tests} tests / ${sum.assertions} assertions');
 		}
-		_suiteGreen = status == 0;
+		_suiteGreen = ran.status == 0;
 		if (_suiteGreen && sum != null) {
 			final why: Null<String> = BaseSuite.offer(_plan.repo, corpus, sum.tests, sum.assertions, _plan.cache);
 			Sys.println('battery: ${BaseBranch.offered(BaseSuite.ROW, why)}');
 		}
 		if (!_suiteGreen) Sys.print(LandRedOwner.suiteFilesLine(failing, whole));
-		return RedOnBase.after(
-			_suiteGreen ? Passed : Failed('the suite is not green (dev shard keeps its own per-shard logs on failure)'),
-			() -> RedOnBase.suite(RedOnBase.requestFor(_plan, SUITE_ROW, _mode), failing)
-		);
+		final killed: Null<String> = ran.killed;
+		return killed != null
+			? NotRun('the suite did not finish: $killed')
+			: RedOnBase.after(
+				_suiteGreen ? Passed : BatteryBranch.notGreen('the suite', ran),
+				() -> RedOnBase.suite(RedOnBase.requestFor(_plan, SUITE_ROW, _mode), failing)
+			);
 	}
 
 	/**
@@ -520,7 +524,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		var totals: Null<Tally> = null;
 		var failing: Array<String> = [];
 		var whole: Bool = false;
-		final status: Int = Shard.run({
+		final ran: ShardRun = Shard.run({
 			repo: _plan.repo,
 			testJs: Path.join([_plan.repo, 'bin/test.js']),
 			shards: BatteryBranch.suiteShards(_plan.ownLease, true, PoolLease.threads(), _plan.shards),
@@ -537,18 +541,23 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			wholeRed: named -> whole = named,
 			only: only
 		});
+		final killed: Null<String> = ran.killed;
+		if (killed != null) {
+			_suiteGreen = false;
+			return NotRun('the impact suite did not finish: $killed');
+		}
 		final sum: Null<Tally> = totals;
 		if (sum == null || sum.tests == 0) {
 			_suiteGreen = false;
-			return Failed('impact — the ${only.length} selected class(es) counted no tests');
+			return Failed('impact — ${ran.signalled ?? 'the ${only.length} selected class(es) counted no tests'}');
 		}
 		_readings[IMPACT_TESTS] = sum.tests;
 		_readings[IMPACT_ASSERTIONS] = sum.assertions;
 		_summary.detail('impact — ${only.length} class(es), ${sum.tests} tests / ${sum.assertions} assertions');
-		_suiteGreen = status == 0;
+		_suiteGreen = ran.status == 0;
 		if (!_suiteGreen) Sys.print(LandRedOwner.suiteFilesLine(failing, whole));
 		return RedOnBase.after(
-			_suiteGreen ? Passed : Failed('the impact suite is not green (dev shard keeps its own per-shard logs on failure)'),
+			_suiteGreen ? Passed : BatteryBranch.notGreen('the impact suite', ran),
 			() -> RedOnBase.suite(RedOnBase.requestFor(_plan, SUITE_ROW, _mode), failing)
 		);
 	}

@@ -248,7 +248,7 @@ using StringTools;
 			final gate: GateTree = gateOf(dir);
 			Assert.isTrue(BaseSuite.plan(gate, true));
 			final why: String = switch BaseSuite.branch(gate, Unpooled) {
-				case Failed(reason): reason;
+				case NotRun(reason): reason;
 				case _: '';
 			};
 			Assert.notEquals('', why);
@@ -267,7 +267,7 @@ using StringTools;
 			final gate: GateTree = gateOf(dir);
 			Assert.isTrue(BaseSuite.plan(gate, true));
 			FileSystem.createDirectory(gate.log(BaseSuite.FILE));
-			Assert.isTrue(BaseSuite.branch(gate, Unpooled).match(Failed(_)));
+			Assert.isTrue(BaseSuite.branch(gate, Unpooled).match(NotRun(_)));
 			Assert.isTrue(FileSystem.exists(gate.log(BaseSuite.UNREAD)));
 			Assert.isFalse(BaseSuite.pending(gate));
 		}));

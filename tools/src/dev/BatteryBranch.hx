@@ -1,5 +1,6 @@
 package dev;
 
+import dev.Shard.ShardRun;
 import devkit.Args;
 import devkit.Branches;
 import devkit.Command;
@@ -74,6 +75,13 @@ import haxe.io.Path;
 	public static function kitThreads(branches: Array<Array<String>>, quick: Bool, client: Bool): Int {
 		for (rows in branches) if (rows.contains(KITS_ROW)) return Battery.branchThreads(rows, quick, client) ?? Probe.GATE_THREADS;
 		return Probe.GATE_THREADS;
+	}
+
+	/** The red of `suite`, which ran as `ran`: it names a process that crashed, whose tests no list of failing ones holds. */
+	public static function notGreen(suite: String, ran: ShardRun): Outcome {
+		final crashed: Null<String> = ran.signalled;
+		final why: String = crashed == null ? '' : ': $crashed';
+		return Failed('$suite is not green$why (dev shard keeps its own per-shard logs on failure)');
 	}
 
 }

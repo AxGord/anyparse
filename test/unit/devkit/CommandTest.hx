@@ -3,6 +3,7 @@ package unit.devkit;
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
 import devkit.Cmd.cmd;
+import devkit.Command;
 import devkit.CommandFailed;
 import devkit.Pool;
 import devkit.Result;
@@ -89,7 +90,7 @@ import unit.check.ProcessProbe;
 	public function testTheTetherIsKeptByEveryDerivedCommand(): Void {
 		Assert.isFalse(isTether(cmd('$_node -e $PRINT_PARENT').text()), 'untethered: no tether between the driver and it');
 		TempDir.with(dir -> {
-			final tethered: devkit.Command = cmd('$_node -e $PRINT_PARENT').tethered();
+			final tethered: Command = cmd('$_node -e $PRINT_PARENT').tethered();
 			for (derived in [
 				tethered,
 				tethered.at(dir.path),
@@ -105,6 +106,27 @@ import unit.check.ProcessProbe;
 		final tethered: Result = cmd('$_node -e $FAIL').tethered().run();
 		Assert.same([plain.status, plain.out, plain.err, plain.failure], [tethered.status, tethered.out, tethered.err, tethered.failure]);
 		Assert.equals(3, tethered.status);
+	}
+
+	/** A program a signal ends is named with it, whether the process driver ran it bare, watched or under a tether. */
+	@:pin('control')
+	@:killer('M-DRIVER-SIGNAL-DROPPED', 'M-TETHER-SIGNAL-FLATTENED')
+	public function testAKilledProgramNamesItsSignal(): Void {
+		final ended: String -> Command = signal -> {
+			final script: String = 'kill -$signal $$$$';
+			cmd('sh -c $script');
+		};
+		final killed: Command = ended('KILL');
+		for (how => command in [
+			'bare' => killed,
+			'watched' => killed.watched(60000, '/no/progress'),
+			'tethered' => killed.tethered()
+		]) {
+			final result: Result = command.run();
+			Assert.isTrue(result.killed, how);
+			Assert.equals('SIGKILL', result.signal, how);
+		}
+		Assert.equals('SIGTERM', ended('TERM').run().signal);
 	}
 
 	/** The tether is the command's standard input, so an input or a pipe into it would be dropped: both are refused. */

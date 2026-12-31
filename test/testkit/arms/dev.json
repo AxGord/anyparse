@@ -7653,7 +7653,7 @@
 			"name": "M-BASE-LINT-KILLED-UNNAMED",
 			"type": "dev.BaseLint",
 			"method": "keep",
-			"find": "if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed()}');",
+			"find": "if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed(run.signal)}');",
 			"replace": "",
 			"note": "a base lint the kernel killed reads as one that printed no report"
 		},
@@ -7676,7 +7676,7 @@
 		{
 			"name": "M-PHASE-CUT-IS-JUDGED",
 			"type": "dev.PhaseEnd",
-			"method": "verdict",
+			"method": "cutShort",
 			"find": "run.cut && !LintHeap.diedOnHeap(run.err)",
 			"replace": "false",
 			"note": "a phase cut at our own time limit or by a signal from outside is judged by what it had printed, so a healthy tree on a loaded machine gets a red record that refuses every later land"
@@ -7684,7 +7684,7 @@
 		{
 			"name": "M-PHASE-HEAP-DEATH-IS-NO-VERDICT",
 			"type": "dev.PhaseEnd",
-			"method": "verdict",
+			"method": "cutShort",
 			"find": "run.cut && !LintHeap.diedOnHeap(run.err)",
 			"replace": "run.cut",
 			"note": "an engine that died on its heap limit reads as a phase that was not run, so a real regression refuses nothing"
@@ -9503,8 +9503,8 @@
 			"name": "M-GATE-IMPACT-SUITE-ASKS-BASE",
 			"type": "dev.SliceGate",
 			"method": "suiteOutcome",
-			"find": "BaseSuite.delta(_gate, _mode, sum, status, only)",
-			"replace": "BaseSuite.delta(_gate, _mode, sum, status, null)",
+			"find": "BaseSuite.delta(_gate, _mode, sum, ran.status, only)",
+			"replace": "BaseSuite.delta(_gate, _mode, sum, ran.status, null)",
 			"note": "an impact suite asks for the counts of the whole base suite and gets no pass when the base left none"
 		},
 		{
@@ -10427,6 +10427,151 @@
 			"find": "oursIds.length == 0",
 			"replace": "true",
 			"note": "the slices behind the side of main are not named"
+		},
+		{
+			"name": "M-GATE-SUITE-MEMORY-BELOW-PEAK",
+			"type": "dev.GateMemory",
+			"method": "SUITE_PROCESS_MIB",
+			"kind": "FinalMember",
+			"find": "6 * 1024",
+			"replace": "3 * 1024",
+			"note": "a suite process declares less than it holds at its peak, so a cloud machine starts more of them at once than fit its memory"
+		},
+		{
+			"name": "M-BASE-BRANCH-UNREAD-READ-RED",
+			"type": "dev.BaseBranch",
+			"method": "settle",
+			"find": "NotRun(why)",
+			"replace": "Failed(why)",
+			"note": "a base that left no reading, its process killed among the causes, fails its row as if it had answered"
+		},
+		{
+			"name": "M-SHARD-KILL-UNSEEN",
+			"type": "dev.Shard",
+			"method": "reportShard",
+			"find": "final killed: Bool = result.killed;",
+			"replace": "final killed: Bool = false;",
+			"note": "a shard the kernel killed reads as one that reported no tests"
+		},
+		{
+			"name": "M-SHARD-KILLED-RUN-COMPARED",
+			"type": "dev.Shard",
+			"method": "crossCheck",
+			"find": "job.only != null || verdict.cut()",
+			"replace": "job.only != null",
+			"note": "the partial counts of a killed run are compared with a whole monolith run, whose parity failure then reads as an answer about the tree"
+		},
+		{
+			"name": "M-SHARD-MONOLITH-KILL-UNSEEN",
+			"type": "dev.Shard",
+			"method": "crossCheck",
+			"find": "if (mono.killed) {",
+			"replace": "if (false) {",
+			"note": "a monolith run the kernel killed reads as one that could not be summarised"
+		},
+		{
+			"name": "M-SHARD-KILL-EXCUSES-RED",
+			"type": "dev.Shard",
+			"method": "execute",
+			"find": "killed: verdict.unanswered()",
+			"replace": "killed: verdict.cut() ? 'a shard was killed' : null",
+			"note": "a red shard beside a killed one is taken for a fault of the machine"
+		},
+		{
+			"name": "M-BASESUITE-KILL-UNNAMED",
+			"type": "dev.BaseSuite",
+			"method": "measure",
+			"find": "if (killed != null) return Unread(GateTree.clip('the base suite did not finish: $killed — ${gate.log(SUITE_LOG)}'));",
+			"replace": "",
+			"note": "a base suite the kernel killed reads as one that counted no tests, which looks like a defect of the slice"
+		},
+		{
+			"name": "M-GATE-SUITE-KILL-READ-RED",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "if (killed != null) return NotRun(GateTree.clip('the suite did not finish: $killed — $log'));",
+			"replace": "",
+			"note": "the gate's own suite the kernel killed fails the slice"
+		},
+		{
+			"name": "M-BATTERY-SUITE-KILL-READ-RED",
+			"type": "dev.Battery",
+			"method": "suite",
+			"find": "return killed != null",
+			"replace": "return false",
+			"note": "a battery whose suite the kernel killed reads as red on the tree it judges"
+		},
+		{
+			"name": "M-BATTERY-IMPACT-KILL-READ-RED",
+			"type": "dev.Battery",
+			"method": "impactSuite",
+			"find": "if (killed != null) {",
+			"replace": "if (false) {",
+			"note": "a battery whose impact suite the kernel killed reads as red on the tree it judges"
+		},
+		{
+			"name": "M-REDONBASE-KILL-UNSEEN",
+			"type": "dev.RedOnBase",
+			"method": "rerun",
+			"find": "killed == null ? ofSuite(run.status, run.totals, failing, candidate) : Unknown('the base re-run did not finish: $killed')",
+			"replace": "ofSuite(run.status, run.totals, failing, candidate)",
+			"note": "a base re-run the kernel killed reads as one that counted no tests"
+		},
+		{
+			"name": "M-REACH-KILL-UNNAMED",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "ended.signalled ?? (red.length == 0 ? null : Shard.failingLine(red))",
+			"replace": "red.length == 0 ? null : Shard.failingLine(red)",
+			"note": "a recording whose suite the kernel killed says only that it failed"
+		},
+		{
+			"name": "M-SHARD-CRASH-READ-AS-KILL",
+			"type": "dev.Shard",
+			"method": "execute",
+			"find": "killed: verdict.unanswered()",
+			"replace": "killed: verdict.signalled()",
+			"note": "a slice whose test crashes node or outgrows its heap reads as a fault of the machine, so no gate says it is red"
+		},
+		{
+			"name": "M-SHARD-CRASH-UNNAMED",
+			"type": "dev.Shard",
+			"method": "execute",
+			"find": "signalled: verdict.signalled()",
+			"replace": "signalled: verdict.unanswered()",
+			"note": "the rows over a crashed suite say it counted no tests, not which process crashed by which signal"
+		},
+		{
+			"name": "M-BASESUITE-CRASH-UNNAMED",
+			"type": "dev.BaseSuite",
+			"method": "runIn",
+			"find": "signalled: ran.signalled",
+			"replace": "signalled: ran.killed",
+			"note": "a base suite that crashed reads as one that counted no tests, which looks like a defect of the slice"
+		},
+		{
+			"name": "M-GATE-SUITE-CRASH-UNNAMED",
+			"type": "dev.SliceGate",
+			"method": "suiteOutcome",
+			"find": "ran.signalled ?? lines[0]",
+			"replace": "lines[0]",
+			"note": "the red row of a crashed suite quotes the first line it printed instead of the crash"
+		},
+		{
+			"name": "M-BATTERY-CRASH-UNNAMED",
+			"type": "dev.BatteryBranch",
+			"method": "notGreen",
+			"find": "crashed == null ? '' : ': $crashed'",
+			"replace": "''",
+			"note": "the red row of a battery whose suite crashed names neither the process nor its signal"
+		},
+		{
+			"name": "M-BATTERY-IMPACT-CRASH-UNNAMED",
+			"type": "dev.Battery",
+			"method": "impactSuite",
+			"find": "ran.signalled ?? 'the ${only.length} selected class(es) counted no tests'",
+			"replace": "'the ${only.length} selected class(es) counted no tests'",
+			"note": "the impact suite of a battery that crashed reads as one whose classes hold no tests"
 		}
 	]
 }

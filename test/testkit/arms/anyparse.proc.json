@@ -568,6 +568,32 @@
 			"find": "10000",
 			"replace": "100000",
 			"note": "a stopped driver of a batch that names no silence is waited for far past the default"
+		},
+		{
+			"name": "M-EXEC-SIGNAL-DROPPED",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "exec",
+			"find": "signal: captured.signal",
+			"replace": "signal: null",
+			"note": "a short program a signal ended does not say which"
+		},
+		{
+			"name": "M-DRIVER-SIGNAL-DROPPED",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "PARALLEL_DRIVER",
+			"kind": "FinalMember",
+			"find": "? null : c.signalCode",
+			"replace": "? null : null",
+			"note": "a job a signal ended does not say which, so no row can name it"
+		},
+		{
+			"name": "M-TETHER-SIGNAL-FLATTENED",
+			"type": "anyparse.proc.ProcessSpawn",
+			"method": "TETHER",
+			"kind": "FinalMember",
+			"find": "code === null ? 128 + (require(\"os\").constants.signals[sig] || 0) : code",
+			"replace": "code === null ? 1 : code",
+			"note": "a tethered job the kernel killed reads as one that failed by itself"
 		}
 	]
 }

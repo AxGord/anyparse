@@ -2,6 +2,7 @@ package unit.dev;
 
 import dev.BaseBranch.BaseGot;
 import dev.BaseLint;
+import dev.BaseSuite;
 import dev.GateLint;
 import dev.GateMemory;
 import dev.GateTree;
@@ -37,7 +38,7 @@ import unit.devkit.DeclaredMemory;
 			final outcome: Outcome = new GateLint(LintStandIn.gate(dir, KILLED)).lintPair(['src'], null, [], null, null);
 			switch outcome {
 				case NotRun(why):
-					Assert.isTrue(why.indexOf('killed') >= 0, why);
+					Assert.isTrue(why.indexOf('was killed by SIGKILL') >= 0, why);
 					Assert.equals(-1, why.indexOf('orphan'), why);
 				case _: Assert.fail('a killed lint ended as $outcome');
 			}
@@ -76,7 +77,7 @@ import unit.devkit.DeclaredMemory;
 		TempDir.with(dir -> {
 			final killed: Result = Command.of(['sh', '-c', KILLED]).run();
 			final why: Null<String> = BaseLint.keep(killed, 'stamp', dir.file('lint-base.json'), dir.file('cache'));
-			Assert.isTrue(why != null && why.indexOf('killed by a signal') >= 0, '$why');
+			Assert.isTrue(why != null && why.indexOf('killed by SIGKILL') >= 0, '$why');
 		});
 	}
 
@@ -102,7 +103,7 @@ import unit.devkit.DeclaredMemory;
 		Assert.same(['3', '1'], asked([BaseLint.ROW]));
 		Assert.same(['1', '1'], asked(['jvm']));
 		final each: Int = Std.int((CLOUD_MIB - MachineMemory.RESERVE_MIB) / CLOUD_BUDGET);
-		for (row in ['lint', BaseLint.ROW]) {
+		for (row in ['lint', BaseLint.ROW, 'suite', BaseSuite.ROW]) {
 			final holds: Int = DeclaredMemory.with(CLOUD_MIB, () -> GateMemory.of([row])) ?? 0;
 			final threads: Int = Std.parseInt(DeclaredMemory.with(CLOUD_MIB, () -> threadsOf([row]))) ?? 0;
 			Assert.isTrue(holds > 0 && threads * each >= holds, '$row holds $holds MiB on $threads thread(s) of $each MiB');

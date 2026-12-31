@@ -116,7 +116,7 @@ using StringTools;
 		if (run.failure != '' || !GateLint.complete(run.out)) {
 			if (LintHeap.diedOnHeapIn(Path.withExtension(report, 'err')))
 				return GateTree.clip('the base lint was killed by the node heap limit: ${GateTree.quote(run)}');
-			if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed()}');
+			if (run.killed) return GateTree.clip('the base lint was ${MachineMemory.killed(run.signal)}');
 			final what: String = run.out.trim() == '' ? 'no report' : 'an incomplete report';
 			return GateTree.clip('the base lint printed $what: ${GateTree.quote(run)}');
 		}

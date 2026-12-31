@@ -942,6 +942,31 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 		_grown = null;
 	}
 
+	/** A red suite fails its row with the reasons of the run and the first failure of a red shard, when one named any. */
+	@:pin('control')
+	@:killer('auto:dev.SliceGate.suiteOutcome')
+	public function testARedSuiteRowNamesItsReasonAndItsFirstFailure(): Void {
+		final whyOf: String -> String = runner -> {
+			var said: String = '';
+			suiteBranch(
+				'apq.json', ['--rows', 'suite', '--threads', '1'],
+				(tree, _) -> File.saveContent(Path.join([tree, 'bin/test.js']), runner),
+				(steps, _) -> said = steps.map(step -> switch step.outcome {
+					case Failed(why): why;
+					case other: 'ended as $other';
+				}).join('\n')
+			);
+			return said;
+		};
+		final named: String = whyOf(BaseSuiteTest.RED_RUNNER);
+		Assert.isTrue(named.startsWith('suite-shard: FAILED — shard 0 is red (1 failures / 0 errors) — shard 0 '), named);
+		Assert.stringContains('testRed', named);
+		Assert.equals(
+			'suite-shard: FAILED — shard 0 exited 1 with no failing test in its report — it did not finish',
+			whyOf('${BatteryTest.GREEN_RUNNER}process.exitCode=a.length?0:1;')
+		);
+	}
+
 	/**
 	 * A branch started with `options`, its rows among them and `suite` the first,
 	 * over a tree that changed `touched` and two test classes, its suite green:

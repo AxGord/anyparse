@@ -20,6 +20,9 @@ package anyparse.proc;
 	var failure: String;
 	var overflowed: Bool;
 
+	/** The signal that ended the process (`SIGKILL`), where the target names it and nothing in `failure` says why the run ended. */
+	var ?signal: Null<String>;
+
 	/** `runAll` under `stopAfterFailure` ended this job because an earlier one failed: no verdict, by design. */
 	var ?cancelled: Bool;
 

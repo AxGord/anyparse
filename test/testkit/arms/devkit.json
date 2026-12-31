@@ -582,7 +582,7 @@
 			"name": "M-RESULT-KILLED-UNSEEN",
 			"type": "devkit.Result",
 			"method": "get_killed",
-			"find": "failure == '' && (status == null || status == KILLED_STATUS)",
+			"find": "failure == '' && (status == null || signal != null)",
 			"replace": "false",
 			"note": "a process the kernel killed reads as one that printed nothing, and its row quotes what it left running"
 		},
@@ -590,23 +590,23 @@
 			"name": "M-PHASE-SIGNAL-STATUS-IS-JUDGED",
 			"type": "devkit.Result",
 			"method": "get_cut",
-			"find": "ended == null || OUTSIDE_SIGNALS.contains(ended - SIGNALLED)",
-			"replace": "ended == null",
+			"find": "by == null ? status == null : OUTSIDE_SIGNALS.contains(by)",
+			"replace": "status == null",
 			"note": "a phase killed from outside behind its lease wrapper, which answers with an exit status, is red"
 		},
 		{
 			"name": "M-PHASE-CRASH-IS-NO-VERDICT",
 			"type": "devkit.Result",
 			"method": "get_cut",
-			"find": "OUTSIDE_SIGNALS.contains(ended - SIGNALLED)",
-			"replace": "ended > SIGNALLED",
+			"find": "OUTSIDE_SIGNALS.contains(by)",
+			"replace": "true",
 			"note": "an engine that crashed by a signal of its own reads as a phase that was not run"
 		},
 		{
 			"name": "M-BRANCHES-KILLED-UNNAMED",
 			"type": "devkit.Branches",
 			"method": "reasonOf",
-			"find": "if (ran.killed) return MachineMemory.killed();",
+			"find": "if (ran.killed) return MachineMemory.killed(ran.signal);",
 			"replace": "",
 			"note": "a branch the kernel killed gives as its reason the first line of its standard error, the processes it left running"
 		},
@@ -673,6 +673,22 @@
 			"find": "Sys.getEnv(ROOT_VAR)",
 			"replace": "null",
 			"note": "a process that asks for a lease of its own finds no pool, so it runs beside the leases of every other"
+		},
+		{
+			"name": "M-MEMORY-BLAMED-FOR-ANY-KILL",
+			"type": "devkit.MachineMemory",
+			"method": "killed",
+			"find": "signal == Result.KILL && bound() != null",
+			"replace": "true",
+			"note": "a crash, and a kill on a machine that swaps, are put down to a lack of memory"
+		},
+		{
+			"name": "M-RESULT-SHELL-SIGNAL-UNNAMED",
+			"type": "devkit.Result",
+			"method": "new",
+			"find": "run.signal ?? (ended == null ? null : SIGNALS[ended - SIGNALLED])",
+			"replace": "run.signal",
+			"note": "a leased command a signal ended gives the status its wrapper passed on, and its row names no signal"
 		}
 	]
 }

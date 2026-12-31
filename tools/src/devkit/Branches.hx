@@ -139,7 +139,7 @@ typedef BranchNeeds = {
 	public static function reasonOf(ran: Result): String {
 		final failure: String = ran.failure;
 		if (failure != '') return failure.length > WHY_WIDTH ? '…${failure.substr(failure.length - WHY_WIDTH)}' : failure;
-		if (ran.killed) return MachineMemory.killed();
+		if (ran.killed) return MachineMemory.killed(ran.signal);
 		final first: String = ran.firstError();
 		return first.length > WHY_WIDTH ? '${first.substr(0, WHY_WIDTH)}…' : first;
 	}

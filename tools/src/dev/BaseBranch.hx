@@ -100,7 +100,7 @@ enum BaseGot<T> {
 		if (why != null) unread(gate, why);
 		final marker: String = gate.log(pendingFile);
 		if (FileSystem.exists(marker)) FileSystem.deleteFile(marker);
-		return why == null ? Passed : Failed(why);
+		return why == null ? Passed : NotRun(why);
 	}
 
 	/**

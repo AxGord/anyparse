@@ -190,7 +190,8 @@ typedef BaseRerun = {
 		final failing: Array<String> = [];
 		final run: BaseSuiteRun = BaseSuite.runIn(checkout, request.shards, here, '${request.log}.suite', names -> for (name in names)
 			failing.push(name));
-		return ofSuite(run.status, run.totals, failing, candidate);
+		final killed: Null<String> = run.signalled;
+		return killed == null ? ofSuite(run.status, run.totals, failing, candidate) : Unknown('the base re-run did not finish: $killed');
 	}
 
 	/** The first few of `names`, and how many more there are. */

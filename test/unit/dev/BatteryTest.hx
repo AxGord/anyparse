@@ -438,6 +438,17 @@ using StringTools;
 		});
 	}
 
+	/** A red suite of the reached classes fails its row, and the corpus row judges nothing it left. */
+	@:pin('control')
+	@:killer('auto:dev.Battery.impactSuite')
+	public function testARedImpactSuiteFailsItsRowAndLeavesTheCorpusUnread(): Void {
+		TempDir.with(dir -> {
+			final steps: Array<StepRecord> = impactRun(dir, ['unit.cli.ApqDxTier5CliTest'], null, null, BaseSuiteTest.RED_RUNNER).steps;
+			Assert.same(['failed', 'not run'], steps.map(step -> step.outcome));
+			Assert.stringContains('the impact suite is not green (dev shard keeps', steps[0].why, 'no process crashed, so none is named');
+		});
+	}
+
 	private static function git(repo: String, words: Array<String>): Void {
 		cmd('git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -C $repo $words').run().check();
 	}
@@ -446,12 +457,14 @@ using StringTools;
 	 * The steps of the suite and corpus rows over a fake runner, for a plan whose suite is limited to `only`, whose waivers are
 	 * `allow` and whose rows the record `gate` stands for.
 	 */
-	private static function impactRun(dir: TempDir, only: Null<Array<String>>, ?allow: Array<String>, ?gate: GateRecord): BranchReportJson {
+	private static function impactRun(
+		dir: TempDir, only: Null<Array<String>>, ?allow: Array<String>, ?gate: GateRecord, ?runner: String
+	): BranchReportJson {
 		final tree: String = dir.file('tree');
 		final work: String = dir.file('work');
 		FileSystem.createDirectory(dir.file('tree/bin'));
 		FileSystem.createDirectory(work);
-		File.saveContent(dir.file('tree/bin/test.js'), GREEN_RUNNER);
+		File.saveContent(dir.file('tree/bin/test.js'), runner ?? GREEN_RUNNER);
 		final engine: String = Sys.getEnv('APQ_BIN') ?? FileSystem.fullPath('bin/apq.js');
 		File.saveContent(dir.file('tree/bin/apq'), 'exec node "$engine" "$$@"\n');
 		final plan: BatteryPlan = {

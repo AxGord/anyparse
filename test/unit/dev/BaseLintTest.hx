@@ -136,13 +136,13 @@ using StringTools;
 	 * announcement; a row asking afterwards is told the same why without a second attempt.
 	 */
 	@:pin('control')
-	@:killer('M-BASE-BRANCH-SETTLE-FORGETS-WHY')
+	@:killer('M-BASE-BRANCH-SETTLE-FORGETS-WHY', 'M-BASE-BRANCH-UNREAD-READ-RED')
 	public function testAFailedBaseLintBranchLeavesItsWhyBeforeLiftingItsAnnouncement(): Void {
 		TempDir.with(dir -> withCache(dir.file('cache'), () -> {
 			final gate: GateTree = gateOf(dir);
 			Assert.isTrue(BaseLint.plan(gate));
 			final why: String = switch BaseLint.branch(gate) {
-				case Failed(reason): reason;
+				case NotRun(reason): reason;
 				case _: '';
 			};
 			Assert.stringContains('apq-js-common.hxml', why);

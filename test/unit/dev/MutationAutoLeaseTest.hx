@@ -19,10 +19,10 @@ final class MutationAutoLeaseTest extends Test {
 	/** The machine of a cloud session, in MiB. */
 	private static inline final CLOUD_MIB: Int = 15 * 1024;
 
-	/** The threads of a cloud session's pool. */
-	private static inline final CLOUD_BUDGET: Int = 4;
+	/** The suite processes whose memory that machine holds at once. */
+	private static inline final CLOUD_SUITES: Int = 2;
 
-	/** A `wf-run` over a free pool of `CLOUD_BUDGET` threads: it logs each lease beside itself and grants the most it asks for. */
+	/** A `wf-run` over a free pool of four threads: it logs each lease beside itself and grants the most it asks for. */
 	private static inline final GRANTING_WF_RUN: String = '#!/bin/sh\nif [ "$$1" = "--status" ]; then\n'
 		+ 'echo "pool /p: budget 4, held 0, load 0.0 (external 0.0, threshold 2)"; exit 0\nfi\n'
 		+ 'echo "$$*" >> "$$(dirname "$$0")/leases.log"\n'
@@ -42,8 +42,8 @@ final class MutationAutoLeaseTest extends Test {
 		+ '\'{"kind":"schema","reset":0,"build":0,"run":${TRACK_SECONDS}000}\');';
 
 	/**
-	 * On a cloud machine whose pool is free the row deals its reach over enough shards for every thread of the pool, each on a lease of
-	 * its own: a share sized once, by a kill slot's memory, leaves it one process to its end while the other threads idle.
+	 * On a cloud machine whose pool is free the row deals its reach over enough shards for the memory of the whole pool, each on a lease
+	 * of its own: a share sized once, by a kill slot's memory, leaves it one process to its end while the other threads idle.
 	 */
 	@:pin('control')
 	@:killer('M-MUTLEASE-ROW-ONE-SHARE', 'M-MUTLEASE-REACH-SHARD-UNLEASED')
@@ -56,9 +56,9 @@ final class MutationAutoLeaseTest extends Test {
 				CliFixture.withEnvironment(
 					['WF_THREADS' => threads], () -> Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false))
 				);
-				Assert.stringContains('over ${2 * CLOUD_BUDGET} shard(s)', File.getContent(out));
+				Assert.stringContains('over ${2 * CLOUD_SUITES} shard(s)', File.getContent(out));
 				// one class of the fixture is reached, so one shard runs; the composed build and the engine lease their compiles
-				Assert.same(['2 build', '2 build', '1 reach'], leases(log));
+				Assert.same(['2 build', '2 build', '2 reach'], leases(log));
 			});
 		}));
 	}
@@ -97,7 +97,7 @@ final class MutationAutoLeaseTest extends Test {
 				function assertRecorded(millis: Null<String>): Void {
 					CliFixture.withEnvironment(['WF_THREADS' => null, MutationReachRunTest.MILLIS => millis], () -> {
 						final lease: MutationLease = MutationLease.ofEnvironment(repo);
-						Assert.equals(CLOUD_BUDGET, lease.reaching());
+						Assert.equals(CLOUD_SUITES, lease.reaching());
 						Assert.notNull(MutationAuto.reachMap({
 							repo: repo,
 							range: '$base..HEAD',

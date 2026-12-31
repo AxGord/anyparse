@@ -103,7 +103,7 @@ enum HeapVerdict {
 	 */
 	public static function endOf(run: Result): String {
 		if (diedOnHeap(run.err)) return 'killed by the node heap limit';
-		final status: String = run.status == null ? 'ended by a signal' : 'exited ${run.status}';
+		final status: String = run.status == null ? 'ended by ${run.signal ?? 'a signal'}' : 'exited ${run.status}';
 		return run.failure == '' ? status : '$status, ${run.failure}';
 	}
 
