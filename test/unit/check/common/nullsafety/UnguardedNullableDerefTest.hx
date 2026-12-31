@@ -792,6 +792,18 @@ class UnguardedNullableDerefTest extends Test {
 		);
 	}
 
+	/** A `case null:` some build has consumes null for every arm after it: a build without it is a safe miss. */
+	@:pin('control')
+	@:killer('M-NULLFLOW-REGION-NULL-ARM-IGNORED')
+	public function testANullArmOfARegionConsumesNull(): Void {
+		Assert.equals(
+			0,
+			violations(
+				'class C { function f(m:Map<String,Foo>) { var u = m[k]; switch (u) { #if a case null: return; #end case _: u.foo; } } }'
+			).length
+		);
+	}
+
 	/** An arm that matches no null leaves the subject maybe null for the arms after it. */
 	public function testAnArmWithoutNullLeavesTheSubjectMaybeNull(): Void {
 		Assert.equals(

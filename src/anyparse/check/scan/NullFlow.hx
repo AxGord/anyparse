@@ -10,6 +10,7 @@ import anyparse.query.RefactorSupport;
 import anyparse.query.RefsCache;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SourceText;
+import anyparse.query.SwitchParts;
 import anyparse.query.TypeResolver;
 import anyparse.query.UnchangedLocal;
 import anyparse.query.WriteSites;
@@ -75,6 +76,11 @@ private typedef FlowState = {
 	var present: Array<ExistsFact>;
 
 }
+
+/**
+ * An arm of a `switch` that falls through, with the state at its end.
+ */
+private typedef ArmExit = { arm: SwitchArm, state: FlowState };
 
 /**
  * A laundered-guard fact: `bool ⇒ (target != null)` when `notEq`, else `bool ⇒ (target == null)`. A Bool
@@ -933,6 +939,8 @@ private typedef FlowCtx = {
 			killValueFacts(state);
 		} else if (ctx.blockKinds.contains(kind)) {
 			handleBlock(node, state, ctx);
+		} else if (SwitchParts.opensInRegion(node, ctx.shape)) {
+			handleOpenedSwitch(node, state, ctx);
 		} else {
 			for (c in node.children) walk(c, state, ctx);
 		}
@@ -1210,7 +1218,8 @@ private typedef FlowCtx = {
 	}
 
 	/**
-	 * `switch`: the subject transfers on the running state; each branch is then
+	 * `switch`: the subject transfers on the running state; each branch, one inside a `#if` region
+	 * included (`SwitchParts`; the region itself is not visited), is then
 	 * analyzed in isolation from the post-subject state — with every identifier in
 	 * the case pattern cleared first, because a pattern capture is a fresh binding
 	 * shadowing any same-named outer local (clearing a constructor or guard
@@ -1220,49 +1229,33 @@ private typedef FlowCtx = {
 	 * on any path. The post-state intersects the exit states of the branches that
 	 * fall through; a branch whose last statement exits (`return` / `throw` / a
 	 * loop jump) contributes no path. Unless the switch is provably exhaustive — a
-	 * `default:` branch or an unguarded wildcard `case _:` — the no-branch-matched
+	 * `default:` branch or an unguarded wildcard `case _:` outside every region,
+	 * since a build may lack one inside — the no-branch-matched
 	 * path (the post-subject state itself) joins the intersection.
 	 */
 	private static function handleSwitch(node: QueryNode, state: FlowState, ctx: FlowCtx): Void {
-		final branches: Array<QueryNode> = [];
-		var hasDefault: Bool = false;
-		var subjectName: Null<String> = null;
-		for (c in node.children) {
-			if (c.kind == ctx.caseBranchKind || c.kind == ctx.shape.rawLabelCaseKind) {
-				branches.push(c);
-				if (isWildcardCase(c, ctx)) hasDefault = true;
-			} else if (c.kind == ctx.defaultBranchKind) {
-				branches.push(c);
-				hasDefault = true;
-			} else {
-				if (subjectName == null && c.kind == ctx.identKind) subjectName = c.name;
-				walk(c, state, ctx);
-			}
-		}
-		for (b in branches) clearGuardWrites(b, state, ctx);
+		final parts: SwitchParts = new SwitchParts(node, ctx.shape);
+		for (c in parts.head) walk(c, state, ctx);
+		final subjectName: Null<String> = parts.head.find(c -> c.kind == ctx.identKind)?.name;
+		for (arm in parts.arms) clearGuardWrites(arm.node, state, ctx);
 		// Once a `case null:` branch consumes the null value, every LATER branch has a
 		// plain-identifier subject non-null, and a branch's own `!= null` guard proves its
 		// operands non-null in the body. Both narrowings live in `walkBranch` and are
 		// `maybe`-only, so the seed-less consumers (the six flow checks) stay byte-identical.
-		final exitStates: Array<FlowState> = [];
+		final exits: Array<ArmExit> = [];
+		var hasDefault: Bool = false;
 		var nullConsumed: Bool = false;
-		var live: Null<QueryNode> = null;
-		for (b in branches) {
-			final exit: Null<FlowState> = walkBranch(b, state, ctx, subjectName, nullConsumed);
+		for (arm in parts.arms) {
+			final exit: Null<FlowState> = walkBranch(arm.node, state, ctx, subjectName, nullConsumed);
 			if (exit != null) {
-				exitStates.push(exit);
-				live = b;
+				final end: FlowState = exit;
+				exits.push({ arm: arm, state: end });
 			}
-			if (isNullConsumingCase(b, ctx)) nullConsumed = true;
+			if (arm.everyBuild && (arm.node.kind == ctx.defaultBranchKind || isWildcardCase(arm.node, ctx))) hasDefault = true;
+			if (isNullConsumingCase(arm.node, ctx)) nullConsumed = true;
 		}
-		// A lone surviving branch is the `if` arm's case: the compiler keeps nothing its body proved.
-		if (hasDefault && exitStates.length == 1 && live != null) {
-			setState(state, survivor(exitStates[0], visibleUnwritten(state, live, ctx)));
-			return;
-		}
-		var post: Null<FlowState> = hasDefault ? null : copyState(state);
-		for (e in exitStates) post = post == null ? e : intersect(post, e);
-		setState(state, post ?? emptyState());
+		setState(state, joinArms(state, exits, hasDefault, ctx));
+		for (c in parts.rest) walk(c, state, ctx);
 	}
 
 	/**
@@ -1446,7 +1439,7 @@ private typedef FlowCtx = {
 			final name: Null<String> = target.name;
 			if (target.kind == ctx.identKind && name != null) name;
 		} ];
-		return written.concat(labelNames(node, ctx));
+		return written.concat(rawSwitchNames(node, ctx));
 	}
 
 	/**
@@ -1638,7 +1631,7 @@ private typedef FlowCtx = {
 			add(node.name);
 			for (c in node.children) if (ctx.binderKinds.contains(c.kind)) add(c.name);
 		}
-		for (n in labelNames(node, ctx)) add(n);
+		for (n in rawSwitchNames(node, ctx)) add(n);
 		if (node.kind == ctx.caseBranchKind && node.children.length > 0) for (i in 0...node.children.length) {
 			final c: QueryNode = node.children[i];
 			if (i == 0 || CasePatterns.isElement(c, ctx.shape))
@@ -2115,11 +2108,11 @@ private typedef FlowCtx = {
 	}
 
 	/**
-	 * The names of the unit the raw label of `arm` spells, none for any other node (`RefShape.rawLabelCaseKind`): the label
-	 * may bind each for the arm or write it in a guard, and nothing tells which, so every reader takes it as both.
+	 * The names of the unit the raw text of `arm` spells, none for a node without any (`SwitchParts.hasRawText`): the label or the
+	 * opening of a `switch` may bind each or write it, and nothing tells which, so every reader takes it as both.
 	 */
-	private static function labelNames(arm: QueryNode, ctx: FlowCtx): Array<String> {
-		return arm.kind == ctx.shape.rawLabelCaseKind
+	private static function rawSwitchNames(arm: QueryNode, ctx: FlowCtx): Array<String> {
+		return SwitchParts.hasRawText(arm, ctx.shape)
 			? ctx.ownNames.filter(name -> CondRegionScan.opaqueCondRegionMentioning(arm, ctx.source, name, ctx.shape) != null)
 			: [];
 	}
@@ -2129,6 +2122,30 @@ private typedef FlowCtx = {
 		clearWritten(b, state, ctx);
 		final guard: Null<QueryNode> = caseGuard(b, ctx);
 		if (guard != null) killWritten(guard, state, ctx);
+	}
+
+	/**
+	 * The state after a `switch` entered with `state`: what every arm in `exits` proves, and the path no arm matches unless
+	 * `hasDefault`. The compiler keeps nothing the body of a lone surviving arm proved, and the arms every build has may leave
+	 * one alone. What only region arms prove is not kept, since a build may have none of them.
+	 */
+	private static function joinArms(state: FlowState, exits: Array<ArmExit>, hasDefault: Bool, ctx: FlowCtx): FlowState {
+		final sure: Array<ArmExit> = exits.filter(exit -> exit.arm.everyBuild);
+		final closed: Bool = hasDefault && (exits.length == 0 || sure.length > 0);
+		var post: Null<FlowState> = closed ? null : copyState(state);
+		for (exit in exits) post = post == null ? exit.state : intersect(post, exit.state);
+		final joined: FlowState = post ?? emptyState();
+		return closed && sure.length == 1 ? survivor(joined, visibleUnwritten(state, sure[0].arm.node, ctx)) : joined;
+	}
+
+	/**
+	 * A region that opens a block and a `switch` in it once per `#if` branch (`SwitchParts.opensInRegion`): the block may be a
+	 * loop, so it is entered with nothing it writes and proves nothing after itself (`handleLoop`).
+	 */
+	private static function handleOpenedSwitch(node: QueryNode, state: FlowState, ctx: FlowCtx): Void {
+		killWritten(node, state, ctx);
+		killValueFacts(state);
+		handleSwitch(node, copyState(state), ctx);
 	}
 
 }

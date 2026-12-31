@@ -1,0 +1,15 @@
+{
+	"$comment": [
+		"Accepted mutant survivors of package anyparse.check.common.unused. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
+	],
+	"mutants": [
+		{
+			"type": "anyparse.check.common.unused.DeadStore",
+			"member": "collectReads",
+			"operator": "condition-true",
+			"site": "IfStmt:1",
+			"hash": "01b378ad0dd2bbe9ad99d37784b315c4",
+			"reason": "equivalent: opaqueCondRegionMentioning finds only raw regions, so asking it at any other node adds no name the region itself does not add; the guard only saves that walk"
+		}
+	]
+}

@@ -1,10 +1,12 @@
 package anyparse.check.common.unused;
 
 import anyparse.check.scan.NullFlow;
+import anyparse.query.CondRegionScan;
 import anyparse.query.ControlFlow.ControlFlowSupport;
 import anyparse.query.MemberWriteScan;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ShapeVocab;
+import anyparse.query.SwitchParts;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeResolver;
@@ -47,13 +49,17 @@ private typedef LiveCtx = {
 	/** Every loop (`ShapeVocab.loopKinds`): its back edge carries what the body reads round again. */
 	var loopKinds: Array<String>;
 
-	/** The multi-branch constructs, every `switch` and every `try`: each branch joins the same exit. */
-	var branchyKinds: Array<String>;
+	/** Every `switch` (`RefShape.switchKinds`): each arm joins the same exit. */
+	var switchKinds: Array<String>;
+
+	/** Every `try` (`ShapeVocab.tryKinds`): the body and each catch clause join the same exit. */
+	var tryKinds: Array<String>;
 
 	/** The short-circuit binaries (`ShapeVocab.shortCircuitKinds`): the right operand's kills must not leak left. */
 	var shortCircuitKinds: Array<String>;
 
 	var scopeKinds: Array<String>;
+	var shape: RefShape;
 	var loopJumpNames: Array<String>;
 	var ownNames: Array<String>;
 	var excluded: Array<String>;
@@ -328,9 +334,11 @@ private typedef FixCtx = {
 			nestedFnKinds: nestedFnKinds,
 			conditionalKinds: ShapeVocab.conditionalKinds(shape),
 			loopKinds: ShapeVocab.loopKinds(shape),
-			branchyKinds: (shape.switchKinds ?? []).concat(ShapeVocab.tryKinds(shape)),
+			switchKinds: shape.switchKinds ?? [],
+			tryKinds: ShapeVocab.tryKinds(shape),
 			shortCircuitKinds: ShapeVocab.shortCircuitKinds(shape),
 			scopeKinds: shape.scopeKinds,
+			shape: shape,
 			loopJumpNames: shape.loopJumpNames ?? [],
 			ownNames: ownNames,
 			excluded: excluded,
@@ -404,12 +412,17 @@ private typedef FixCtx = {
 			handleIf(node, live, scope, ctx);
 		else if (ctx.loopKinds.contains(kind))
 			handleLoop(node, live, scope, ctx);
-		else if (ctx.branchyKinds.contains(kind))
-			handleBranchy(node, live, scope, ctx);
+		else if (ctx.switchKinds.contains(kind) || SwitchParts.opensInRegion(node, ctx.shape))
+			handleSwitch(node, live, scope, ctx);
+		else if (ctx.tryKinds.contains(kind))
+			joinBranches(node.children, collectReads(node, ctx), live, scope, ctx);
 		else if (ctx.shortCircuitKinds.contains(kind) && node.children.length == 2)
 			handleShortCircuit(node, live, scope, ctx);
 		else if (isSafeNavCall(node, ctx))
 			handleSafeNavCall(node, live, scope, ctx);
+		// Raw text may read any name it spells, and may open a loop around the children.
+		else if (CondRegionScan.isOpaqueCondRegionKind(kind, ctx.shape))
+			handleLoop(node, live, scope, ctx);
 		else
 			foldChildren(node, live, scope, ctx);
 	}
@@ -519,18 +532,21 @@ private typedef FixCtx = {
 	}
 
 	/**
-	 * `switch` / `try`: each branch folds from the exit state plus every name read
-	 * anywhere in the construct (a read in any branch keeps stores in the others alive).
+	 * Branches of one construct, a `switch` or a `try`: each folds from the exit state plus `reads`, every name read
+	 * anywhere in the construct (a read in any branch keeps stores in the others alive), and the entry liveness is the
+	 * union of them all, so a branch that leaves by a `throw` or a loop jump keeps what is read there.
 	 */
-	private static function handleBranchy(node: QueryNode, live: Array<String>, scope: QueryNode, ctx: LiveCtx): Void {
-		final reads: Array<String> = collectReads(node, ctx);
-		final n: Int = node.children.length;
-		for (i in 0...n) {
-			final branchLive: Array<String> = live.copy();
-			for (r in reads) addLive(branchLive, r);
-			walkBack(node.children[n - 1 - i], branchLive, scope, ctx);
-		}
+	private static function joinBranches(
+		branches: Array<QueryNode>, reads: Array<String>, live: Array<String>, scope: QueryNode, ctx: LiveCtx
+	): Void {
 		for (r in reads) addLive(live, r);
+		final exit: Array<String> = live.copy();
+		final n: Int = branches.length;
+		for (i in 0...n) {
+			final branchLive: Array<String> = exit.copy();
+			walkBack(branches[n - 1 - i], branchLive, scope, ctx);
+			for (name in branchLive) addLive(live, name);
+		}
 	}
 
 	/**
@@ -583,8 +599,9 @@ private typedef FixCtx = {
 	}
 
 	/**
-	 * Every identifier name occurring anywhere in `node`'s subtree (including nested functions
-	 * and write targets — over-counting reads only ever loses precision, never soundness).
+	 * Every identifier name occurring anywhere in the subtree of `node` (including nested functions and write targets), and every
+	 * own name the raw text of a `#if` region there spells (`CondRegionScan`): over-counting reads only ever loses
+	 * precision, never soundness.
 	 */
 	private static function collectReads(node: QueryNode, ctx: LiveCtx): Array<String> {
 		final out: Array<String> = [];
@@ -596,6 +613,9 @@ private typedef FixCtx = {
 				&& !out.contains(name)
 			)
 				out.push(name);
+			if (CondRegionScan.isOpaqueCondRegionKind(n.kind, ctx.shape))
+				for (own in ctx.ownNames)
+					if (CondRegionScan.opaqueCondRegionMentioning(n, ctx.source, own, ctx.shape) != null) out.pushUnique(own);
 			for (c in n.children) walkR(c);
 		}
 		walkR(node);
@@ -657,6 +677,20 @@ private typedef FixCtx = {
 	): Bool {
 		return MemberKinds.isSideEffectFree(rhs, shape)
 			|| (index != null && TypeResolver.isDeletionPure(rhs, root, shape, declaredTypes, index));
+	}
+
+	/**
+	 * `switch`: each arm is a branch, one inside a `#if` region included (`SwitchParts`). A region that opens the `switch` once per
+	 * branch opens a block around it, which may be a loop: what the block reads is live at its end, as in `handleLoop`, and the
+	 * statements after the `switch` fold before its arms.
+	 */
+	private static function handleSwitch(node: QueryNode, live: Array<String>, scope: QueryNode, ctx: LiveCtx): Void {
+		final parts: SwitchParts = new SwitchParts(node, ctx.shape);
+		final reads: Array<String> = collectReads(node, ctx);
+		for (r in reads) addLive(live, r);
+		final n: Int = parts.rest.length;
+		for (i in 0...n) walkBack(parts.rest[n - 1 - i], live, scope, ctx);
+		joinBranches(parts.head.concat(parts.arms.map(arm -> arm.node)), reads, live, scope, ctx);
 	}
 
 }

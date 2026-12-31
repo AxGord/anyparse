@@ -269,6 +269,18 @@ class DeadSafeNavTest extends Test {
 		assertSilent(nullSafe('switch k { case 0: if (x == null) return; case _: return; } var n = x?.bar;'));
 	}
 
+	/** An arm inside a `#if` region is no second live branch: a build without the region keeps the lone one. */
+	@:pin('control')
+	@:killer('M-NULLFLOW-REGION-ARM-HIDES-LONE')
+	public function testLoneSwitchBranchBesideARegionArmKeepsNoFix(): Void {
+		assertSilent(nullSafe('switch k { #if foo case 0: x = new Foo(); #end case _: x = new Foo(); } var n = x?.bar;'));
+	}
+
+	/** The only arm of a `switch` with no default is not a lone live path: the unmatched one keeps the proof visible. */
+	public function testTheOnlyArmOfAnOpenSwitchKeepsTheFix(): Void {
+		assertFixed(nullSafe('if (x == null) return; switch k { case 0: x = new Foo(); } var n = x?.bar;'));
+	}
+
 	/** Two live `switch` branches that each prove the name visibly join into a visible proof. */
 	@:pin('control')
 	@:killer('M-DSN-JOIN-HIDES-ALL')

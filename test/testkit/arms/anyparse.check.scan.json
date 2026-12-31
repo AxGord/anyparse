@@ -246,9 +246,9 @@
 		{
 			"name": "M-DSN-LONE-BRANCH-KEEPS-BODY",
 			"type": "anyparse.check.scan.NullFlow",
-			"method": "handleSwitch",
-			"find": "setState(state, survivor(exitStates[0], visibleUnwritten(state, live, ctx)));",
-			"replace": "setState(state, exitStates[0]);",
+			"method": "joinArms",
+			"find": "closed && sure.length == 1 ? survivor(joined, visibleUnwritten(state, sure[0].arm.node, ctx)) : joined",
+			"replace": "joined",
 			"note": "what a lone live `switch` branch proved stays visible past the switch, so the `.` rewrite does not compile"
 		},
 		{
@@ -3005,25 +3005,17 @@
 			"note": "no kind is a conditional, so a ternary body is judged as a whole and kept"
 		},
 		{
-			"name": "M-NULLFLOW-RAW-LABEL-NO-ARM",
-			"type": "anyparse.check.scan.NullFlow",
-			"method": "handleSwitch",
-			"find": " || c.kind == ctx.shape.rawLabelCaseKind",
-			"replace": "",
-			"note": "the body of an arm whose label is raw text is walked before every other arm, so what it proves reaches them and the code after the switch"
-		},
-		{
 			"name": "M-NULLFLOW-RAW-LABEL-NAMES",
 			"type": "anyparse.check.scan.NullFlow",
-			"method": "labelNames",
-			"find": "arm.kind == ctx.shape.rawLabelCaseKind",
+			"method": "rawSwitchNames",
+			"find": "SwitchParts.hasRawText(arm, ctx.shape)",
 			"replace": "false",
 			"note": "a name a raw label binds keeps the fact of the outer variable of that name"
 		},
 		{
 			"name": "M-NULLFLOW-RAW-LABEL-EVERY-NAME",
 			"type": "anyparse.check.scan.NullFlow",
-			"method": "labelNames",
+			"method": "rawSwitchNames",
 			"find": ".filter(name -> CondRegionScan.opaqueCondRegionMentioning(arm, ctx.source, name, ctx.shape) != null)",
 			"replace": "",
 			"note": "every fact dies at an arm whose label is raw text, though the label spells another name"
@@ -3040,7 +3032,7 @@
 			"name": "M-NULLFLOW-RAW-LABEL-NO-SCOPE",
 			"type": "anyparse.check.scan.NullFlow",
 			"method": "boundNames",
-			"find": "for (n in labelNames(node, ctx)) add(n);",
+			"find": "for (n in rawSwitchNames(node, ctx)) add(n);",
 			"replace": "",
 			"note": "what an arm proves about a name its raw label binds outlives the arm as a fact about the outer name"
 		},
@@ -3048,7 +3040,7 @@
 			"name": "M-NULLFLOW-RAW-LABEL-NO-WRITE",
 			"type": "anyparse.check.scan.NullFlow",
 			"method": "writtenNames",
-			"find": "written.concat(labelNames(node, ctx))",
+			"find": "written.concat(rawSwitchNames(node, ctx))",
 			"replace": "written",
 			"note": "a loop around a switch keeps the fact of a name the guard of a raw label writes, so its next round reads a stale one"
 		},
@@ -3067,6 +3059,38 @@
 			"find": "TailScan.capturesLaterRead(body.children, later, tail)",
 			"replace": "false",
 			"note": "dropping the braces of an always-true `if` rebinds a later read of the list to the local its body declares"
+		},
+		{
+			"name": "M-NULLFLOW-REGION-ARMS-PROVE",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "joinArms",
+			"find": " && (exits.length == 0 || sure.length > 0)",
+			"replace": "",
+			"note": "what only an arm inside a `#if` region proves holds after the switch, though a build may lack the arm"
+		},
+		{
+			"name": "M-NULLFLOW-REGION-ARM-HIDES-LONE",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "joinArms",
+			"find": "sure.length == 1",
+			"replace": "exits.length == 1",
+			"note": "an arm inside a `#if` region counts as a second live arm, so the body of the only arm a build without the region keeps is a visible proof and the `.` rewrite does not compile there"
+		},
+		{
+			"name": "M-NULLFLOW-OPENED-ONE-PASS",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "transfer",
+			"find": "handleOpenedSwitch(node, state, ctx);",
+			"replace": "handleSwitch(node, state, ctx);",
+			"note": "the block a region opens around a switch is taken to run exactly once, so a fact outlives its write at the end of the block"
+		},
+		{
+			"name": "M-NULLFLOW-REGION-NULL-ARM-IGNORED",
+			"type": "anyparse.check.scan.NullFlow",
+			"method": "handleSwitch",
+			"find": "if (isNullConsumingCase(arm.node, ctx)) nullConsumed = true;",
+			"replace": "if (arm.everyBuild && isNullConsumingCase(arm.node, ctx)) nullConsumed = true;",
+			"note": "a `case null:` inside a `#if` region does not consume null, so an arm after it in the same region reads the subject as maybe null"
 		}
 	]
 }

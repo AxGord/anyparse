@@ -20325,6 +20325,61 @@
 			"find": "one(shape.rawLabelCaseKind), ",
 			"replace": "",
 			"note": "an arm whose label is raw text is no arm of its switch for any reader of the vocabulary"
+		},
+		{
+			"name": "M-SWITCHPARTS-REGION-ARMS-LOST",
+			"type": "anyparse.query.SwitchParts",
+			"method": "place",
+			"find": "else if (holdsArm(node, armKinds, shape))",
+			"replace": "else if (false)",
+			"note": "a region of whole arms is no arm of its switch, so its arms are walked in sequence before the others"
+		},
+		{
+			"name": "M-SWITCHPARTS-REGION-ARM-EVERY-BUILD",
+			"type": "anyparse.query.SwitchParts",
+			"method": "place",
+			"find": "place(c, false, armKinds, shape)",
+			"replace": "place(c, everyBuild, armKinds, shape)",
+			"note": "an arm inside a `#if` region is taken to stand in every build, so a wildcard there makes the switch exhaustive"
+		},
+		{
+			"name": "M-SWITCHPARTS-OPENED-NOT-A-SWITCH",
+			"type": "anyparse.query.SwitchParts",
+			"method": "opensInRegion",
+			"force": "false",
+			"note": "the arms after a region that opens their switch once per branch are walked in sequence"
+		},
+		{
+			"name": "M-SWITCHPARTS-OPENING-TEXT-IGNORED",
+			"type": "anyparse.query.SwitchParts",
+			"method": "hasRawText",
+			"find": " || opensInRegion(node, shape)",
+			"replace": "",
+			"note": "a name only the raw opening of a switch reads or writes is taken as untouched there"
+		},
+		{
+			"name": "M-SWITCHPARTS-REST-IS-HEAD",
+			"type": "anyparse.query.SwitchParts",
+			"method": "place",
+			"find": "(arms.length == 0 ? head : rest)",
+			"replace": "head",
+			"note": "the statements after the switch in a block a region opened are read as its subject"
+		},
+		{
+			"name": "M-SWITCHPARTS-ANY-RAW-REGION-OPENS",
+			"type": "anyparse.query.SwitchParts",
+			"method": "opensInRegion",
+			"find": "node.children.exists(c -> holdsArm(c, armKinds, shape))",
+			"replace": "true",
+			"note": "every raw region is read as the opening of a switch, so the names its text spells are read and written in the statements around it"
+		},
+		{
+			"name": "M-SWITCHPARTS-NO-PARTS",
+			"type": "anyparse.query.SwitchParts",
+			"method": "new",
+			"find": "for (c in node.children) place(c, true, armKinds, shape);",
+			"replace": "",
+			"note": "a switch has no subject and no arms"
 		}
 	]
 }

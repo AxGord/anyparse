@@ -656,6 +656,38 @@
 			"find": "unit && ctx.localDeclContinuationKinds.contains(c.kind)",
 			"replace": "unit",
 			"note": "a dead local inside the function passed to the annotated value is silent, as if it were a name of the unit"
+		},
+		{
+			"name": "M-DEADSTORE-BRANCH-ENTRY-LOST",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "joinBranches",
+			"find": "for (name in branchLive) addLive(live, name);",
+			"replace": "",
+			"note": "a store before a switch is dead though an arm leaves by a throw or a break and the name is read there"
+		},
+		{
+			"name": "M-DEADSTORE-RAW-TEXT-BLIND",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "collectReads",
+			"find": "if (CondRegionScan.isOpaqueCondRegionKind(n.kind, ctx.shape))",
+			"replace": "if (false)",
+			"note": "a store read only in the raw text of a `#if` region, a condition or the opening of a switch, is dead"
+		},
+		{
+			"name": "M-DEADSTORE-OPENED-NO-BACK-EDGE",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "handleSwitch",
+			"find": "for (r in reads) addLive(live, r);",
+			"replace": "",
+			"note": "a store at the end of a loop a region opens is dead though an arm reads it on the next pass"
+		},
+		{
+			"name": "M-DEADSTORE-RAW-REGION-FOLDED",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "walkConstruct",
+			"find": "else if (CondRegionScan.isOpaqueCondRegionKind(kind, ctx.shape))\n\t\t\thandleLoop(node, live, scope, ctx);",
+			"replace": "",
+			"note": "a `#if` region captured raw is folded as its children alone, so a store its text reads, outside any loop or switch, is dead"
 		}
 	]
 }

@@ -369,6 +369,17 @@ class PossibleNullDereferenceTest extends Test {
 		]) Assert.equals(1, violations(head + body + ' } }').length, body);
 	}
 
+	/** A region that opens a `switch` in a loop once per `#if` branch has a back edge too: a call in the loop drops the proof. */
+	public function testRereadMapEntryInALoopARegionOpensStillFlagged(): Void {
+		Assert.equals(
+			1,
+			violations(
+				'class C { function f(m:Map<String,Array<Int>>, k:String) { if (m[k] != null) {\n#if a\nfor (i in g()) {\nswitch (i) {\n'
+				+ '#else\nfor (i in 0...2) {\nswitch (i) {\n#end\ncase _: m[k].push(1); } } } } }'
+			).length
+		);
+	}
+
 	/** A membership test whose receiver is a CALL cannot be identified by text — refused, so the read stays reported. */
 	public function testExistsGuardOnCallReceiverStillFlagged(): Void {
 		Assert.equals(

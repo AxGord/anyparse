@@ -597,6 +597,67 @@ class DeadStoreTest extends Test {
 		);
 	}
 
+	/** Every arm of a `switch` is a branch, one inside a `#if` region too: its store is not overwritten by the next arm's. */
+	@:pin('control')
+	@:killer('M-SWITCHPARTS-REGION-ARMS-LOST')
+	public function testAStoreInARegionArmSurvivesTheNextArmsStore(): Void {
+		assertStores(0, 'switch a { #if d case 1: n = 1; case 2: n = 2; #end case _: } return n;');
+		assertStores(0, 'switch a { #if d case 1: n = 1; #else case 1: n = 2; #end case _: } return n;');
+		assertStores(0, 'switch a { #if d #if e case 1: n = 1; #end case 2: n = 2; #end case _: n = 3; } return n;');
+	}
+
+	/** A store the same region arm overwrites is dead. */
+	@:pin('guard')
+	public function testAStoreARegionArmOverwritesIsDead(): Void {
+		assertStores(1, 'switch a { #if d case 1: n = 1; n = 2; #end case _: } return n;');
+	}
+
+	/** The arms after a region that opens their `switch` once per branch are arms, and the block it opens may run zero times. */
+	@:pin('control')
+	@:killer('M-SWITCHPARTS-OPENED-NOT-A-SWITCH')
+	public function testStoresInTheArmsOfASwitchARegionOpens(): Void {
+		assertStores(0, 'n = 9; ' + opened('1', 'case 1: n = 1; case 2: n = 2; case _:', '') + ' return n;');
+		assertStores(1, opened('1', 'case 1: n = 1; n = 2; case _:', '') + ' return n;');
+	}
+
+	/** The block a region opens may be a loop: a store at its end is read by an arm on the next pass. */
+	@:pin('control')
+	@:killer('M-DEADSTORE-OPENED-NO-BACK-EDGE')
+	public function testAStoreAfterASwitchARegionOpensIsReadOnTheNextPass(): Void {
+		assertStores(0, 'n = 0; ' + opened('1', 'case 1: trace(n); case _:', 'n = 3;') + ' return 0;');
+		assertStores(1, 'n = 0; ' + opened('1', 'case 1: trace(n); case _:', 'n = 3; n = 4;') + ' return 0;');
+	}
+
+	/** What the raw text of a `switch` spells, its opening or the label of an arm, may be read there. */
+	@:pin('control')
+	@:killer('M-DEADSTORE-RAW-TEXT-BLIND')
+	public function testAStoreOnlyTheRawTextOfASwitchReadsIsLive(): Void {
+		assertStores(0, 'n = 5; ' + opened('n', 'case 1: trace(1); case _:', '') + ' return 0;');
+		assertStores(0, 'n = 5; switch a { #if d case 1, 2 if (n > 1): #else case 1 if (n > 2): #end trace(1); case _: } return 0;');
+		assertStores(1, 'n = 5; ' + opened('m', 'case 1: trace(1); case _:', '') + ' return 0;');
+	}
+
+	/** What the raw text of any `#if` region spells may be read there, and the text may open a loop around the statements after it. */
+	@:pin('control')
+	@:killer('M-DEADSTORE-RAW-TEXT-BLIND')
+	@:killer('M-DEADSTORE-RAW-REGION-FOLDED')
+	public function testAStoreOnlyRawTextReadsIsLive(): Void {
+		assertStores(0, 'n = 5; #if d if (n > 1) { #else if (n > 2) { #end trace(1); } return 0;');
+		assertStores(0, 'n = 0; #if d while (g()) { #else while (h()) { #end trace(n); n = 3; } return 0;');
+		assertStores(1, 'n = 5; #if d if (a > 1) { #else if (a > 2) { #end trace(1); } return 0;');
+	}
+
+	/** An arm that leaves by a `throw` or a `break` carries what is read there to the code before the `switch`. */
+	@:pin('control')
+	@:killer('M-DEADSTORE-BRANCH-ENTRY-LOST')
+	public function testAStoreAnArmLeavesWithIsLive(): Void {
+		assertStores(0, 'while (a > 0) { n = 1; switch a { case 1: break; case _: trace(a); } n = 2; } return n;');
+		assertStores(
+			0, 'try { n = 1; switch a { case 1: throw "x"; case _: trace(a); } n = 2; } catch (e: String) { trace(n); } return 0;'
+		);
+		assertStores(1, 'n = 1; switch a { case 1: trace(1); case _: trace(a); } n = 2; return n;');
+	}
+
 	private function violations(src: String): Array<Violation> {
 		return CheckFixture.violations(new DeadStore(), src);
 	}
@@ -627,6 +688,17 @@ class DeadStoreTest extends Test {
 		final vs: Array<Violation> = CheckFixture.violationsIn(check, files, plugin);
 		Assert.isTrue(vs.length > 0, 'the dead store must be reported before its fix can be judged');
 		return check.fix(src, vs, plugin, CheckFixture.index(files, plugin));
+	}
+
+	/** `body` of a function of an `Int` parameter `a` and a local `n` of no initializer draws `expected` findings. */
+	private function assertStores(expected: Int, body: String): Void {
+		Assert.equals(expected, violations('class C { function f(a: Int): Int { var n: Int; $body } }').length, body);
+	}
+
+	/** A loop around a `switch` per `#if` branch, over a subject of `subject`, the shared `arms` and the statements `after` them. */
+	private function opened(subject: String, arms: String, after: String): String {
+		return '#if foo\nfor (c in it()) {\nswitch (c + $subject) {\n#else\nfor (i in 0...3) {\nswitch (i + $subject) {\n#end\n$arms } '
+			+ '$after }';
 	}
 
 }

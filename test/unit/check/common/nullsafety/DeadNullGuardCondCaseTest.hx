@@ -22,7 +22,7 @@ class DeadNullGuardCondCaseTest extends Test {
 		'#if foo\ncase "a", "b" if ((name = g()) == null):\n#else\ncase "a" if ((name = g()) == null):\n#end\n';
 
 	@:pin('control')
-	@:killer('M-NULLFLOW-RAW-LABEL-NO-ARM')
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
 	public function testAValueSwitchArmThrowingLeavesTheNextArmAlone(): Void {
 		silent(
 			'return switch a { $LABEL if (name == null) throw "x"; name.length; case "p": if (name != null) throw "y"; 1; case _: 0; };'
@@ -30,13 +30,13 @@ class DeadNullGuardCondCaseTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-NULLFLOW-RAW-LABEL-NO-ARM')
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
 	public function testAStatementSwitchArmReturningLeavesTheNextArmAlone(): Void {
 		silent('switch a { $LABEL if (name == null) return 1; trace(name); case "p": if (name != null) return 2; case _: } return 0;');
 	}
 
 	@:pin('control')
-	@:killer('M-NULLFLOW-RAW-LABEL-NO-ARM')
+	@:killer('M-VOCAB-RAW-LABEL-NO-ARM')
 	public function testTheOnlyArmProvesNothingPastTheSwitch(): Void {
 		silent('switch a { $LABEL if (name == null) return 1; } if (name != null) return 2; return 0;');
 	}
