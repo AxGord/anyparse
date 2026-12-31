@@ -2822,7 +2822,7 @@
 			"type": "dev.SliceGate",
 			"method": "runBranch",
 			"note": "a heavy gate branch the pool leased never leaves its time in the lease history, so no curve ever builds from gate runs",
-			"find": "Branches.record(history, 'slice-gate ${Path.withoutDirectory(_gate.tree)}', rows, _gate.options.threads, _gate.summary);",
+			"find": "Branches.record(history, 'slice-gate ${Path.withoutDirectory(_gate.tree)}', rows, granted, _gate.summary);",
 			"replace": ""
 		},
 		{
@@ -9814,6 +9814,62 @@
 			"find": "checked.ran",
 			"replace": "seconds * checked.slots",
 			"note": "a kill slot that waits for its lease counts as holding threads"
+		},
+		{
+			"name": "M-GATE-WAIT-KEEPS-LEASE",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "_gate.options.ownLease = pooled && granted != null;",
+			"replace": "",
+			"note": "a suite branch that only waits for the base branch holds its whole lease, which the base branch may be queued for"
+		},
+		{
+			"name": "M-GATE-WAIT-SHRINKS-HELD",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "_gate.options.ownLease = pooled && granted != null;",
+			"replace": "_gate.options.ownLease = granted != null;",
+			"note": "a branch on a share of its caller's lease shrinks the one lease all its siblings run on"
+		},
+		{
+			"name": "M-GATE-WAIT-COUNTS-PROCESSES",
+			"type": "dev.BaseBranch",
+			"method": "keepOneThread",
+			"find": "gate.options.ownLease == true",
+			"replace": "gate.options.ownLease == true && (gate.options.threads ?? 0) > 1",
+			"note": "a branch of one process keeps its lease through the wait, though that process holds several leased threads where memory is bounded"
+		},
+		{
+			"name": "M-GATE-WAIT-SHRINKS-UNLEASED",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "pooled && granted != null",
+			"replace": "pooled",
+			"note": "a branch that runs under no lease starts a pool command to shrink one"
+		},
+		{
+			"name": "M-GATE-ROW-THREADS-AFTER-WAIT",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "step.threads = held",
+			"replace": "step.threads = _gate.options.threads",
+			"note": "a row that ran on its whole lease and then waited reads in the ledger as run on one thread"
+		},
+		{
+			"name": "M-GATE-RECORD-AFTER-WAIT",
+			"type": "dev.SliceGate",
+			"method": "runBranch",
+			"find": "rows, granted, _gate.summary",
+			"replace": "rows, _gate.options.threads, _gate.summary",
+			"note": "the time of a suite sharded over its grant is filed under one thread, so the pool's curve for that size is false"
+		},
+		{
+			"name": "M-BASE-BRANCH-WAIT-KEEPS-THREADS",
+			"type": "dev.BaseBranch",
+			"method": "await",
+			"find": "keepOneThread(gate);",
+			"replace": "",
+			"note": "a row waits for the base branch on every thread it held for its own work"
 		}
 	]
 }

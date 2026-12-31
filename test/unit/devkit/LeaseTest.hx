@@ -258,6 +258,20 @@ using Lambda;
 		Assert.contains('--est-by-threads=1:60,2:40', curve, 'an ask its memory does not raise keeps its curve');
 	}
 
+	/** A process that asks for a lease of its own reaches the pool its environment names although its caller holds a lease. */
+	@:pin('control')
+	@:killer('M-LEASE-OWN-MISSES-THE-POOL')
+	public function testALeaseOfItsOwnIsAskedUnderACallersLease(): Void {
+		TempDir.with(dir -> {
+			final root: String = pluginRoot(dir);
+			sys.io.File.saveContent(Path.join([root, 'scripts/wf-run']), '#!/bin/sh\necho "pool /p: budget 8, held 0"\n');
+			CliFixture.withEnvironment(['WF_PLUGIN_ROOT' => root, 'WF_THREADS' => '3'], () -> {
+				Assert.isTrue(Lease.pooled().match(Own(_, 8)));
+				Assert.isTrue(Lease.ofEnvironment().match(Held(3)));
+			});
+		});
+	}
+
 	/** A workflow plugin root in `dir` whose `scripts/wf-run` is the fake one. */
 	private static function pluginRoot(dir: TempDir): String {
 		final root: String = dir.file('plugin');

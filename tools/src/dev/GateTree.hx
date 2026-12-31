@@ -48,6 +48,12 @@ typedef GateOptions = {
 	/** How the row this process runs shows its branch's watch that it moves (`SliceGate.runBranch`); none outside a branch. */
 	var ?sign: BranchSign;
 
+	/**
+	 * Whether this process alone runs under a pool lease of its own, not on a share of its caller's (`SliceGate.runBranch`). The lease
+	 * may hold more threads than `threads`, the processes it runs, where the machine's memory is bounded (`Lease.perProcess`).
+	 */
+	var ?ownLease: Bool;
+
 }
 
 /** What `git diff --name-status -M` names: the changed paths as they are now, and each renamed one's path at the base. */

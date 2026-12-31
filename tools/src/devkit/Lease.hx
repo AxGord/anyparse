@@ -84,8 +84,15 @@ typedef Ask = {
 	/** The cpus one node engine process is leased: its collector and compiler threads leave a whole lint at about one cpu. */
 	public static inline final NODE_CORES: Int = 1;
 
-	/** What the pool's status may take before the run gives up on the pool. */
+	/**
+	 * What a question to the pool's command may take before the run goes on without its answer.
+	 */
 	private static inline final STATUS_TIMEOUT_MS: Int = 30 * 1000;
+
+	/**
+	 * The environment variable a workflow exec names the root of the workflow plugin in.
+	 */
+	private static final ROOT_VAR: String = 'WF_PLUGIN_ROOT';
 
 	/** The pool's command under the workflow plugin's root, which a workflow exec names in `WF_PLUGIN_ROOT`. */
 	private static final WF_RUN: String = 'scripts/wf-run';
@@ -98,12 +105,12 @@ typedef Ask = {
 
 	/** The mode of this process's environment: its caller's lease (`WF_THREADS`), else the pool a workflow exec reaches. */
 	public static function ofEnvironment(): LeaseMode {
-		return modeOf(PoolLease.threads(), Sys.getEnv('WF_PLUGIN_ROOT'), budgetThrough);
+		return modeOf(PoolLease.threads(), Sys.getEnv(ROOT_VAR), budgetThrough);
 	}
 
 	/** The mode a process takes for a lease of its own though its caller holds one: the pool, else `Unpooled`. */
 	public static function pooled(): LeaseMode {
-		return modeOf(null, Sys.getEnv('WF_PLUGIN_ROOT'), budgetThrough);
+		return modeOf(null, Sys.getEnv(ROOT_VAR), budgetThrough);
 	}
 
 	/**
@@ -112,9 +119,8 @@ typedef Ask = {
 	 */
 	public static function modeOf(held: Null<Int>, root: Null<String>, probe: String -> Null<Int>): LeaseMode {
 		if (held != null) return Held(held);
-		if (root == null || root == '') return Unpooled;
-		final wfRun: String = Path.join([root, WF_RUN]);
-		if (!FileSystem.exists(wfRun)) return Unpooled;
+		final wfRun: Null<String> = commandUnder(root);
+		if (wfRun == null) return Unpooled;
 		final budget: Null<Int> = probe(wfRun);
 		return budget == null || budget < 1 ? Unpooled : Own(wfRun, budget);
 	}
@@ -231,10 +237,27 @@ typedef Ask = {
 		return held <= threads.min ? threads : { min: held, max: Std.int(Math.max(threads.max, held)), priority: threads.priority };
 	}
 
+	/**
+	 * Lower the pool lease this process runs under to `threads`, so the pool grants the rest to its waiters now; a lease never grows
+	 * back. False when nothing was given back: there is no pool command, or it refuses (no lease, fewer threads held, a pool that
+	 * knows no shrink).
+	 */
+	public static function shrink(threads: Int): Bool {
+		final wfRun: Null<String> = commandUnder(Sys.getEnv(ROOT_VAR));
+		return wfRun != null && Command.of([wfRun, '--shrink', '$threads']).timeout(STATUS_TIMEOUT_MS).run().ok;
+	}
+
 	/** The pool's budget as `wf-run --status` names it, or null when the status does not come. */
 	private static function budgetThrough(wfRun: String): Null<Int> {
 		final status: Result = Command.of([wfRun, '--status']).timeout(STATUS_TIMEOUT_MS).run();
 		return status.ok ? budgetOf(status.out) : null;
+	}
+
+	/** The pool's command under the workflow plugin's `root`, or null when there is no root or it holds none. */
+	private static function commandUnder(root: Null<String>): Null<String> {
+		if (root == null || root == '') return null;
+		final wfRun: String = Path.join([root, WF_RUN]);
+		return FileSystem.exists(wfRun) ? wfRun : null;
 	}
 
 }

@@ -943,6 +943,34 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	}
 
 	/**
+	 * A branch started with `options`, its rows among them and `suite` the first,
+	 * over a tree that changed `touched` and two test classes, its suite green:
+	 * `prepare` is handed the tree and the logs before the row runs, `check` the steps the branch reported and its logs.
+	 */
+	public static function suiteBranch(
+		touched: String, options: Array<String>, prepare: (tree: String, logs: String) -> Void,
+		check: (steps: Array<Step>, logs: String) -> Void
+	): Void {
+		TempDir.with(dir -> CliFixture.withEnvironment([FORK_VAR => null], () -> {
+			final tree: String = scratchTree(dir, BASE_REGISTRY, GRAPH_HXQ, touched);
+			final logs: String = '$tree-logs';
+			FileSystem.createDirectory('$logs/rows');
+			for (name in ['unit/cli/ApqDxTier5CliTest', 'unit/grammar/haxe/HxFormatterCorpusTest']) {
+				final file: String = Path.join([tree, 'test', '$name.hx']);
+				FileSystem.createDirectory(Path.directory(file));
+				File.saveContent(file, 'package ${Path.directory(name).replace('/', '.')};\n\nclass ${Path.withoutDirectory(name)} {}\n');
+			}
+			File.saveContent(
+				Path.join([tree, 'bin/test.js']),
+				'const p=process.env.APQ_TEST_PROGRESS;if(p)require("fs").writeFileSync(p,"unit.Fake.testA");${BatteryTest.GREEN_RUNNER}'
+			);
+			prepare(tree, logs);
+			Assert.equals(0, SliceGate.main([tree, '--logs', logs, '--run', 'r'].concat(options)));
+			check(Branches.reportOf('$logs/rows/suite.json', 'r')?.steps ?? [], logs);
+		}));
+	}
+
+	/**
 	 * A scratch tree whose base commit holds the arm registry `BASE_REGISTRY` and whose slice commit holds `registry`, with the
 	 * stand-ins the gate's tools need; it answers the baseline record the gate reads.
 	 */
@@ -1090,23 +1118,9 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	 * `check` is handed the steps the branch reported and its logs.
 	 */
 	private static function suiteRow(touched: String, why: String, check: (steps: Array<Step>, logs: String) -> Void): Void {
-		TempDir.with(dir -> CliFixture.withEnvironment([FORK_VAR => null], () -> {
-			final tree: String = scratchTree(dir, BASE_REGISTRY, GRAPH_HXQ, touched);
-			final logs: String = '$tree-logs';
-			FileSystem.createDirectory('$logs/rows');
-			for (name in ['unit/cli/ApqDxTier5CliTest', 'unit/grammar/haxe/HxFormatterCorpusTest']) {
-				final file: String = Path.join([tree, 'test', '$name.hx']);
-				FileSystem.createDirectory(Path.directory(file));
-				File.saveContent(file, 'package ${Path.directory(name).replace('/', '.')};\n\nclass ${Path.withoutDirectory(name)} {}\n');
-			}
-			File.saveContent(
-				Path.join([tree, 'bin/test.js']),
-				'const p=process.env.APQ_TEST_PROGRESS;if(p)require("fs").writeFileSync(p,"unit.Fake.testA");${BatteryTest.GREEN_RUNNER}'
-			);
-			File.saveContent(Path.join([logs, BaseSuite.UNREAD]), why);
-			Assert.equals(0, SliceGate.main([tree, '--rows', 'suite', '--logs', logs, '--run', 'r', '--threads', '1']));
-			check(Branches.reportOf('$logs/rows/suite.json', 'r')?.steps ?? [], logs);
-		}));
+		suiteBranch(
+			touched, ['--rows', 'suite', '--threads', '1'], (_, logs) -> File.saveContent(Path.join([logs, BaseSuite.UNREAD]), why), check
+		);
 	}
 
 	/** The whole gate of a slice that adds no arm, run once for the tests that only read what it left. */

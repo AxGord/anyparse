@@ -657,6 +657,22 @@
 			"find": "if (metered) begin(dir);",
 			"replace": "begin(dir);",
 			"note": "a landing told to leave the cpu of its processes unread still starts every one of them under time(1)"
+		},
+		{
+			"name": "M-LEASE-SHRINK-REFUSAL-THROWS",
+			"type": "devkit.Lease",
+			"method": "shrink",
+			"find": ".run().ok",
+			"replace": ".check().ok",
+			"note": "a pool that refuses to shrink a lease, or knows no shrink, fails the row that asked"
+		},
+		{
+			"name": "M-LEASE-OWN-MISSES-THE-POOL",
+			"type": "devkit.Lease",
+			"method": "pooled",
+			"find": "Sys.getEnv(ROOT_VAR)",
+			"replace": "null",
+			"note": "a process that asks for a lease of its own finds no pool, so it runs beside the leases of every other"
 		}
 	]
 }

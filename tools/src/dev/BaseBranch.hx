@@ -3,6 +3,7 @@ package dev;
 import anyparse.proc.ProcessLiveness;
 import anyparse.proc.Sleep;
 import devkit.Cmd.cmd;
+import devkit.Lease;
 import devkit.Summary.Outcome;
 import haxe.Exception;
 import haxe.Timer;
@@ -160,9 +161,11 @@ enum BaseGot<T> {
 
 	/**
 	 * Wait while the branch is announced and not over (`overWhy`), each look a sign of life of the waiting row; a branch that is over
-	 * without having settled gets its why written here, so the next row that asks is told at once.
+	 * without having settled gets its why written here, so the next row that asks is told at once. The threads the row holds for its own
+	 * work are given back first (`keepOneThread`): the branch it waits for may be queued for them.
 	 */
 	private function await(gate: GateTree): Void {
+		keepOneThread(gate);
 		final limit: Float = BranchWatch.idleOf([row]) / MS_PER_SECOND;
 		final ceiling: Float = Timer.stamp() + limit * CEILING_FACTOR;
 		while (pending(gate)) {
@@ -203,6 +206,15 @@ enum BaseGot<T> {
 		if (!FileSystem.exists(file)) return true;
 		final pid: Null<Int> = Std.parseInt(File.getContent(file));
 		return pid == null || ProcessLiveness.alive(pid);
+	}
+
+	/**
+	 * Give back all but one thread of the lease `gate`'s process alone runs under, before it only waits. The lease is asked whatever
+	 * `threads` says: those are processes, and each may hold several leased threads. What the process does from then on is sized by the
+	 * one it keeps; a pool that does not take the rest back changes nothing.
+	 */
+	private function keepOneThread(gate: GateTree): Void {
+		if (gate.options.ownLease == true && Lease.shrink(1)) gate.options.threads = 1;
 	}
 
 	/**

@@ -265,17 +265,19 @@ typedef GateDemand = {
 	 * costs only the row it stood in.
 	 */
 	private function runBranch(rows: Array<String>, pooled: Bool): Int {
+		final granted: Null<Int> = _gate.options.threads;
+		_gate.options.ownLease = pooled && granted != null;
 		for (name in rows) {
 			if (name != AUTO_ROW) File.saveContent(branchProgress(rows), name);
 			_gate.options.sign = new BranchSign(branchProgress(rows), name);
-			gate(name, rowStep(name));
 			final held: Null<Int> = _gate.options.threads;
+			gate(name, rowStep(name));
 			if (held != null) for (step in _gate.summary.steps()) if (step.name == name) step.threads = held;
 			Branches.leave(branchReport(rows), _gate.options.run, _gate.summary, _readings);
 		}
 		if (pooled && demand(rows) == null) {
 			final history: LeaseHistory = LeaseHistory.under(Land.cacheDir(Sys.getEnv));
-			Branches.record(history, 'slice-gate ${Path.withoutDirectory(_gate.tree)}', rows, _gate.options.threads, _gate.summary);
+			Branches.record(history, 'slice-gate ${Path.withoutDirectory(_gate.tree)}', rows, granted, _gate.summary);
 		}
 		return 0;
 	}
