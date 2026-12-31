@@ -20,6 +20,11 @@ typedef LoopBinding = { final iterable: QueryNode; final isKey: Bool; };
  */
 @:nullSafety(Strict) final class LoopBinders {
 
+	/** Whether `loop` carries a key-value VALUE binder — i.e. it binds a key AND a value. */
+	public static inline function hasIterationValueBinder(loop: QueryNode, valueBinderKinds: Array<String>): Bool {
+		return NominalTypes.iterationValueBinder(loop, valueBinderKinds) != null;
+	}
+
 	/**
 	 * The iteration whose binder starts at `from`: the loop node itself (its own key-or-element binder, which shares the
 	 * loop's start offset) or the value binder it carries as a child of its own in a key-value iteration. Null when `from`

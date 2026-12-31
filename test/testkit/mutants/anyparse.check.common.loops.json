@@ -50,6 +50,38 @@
 			"site": "ReturnStmt:1",
 			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
 			"reason": "speed only: a gap statement that is neither loop nor branching statement is no arm of ComprehensionArms.switchValue either, so the pair is declined later at the cost of scanning the gap"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"member": "run",
+			"operator": "condition-true",
+			"site": "IfStmt:0",
+			"hash": "e91e9aafd0c46b9b7da801c37926ec29",
+			"reason": "the test only spares a repeated scan: the binder names are a pure function of the parsed root, so a second scan answers the same list"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"member": "run",
+			"operator": "delete-statement",
+			"site": "ExprStmt:0",
+			"hash": "4db67e0f7f2b219abfe5d4bba7a608f2",
+			"reason": "without the mark every ask scans again; the binder names are a pure function of the parsed root, so the answer is the same list"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"member": "match",
+			"operator": "argument-null",
+			"site": "IdentExpr:2",
+			"hash": "6dfbf778cca5f7b5a3c2bb9a747b2409",
+			"reason": "the parent kind only sets isStatement, which editText alone reads, and fix gets its matches from structuralMatch directly; run reads the span and isSet"
+		},
+		{
+			"type": "anyparse.check.common.loops.NewLiteral",
+			"member": "index",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "82f2f6267d87fa29b613de9471718800",
+			"reason": "the map is asked only for the span of a flagged construction; without the kind test it also holds spans nobody asks for, and no node inside a construction has the construction's own span"
 		}
 	]
 }

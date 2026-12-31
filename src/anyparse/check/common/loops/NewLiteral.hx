@@ -1,9 +1,22 @@
 package anyparse.check.common.loops;
 
+import anyparse.check.scan.IndexWriteLiteral;
 import anyparse.query.Constructs;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax.TypeSyntaxReader;
+
+/** One file of a fix, as the type of an assignment target is read in it. */
+private typedef TargetScope = {
+	final shape: RefShape;
+	final tree: QueryNode;
+	final symbolIndex: Null<SymbolIndex>;
+	final declaredTypeSources: () -> Map<Int, String>;
+	final typeName: String;
+	final typeSyntax: TypeSyntaxReader;
+	final typeOf: (QueryNode) -> Null<String>;
+	final indexWrites: IndexWriteLiteral;
+}
 
 /**
  * Shared engine for the collection-literal checks (`prefer-array-literal`,
@@ -41,42 +54,46 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 		);
 	}
 
-	/** Rewrite each flagged `new <typeName>()` to the `[]` literal — but only where the target type is pinned by an annotation. */
+	/**
+	 * Rewrite each flagged `new <typeName>()` to the `[]` literal — but only where a written type or the assignment target
+	 * gives the literal that type; every other finding gets its `declineReason`.
+	 */
 	public static function fix(
-		source: String, violations: Array<Violation>, plugin: GrammarPlugin, typeName: String, ?symbolIndex: SymbolIndex
+		source: String, violations: Array<Violation>, plugin: GrammarPlugin, typeName: String, rule: String, ?symbolIndex: SymbolIndex
 	): Array<FixEdit> {
 		final shape: RefShape = plugin.refShape();
 		final empty: Null<Built> = plugin.constructs()?.arrayOf([]);
-		return empty == null ? [] : RunScan.editsWith(plugin, source, shape.newExprKind, (tree, newExprKind) -> {
-			final nodeByKey: Map<String, QueryNode> = [];
-			final parentByKey: Map<String, QueryNode> = [];
-			index(tree, null, newExprKind, nodeByKey, parentByKey);
-
-			// A plain-assignment target's declared type comes from the binding's WRITTEN annotation
-			// via `TypeInfoProvider.declaredTypeSources` — resolved lazily, so a file whose findings
-			// are all annotated declarations never pays for the parse.
-			final declaredTypeSources: () -> Map<Int, String> = TypeResolver.memoizedDeclaredTypeSources(plugin, source);
-
-			final edits: Array<{ span: Span, text: String }> = [];
-			for (v in violations) {
-				final span: Null<Span> = v.span;
-				if (span == null) continue;
-				final key: String = '${span.from}:${span.to}';
-				final node: Null<QueryNode> = nodeByKey[key];
-				if (node == null || !matches(node, source, newExprKind, typeName)) continue;
-				final parent: Null<QueryNode> = parentByKey[key];
-				if (parent == null) continue;
-				// Rewrite when the `new` is the direct initializer of an annotated declaration
-				// (`var xs:Array<Int> = new …`), OR the RHS of a plain assignment whose lvalue's
-				// declaration pins the collection type.
-				if (
-					pinningTypeHint(source, parent, shape.typedCastKinds ?? []) != null
-					|| assignmentTargetPinsType(parent, node, shape, tree, symbolIndex, declaredTypeSources, typeName, plugin.typeSyntax)
-				)
-					edits.push({ span: span, text: empty.text });
-			}
-			return edits;
-		});
+		return empty == null || violations.length == 0
+			? []
+			: RunScan.editsWith(plugin, source, shape.newExprKind, (tree, newExprKind) -> {
+				final parentByKey: Map<String, QueryNode> = [];
+				index(tree, newExprKind, parentByKey);
+				final resolution: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? symbolIndex;
+				final scope: TargetScope = {
+					shape: shape,
+					tree: tree,
+					symbolIndex: symbolIndex,
+					// Resolved lazily, so a file whose findings are all annotated declarations never pays for the parse.
+					declaredTypeSources: TypeResolver.memoizedDeclaredTypeSources(plugin, source),
+					typeName: typeName,
+					typeSyntax: plugin.typeSyntax,
+					typeOf: LoopScan.lazyPathTypes(source, plugin, tree, RunScan.oneFile(violations, rule), () -> resolution),
+					indexWrites: new IndexWriteLiteral(plugin, () -> resolution)
+				};
+				final edits: Array<{ span: Span, text: String }> = [];
+				for (v in violations) {
+					final span: Null<Span> = v.span;
+					if (span == null) continue;
+					final parent: Null<QueryNode> = parentByKey['${span.from}:${span.to}'];
+					if (parent == null) continue;
+					final decline: Null<String> = declineOf(parent, source, scope);
+					if (decline == null)
+						edits.push({ span: span, text: empty.text })
+					else
+						v.declineReason = decline;
+				}
+				return edits;
+			});
 	}
 
 	/**
@@ -125,52 +142,26 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 		return span != null && source.substring(span.from, span.to).rtrim().endsWith('()');
 	}
 
-	/**
-	 * Index every `new` node by its `from:to` span key and record its parent (for
-	 * `fix` to re-find a flagged node and gate on its enclosing declaration).
-	 */
-	private static function index(
-		node: QueryNode, parent: Null<QueryNode>, newExprKind: String, nodeByKey: Map<String, QueryNode>,
-		parentByKey: Map<String, QueryNode>
-	): Void {
-		if (node.kind == newExprKind) {
-			final span: Null<Span> = node.span;
-			if (span != null) {
-				final key: String = '${span.from}:${span.to}';
-				nodeByKey[key] = node;
-				if (parent != null) parentByKey[key] = parent;
-			}
+	/** The parent of every `new` node under `node`, by the node's `from:to` span key: `fix` reads what a flagged one stands in. */
+	private static function index(node: QueryNode, newExprKind: String, parentByKey: Map<String, QueryNode>): Void {
+		for (c in node.children) {
+			final span: Null<Span> = c.span;
+			if (c.kind == newExprKind && span != null) parentByKey['${span.from}:${span.to}'] = node;
+			index(c, newExprKind, parentByKey);
 		}
-		for (c in node.children) index(c, node, newExprKind, nodeByKey, parentByKey);
 	}
 
 	/**
-	 * Whether the flagged `new` node is the RHS of a plain assignment (`assignKind`) whose
-	 * lvalue's DECLARATION pins the collection type — the only assignment context where `[]`
-	 * safely preserves the intended type: in a plain assignment the lvalue is already typed,
-	 * so `[]` unifies with that type (an `Array` / `Map` distinction the annotation carries).
-	 * The lvalue must be a bare identifier — resolved to its own-class field / parameter /
-	 * typed local via `TypeResolver.identDeclaredTypeSource` — or `this.<field>`, resolved to
-	 * the enclosing type's member via the cross-file `SymbolIndex` (`memberTypeSourceOf`). Any
-	 * other lvalue (a field access on another value, a static `Type.field`), an unresolved /
-	 * unannotated binding, or a binding whose declared type's outer nominal is not `typeName`
-	 * yields false — conservative by construction, never guessing across a type the resolvers
-	 * cannot prove.
+	 * What `[]` assigned to `target` is, where the constructed type is wanted. An index target is asked of the container's index
+	 * write (`IndexWriteLiteral`). Any other pins the literal by its DECLARATION: a bare identifier — resolved to its own-class
+	 * field / parameter / typed local via `TypeResolver.identDeclaredTypeSource` — or `this.<field>`, resolved to the enclosing
+	 * type's member via the cross-file `SymbolIndex` (`memberTypeSourceOf`). Any other lvalue, an unresolved / unannotated
+	 * binding, or one declared with another type is unproven — never guessing across a type the resolvers cannot prove.
 	 */
-	private static function assignmentTargetPinsType(
-		parent: QueryNode, newNode: QueryNode, shape: RefShape, tree: QueryNode, symbolIndex: Null<SymbolIndex>,
-		declaredTypeSources: () -> Map<Int, String>, typeName: String, typeSyntax: TypeSyntaxReader
-	): Bool {
-		final assignKind: Null<String> = shape.assignKind;
-		if (assignKind == null || parent.kind != assignKind || parent.children.length != 2) return false;
-		// The `new` must be the assignment's RHS (`children[1]`), not a nested position.
-		final rhs: QueryNode = parent.children[1];
-		final rhsSpan: Null<Span> = rhs.span;
-		final newSpan: Null<Span> = newNode.span;
-		if (rhsSpan == null || newSpan == null) return false;
-		if (rhsSpan.from != newSpan.from || rhsSpan.to != newSpan.to) return false;
-		final typeSrc: Null<String> = lvalueTypeSource(parent.children[0], shape, tree, symbolIndex, declaredTypeSources, newSpan);
-		return typeSrc != null && NominalTypes.outerNominalOf(typeSrc, typeSyntax) == typeName;
+	private static function targetLiteral(target: QueryNode, s: TargetScope): EmptyLiteral {
+		if (target.kind == s.shape.indexAccessKind) return s.indexWrites.empty(target, s.typeName, s.typeOf);
+		final written: Null<String> = lvalueTypeSource(target, s);
+		return written != null && NominalTypes.outerNominalOf(written, s.typeSyntax) == s.typeName ? Typed : Unproven;
 	}
 
 	/**
@@ -181,20 +172,32 @@ import anyparse.query.TypeSyntax.TypeSyntaxReader;
 	 * lvalue shape — including a field access on another receiver or a static `Type.field` —
 	 * yields null.
 	 */
-	private static function lvalueTypeSource(
-		lval: QueryNode, shape: RefShape, tree: QueryNode, symbolIndex: Null<SymbolIndex>, declaredTypeSources: () -> Map<Int, String>,
-		newSpan: Span
-	): Null<String> {
-		final identKind: Null<String> = shape.identKind;
-		final faKind: Null<String> = shape.fieldAccessKind;
+	private static function lvalueTypeSource(lval: QueryNode, s: TargetScope): Null<String> {
+		final identKind: Null<String> = s.shape.identKind;
+		final faKind: Null<String> = s.shape.fieldAccessKind;
 		if (identKind != null && lval.kind == identKind)
-			return TypeResolver.identDeclaredTypeSource(lval, shape, tree, declaredTypeSources, false);
+			return TypeResolver.identDeclaredTypeSource(lval, s.shape, s.tree, s.declaredTypeSources, false);
 		if (faKind == null || identKind == null || lval.kind != faKind || lval.children.length != 1) return null;
 		final recv: QueryNode = lval.children[0];
 		final member: Null<String> = lval.name;
-		if (symbolIndex == null || member == null || recv.kind != identKind || recv.name != 'this') return null;
-		final enclosing: Null<String> = TypeResolver.enclosingTypeName(tree, newSpan);
-		return enclosing == null ? null : symbolIndex.typing.members.memberTypeSourceOf(enclosing, member);
+		final at: Null<Span> = lval.span;
+		if (member == null || at == null || recv.name != 'this') return null;
+		final enclosing: Null<String> = TypeResolver.enclosingTypeName(s.tree, at);
+		return enclosing == null ? null : s.symbolIndex?.typing.members.memberTypeSourceOf(enclosing, member);
+	}
+
+	/** Why `[]` cannot stand for the construction `node`, a child of `parent`; null where it can. */
+	private static function declineOf(parent: QueryNode, source: String, s: TargetScope): Null<String> {
+		if (pinningTypeHint(source, parent, s.shape.typedCastKinds ?? []) != null) return null;
+		if (parent.kind == s.shape.assignKind) return switch targetLiteral(parent.children[0], s) {
+			case Typed: null;
+			case Untyped: 'an index write of this container gives [] no expected type: the compiler reads it as an array';
+			case Unproven: 'the type of the assigned target is not known to be ${s.typeName}';
+		}
+		final declares: Bool = (s.shape.localDeclKinds ?? []).concat(s.shape.fieldDeclKinds ?? []).contains(parent.kind);
+		return declares
+			? 'the declaration writes no type, and [] does not say what it holds'
+			: 'neither a written declaration nor an assignment target gives [] its type here';
 	}
 
 }

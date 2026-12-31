@@ -23,6 +23,7 @@ class PreferMapElementFitTest extends Test {
 
 	@:pin('control')
 	@:killer('M-EF-IDENTITY-NEVER')
+	@:killer('M-NOMINAL-ARRAY-ELEMENT-NONE')
 	public function testArrayElement(): Void {
 		assertMapped('final ys: Array<Array<Int>> = [for (x in xs) many(x)];', 'final ys: Array<Array<Int>> = xs.map(many);');
 	}
@@ -67,6 +68,7 @@ class PreferMapElementFitTest extends Test {
 
 	@:pin('control')
 	@:killer('M-EF-UNPROVEN')
+	@:killer('M-EF-CALL-NOT-AN-OPERAND')
 	public function testBodyOfNoWrittenTypeIsFlagged(): Void {
 		assertFlagged('final ys: Array<Base> = [for (x in xs) inferred(1, x)];');
 		assertFlagged('final ys: Array<Base> = ns.length == 0 ? [] : [for (x in xs) inferred(1, x)];');
@@ -97,7 +99,7 @@ class PreferMapElementFitTest extends Test {
 	}
 
 	@:pin('control')
-	@:killer('M-EF-SHADOWED-ARRAY')
+	@:killer('M-NOMINAL-ARRAY-ELEMENT-NAMESAKE')
 	public function testArrayOfTheProjectIsNotTheStandardOne(): Void {
 		final src: String = module('final ys: Array<Int> = [for (x in xs) local(x)];');
 		final lib: String = 'package q;\n\nclass Array<T> {}\n';

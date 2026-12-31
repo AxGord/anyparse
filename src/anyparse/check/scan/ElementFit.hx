@@ -49,8 +49,6 @@ private enum ElementExpectation {
 	private final _identity: WrittenTypeIdentity;
 	private final _nominal: (QueryNode) -> Null<String>;
 	private final _source: (QueryNode) -> Null<String>;
-	private final _arrayNames: Array<String>;
-	private final _conditionalKinds: Array<String>;
 	private final _operandKinds: Array<String>;
 
 	private function new(binder: OperandBinder, nominal: (QueryNode) -> Null<String>, source: (QueryNode) -> Null<String>) {
@@ -59,8 +57,6 @@ private enum ElementExpectation {
 		_identity = WrittenTypeIdentity.of(binder);
 		_nominal = nominal;
 		_source = source;
-		_arrayNames = shape.arrayTypeNames ?? [];
-		_conditionalKinds = [ for (k in [shape.ternaryKind].concat(shape.ifExpressionKinds ?? [])) if (k != null) k ];
 		_operandKinds = [
 			for (k in [
 				shape.identKind,
@@ -79,7 +75,7 @@ private enum ElementExpectation {
 	public function of(literal: QueryNode, element: QueryNode): ElementVerdict {
 		final expected: Null<Located> = _binder.expectedTypeOf(literal);
 		if (expected == null) return Fits([]);
-		final parts: Array<QueryNode> = partsOf(element);
+		final parts: Array<QueryNode> = valuesOf(element, _binder._shape);
 		return switch elementOf(expected) {
 			case NoArray: Other;
 			case Unread: Fits(parts);
@@ -109,14 +105,10 @@ private enum ElementExpectation {
 
 	/** The argument of the standard `Array` that `written` is, where `written` is; null for any other type. */
 	private function arrayElementOf(written: Located): Null<Located> {
+		final index: SymbolIndex = _binder._index;
 		final writer: String = written.host?.file.file ?? _binder._file;
-		return switch _binder._index.typeSyntax(written.text)?.shape {
-			case Nominal(path, [element]) if (
-				_arrayNames.contains(path) && !NominalTypes.shadowedByNonStdType(_binder._index, path, writer)
-			):
-				WrittenTypeIdentity.partOf(written, element.text);
-			case _: null;
-		}
+		final element: Null<TypeSyntax> = NominalTypes.arrayElementOf(written.text, _binder._shape, index, index.typeSyntax, writer);
+		return element == null ? null : WrittenTypeIdentity.partOf(written, element.text);
 	}
 
 	/**
@@ -146,12 +138,6 @@ private enum ElementExpectation {
 		}
 	}
 
-	/** The values `value` ends in: the branches of a conditional, through parentheses, else itself. */
-	private function partsOf(value: QueryNode): Array<QueryNode> {
-		final bare: QueryNode = BoolExprShape.unwrapParens(value, _binder._shape.parenKind);
-		return _conditionalKinds.contains(bare.kind) ? bare.children.slice(1).flatMap(partsOf) : [bare];
-	}
-
 	/** How the type `value`, no conditional, has by itself stands to `expected`. */
 	private function against(value: QueryNode, expected: Located): ElementVerdict {
 		final name: Null<String> = _nominal(value);
@@ -173,6 +159,13 @@ private enum ElementExpectation {
 		final callee: Null<RefHit> = _binder.hitOf(value.children[0]);
 		final fn: Null<QueryNode> = callee?.bindingNode;
 		return fn == null || !ShapeVocab.localFunctionScopeKinds(_binder._shape).contains(fn.kind) ? null : _binder.returnOf(fn);
+	}
+
+	/** The values `value` ends in: the branches of a conditional, through parentheses, else itself. */
+	public static function valuesOf(value: QueryNode, shape: RefShape): Array<QueryNode> {
+		final bare: QueryNode = BoolExprShape.unwrapParens(value, shape.parenKind);
+		final conditional: Bool = bare.kind == shape.ternaryKind || (shape.ifExpressionKinds ?? []).contains(bare.kind);
+		return conditional ? bare.children.slice(1).flatMap(valuesOf.bind(_, shape)) : [bare];
 	}
 
 	/** The fit over `file`, read as `source` and `tree`; null when the grammar carries no type information. */

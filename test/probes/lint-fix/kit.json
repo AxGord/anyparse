@@ -5798,6 +5798,94 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "PIA1",
+			"note": ".set of a collection literal: only what stays of its type at an index write is rewritten, the rest keeps .set; the fixed program compiles and prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"A.hx",
+				"--rule",
+				"prefer-index-access",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"A.hx": "typedef R = {a:Int};\n\nclass A {\n\n\tstatic var sf:Map<String, Array<String>> = [];\n\n\tstatic function g():Int {\n\t\treturn 1;\n\t}\n\n\tstatic function gen<T>(t:T):T {\n\t\treturn t;\n\t}\n\n\tstatic function main():Void {\n\t\tfinal ai:Map<String, Array<Int>> = [];\n\t\tfinal as:Map<String, Array<String>> = [];\n\t\tfinal af:Map<String, Array<Float>> = [];\n\t\tfinal ar:Map<String, Array<R>> = [];\n\t\tfinal an:Map<String, Null<Array<Int>>> = [];\n\t\tfinal ad:Map<String, Array<Dynamic>> = [];\n\t\tfinal mm:Map<String, Map<String, Int>> = [];\n\t\tfinal other:Null<Map<String, Int>> = null;\n\t\tfinal n:Int = 1;\n\t\tfinal inferred = 2;\n\t\tfinal s:String = 'x';\n\t\tfinal r:R = {a: 1};\n\t\tai.set('lit', [1, 2]);\n\t\tai.set('n', [n]);\n\t\tai.set('inferred', [inferred]);\n\t\tai.set('call', [g()]);\n\t\tai.set('gen', [gen(n)]);\n\t\tai.set('sum', [n + 1]);\n\t\tai.set('len', [s.length]);\n\t\tas.set('lit', ['a', 'b']);\n\t\tas.set('interp', ['a$n']);\n\t\tas.set('v', [s]);\n\t\tsf.set('v', [s]);\n\t\tas.set('up', [s.toUpperCase()]);\n\t\taf.set('n', [n]);\n\t\taf.set('f', [1.5]);\n\t\taf.set('sum', [n + 1]);\n\t\tar.set('r', [r]);\n\t\tar.set('o', [{a: 1}]);\n\t\tan.set('e', []);\n\t\tan.set('v', [n]);\n\t\tad.set('v', [n]);\n\t\tad.set('e', []);\n\t\tmm.set('e', []);\n\t\tmm.set('coal', other ?? []);\n\t\tmm.set('ann', ([] : Map<String, Int>));\n\t\tmm.set('m', ['b' => 1]);\n\t\ttrace(ai, as, af, ar, an, ad, mm, sf);\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"A",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "1c07e8bc0941c0aa",
+				"files": "34596e5fc86fa02f",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "NL1",
+			"note": "a construction assigned to an index: [] only where the container holds that type, a map of maps, Dynamic, an alias, Vector and DynamicAccess keep it; the fixed program compiles and prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"N.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--rule",
+				"prefer-array-literal",
+				"--rule",
+				"prefer-index-access",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"N.hx": "typedef Items = Array<Map<String, Int>>;\n\nclass Holder {\n\n\tpublic var z:Array<Map<String, Int>> = [];\n\tpublic var mz:Map<String, Array<Map<String, Int>>> = [];\n\n\tpublic function new() {}\n\n}\n\nclass N {\n\n\tvar own:Array<Map<String, Int>> = [];\n\n\tfunction new() {\n\t\town[0] = new Map();\n\t\tthis.own[1] = new Map<String, Int>();\n\t}\n\n\tstatic function main():Void {\n\t\tfinal o:Holder = new Holder();\n\t\tfinal z:Array<Map<String, Int>> = [];\n\t\tfinal nz:Null<Array<Map<String, Int>>> = [];\n\t\tfinal zn:Array<Null<Map<String, Int>>> = [];\n\t\tfinal d:Array<Array<Int>> = [];\n\t\tfinal ma:Map<String, Array<Int>> = [];\n\t\tfinal mna:Map<String, Null<Array<Int>>> = [];\n\t\tfinal mz:Map<String, Array<Map<String, Int>>> = ['a' => []];\n\t\tfinal mm:Map<String, Map<String, Int>> = [];\n\t\tfinal md:Map<String, Dynamic> = [];\n\t\tfinal ad:Array<Dynamic> = [];\n\t\tfinal it:Items = [];\n\t\tfinal hm:haxe.ds.Map<String, Array<Int>> = new haxe.ds.Map();\n\t\tfinal v:haxe.ds.Vector<Map<String, Int>> = new haxe.ds.Vector(1);\n\t\tfinal dyn:haxe.DynamicAccess<Array<Int>> = {};\n\t\tz[0] = new Map<String, Int>();\n\t\tif (nz != null) nz[0] = new Map<String, Int>();\n\t\tzn[0] = new Map<String, Int>();\n\t\td[0] = new Array<Int>();\n\t\tma['a'] = new Array<Int>();\n\t\tmna['a'] = new Array<Int>();\n\t\tmz['a'][0] = new Map<String, Int>();\n\t\tmm['a'] = new Map<String, Int>();\n\t\tmd['a'] = new Map<String, Int>();\n\t\tad[0] = new Map<String, Int>();\n\t\tit[0] = new Map<String, Int>();\n\t\thm['a'] = new Array<Int>();\n\t\tv[0] = new Map<String, Int>();\n\t\tdyn['a'] = new Array<Int>();\n\t\to.z[0] = new Map<String, Int>();\n\t\to.mz['a'] = new Array<Map<String, Int>>();\n\t\to.mz['a'][0] = new Map<String, Int>();\n\t\to.mz['a'][0]['x'] = 5;\n\t\tmm.set('b', new Map<String, Int>());\n\t\tfinal un = new Map<String, Int>();\n\t\tfinal n:N = new N();\n\t\tfor (m in [\n\t\t\tz[0],\n\t\t\tnz[0],\n\t\t\tzn[0],\n\t\t\tmz['a'][0],\n\t\t\tmm['a'],\n\t\t\t(md['a'] : Map<String, Int>),\n\t\t\tad[0],\n\t\t\tit[0],\n\t\t\tv[0],\n\t\t\to.z[0],\n\t\t\to.mz['a'][0],\n\t\t\tn.own[0],\n\t\t\tn.own[1]\n\t\t]) m['q'] = 1;\n\t\tfor (a in [d[0], ma['a'], mna['a'], hm['a'], dyn['a']]) a.push(1);\n\t\ttrace(z, nz, zn, d, ma, mna, mz, mm, md, ad, it, hm, v, dyn, o.z, o.mz, un, n.own);\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"N",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "ab0f3939ad39bbd3",
+				"files": "e93fb25fc90c57df",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
 		}
 	]
 }

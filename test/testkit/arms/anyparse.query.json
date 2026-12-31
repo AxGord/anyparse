@@ -13533,6 +13533,13 @@
 			"note": "a literal a type is expected of carries no type, though 4.3.7 types `[1, 2]` handed to a `Dynamic` parameter as `Array<Dynamic>`"
 		},
 		{
+			"name": "M-COMPOSED-ELEMENT-EXPECTED-NULL",
+			"type": "anyparse.query.ComposedValues",
+			"method": "elementExpectation",
+			"force": "null",
+			"note": "an array literal passes nothing of its expected type on to its elements"
+		},
+		{
 			"name": "M-INDEX-HOST-PARENS-KEPT",
 			"type": "anyparse.query.NominalTypes",
 			"method": "INDEX_HOST",
@@ -19136,6 +19143,21 @@
 			"find": "binding.isKey && !keyedAsWritten(container, c)",
 			"replace": "!keyedAsWritten(container, c)",
 			"note": "the element of a project container is refused as its key is"
+		},
+		{
+			"name": "M-NOMINAL-ARRAY-ELEMENT-NAMESAKE",
+			"type": "anyparse.query.NominalTypes",
+			"method": "arrayElementOf",
+			"find": " && !shadowedByNonStdType(index, path, writer)",
+			"replace": "",
+			"note": "a project's own type named Array is read as the standard one"
+		},
+		{
+			"name": "M-NOMINAL-ARRAY-ELEMENT-NONE",
+			"type": "anyparse.query.NominalTypes",
+			"method": "arrayElementOf",
+			"force": "null",
+			"note": "no type is the standard array, so no literal is expected of an element type and every comprehension is kept"
 		},
 		{
 			"name": "M-STD-NAME-UNREAD-PROJECT",

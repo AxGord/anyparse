@@ -425,17 +425,10 @@ enum LiteralExpectation {
 	}
 
 	/**
-	 * The element type of the type source `text` when it is the std array type (`RefShape.arrayTypeNames`, no project type
-	 * shadowing it) applied to one argument; null otherwise.
+	 * The element of the standard array the type source `text`, written in `writer`, names; null for any other type.
 	 */
 	private static function arrayElementOf(text: String, writer: Null<FileInfo>, c: IndexTyping): Null<String> {
-		return switch c.chain.typeSyntax(text)?.shape {
-			case Nominal(path, [element]) if (
-				(c.shape.arrayTypeNames ?? []).contains(path) && !NominalTypes.shadowedByNonStdType(c.index, path, writer?.file)
-			):
-				element.text;
-			case _: null;
-		};
+		return NominalTypes.arrayElementOf(text, c.shape, c.index, c.chain.typeSyntax, writer?.file)?.text;
 	}
 
 	/**

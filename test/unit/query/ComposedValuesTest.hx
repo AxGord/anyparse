@@ -24,11 +24,13 @@ import anyparse.query.Constructs;
 		+ 'function opt(o: Opt) {}\n\n\tstatic function dyn(o: Dyn) {}\n\n\tfunction f<T>(n: Null<Int>, i: Int, fl: Float, s: String, u: '
 		+ 'U, two: Two, plain: Plain, a: Array<Int>, na: Null<Array<Int>>, d: Dynamic, w: W, it: Item) {\n\t\tnew Box<Int>();\n\t\tnew '
 		+ 'Box(i);\n\t\tnew Def();\n\t\tnew Pair<Int>();\n\t\tnew T();\n\t\ta[0];\n\t\tna[0];\n\t\tu[0];\n\t\ttwo[0];\n\t\ttwo["k"];\n'
-		+ '\t\td[0];\n\t\ti + fl;\n\t\ts + i;\n\t\tn + 1;\n\t\t-n;\n\t\ti < fl;\n\t\tn += 1;\n\t\tu + u;\n\t\tplain + 1;\n\t\tfor (k i'
-		+ 'n 0...i) trace(k);\n\t\tColor.Red;\n\t\tfinal xs = [1, 2.5];\n\t\tfinal o = { a: 1, b: "x" };\n\t\tfinal none = [];\n'
-		+ '\t\tfinal pick = i < 0 ? 1 : 2.5;\n\t\tany([1, 2]);\n\t\ttake({ a: 1, inner: { x: 2 } });\n\t\tnum({ v: 1 });\n\t\t(n + 1);\n'
-		+ '\t\tfinal nxs = [n, 1];\n\t\tfinal nfl = [n, 1.5];\n\t\tfinal npick = i < 0 ? n : 1;\n\t\topt({ a: 1, b: 2 });\n\t\topt({ a: '
-		+ '1.5, k: it });\n\t\topt({ a: 2.5, p: plain });\n\t\tdyn({ m: [1], d: { q: 1 } });\n\t\tany(["k" => 1]);\n\t\tw * w;\n\t}\n}\n';
+		+ '\t\td[0];\n\t\ti + fl;\n\t\ts + i;\n\t\tn + 1;\n\t\t-n;\n\t\ti < fl;\n\t\tn += 1;\n\t\tu + u;\n\t\tplain + 1;\n\t\tfor (k in '
+		+ '0...i) trace(k);\n\t\tColor.Red;\n\t\tfinal xs = [1, 2.5];\n\t\tfinal o = { a: 1, b: "x" };\n\t\tfinal none = [];\n\t\tfinal '
+		+ 'pick = i < 0 ? 1 : 2.5;\n\t\tany([1, 2]);\n\t\ttake({ a: 1, inner: { x: 2 } });\n\t\tnum({ v: 1 });\n\t\t(n + 1);\n\t\tfinal '
+		+ 'nxs = [n, 1];\n\t\tfinal nfl = [n, 1.5];\n\t\tfinal npick = i < 0 ? n : 1;\n\t\topt({ a: 1, b: 2 });\n\t\topt({ a: 1.5, k: it '
+		+ '});\n\t\topt({ a: 2.5, p: plain });\n\t\tdyn({ m: [1], d: { q: 1 } });\n\t\tany(["k" => 1]);\n\t\tw * w;\n\t\tfloats([3, 4]);\n'
+		+ '\t\titem([5]);\n\t\tany([{ deep: 1 }]);\n\t\tinners([{ x: 7 }]);\n\t}\n\n\tstatic function floats(o: Array<Float>) {}\n\n'
+		+ '\tstatic function item(o: Item) {}\n\n\tstatic function inners(o: Array<Inner>) {}\n}\n';
 
 	@:pin('control')
 	@:killer('M-COMPOSED-CONSTRUCTION-NULL', 'M-COMPOSED-CONSTRUCTION-AS-WRITTEN')
@@ -200,6 +202,29 @@ import anyparse.query.Constructs;
 		Assert.equals('Map<Int, A>', picked(null), 'branches of one type');
 		Assert.isNull(picked('Map<Int, A>'), 'one branch unread');
 		Assert.isNull(picked('A'), 'the other branch unread');
+	}
+
+	@:pin('control')
+	@:killer('M-COMPOSED-EXPECTED-NULL', 'M-NOMINAL-ARRAY-ELEMENT-NONE')
+	public function testAnArrayLiteralExpectedOfAnArrayIsThatArray(): Void {
+		Assert.equals('Array<Float>', source('ArrayExpr', '[3, 4]'), 'the array expected, not the one its elements make');
+		Assert.isNull(source('ArrayExpr', '[5]'), 'a class is no array');
+	}
+
+	@:pin('control')
+	@:killer('M-COMPOSED-ELEMENT-EXPECTED-NULL')
+	public function testAnArrayLiteralPassesItsElementTypeOn(): Void {
+		Assert.equals('{x: Int}', source('ObjectLit', '{ x: 7 }'), 'the structure the array holds');
+		Assert.equals('{deep:Int}', source('ObjectLit', '{ deep: 1 }'), 'under the dynamic type, what its own fields make');
+	}
+
+	@:pin('control')
+	@:killer('M-NOMINAL-ARRAY-ELEMENT-NAMESAKE')
+	public function testAProjectArrayIsNotTheStandardOne(): Void {
+		final text: String = 'typedef Inner = { x: Int };\n\nclass Array<T> {}\n\nclass C {\n\tstatic function ints(o: Array<Int>) {}\n\n'
+			+ '\tstatic function inners(o: Array<Inner>) {}\n\n\tfunction f() {\n\t\tints([1]);\n\t\tinners([{ x: 2 }]);\n\t}\n}\n';
+		Assert.isNull(ValueDoorsTest.typedIn(text, 'C.hx', [], 'ArrayExpr', '[1]').source, 'an array literal is no instance of it');
+		Assert.isNull(ValueDoorsTest.typedIn(text, 'C.hx', [], 'ObjectLit', '{ x: 2 }').source, 'nor does it hold what the literal does');
 	}
 
 	/** The written-source answer for the node of `kind` starting at the first character of the first `at` of `SOURCE`. */

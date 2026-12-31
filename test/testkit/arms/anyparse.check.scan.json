@@ -2919,9 +2919,9 @@
 		{
 			"name": "M-EF-BRANCHES",
 			"type": "anyparse.check.scan.ElementFit",
-			"method": "partsOf",
-			"find": "_conditionalKinds.contains(bare.kind)",
-			"replace": "false",
+			"method": "valuesOf",
+			"find": "return conditional ?",
+			"replace": "return false ?",
 			"note": "a conditional is judged as a whole, not by its branches"
 		},
 		{
@@ -2931,6 +2931,14 @@
 			"find": "_operandKinds.contains(value.kind) ? Fits([value]) : Other",
 			"replace": "Other",
 			"note": "a body whose type nothing written names is silent instead of handed to the oracle"
+		},
+		{
+			"name": "M-EF-CALL-NOT-AN-OPERAND",
+			"type": "anyparse.check.scan.ElementFit",
+			"method": "new",
+			"find": "shape.callKind,",
+			"replace": "",
+			"note": "a call of no written type is taken for a literal typed by its position, so its comprehension is kept and not reported"
 		},
 		{
 			"name": "M-EF-NULLABLE-ARRAY",
@@ -2973,14 +2981,6 @@
 			"note": "the element an abstract of another file writes is resolved in the comprehension's file"
 		},
 		{
-			"name": "M-EF-SHADOWED-ARRAY",
-			"type": "anyparse.check.scan.ElementFit",
-			"method": "arrayElementOf",
-			"find": " && !NominalTypes.shadowedByNonStdType(_binder._index, path, writer)",
-			"replace": "",
-			"note": "a project's own Array is read as the standard one"
-		},
-		{
 			"name": "M-EF-NO-ARRAY",
 			"type": "anyparse.check.scan.ElementFit",
 			"method": "of",
@@ -2999,10 +2999,10 @@
 		{
 			"name": "M-EF-CONDITIONAL-KINDS",
 			"type": "anyparse.check.scan.ElementFit",
-			"method": "new",
-			"find": "[shape.ternaryKind].concat(shape.ifExpressionKinds ?? [])",
-			"replace": "[shape.ternaryKind].slice(1)",
-			"note": "no kind is a conditional, so a ternary body is judged as a whole and kept"
+			"method": "valuesOf",
+			"find": "bare.kind == shape.ternaryKind || ",
+			"replace": "",
+			"note": "a ternary is no conditional, so a ternary body is judged as a whole and kept"
 		},
 		{
 			"name": "M-NULLFLOW-RAW-LABEL-NAMES",
@@ -3099,6 +3099,77 @@
 			"find": "written.host?.file.file ?? _binder._file",
 			"replace": "_binder._file",
 			"note": "the array an abstract is declared over is asked about from the file using the abstract, so a namesake its own module sees is missed"
+		},
+		{
+			"name": "M-IWL-MAP-TYPES-VALUE",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "slotOf",
+			"find": "typesValue: false",
+			"replace": "typesValue: true",
+			"note": "the index write of a map is taken to type its value, so a literal goes where the compiler refuses it"
+		},
+		{
+			"name": "M-IWL-ARRAY-TYPES-NOTHING",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "slotOf",
+			"find": "typesValue: true",
+			"replace": "typesValue: false",
+			"note": "the index write of an array is taken to type nothing, so a map construction assigned to its element stays"
+		},
+		{
+			"name": "M-IWL-ELEMENTS-UNREAD",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "keeps",
+			"find": "isOfType(ownType(e), element)",
+			"replace": "true",
+			"note": "the elements of a literal are not compared with the element type of the array the map holds"
+		},
+		{
+			"name": "M-IWL-ELEMENTS-NEVER-FIT",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "isOfType",
+			"force": "false",
+			"note": "no element is of the array's element type, so every literal with elements keeps its set"
+		},
+		{
+			"name": "M-IWL-UNKNOWN-VALUE-KEEPS",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "keeps",
+			"find": "element != null && literals",
+			"replace": "element == null || literals",
+			"note": "a map whose value type is not written as an array takes any literal at its index"
+		},
+		{
+			"name": "M-IWL-HELD-TYPE-UNCOMPARED",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "empty",
+			"find": "slot == null || NominalTypes.outerNominalOf(slot.held, _typeSyntax) != typeName",
+			"replace": "slot == null",
+			"note": "what the container holds is not compared with the constructed type, so [] goes into a dynamic element"
+		},
+		{
+			"name": "M-IWL-NESTED-CONTAINER",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "slotAt",
+			"find": "container.kind == _shape.indexAccessKind ? slotAt(container, typeOf)?.held : typeOf(container)",
+			"replace": "typeOf(container)",
+			"note": "a container that is itself an index access is not read through the container it stands in"
+		},
+		{
+			"name": "M-IWL-NO-SYMBOLS",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "new",
+			"find": "_symbols = symbols;",
+			"replace": "_symbols = () -> null;",
+			"note": "the index the rule hands over is dropped, so a project type named Array is not seen"
+		},
+		{
+			"name": "M-IWL-NO-ELEMENTS-PEELED",
+			"type": "anyparse.check.scan.IndexWriteLiteral",
+			"method": "peeled",
+			"find": "NominalTypes.memberLookupReceiverSource(written, _shape.nullableWrapperTypeNames ?? [], _typeSyntax)",
+			"replace": "written",
+			"note": "a nullable container or value is not read through its wrapper"
 		}
 	]
 }

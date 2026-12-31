@@ -1703,6 +1703,29 @@
 			"find": "_arms.build.evaluating(value)",
 			"replace": "_arms.build.evaluating(value) ?? value",
 			"note": "a switch directly in an arm of a switch is written there as a statement, not declined"
+		},
+		{
+			"name": "M-PIA-COLLECTION-SET-FLAGGED",
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"method": "match",
+			"find": "if (value != null && !s.indexWrites.keeps(mapType, value, s.ownType)) return null;",
+			"replace": "",
+			"note": "a set of a collection literal is rewritten to an index write that gives the literal no type"
+		},
+		{
+			"name": "M-NEW-LITERAL-INDEX-TARGET-UNREAD",
+			"type": "anyparse.check.common.loops.NewLiteral",
+			"method": "targetLiteral",
+			"find": "if (target.kind == s.shape.indexAccessKind) return s.indexWrites.empty(target, s.typeName, s.typeOf);",
+			"replace": "",
+			"note": "an index target is not asked of its container, so every construction assigned to one stays without the container's reason"
+		},
+		{
+			"name": "M-NEW-LITERAL-NO-REASON",
+			"type": "anyparse.check.common.loops.NewLiteral",
+			"method": "declineOf",
+			"force": "''",
+			"note": "a finding the fix leaves alone says nothing about why"
 		}
 	]
 }

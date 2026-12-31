@@ -8,8 +8,8 @@ import anyparse.query.CanonicalEdit;
 import anyparse.query.Constructs;
 import anyparse.query.IndexScope;
 import anyparse.query.LexicalRegions;
+import anyparse.query.LoopBinders;
 import anyparse.query.NodeShape;
-import anyparse.query.NominalTypes;
 import anyparse.query.ParenGuard;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
@@ -612,7 +612,7 @@ private typedef Head = {
 	 * bound the key.
 	 */
 	private static function forIfHead(forNode: QueryNode, s: Seams, probe: MemberProbe): Null<Head> {
-		if (forNode.kind != s.forStmtKind || NominalTypes.hasIterationValueBinder(forNode, s.valueBinderKinds)) return null;
+		if (forNode.kind != s.forStmtKind || LoopBinders.hasIterationValueBinder(forNode, s.valueBinderKinds)) return null;
 		final operands: Array<QueryNode> = BinderScan.loopOperands(forNode, s.valueBinderKinds);
 		final loopVar: Null<String> = forNode.name;
 		if (loopVar == null || !LoopScan.hasForShape(operands)) return null;

@@ -10,6 +10,22 @@
 			"site": "Or:3",
 			"hash": "bf1b7542db45736b05a237ee60fa6fc5",
 			"reason": "the Break form is matched through nullInitLocalName, which reads the null initializer off the declaration, so it always has a child"
+		},
+		{
+			"type": "anyparse.check.haxe.loops.LambdaLoopScan",
+			"member": "forIfHead",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "3dbc925f2a258beff97244cc819d2c6f",
+			"reason": "both callers hand over a statement of a block, and what follows reads the same null out of any other kind: the shape wants a name and two operands, the last an `if` with no `else` or a write; a local function wraps its body in a node of its own, and an initializer `if` with no `else` has no value to hold"
+		},
+		{
+			"type": "anyparse.check.haxe.loops.PreferFind",
+			"member": "forIfHead",
+			"operator": "drop-left-operand",
+			"site": "Or:0",
+			"hash": "3dbc925f2a258beff97244cc819d2c6f",
+			"reason": "every caller hands over a statement of a block, and what follows reads the same null out of any other kind: the shape wants a name and two operands, the last an `if` with no `else` or a write; a local function wraps its body in a node of its own, and an initializer `if` with no `else` has no value to hold"
 		}
 	]
 }

@@ -1,6 +1,7 @@
 package anyparse.check.common.loops;
 
 import anyparse.check.common.control.BranchChain;
+import anyparse.check.scan.IndexWriteLiteral;
 import anyparse.query.BinderScan;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.NodeShape;
@@ -45,6 +46,26 @@ private typedef Cfg = {
 
 };
 
+/** One file of a run, as the receiver and value gates read it. */
+private typedef FileScope = {
+
+	final file: String;
+	final root: QueryNode;
+	final cfg: Cfg;
+	final declaredTypes: Map<Int, String>;
+	final declaredTypeSources: Map<Int, String>;
+	final symbols: () -> Null<SymbolIndex>;
+
+	/** The binders a name resolver cannot see; null when the grammar cannot tell. */
+	final invisibleBinders: () -> Null<Array<String>>;
+
+	/** The written type an expression has by itself. */
+	final ownType: (QueryNode) -> Null<String>;
+
+	final indexWrites: IndexWriteLiteral;
+
+};
+
 /**
  * Flags a `Map` read / write spelled as a method call where index access is idiomatic —
  * `m.get(k)` → `m[k]`, `m.set(k, v)` → `m[k] = v` — per the user preference "access values
@@ -85,11 +106,10 @@ private typedef Cfg = {
  * (`m.get(n.get(k))`) yield overlapping edits; `RefactorSupport.dropContainedEdits` keeps the
  * outer, the inner is caught on the next `--fix` pass.
  *
- * A `set` whose VALUE argument is an object literal is not flagged at all: `m[k] = v` goes
- * through the `Map` abstract @:arrayAccess write, which does not propagate the map value type
- * into the argument the way `set(k, v)` does, so the literal keeps its own all-`var` inferred
- * structure and fails to unify with any value type carrying even one `final` field (through
- * `Null<V>` too). A value that merely CONTAINS a literal
+ * A `set` whose VALUE argument is an object literal is not flagged at all: `m[k] = v` goes through the `Map` abstract
+ * @:arrayAccess write, which types the literal without the map's value type, so it fails to unify with one carrying a
+ * `final` field. An array or map literal is refused for the same reason unless the map is written to hold arrays and
+ * every element has their element type by itself (`IndexWriteLiteral.keeps`). A value that merely CONTAINS a literal
  * (`m.set(k, f({ a: 1 }))`) is unaffected — there the literal is typed against the parameter.
  *
  * ## Cross-file scope
@@ -126,26 +146,33 @@ private typedef Cfg = {
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		// A path receiver's member types resolve cross-file; the index is built at most once, on
 		// first demand, because most runs never reach a path receiver that cleared every other gate.
-		final resolveSymbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
+		final symbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex(files, plugin);
+		final indexWrites: IndexWriteLiteral = new IndexWriteLiteral(plugin, symbols);
 		return RunScan.collectWith(files, plugin, config(plugin), (entry, root, c, violations) -> {
-			final declaredTypes: Map<Int, String> = c.typed.declaredTypes(entry.source);
-			final declaredTypeSources: Map<Int, String> = c.typed.declaredTypeSources(entry.source);
 			// The invisible-binder scan is per FILE while the implicit-`this` gate is per site, and
 			// most files never reach it — so it is built at most once, on first demand. `computed`
 			// distinguishes a cached null (the grammar cannot answer) from "not yet scanned".
 			var binders: Null<Array<String>> = null;
 			var bindersComputed: Bool = false;
-			final resolveBinders: () -> Null<Array<String>> = () -> {
-				if (!bindersComputed) {
-					bindersComputed = true;
-					binders = BinderScan.resolverInvisibleBinderNames(root, c.shape);
-				}
-				return binders;
+			final scope: FileScope = {
+				file: entry.file,
+				root: root,
+				cfg: c,
+				declaredTypes: c.typed.declaredTypes(entry.source),
+				declaredTypeSources: c.typed.declaredTypeSources(entry.source),
+				symbols: symbols,
+				invisibleBinders: () -> {
+					if (!bindersComputed) {
+						bindersComputed = true;
+						binders = BinderScan.resolverInvisibleBinderNames(root, c.shape);
+					}
+					return binders;
+				},
+				ownType: LoopScan.lazyPathTypes(entry.source, plugin, root, entry.file, symbols),
+				indexWrites: indexWrites
 			};
-			final matcher: (QueryNode, Null<String>) -> Null<Match> = (call, parentKind) ->
-				match(call, parentKind, root, declaredTypes, declaredTypeSources, c, resolveSymbols, entry.file, resolveBinders);
 			collect(
-				root, null, c, matcher,
+				root, null, c, match.bind(_, _, scope),
 				m -> violations.push({
 					file: entry.file,
 					span: m.callSpan,
@@ -223,23 +250,23 @@ private typedef Cfg = {
 
 	/**
 	 * If `call` is a `Map`-abstract `get(k)` / `set(k, v)` on an identifier or path receiver,
-	 * return the resolved match; else null. Layers the receiver-type gate and the
-	 * INFERENCE-FRAGILITY gate onto the structural shape from `structuralMatch`: a key (or set
+	 * return the resolved match; else null. Layers the receiver-type gate, the collection-literal gate of a set value
+	 * (`IndexWriteLiteral.keeps`) and the INFERENCE-FRAGILITY gate onto the structural shape from `structuralMatch`: a key (or set
 	 * value) whose subtree contains a null guard — a null-comparison ternary or `??` — with an
 	 * inference-open fallback is a conservative miss, because dropping the method-argument context
 	 * (`m[k]` types the key in VALUE mode) would flip that fallback's inferred constraint to
 	 * `Null<…>` and break an active `@:nullSafety` scope downstream
 	 * (`TypeResolver.isInferenceFragileNullGuard`).
 	 */
-	private static function match(
-		call: QueryNode, parentKind: Null<String>, root: QueryNode, declaredTypes: Map<Int, String>, declaredTypeSources: Map<Int, String>,
-		cfg: Cfg, symbols: () -> Null<SymbolIndex>, file: String, invisibleBinders: () -> Null<Array<String>>
-	): Null<Match> {
-		final m: Null<Match> = structuralMatch(call, parentKind, cfg);
+	private static function match(call: QueryNode, parentKind: Null<String>, s: FileScope): Null<Match> {
+		final m: Null<Match> = structuralMatch(call, parentKind, s.cfg);
 		if (m == null) return null;
-		if (!receiverIsMap(m.recv, root, declaredTypes, declaredTypeSources, cfg, symbols, file, invisibleBinders)) return null;
+		final mapType: Null<String> = receiverMapType(m.recv, s);
+		if (mapType == null) return null;
+		final value: Null<QueryNode> = m.value;
+		if (value != null && !s.indexWrites.keeps(mapType, value, s.ownType)) return null;
 		for (i in 1...call.children.length) {
-			if (containsFragileNullGuard(call.children[i], m.callSpan, root, declaredTypes, cfg)) return null;
+			if (containsFragileNullGuard(call.children[i], m.callSpan, s.root, s.declaredTypes, s.cfg)) return null;
 		}
 		return m;
 	}
@@ -260,8 +287,8 @@ private typedef Cfg = {
 	}
 
 	/**
-	 * Whether `recv` is an identifier or path whose declared type resolves to a `Map`-abstract
-	 * nominal — directly (`Map`), or a nullable wrapper unwrapping to one (`Null<Map<…>>`). A bare
+	 * The written type of `recv`, an identifier or path whose declared type resolves to a `Map`-abstract
+	 * nominal — directly (`Map`), or a nullable wrapper unwrapping to one (`Null<Map<…>>`) — else null. A bare
 	 * identifier resolves through its binding annotation, or — when it names no value binding at all
 	 * — through the enclosing type's member closure as an implicit-`this` read
 	 * (`RefactorSupport.implicitThisMemberTypeSource`, which walks the `extends` chain import-aware
@@ -272,46 +299,38 @@ private typedef Cfg = {
 	 * An unresolved binding / path / type is a conservative miss — index access `[]` compiles only on
 	 * the abstract, so this gate never flags without positive Map proof.
 	 */
-	private static function receiverIsMap(
-		recv: QueryNode, root: QueryNode, declaredTypes: Map<Int, String>, declaredTypeSources: Map<Int, String>, cfg: Cfg,
-		symbols: () -> Null<SymbolIndex>, file: String, invisibleBinders: () -> Null<Array<String>>
-	): Bool {
-		final path: Null<Array<String>> = NominalTypes.pathOf(recv, cfg.identKind, cfg.fieldKind);
-		if (path == null) return false;
+	private static function receiverMapType(recv: QueryNode, s: FileScope): Null<String> {
+		final path: Null<Array<String>> = NominalTypes.pathOf(recv, s.cfg.identKind, s.cfg.fieldKind);
+		if (path == null) return null;
 		if (path.length == 1) {
-			final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(recv, root, cfg.shape);
-			if (bindingFrom == null) return inheritedIsMap(recv, root, cfg, symbols, file, invisibleBinders);
-			final typeName: Null<String> = declaredTypes[bindingFrom];
-			return typeName != null && nominalIsMap(typeName, declaredTypeSources[bindingFrom], cfg);
+			final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(recv, s.root, s.cfg.shape);
+			if (bindingFrom == null) return inheritedMapType(recv, s);
+			final typeName: Null<String> = s.declaredTypes[bindingFrom];
+			final written: Null<String> = s.declaredTypeSources[bindingFrom];
+			return typeName != null && nominalIsMap(typeName, written, s.cfg) ? written ?? typeName : null;
 		}
-		final index: Null<SymbolIndex> = symbols();
-		if (index == null) return false;
+		final index: Null<SymbolIndex> = s.symbols();
+		if (index == null) return null;
 		// A value / this root resolves through the simple-name segment walk; a static TYPE-name
 		// root (no value binding) resolves import-aware from the reference file's scope.
-		final rootType: Null<String> = NominalTypes.pathRootTypeName(recv, root, declaredTypes, cfg.shape);
-		final src: Null<String> = NominalTypes.pathReceiverMemberTypeSource(path, rootType, index, file);
-		if (src == null) return false;
-		final nominal: Null<String> = NominalTypes.outerNominalOf(src, cfg.typeSyntax);
-		return nominal != null && nominalIsMap(nominal, src, cfg);
+		final rootType: Null<String> = NominalTypes.pathRootTypeName(recv, s.root, s.declaredTypes, s.cfg.shape);
+		return asMapType(NominalTypes.pathReceiverMemberTypeSource(path, rootType, index, s.file), s.cfg);
 	}
 
 	/**
-	 * Whether an UNBOUND bare identifier is an implicit-`this` read of a `Map`-abstract member of
-	 * the enclosing type — in practice a member declared by a SUPERTYPE, which the scope resolver
-	 * does not answer for because it resolves declarations, not inheritance (an own-class field IS
-	 * answered, in this file or not). Requires the cross-file index; an unresolved member, or one
-	 * whose written type is not a `Map`, is a conservative miss like every other receiver here.
+	 * The written type of an UNBOUND bare identifier that is an implicit-`this` read of a `Map`-abstract member of the
+	 * enclosing type, else null — in practice a member declared by a SUPERTYPE, which the scope resolver does not answer for
+	 * because it resolves declarations, not inheritance (an own-class field IS answered, in this file or not). Requires the
+	 * cross-file index; an unresolved member, or one whose written type is not a `Map`, is a conservative miss like every
+	 * other receiver here.
 	 */
-	private static function inheritedIsMap(
-		recv: QueryNode, root: QueryNode, cfg: Cfg, symbols: () -> Null<SymbolIndex>, file: String,
-		invisibleBinders: () -> Null<Array<String>>
-	): Bool {
-		final index: Null<SymbolIndex> = symbols();
-		if (index == null) return false;
-		final src: Null<String> = RefactorSupport.implicitThisMemberTypeSource(recv, root, cfg.shape, index, file, invisibleBinders());
-		if (src == null) return false;
-		final nominal: Null<String> = NominalTypes.outerNominalOf(src, cfg.typeSyntax);
-		return nominal != null && nominalIsMap(nominal, src, cfg);
+	private static function inheritedMapType(recv: QueryNode, s: FileScope): Null<String> {
+		final index: Null<SymbolIndex> = s.symbols();
+		return index == null
+			? null
+			: asMapType(
+				RefactorSupport.implicitThisMemberTypeSource(recv, s.root, s.cfg.shape, index, s.file, s.invisibleBinders()), s.cfg
+			);
 	}
 
 	/**
@@ -383,6 +402,13 @@ private typedef Cfg = {
 			isSet: isSet,
 			isStatement: parentKind == cfg.exprStmtKind
 		};
+	}
+
+	/** `written` where it names the `Map` abstract, directly or in a nullable wrapper; null for any other type. */
+	private static function asMapType(written: Null<String>, cfg: Cfg): Null<String> {
+		if (written == null) return null;
+		final nominal: Null<String> = NominalTypes.outerNominalOf(written, cfg.typeSyntax);
+		return nominal != null && nominalIsMap(nominal, written, cfg) ? written : null;
 	}
 
 }

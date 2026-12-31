@@ -91,6 +91,18 @@ class PreferMapLiteralCheckTest extends Test {
 		Assert.equals('<0 edits>', fixTextIndexed(src));
 	}
 
+	/** A field of another value is not the enclosing type's field of that name: its own type may be `Dynamic`. */
+	public function testGateRefusesFieldOfAnotherValue(): Void {
+		assertGateRefuses(
+			'class C { var m: Map<Int, Int>; function f(other: D): Void { other.m = new Map(); } }\nclass D { public var m: Dynamic; }'
+		);
+	}
+
+	public function testFixOfNoFindingsEditsNothing(): Void {
+		final source: String = 'class C { public var m: Map<String, Int> = new Map(); }';
+		Assert.equals(0, CheckFixture.fixOf(new PreferMapLiteral(), source, []).length);
+	}
+
 	private function wrap(expr: String): String {
 		return 'class C {\n\tfunction f():Void {\n\t\tvar x = $expr;\n\t}\n}';
 	}

@@ -2,6 +2,7 @@ package anyparse.check.common.loops;
 
 import anyparse.query.CanonicalEdit;
 import anyparse.query.ElementSpan;
+import anyparse.query.LoopBinders;
 import anyparse.query.MemberWriteScan;
 import anyparse.query.OccurrenceScan;
 import anyparse.query.ParseGate;
@@ -294,7 +295,7 @@ private typedef Cfg = {
 		// explicitly. Reading `children[0]` used to reach the same refusal by accident — the binder
 		// sits ahead of the iterable, so `keysReceiver` rejected the binder rather than the loop —
 		// and taking the real iterable removes that accident along with the trap.
-		if (NominalTypes.hasIterationValueBinder(loop, cfg.valueBinderKinds)) return null;
+		if (LoopBinders.hasIterationValueBinder(loop, cfg.valueBinderKinds)) return null;
 		final iterable: Null<QueryNode> = NominalTypes.iterationIterable(loop, cfg.valueBinderKinds);
 		if (iterable == null) return null;
 		final body: QueryNode = loop.children[loop.children.length - 1];

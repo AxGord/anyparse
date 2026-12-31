@@ -21,6 +21,7 @@ import anyparse.query.NominalTypes;
 import anyparse.check.common.control.BranchChain;
 import anyparse.query.Constructs;
 import anyparse.query.MemberKinds;
+import anyparse.query.LoopBinders;
 
 /**
  * Which of the three loop directions a scan claims — disjoint by the sink: the
@@ -798,7 +799,7 @@ private typedef Masks = { var comments: Array<Span>; var inert: Array<Span>; }
 	 * single-binder one and be rewritten, so the refusal is the sole gate and a test can prove it.
 	 */
 	private static function forIfHead(forNode: QueryNode, source: String, s: Seams, probe: Probes, ?sink: FlagSink): Null<Head> {
-		if (forNode.kind != s.forStmtKind || NominalTypes.hasIterationValueBinder(forNode, s.valueBinderKinds)) return null;
+		if (forNode.kind != s.forStmtKind || LoopBinders.hasIterationValueBinder(forNode, s.valueBinderKinds)) return null;
 		final operands: Array<QueryNode> = BinderScan.loopOperands(forNode, s.valueBinderKinds);
 		final loopVar: Null<String> = forNode.name;
 		if (loopVar == null || !LoopScan.hasForShape(operands)) return null;

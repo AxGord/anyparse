@@ -21,7 +21,7 @@ import anyparse.query.SymbolIndex;
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-		return NewLiteral.fix(source, violations, plugin, TYPE_NAME, index);
+		return NewLiteral.fix(source, violations, plugin, TYPE_NAME, id(), index);
 	}
 
 }

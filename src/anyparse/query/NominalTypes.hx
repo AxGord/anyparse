@@ -191,11 +191,6 @@ typedef IteratedValue = {
 		reading: c -> c.seen
 	};
 
-	/** Whether `loop` carries a key-value VALUE binder — i.e. it binds a key AND a value. */
-	public static inline function hasIterationValueBinder(loop: QueryNode, valueBinderKinds: Array<String>): Bool {
-		return iterationValueBinder(loop, valueBinderKinds) != null;
-	}
-
 	/**
 	 * The dotted segments of a PATH expression — a root identifier (or a self reference)
 	 * followed by plain field accesses, so `session.files` yields `['session', 'files']` — or
@@ -748,6 +743,21 @@ typedef IteratedValue = {
 		final own: Null<RefHit> = hits.find(h -> h.span.from == span.from && h.span.to == span.to);
 		final bound: Null<Span> = own?.bindingSpan;
 		return bound != null && hits.exists(h -> h.writes && h.bindingSpan?.from == bound.from && h.bindingSpan?.to == bound.to);
+	}
+
+	/**
+	 * The one answer to "what is the element of the standard array this written type is": the type argument of `written` where it
+	 * is an array type of `shape` that no project type shadows, applied to one argument; null for any other type. `writer` is the
+	 * file that writes it, as for `shadowedByNonStdType`.
+	 */
+	public static function arrayElementOf(
+		written: String, shape: RefShape, index: Null<SymbolIndex>, typeSyntax: TypeSyntaxReader, writer: Null<String>
+	): Null<TypeSyntax> {
+		return switch typeSyntax(written)?.shape {
+			case Nominal(path, [element]) if ((shape.arrayTypeNames ?? []).contains(path) && !shadowedByNonStdType(index, path, writer)):
+				element;
+			case _: null;
+		}
 	}
 
 	/**
