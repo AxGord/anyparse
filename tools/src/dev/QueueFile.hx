@@ -122,7 +122,7 @@ typedef QueueLine = {
 			if (row.startsWith(NOTE_FROM))
 				maps.push(['from' => scalar(row.substr(NOTE_FROM.length).trim())])
 			else if (maps.length > 0 && NOTE_FIELD.match(row))
-				maps[maps.length - 1].set(NOTE_FIELD.matched(1), scalar(NOTE_FIELD.matched(2).trim()));
+				maps[maps.length - 1][NOTE_FIELD.matched(1)] = scalar(NOTE_FIELD.matched(2).trim());
 		}
 		for (map in maps) into.push({ from: map.get('from') ?? '', date: map.get('date') ?? '', text: map.get('text') ?? '' });
 	}

@@ -6003,6 +6003,50 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "PIA2",
+			"note": "a receiver that is an element of a declared container, by index or get: rewritten where the element is a Map, kept for a StringMap; prefer-map-literal beside it leaves the construction; the fixed program compiles and prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"E.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--rule",
+				"prefer-index-access",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"E.hx": "import haxe.ds.StringMap;\n\nclass E {\n\n\tstatic function main():Void {\n\t\tfinal a:Array<String> = ['x', 'y', 'z'];\n\t\tfinal h:Map<String, Map<String, Map<String, String>>> = [];\n\t\th.set(a[0], new Map<String, Map<String, String>>());\n\t\th[a[0]].set(a[1], new Map<String, String>());\n\t\th[a[0]].get(a[1]).set(a[2], 'v');\n\t\th.get(a[0]).get(a[1]).set('w', h.get(a[0]).get(a[1]).get(a[2]));\n\t\tfinal l:Array<Map<String, Int>> = [new Map<String, Int>()];\n\t\tl[0].set('k', 1);\n\t\tfinal n:Map<String, Null<Map<String, Int>>> = ['q' => new Map<String, Int>()];\n\t\tn['q'].set('k', 2);\n\t\tfinal s:Map<String, StringMap<Int>> = ['s' => new StringMap<Int>()];\n\t\ts['s'].set('k', 3);\n\t\ttrace(h['x']['y']['z'], h['x']['y']['w'], l[0].get('k'), n.get('q').get('k'), s['s'].get('k'));\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"E",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "fd19412955fe721f",
+				"files": "6f71bfaaefd93403",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
 		}
 	]
 }

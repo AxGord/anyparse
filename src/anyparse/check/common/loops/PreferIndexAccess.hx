@@ -87,11 +87,10 @@ private typedef FileScope = {
  * through `RefactorSupport.implicitThisMemberTypeSource`) OR a PATH
  * — a chain of plain field accesses over an identifier or `this` (`this.m`, `obj.m`, `a.b.c`),
  * whose root resolves the same way and whose field segments resolve cross-file through a
- * `SymbolIndex` (`NominalTypes.pathRootTypeName` / `pathFinalMemberTypeSource`). An
- * unresolvable receiver, a `StringMap` / `IntMap` / other concrete-map or unrelated type, and
- * a receiver with a call / index access / `?.` link anywhere in its path are all conservative
- * misses — the rule never flags without positive Map proof, since rewriting a non-Map to `[]`
- * is a compile error.
+ * `SymbolIndex` (`NominalTypes.pathRootTypeName` / `pathFinalMemberTypeSource`) OR an ELEMENT of
+ * such a receiver, `xs[i]` or `m.get(k)` at any depth, typed by what the container is written to
+ * hold. Any other receiver or type is a conservative miss: rewriting a non-Map to `[]` is a
+ * compile error.
  *
  * ## Arity + position
  *
@@ -249,7 +248,7 @@ private typedef FileScope = {
 	}
 
 	/**
-	 * If `call` is a `Map`-abstract `get(k)` / `set(k, v)` on an identifier or path receiver,
+	 * If `call` is a `get(k)` / `set(k, v)` on a receiver proven a `Map` abstract,
 	 * return the resolved match; else null. Layers the receiver-type gate, the collection-literal gate of a set value
 	 * (`IndexWriteLiteral.keeps`) and the INFERENCE-FRAGILITY gate onto the structural shape from `structuralMatch`: a key (or set
 	 * value) whose subtree contains a null guard — a null-comparison ternary or `??` — with an
@@ -287,50 +286,61 @@ private typedef FileScope = {
 	}
 
 	/**
-	 * The written type of `recv`, an identifier or path whose declared type resolves to a `Map`-abstract
-	 * nominal — directly (`Map`), or a nullable wrapper unwrapping to one (`Null<Map<…>>`) — else null. A bare
+	 * The written type of `recv` where it names the `Map` abstract, directly or in a nullable wrapper, else null. An unresolved
+	 * receiver is a conservative miss: index access `[]` compiles only on the abstract.
+	 */
+	private static function receiverMapType(recv: QueryNode, s: FileScope): Null<String> {
+		return asMapType(receiverType(recv, s), s.cfg);
+	}
+
+	/**
+	 * The written type of `recv`: an element read, by index or by a `get(k)` of a proven `Map`, is what its container is written to
+	 * hold, at any depth; an identifier or path is what it is declared. Null for any other expression.
+	 */
+	private static function receiverType(recv: QueryNode, s: FileScope): Null<String> {
+		if (recv.kind != s.cfg.shape.indexAccessKind && recv.kind != s.cfg.callKind) return declaredType(recv, s);
+		final container: Null<String> = if (recv.kind == s.cfg.callKind) {
+			final read: Null<Match> = structuralMatch(recv, null, s.cfg);
+			read == null || read.isSet ? null : receiverMapType(read.recv, s);
+		} else {
+			receiverType(recv.children[0], s);
+		};
+		return container == null ? null : s.indexWrites.held(container);
+	}
+
+	/**
+	 * The written type of `recv`, an identifier or path, else null. A bare
 	 * identifier resolves through its binding annotation, or — when it names no value binding at all
-	 * — through the enclosing type's member closure as an implicit-`this` read
-	 * (`RefactorSupport.implicitThisMemberTypeSource`, which walks the `extends` chain import-aware
-	 * and refuses a name any resolver-invisible binder shadows); a path resolves its root through
+	 * — through the enclosing type's member closure as an implicit-`this` read (`inheritedType`); a path resolves its root through
 	 * `pathRootTypeName` (a binding annotation, or, for `this`, the enclosing type; or, for a static
 	 * TYPE-name root, the unique type it names in scope — NOT the implicit-`this` arm, which is
 	 * bare-identifier only) and walks each field segment's member type cross-file through `symbols`.
-	 * An unresolved binding / path / type is a conservative miss — index access `[]` compiles only on
-	 * the abstract, so this gate never flags without positive Map proof.
 	 */
-	private static function receiverMapType(recv: QueryNode, s: FileScope): Null<String> {
+	private static function declaredType(recv: QueryNode, s: FileScope): Null<String> {
 		final path: Null<Array<String>> = NominalTypes.pathOf(recv, s.cfg.identKind, s.cfg.fieldKind);
 		if (path == null) return null;
 		if (path.length == 1) {
 			final bindingFrom: Null<Int> = TypeResolver.identBindingFrom(recv, s.root, s.cfg.shape);
-			if (bindingFrom == null) return inheritedMapType(recv, s);
-			final typeName: Null<String> = s.declaredTypes[bindingFrom];
-			final written: Null<String> = s.declaredTypeSources[bindingFrom];
-			return typeName != null && nominalIsMap(typeName, written, s.cfg) ? written ?? typeName : null;
+			return bindingFrom == null ? inheritedType(recv, s) : s.declaredTypeSources[bindingFrom] ?? s.declaredTypes[bindingFrom];
 		}
 		final index: Null<SymbolIndex> = s.symbols();
 		if (index == null) return null;
 		// A value / this root resolves through the simple-name segment walk; a static TYPE-name
 		// root (no value binding) resolves import-aware from the reference file's scope.
 		final rootType: Null<String> = NominalTypes.pathRootTypeName(recv, s.root, s.declaredTypes, s.cfg.shape);
-		return asMapType(NominalTypes.pathReceiverMemberTypeSource(path, rootType, index, s.file), s.cfg);
+		return NominalTypes.pathReceiverMemberTypeSource(path, rootType, index, s.file);
 	}
 
 	/**
-	 * The written type of an UNBOUND bare identifier that is an implicit-`this` read of a `Map`-abstract member of the
-	 * enclosing type, else null — in practice a member declared by a SUPERTYPE, which the scope resolver does not answer for
-	 * because it resolves declarations, not inheritance (an own-class field IS answered, in this file or not). Requires the
-	 * cross-file index; an unresolved member, or one whose written type is not a `Map`, is a conservative miss like every
-	 * other receiver here.
+	 * The written type of an UNBOUND bare identifier that is an implicit-`this` read of a member of the enclosing type, else
+	 * null — in practice a member declared by a SUPERTYPE, which the scope resolver does not answer for because it resolves
+	 * declarations, not inheritance (`RefactorSupport.implicitThisMemberTypeSource` walks the `extends` chain import-aware and
+	 * refuses a name any resolver-invisible binder shadows). Requires the cross-file index.
 	 */
-	private static function inheritedMapType(recv: QueryNode, s: FileScope): Null<String> {
+	private static function inheritedType(recv: QueryNode, s: FileScope): Null<String> {
 		final index: Null<SymbolIndex> = s.symbols();
 		return index == null
-			? null
-			: asMapType(
-				RefactorSupport.implicitThisMemberTypeSource(recv, s.root, s.cfg.shape, index, s.file, s.invisibleBinders()), s.cfg
-			);
+			? null : RefactorSupport.implicitThisMemberTypeSource(recv, s.root, s.cfg.shape, index, s.file, s.invisibleBinders());
 	}
 
 	/**
@@ -359,8 +369,8 @@ private typedef FileScope = {
 	}
 
 	/**
-	 * The structural shape of a `get(k)` / `set(k, v)` call on an identifier or path receiver —
-	 * the arity check, the receiver as a plain path, and the key / value / statement-position
+	 * The structural shape of a `get(k)` / `set(k, v)` call on any receiver —
+	 * the arity check and the receiver / key / value / statement-position
 	 * extraction — WITHOUT the type gate. `run` layers the type + null-guard gates on top; `fix`
 	 * uses it alone and keeps only the spans `run` already flagged, so the fix trusts detection
 	 * and needs no cross-file index of its own.
@@ -385,7 +395,7 @@ private typedef FileScope = {
 		final method: Null<String> = callee.name;
 		if (callee.kind != cfg.fieldKind || method == null || callee.children.length != 1) return null;
 		final recv: QueryNode = callee.children[0];
-		if (NominalTypes.pathOf(recv, cfg.identKind, cfg.fieldKind) == null) return null;
+
 		final isSet: Bool = if (method == GET_METHOD && call.children.length == GET_ARG_COUNT + 1)
 			false;
 		else if (method == SET_METHOD && call.children.length == SET_ARG_COUNT + 1)

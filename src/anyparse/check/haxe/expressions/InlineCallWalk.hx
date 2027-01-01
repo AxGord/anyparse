@@ -33,7 +33,7 @@ package anyparse.check.haxe.expressions;
 		final scoped: Bool = (_shape.functionKinds ?? []).contains(node.kind);
 		if (scoped) _scopes.push([]);
 		if (_inlineKinds.contains(node.kind) && _scopes.length > 0 && holdsLiteral(node))
-			_scopes[_scopes.length - 1].set(node.name ?? '', true);
+			_scopes[_scopes.length - 1][node.name ?? ''] = true;
 		report(node, inOperand);
 		final short: Bool = _shortCircuit.contains(node.kind);
 		final lambda: Bool = (_shape.lambdaKinds ?? []).contains(node.kind);

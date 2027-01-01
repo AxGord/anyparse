@@ -35,6 +35,38 @@
 			"note": "a `set` whose value argument is an OBJECT LITERAL is matched again at the seam `run` and `fix` share, so the fixer rewrites it to an index assignment Haxe rejects (`No @:arrayAccess function for haxe.ds.Map accepts arguments of String and { ... }`)"
 		},
 		{
+			"name": "M-PIA-INDEX-RECEIVER-UNREAD",
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"method": "receiverType",
+			"find": "receiverType(recv.children[0], s);",
+			"replace": "null;",
+			"note": "an index read of a container has no type, so a `set` or `get` on the map it reads is not reported"
+		},
+		{
+			"name": "M-PIA-GET-RECEIVER-UNREAD",
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"method": "receiverType",
+			"find": "receiverMapType(read.recv, s);",
+			"replace": "null;",
+			"note": "a `get(k)` of a map has no type, so a `set` or `get` on the map it reads is not reported"
+		},
+		{
+			"name": "M-PIA-GET-OF-ANY-CONTAINER",
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"method": "receiverType",
+			"find": "receiverMapType(read.recv, s);",
+			"replace": "receiverType(read.recv, s);",
+			"note": "`get` of an array is read as an element of it, so a call on whatever that foreign method returns is rewritten"
+		},
+		{
+			"name": "M-PIA-RECEIVER-TYPE-UNGATED",
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"method": "receiverMapType",
+			"find": "asMapType(receiverType(recv, s), s.cfg)",
+			"replace": "receiverType(recv, s)",
+			"note": "a receiver of any written type passes for a map, so `get` / `set` of a StringMap or a project class is rewritten to an index the compiler refuses"
+		},
+		{
 			"name": "M-COUNT-CONFLICT-SILENT",
 			"type": "anyparse.check.common.loops.DeadBinderCounterLoop",
 			"method": "fixWalk",

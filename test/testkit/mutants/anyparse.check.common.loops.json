@@ -82,6 +82,14 @@
 			"site": "And:0",
 			"hash": "82f2f6267d87fa29b613de9471718800",
 			"reason": "the map is asked only for the span of a flagged construction; without the kind test it also holds spans nobody asks for, and no node inside a construction has the construction's own span"
+		},
+		{
+			"type": "anyparse.check.common.loops.PreferIndexAccess",
+			"member": "receiverType",
+			"operator": "drop-right-operand",
+			"site": "Or:0",
+			"hash": "fcf7bf1a1d4ccbdb4db00648e7add34a",
+			"reason": "the dropped test excludes a `set` call as a receiver: `m.set(k, v)` returns Void, so `m.set(k, v).get(x)` is no program the compiler takes"
 		}
 	]
 }

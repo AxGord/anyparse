@@ -60,9 +60,14 @@ private typedef Slot = { final held: String; final typesValue: Bool; };
 	public function keeps(container: String, value: QueryNode, ownType: (QueryNode) -> Null<String>): Bool {
 		final literals: Array<QueryNode> = ElementFit.valuesOf(value, _shape).filter(v -> v.kind == _shape.arrayLiteralKind);
 		if (literals.length == 0) return true;
-		final held: Null<String> = slotOf(container)?.held;
-		final element: Null<TypeSyntax> = held == null ? null : arrayElementOf(held);
+		final written: Null<String> = held(container);
+		final element: Null<TypeSyntax> = written == null ? null : arrayElementOf(written);
 		return element != null && literals.foreach(literal -> literal.children.foreach(e -> isOfType(ownType(e), element)));
+	}
+
+	/** The written type of what the container written as `container` holds, out of a nullable wrapper; null for any other type. */
+	public function held(container: String): Null<String> {
+		return slotOf(container)?.held;
 	}
 
 	private inline function peeled(written: String): String {
