@@ -92,6 +92,27 @@ import anyparse.query.GrammarPlugin.RefShape;
 		'KeyValueBinder'
 	];
 
+	/**
+	 * The condition kinds that are no operator and still need parentheses as the LEFT operand of `&&`: `shape` joins conditions
+	 * by this list and `HaxeBooleanLogicSupport.precedence` ranks an operand by it, so the two cannot drift. Each but the last
+	 * three ends in a whole expression, which takes the `&&` in (`if (p) q else r && z` is `if (p) q else (r && z)`). The last
+	 * three end at a `}` after which the compiler reads no operator, while this grammar does read one. A kind whose value is
+	 * never a `Bool` (a loop, a function, a `macro` quotation) is no condition and has no place here.
+	 */
+	public static final OPEN_CONDITION_KINDS: Array<String> = [
+		'CastExpr',
+		'IfExpr',
+		'TryExpr',
+		'UntypedExpr',
+		'MetaExpr',
+		'InlineExpr',
+		'ThrowExpr',
+		'ReturnExpr',
+		'SwitchExpr',
+		'SwitchExprBare',
+		'BlockExpr'
+	];
+
 	/** The annotation that keeps a static out of `using`: calling it as an extension does not compile. */
 	private static inline final NO_USING_META: String = '@:noUsing';
 
@@ -888,12 +909,10 @@ import anyparse.query.GrammarPlugin.RefShape;
 			'Ternary',
 			// `=>` and the two asymmetric operators bind tight on the left but take everything to
 			// their right, so as the LEFT operand of `&&` they swallow it: `x -> b && c` is
-			// `x -> (b && c)`. `HaxeAndLowerPrecedenceTest` derives this list from the parser.
+			// `x -> (b && c)`. `HxPrecedenceTableTest` checks this list against the parser.
 			'Arrow',
 			'ThinArrow',
 			'In',
-			// `cast` takes a whole expression: `cast a && b` is `cast (a && b)`.
-			'CastExpr',
 			'Assign',
 			'AddAssign',
 			'SubAssign',
@@ -909,7 +928,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 			'NullCoalAssign',
 			'BoolAndAssign',
 			'BoolOrAssign'
-		];
+		].concat(OPEN_CONDITION_KINDS);
 		table.andOperatorText = '&&';
 		table.ternaryKind = 'Ternary';
 		table.switchExpressionHostKinds = SWITCH_EXPRESSION_HOST_KINDS;

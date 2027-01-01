@@ -483,8 +483,9 @@ import anyparse.runtime.Span;
 
 	/**
 	 * Condition node kinds that bind no tighter than `&&` on their RIGHT side — every operator looser than `&&`, plus the ones
-	 * that bind tight on the left but take a whole expression on the right (Haxe `->`, `in`, `=>`) — so they need parentheses
-	 * when merged — `collapsible-if` wraps an outer/inner condition of one of these (`||`, ternary, assignment; NOT
+	 * that bind tight on the left but take a whole expression on the right (Haxe `->`, `in`, `=>`), plus the conditions that
+	 * are no operator and either end in a whole expression or let no operator follow (`if … else …`, `switch`) — so they
+	 * need parentheses when merged — `collapsible-if` wraps an outer/inner condition of one of these (`||`, ternary, assignment; NOT
 	 * `??`, which binds tighter than `&&`) so `if (a || c) if (b)` collapses to `if ((a || c) && b)`, not the
 	 * mis-precedenced `if (a || c && b)`. Optional.
 	 */

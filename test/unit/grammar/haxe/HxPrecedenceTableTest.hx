@@ -220,11 +220,15 @@ class HxPrecedenceTableTest extends HxTestHelpers {
 	 * `RefShape.andLowerPrecedenceKinds` against the parser. A kind belongs to the list exactly when
 	 * a node of it, written bare as the LEFT operand of `&&`, re-reads: the `&&` lands inside it.
 	 * That is every operator looser than `&&`, the three that bind tight on the left but take a whole
-	 * expression on the right (`->`, `in`, `=>`), and `cast`, whose operand is a whole expression.
+	 * expression on the right (`->`, `in`, `=>`), and every condition that ends in a whole expression
+	 * (`cast`, `if … else …`, a prefix keyword or annotation). A `refused` sample is the other reason to
+	 * be listed: the compiler ends it at its `}` and rejects the `&&`, which this grammar reads.
 	 */
+	@:pin('control')
+	@:killer('M-OPEN-CONDITION-IF-BARE')
 	public function testAndLowerPrecedenceKindsMatchTheParser(): Void {
 		final listed: Array<String> = new HaxeQueryPlugin().refShape().andLowerPrecedenceKinds ?? [];
-		final samples: Array<{ kind: String, src: String }> = [
+		final samples: Array<{ kind: String, src: String, ?refused: Bool }> = [
 			{ kind: 'Mul', src: 'a * b' },
 			{ kind: 'Div', src: 'a / b' },
 			{ kind: 'Mod', src: 'a % b' },
@@ -265,14 +269,29 @@ class HxPrecedenceTableTest extends HxTestHelpers {
 			{ kind: 'ThinArrow', src: 'a -> b' },
 			{ kind: 'Arrow', src: 'a => b' },
 			{ kind: 'Ternary', src: 'a ? b : c' },
-			{ kind: 'CastExpr', src: 'cast a' }
+			{ kind: 'CastExpr', src: 'cast a' },
+			{ kind: 'IfExpr', src: 'if (a) b else c' },
+			{ kind: 'TryExpr', src: 'try a catch (e:Any) b' },
+			{ kind: 'UntypedExpr', src: 'untyped a' },
+			{ kind: 'MetaExpr', src: '@:m a' },
+			{ kind: 'InlineExpr', src: 'inline a()' },
+			{ kind: 'ThrowExpr', src: 'throw a' },
+			{ kind: 'ReturnExpr', src: 'return a' },
+			{ kind: 'SwitchExpr', src: 'switch (a) { case _: b; }', refused: true },
+			{ kind: 'SwitchExprBare', src: 'switch a { case _: b; }', refused: true },
+			{ kind: 'BlockExpr', src: '{ a; }', refused: true },
+			{ kind: 'Not', src: '!a' },
+			{ kind: 'TypedCastExpr', src: 'cast (a, Bool)' },
+			{ kind: 'ECheckTypeExpr', src: '(a : Bool)' }
 		];
+		final sampled: Array<String> = samples.map(s -> s.kind);
+		Assert.same([], listed.filter(kind -> !sampled.contains(kind)), 'a listed kind with no sample');
 		for (s in samples) {
 			final bare: Bool = switch parseSingleVarDecl('class Foo { var x:Bool = ${s.src} && z; }').init {
 				case And(l, _): shape(l) == shape(parseSingleVarDecl('class Foo { var x:Bool = ${s.src}; }').init);
 				case _: false;
 			};
-			Assert.equals(!bare, listed.contains(s.kind), '${s.kind}: `${s.src} && z`');
+			Assert.equals(s.refused == true || !bare, listed.contains(s.kind), '${s.kind}: `${s.src} && z`');
 		}
 	}
 

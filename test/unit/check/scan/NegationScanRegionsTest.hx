@@ -48,6 +48,17 @@ class NegationScanRegionsTest extends Test {
 		Assert.equals("'a//b' != x", NegationScan.negateConditionText(r.cond, r.src, r.seams, null, null, null, r.regions));
 	}
 
+	/** The text tier hands the operand of a stripped `!` back verbatim, so in the `&&` slot an open condition takes its pair. */
+	@:pin('control')
+	@:killer('M-OPEN-CONDITION-SHAPE-UNSET')
+	public function testStrippedOpenConditionIsParenthesisedInTheAndSlot(): Void {
+		final r: Run = run('!(if (p) /* why */ q else r)');
+		Assert.equals(
+			'(if (p) /* why */ q else r)',
+			NegationScan.negateConditionText(r.cond, r.src, r.seams, r.support, null, r.seams.andKind, r.regions)
+		);
+	}
+
 	public function testNegationIsCleanReadsRegions(): Void {
 		final r: Run = run("'a//b' == x && y");
 		Assert.isTrue(NegationScan.negationIsClean(r.cond, r.src, r.support, null, r.regions));

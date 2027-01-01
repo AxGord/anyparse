@@ -1465,6 +1465,40 @@
 			"find": "'CaseBranch',\n\t\t'CondSpliceCase',\n\t\t'CatchClause',",
 			"replace": "'CaseBranch',\n\t\t'CatchClause',",
 			"note": "an arm whose label is raw text is no decision point, so code is moved into it as if it always ran"
+		},
+		{
+			"name": "M-OPEN-CONDITION-IF-BARE",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "OPEN_CONDITION_KINDS",
+			"kind": "FinalMember",
+			"find": "'IfExpr',\n",
+			"replace": "",
+			"note": "an if expression joins bare, so the && lands in its else branch"
+		},
+		{
+			"name": "M-OPEN-CONDITION-SWITCH-BARE",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "OPEN_CONDITION_KINDS",
+			"kind": "FinalMember",
+			"find": "'SwitchExpr',\n\t\t'SwitchExprBare',\n\t\t'BlockExpr'\n",
+			"replace": "",
+			"note": "a condition ending at its } joins bare, which this grammar reads and the compiler refuses"
+		},
+		{
+			"name": "M-OPEN-CONDITION-SHAPE-UNSET",
+			"type": "anyparse.grammar.haxe.query.HaxeRefShape",
+			"method": "shape",
+			"find": ".concat(OPEN_CONDITION_KINDS)",
+			"replace": "",
+			"note": "only the operators are parenthesised by the rules that join conditions through the shape's list"
+		},
+		{
+			"name": "M-OPEN-CONDITION-DEMORGAN-ATOM",
+			"type": "anyparse.grammar.haxe.query.HaxeBooleanLogicSupport",
+			"method": "precedence",
+			"find": "HaxeRefShape.OPEN_CONDITION_KINDS.contains(kind) ? PREC_ASSIGN : PREC_ATOM",
+			"replace": "PREC_ATOM",
+			"note": "an operand the negation engine carries verbatim joins bare, so the && it writes lands inside it"
 		}
 	]
 }

@@ -731,15 +731,14 @@ private enum abstract Precedence(Int) {
 			case 'Eq', 'NotEq', 'Lt', 'LtEq', 'Gt', 'GtEq': PREC_CMP;
 			case 'Interval': PREC_INTERVAL;
 			case 'Is', 'BitOr', 'BitXor', 'BitAnd', 'Shl', 'Shr', 'UShr', 'Add', 'Sub', 'Mul', 'Div', 'Mod': PREC_BINARY;
-			// `=>`, the two operators that bind tight on the left but take a whole expression on the
-			// right, and `cast`, whose operand is a whole expression: as an OPERAND each runs on into
-			// whatever follows it (`x -> b && c` is `x -> (b && c)`, `cast a && b` is `cast (a && b)`),
-			// so it ranks with the assignments.
+			// `=>` and the two operators that bind tight on the left but take a whole expression on the
+			// right: as an OPERAND each runs on into whatever follows it (`x -> b && c` is
+			// `x -> (b && c)`), so it ranks with the assignments.
 			case 'Assign', 'AddAssign', 'SubAssign', 'MulAssign', 'DivAssign', 'ModAssign', 'ShlAssign', 'ShrAssign', 'UShrAssign',
 				'BitOrAssign', 'BitAndAssign', 'BitXorAssign', 'NullCoalAssign', 'BoolAndAssign', 'BoolOrAssign', 'Arrow', 'ThinArrow',
-				'In', 'CastExpr':
+				'In':
 				PREC_ASSIGN;
-			case _: PREC_ATOM;
+			case _: HaxeRefShape.OPEN_CONDITION_KINDS.contains(kind) ? PREC_ASSIGN : PREC_ATOM;
 		};
 	}
 
