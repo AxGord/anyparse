@@ -14,5 +14,9 @@
 # for the same work and byte-identical output. Here, not in a leaf, so every engine build (the shared leaf, `dev
 # worker-build`, `dev base-engine`) and its typecheck agree.
 -dce full
+# The optimizer's fusion of user variables turns `final x = call(); s += x` into `s += call()`, which reads `s` before the
+# call and loses what a closure writes to it there (HaxeFoundation/haxe#13293). Goes when the compiler is fixed.
+# It acts only in a build that optimizes, so it is here, where every engine build reads it.
+-D analyzer-no-user-var-fusion
 # `-D analyzer-optimize` is NOT here: a real build adds it itself (the leaf, `dev worker-build`'s argv,
 # `dev base-engine`) and the typecheck leaf the compiler oracle declares does not — see `bin/apq-js-check.hxml`.

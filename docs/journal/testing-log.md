@@ -4982,3 +4982,17 @@ Readings on b9e2407d3a4b92f10045f2ef746631595f275cd4, load 10-20. 17 lint sites 
 | haxe server | first compile 20.13 s; unchanged re-request 0.89-0.96 s; `--display @type` 0.11-0.23 s best group, 1.19-2.30 s second group, median of answered 0.22 s | `haxe --wait`, `haxe --connect` |
 Plain reading: the typer beats a cold haxe typecheck (5x-17x one-shot) and, with its index resident, a warm display request by about 350x-7,000x for these rules; from a one-shot CLI process it is slower than a warm display server (2.7 s vs 0.11-2.3 s) because the resolution index is rebuilt each process.
 
+
+## HAXE-ANALYZER-APPEND-READS-EARLY (2027-01-01): what turning off the fusion of user variables costs, on d63dc2069
+Haxe 4.3.7, node 22.16, a 4-core Linux machine, `-D analyzer-optimize` in both arms, B adds `-D analyzer-no-user-var-fusion`. Each pair ran at the same time or interleaved.
+| What | A | B |
+|---|---|---|
+| suite as one process, cpu (user + sys), 1 pair | 2075.0 s | 2074.8 s |
+| whole-tree `apq lint src test tools/src --no-oracle --lang haxe --format json`, user cpu, 3 pairs | 415.0 / 415.7 / 416.0 s | 418.0 / 414.2 / 417.5 s |
+| `dev bench-ab`, 9 rounds, median per rep: `tparse` / `rt` | 64.7 / 573.4 ms | 65.6 / 580.2 ms (inside the spread of A) |
+| compile, wall, 2 runs: engine / dev / test | 32.1, 32.3 / 37.5, 38.4 / 131.6, 133.8 s | 33.0, 32.9 / 37.7, 37.8 / 131.1, 133.4 s |
+| js bytes: apq / dev / test | 16.31 / 20.29 / 64.33 MB | 16.55 / 20.58 / 64.89 MB (+1.5 / +1.4 / +0.9 %) |
+
+The lint JSON and the suite's counts are the same in both arms.
+
+The census of exposed sites read the generated js of A with a js parser: every `local op= <call>` and `local = local op <call>` whose local another function also writes, in `apq.js`, `dev.js`, `test.js`, the launcher, the npm entry and the corpus sweep. 8 distinct sites (`ShellAnsiEscape.decodeParts` 3, `CallChains.render` 2, `LintFixDriver.applyLintFixes` 2, `SafeDelete` 1), the same 8 in B, so none comes from the fusion; in none can the call run the function that writes the local. That filter leaves out a local whose only writer is the closure that holds the append, which can run again inside the call. With those counted, A and B alike have 10 sites in `apq.js`, 12 in `dev.js` and 23 in `test.js`, none exposed. 0 sites to fix. The census reads the generated js, so for locals it also covers the three shapes the define leaves (a value through an inlined function, an inlined constructor or a single-case `switch` capture).

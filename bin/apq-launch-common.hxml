@@ -8,5 +8,7 @@
 -lib hxnodejs
 -D js-es=6
 -D analyzer-optimize
+# Keeps what a closure writes to a local inside a call before an append to it — see bin/apq-js-common.hxml.
+-D analyzer-no-user-var-fusion
 # The Haxe source a warm run (`apq --warm-code-cache`) drives the engine over.
 -resource src/anyparse/query/cli/CodeCacheLauncher.hx@warm-fixture

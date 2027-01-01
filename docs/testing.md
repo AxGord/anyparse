@@ -189,7 +189,7 @@ ANYPARSE_BENCH_EXTRA=<manifest> CLIENT_SRC=<other-tree>/src node bin/dev.js benc
 There is no `--cpu-prof` on a native binary; the equivalent is macOS `sample`, and it needs symbols the release link strips. Rebuild the SAME objects with `-D no_gcc_strip` into a scratch output (the compile cache makes it a relink, so the code being sampled is the code that was timed), then sample the run; read the capture per THREAD, since hxcpp's idle GC threads swamp the flat list, and resolve `??? + 0x<offset>` frames against `nm -n` with a `0x100000000` base:
 
 ```sh
-haxe -cp src -cp tools/src -main dev.ParseProf -D analyzer-optimize -D no_gcc_strip -cpp /tmp/pp-sym
+haxe -cp src -cp tools/src -main dev.ParseProf -D analyzer-optimize -D analyzer-no-user-var-fusion -D no_gcc_strip -cpp /tmp/pp-sym
 /tmp/pp-sym/ParseProf tparse tools/data/bench-corpus.txt 90 hxformat.json & sample $! 30 1 -f /tmp/pp.sample
 ```
 
@@ -739,7 +739,7 @@ node bin/dev.js shard -n 4  # the same suite across 4 processes (`haxe tools/dev
 APQ_TEST=RemoveParam node bin/test.js   # one class, for the edit loop
 ```
 
-js/node is the only runner. The suite itself is not target-independent — `CompilerOracleE2ETest` calls `js.node.Fs` directly to pin fixture mtimes — so there is no neko or `--interp` build of `RunTests`. Both build leaves `test-js.hxml` and `bin/apq-js.hxml` pass `-D analyzer-optimize` (`Binaries.CODEGEN`; every other real build adds it to its argv), so the suite exercises the codegen that ships.
+js/node is the only runner. The suite itself is not target-independent — `CompilerOracleE2ETest` calls `js.node.Fs` directly to pin fixture mtimes — so there is no neko or `--interp` build of `RunTests`. Both build leaves `test-js.hxml` and `bin/apq-js.hxml` pass `-D analyzer-optimize` (`Binaries.CODEGEN`; every other real build adds it to its argv), so the suite exercises the codegen that ships. Every build that optimizes also passes `-D analyzer-no-user-var-fusion`, from its common hxml: the optimizer otherwise turns `final x = call(); s += x` into `s += call()`, which on js reads the local before the call and loses what a closure writes to it there (HaxeFoundation/haxe#13293; the define goes when the compiler is fixed). The define does not cover a value that reaches the append through an inlined function, an inlined constructor or a single-case `switch` capture: there the result of the call is still appended to the value read before it. `AppendAfterCallTest` runs the shape, `BuildFlagsTest` holds the build files to it.
 
 ### The assertion count is a per-machine fact, not a build artifact
 

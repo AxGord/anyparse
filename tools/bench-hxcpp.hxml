@@ -15,4 +15,6 @@
 -cp tools/src
 -main dev.ParseProf
 -D analyzer-optimize
+# Keeps what a closure writes to a local inside a call before an append to it — see bin/apq-js-common.hxml.
+-D analyzer-no-user-var-fusion
 -cpp bin/parse-prof-cpp

@@ -18,4 +18,6 @@
 -main dev.JvmPortability
 # Mirrors bin/apq-js.hxml so the probe exercises the shipped codegen.
 -D analyzer-optimize
+# Keeps what a closure writes to a local inside a call before an append to it — see bin/apq-js-common.hxml.
+-D analyzer-no-user-var-fusion
 --jvm bin/jvm-portability.jar

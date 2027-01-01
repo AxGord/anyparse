@@ -4,6 +4,7 @@ import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.util.Compare;
 import dev.Binaries;
 import haxe.io.Path;
+import sys.FileSystem;
 import sys.io.File;
 import testkit.TestConfigs;
 
@@ -21,6 +22,9 @@ using StringTools;
 	private static final TYPECHECK_ONLY: String = '--no-output';
 
 	private static final CODEGEN: String = Binaries.CODEGEN.join(' ');
+
+	/** What keeps a write a closure makes to a local inside a call the local is appended to after; `AppendAfterCallTest` runs the shape. */
+	private static final NO_FUSION: String = '-D analyzer-no-user-var-fusion';
 
 	public function testEveryBuildLeafCarriesTheCodegenFlagAndNoTypecheckLeafDoes(): Void {
 		for (leaf in Binaries.HXMLS) {
@@ -51,6 +55,22 @@ using StringTools;
 	/** Every engine build (the shared leaf, `dev worker-build`, `dev base-engine`) reaches full DCE through the engine's common flags. */
 	public function testTheEngineIsBuiltUnderFullDce(): Void {
 		Assert.contains('-dce full', flags('bin/apq-js-common.hxml'));
+	}
+
+	/**
+	 * A build line that splices `Binaries.CODEGEN` into its argv takes every other flag from the common file, which is all a
+	 * typecheck leaf reads, so that leaf shows what such a build gets; the build files of the three directories are the rest.
+	 */
+	@:pin('guard')
+	public function testEveryOptimizedBuildTurnsTheFusionOfUserVariablesOff(): Void {
+		for (leaf in Binaries.HXMLS) Assert.contains(NO_FUSION, flags(Binaries.checkOf(leaf)), 'the common flags of $leaf');
+		final optimized: Array<String> = [
+			for (dir in ['.', 'bin', 'tools'])
+				for (name in FileSystem.readDirectory(dir))
+					if (name.endsWith('.hxml') && flags('$dir/$name').contains(CODEGEN)) '$dir/$name'
+		];
+		Assert.contains('bin/apq-launch-common.hxml', optimized);
+		for (hxml in optimized) Assert.contains(NO_FUSION, flags(hxml), hxml);
 	}
 
 	public function testATypecheckLeafIsNamedByItsBuildLeaf(): Void {

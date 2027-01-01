@@ -5,3 +5,5 @@
 -main dev.Dev
 -lib hxnodejs
 -D js-es=6
+# Keeps what a closure writes to a local inside a call before an append to it — see bin/apq-js-common.hxml.
+-D analyzer-no-user-var-fusion
