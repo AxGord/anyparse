@@ -3,6 +3,7 @@ package dev;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
+import haxe.Exception;
 
 using StringTools;
 
@@ -16,6 +17,9 @@ using StringTools;
 
 	/** The limit of one call to origin: a server that never answers ends it. */
 	private static inline final CALL_LIMIT_MS: Int = 120000;
+
+	/** What `git ls-remote --exit-code` ends with when origin has no such branch. */
+	private static inline final EXIT_ABSENT: Int = 2;
 
 	/** Commits the files of `dir`, and nothing of the clone `repo`; `index` is a file of its own for it. */
 	public static function commit(repo: String, dir: String, index: String, message: String): String {
@@ -35,6 +39,13 @@ using StringTools;
 	/** Runs a git command that talks to origin: it asks nobody for a password and does not wait forever. */
 	public static function reach(command: Command): Result {
 		return command.env('GIT_TERMINAL_PROMPT', '0').timeout(CALL_LIMIT_MS).run();
+	}
+
+	/** Whether origin holds `branch`. An origin that does not answer says neither: it throws. */
+	public static function onOrigin(repo: String, branch: String): Bool {
+		final asked: Result = reach(cmd('git -C $repo ls-remote --exit-code origin refs/heads/$branch'));
+		if (!asked.ok && asked.status != EXIT_ABSENT) throw new Exception('origin did not answer: ${asked.firstError()}');
+		return asked.ok;
 	}
 
 	/** What makes a git command read and write `dir` through `index`, with the objects of `repo`. */

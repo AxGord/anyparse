@@ -2372,7 +2372,7 @@
 			"name": "M-QUEUEFILE-SCALARS",
 			"type": "dev.QueueFile",
 			"method": "entry",
-			"find": "status: fields['status'] ?? '',",
+			"find": "status: field(fields, 'status'),",
 			"replace": "status: '',",
 			"note": "a line reads without its status, so siblings are never found running"
 		},
@@ -4209,7 +4209,7 @@
 			"name": "M-QUEUEFILE-SWEEP-KEY",
 			"type": "dev.QueueFile",
 			"method": "entry",
-			"find": "sweep: fields['sweep'] ?? '',",
+			"find": "sweep: field(fields, 'sweep'),",
 			"replace": "sweep: '',",
 			"note": "the sweep key is read as empty, so a keyed line has no sweep command"
 		},
@@ -9231,7 +9231,7 @@
 			"name": "M-QUEUEFILE-BAD-LIST",
 			"type": "dev.QueueFile",
 			"method": "list",
-			"find": "throw new Exception('the queue line ${fields['id'] ?? ''} has no flow list in $key: ${exception.message}')",
+			"find": "throw new Exception('the queue line ${field(fields, 'id')} has no flow list in $key: ${exception.message}')",
 			"replace": "return []",
 			"note": "a list the reader cannot read is taken for an empty one, so the line touches nothing"
 		},
@@ -10328,14 +10328,14 @@
 			"name": "M-CLOUD-ROUND-KEEPS-THE-RESULT",
 			"type": "dev.CloudRound",
 			"method": "push",
-			"find": "asked.ok ? [':$result'] : []",
+			"find": "stands ? [':refs/heads/$result'] : []",
 			"replace": "[]",
 			"note": "the result's branch stands beside the round, and no session is started while it does"
 		},
 		{
 			"name": "M-CLOUD-ROUND-NEEDS-THE-RESULT",
-			"type": "dev.CloudRound",
-			"method": "push",
+			"type": "dev.FileBranch",
+			"method": "onOrigin",
 			"find": "asked.status != EXIT_ABSENT",
 			"replace": "true",
 			"note": "a round is refused when an earlier try took the result's branch away already"
@@ -10486,11 +10486,11 @@
 		},
 		{
 			"name": "M-CLOUD-ROUND-ORIGIN-SILENT",
-			"type": "dev.CloudRound",
-			"method": "push",
-			"find": "if (!asked.ok && asked.status != EXIT_ABSENT) return 'origin did not answer: ${asked.firstError()}';",
+			"type": "dev.FileBranch",
+			"method": "onOrigin",
+			"find": "if (!asked.ok && asked.status != EXIT_ABSENT) throw new Exception('origin did not answer: ${asked.firstError()}');",
 			"replace": "",
-			"note": "an origin that does not answer is told as a push that failed"
+			"note": "an origin that does not answer is taken for one that holds no such branch"
 		},
 		{
 			"name": "M-CLOUD-ROUND-PUSH-FAILURE-HIDDEN",
@@ -10692,6 +10692,78 @@
 			"find": "timingFile(work, s)",
 			"replace": "progressFile(work, s)",
 			"note": "a shard is taken as ended by a file it writes before its report, so one that died, or still runs, gives its thread back"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-KEY-UNREAD",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "line.cloudResult == '' ||",
+			"replace": "true ||",
+			"note": "a line whose cloud run gave its result is worked here a second time"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-MAKES-NO-DIRECTORY",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileSystem.createDirectory(dir);",
+			"replace": "",
+			"note": "the later steps, which ask the directory, take a returned line for one worked here"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-EVERY-LINE",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "line.cloudResult == '' ||",
+			"replace": "",
+			"note": "a line that was never in the cloud waits for a result"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-DIRECTORY-IS-ENOUGH",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileBranch.onOrigin(repo, CloudResult.branchOf(line.id))",
+			"replace": "true",
+			"note": "a line whose cloud run gave nothing waits for a result that never comes"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-BRANCH-UNREAD",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileBranch.onOrigin(repo, CloudResult.branchOf(line.id))",
+			"replace": "false",
+			"note": "a result of a line sent by hand is worked here a second time"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-DIRECTORY-STAYS",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileSystem.rename(dir, Path.join([logs, '$UNUSED-${Date.now().getTime()}']));",
+			"replace": "",
+			"note": "a line worked here is landed as one that was gated in the cloud"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-ROUND-UNSEEN",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileSystem.exists(Path.join([dir, LandCloud.PATCH]))",
+			"replace": "false",
+			"note": "the cloud session of a fix round works the line from the start"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-LANDED-AGAIN",
+			"type": "dev.CloudClaim",
+			"method": "returned",
+			"find": "FileSystem.exists(Path.join([logs, TAKEN]))",
+			"replace": "false",
+			"note": "a fix round made here is thrown away for the result it began from"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-UNKNOWN-LINE",
+			"type": "dev.CloudClaim",
+			"method": "main",
+			"find": "throw new Exception('$queue has no line $id')",
+			"replace": "return EXIT_HERE",
+			"note": "a line whose cloud result nobody could look up is worked from nothing"
 		}
 	]
 }

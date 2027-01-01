@@ -65,17 +65,21 @@ states:
   cloud_route:
     station: false
     type: exec
-    # The parent says "this line was sent to a cloud session" by making the directory `<worktree>-cloud`; nothing else does,
-    # and every later step asks the same directory. No directory: the line is worked here, and origin is never asked.
+    cwd: "{{project_root}}"
+    # `dev cloud-claim` decides by the queue line: the engine writes `cloud_result:` on a line whose cloud run gave its result.
+    # Every later step asks only the directory `<worktree>-cloud`, which the command makes for such a line and takes away from
+    # one whose run gave nothing. The queue of a cloud session never holds the key, so a line goes to `prepare` there, unless
+    # the files of a fix round stand in the directory. A plain line never asks origin. stdout is the key `wt`, as in `prepare`.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'" >&2; exit 2;; esac
       root=${WT_ROOT:-$(dirname "$WF_PROJECT_ROOT")/.wt/anyparse}
-      [ -d "$root/$SLICE-cloud" ] || exit 10
+      node bin/dev.js cloud-claim "$SLICE" --wt "$root/$SLICE" --queue "$QUEUE" >&2 || exit $?
       printf %s "$root/$SLICE"
     env:
       SLICE: "{{context.slice}}"
       WT_ROOT: "{{context.wt_root}}"
-    timeout: 10000
+      QUEUE: "{{context.queue_file}}"
+    timeout: 180000
     context_set:
       wt: "{{stdout}}"
       lock_mode: ""
@@ -164,10 +168,11 @@ states:
       - `RESULT: STOPPED …`, or a file is missing: a new cloud run (its result replaces the branch), then `retry`; or `release` / `close`.
       - review.md does not say MERGE of the gated tip in its last lines (an older slice-review, a prose-only round after the verdict):
         read {{context.wt}}-cloud/review.md; only when it does approve that commit, `retry` with `set: {cloud_review: "MERGE <the tip the gate judged>"}`.
-      To work the line here instead: remove {{context.wt}}-cloud, `queue_mark` the line `released`, then `release`.
+      To work the line here instead: `here`. The line keeps its `cloud_result:`, so a `release` brings the next claim back to this question.
       `close`: context_set `fail_note` (one line) first; the engine marks the line failed. The directory and the remote branch stay.
     transitions:
       retry: cloud_result
+      here: cloud_here
       release: released
       close: mark_closed
 
@@ -1484,6 +1489,28 @@ states:
       "1": fixes
       "2": reject
     default: review_dead
+
+  cloud_here:
+    station: false
+    type: exec
+    # What came back goes where `fix_tree` puts a result it goes on from: no later step takes the line for a cloud one, no later
+    # claim lands the result, and `drop_logs` removes its branch.
+    command: |-
+      case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'" >&2; exit 2;; esac
+      case "$WT" in /*/"$SLICE") ;; *) echo "refused worktree path: '$WT'" >&2; exit 2;; esac
+      mkdir -p "$WT-logs" && rm -rf "$WT-logs/cloud" && mv "$WT-cloud" "$WT-logs/cloud"
+    env:
+      SLICE: "{{context.slice}}"
+      WT: "{{context.wt}}"
+    timeout: 10000
+    # What an earlier result of this session said and cost is not of the slice worked here.
+    context_set:
+      verdict: ""
+      cloud_rounds: ""
+      tokens_worker: ""
+      tokens_review: ""
+    on_success: prepare
+    on_error: cloud_ask
 
   look_route:
     station: false

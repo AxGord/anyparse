@@ -285,7 +285,8 @@ using StringTools;
 			after: [],
 			notes: [],
 			exclusive: false,
-			onEndTellParent: ''
+			onEndTellParent: '',
+			cloudResult: ''
 		};
 	}
 

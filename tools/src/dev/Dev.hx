@@ -69,6 +69,7 @@ typedef Subcommand = { var name: String; var main: Array<String> -> Int; var usa
 		{ name: 'cloud-take', main: CloudTake.main, usage: CloudTake.USAGE },
 		{ name: 'cloud-result', main: CloudResult.main, usage: CloudResult.USAGE },
 		{ name: 'cloud-round', main: CloudRound.main, usage: CloudRound.USAGE },
+		{ name: 'cloud-claim', main: CloudClaim.main, usage: CloudClaim.USAGE },
 		{ name: 'sweep-lock', main: SweepLock.main, usage: SweepLock.USAGE },
 		{ name: 'sibling-apply', main: SiblingApply.main, usage: SiblingApply.USAGE },
 		{ name: 'tmp-lifecycle', main: Tmp.main, usage: Tmp.USAGE },

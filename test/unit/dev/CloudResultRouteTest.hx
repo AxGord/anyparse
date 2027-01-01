@@ -1,5 +1,6 @@
 package unit.dev;
 
+import dev.CloudClaim;
 import dev.CloudRound;
 import dev.GateReuse;
 import dev.LandCloud;
@@ -160,13 +161,19 @@ private typedef CloudLine = {
 		});
 	}
 
+	/** What `dev cloud-claim` answers by is held by `CloudClaimRouteTest`. */
 	@:pin('guard')
-	public function testOnlyALineWithItsDirectoryIsLookedForOnOrigin(): Void {
+	public function testTheClaimAsksTheQueueLineWhereItGoes(): Void {
 		withLine(line -> {
-			goes('cloud_mark', line, 'cloud_route', line.tree);
+			final queue: Map<String, String> = ['QUEUE' => 'queue.yaml'];
+			shim(line, 'node', '#!/bin/sh\necho "$$@" > ${line.shims}/asked\n');
+			goes('cloud_mark', line, 'cloud_route', line.tree, queue);
+			utest.Assert.equals(
+				'bin/dev.js cloud-claim $LINE --wt ${line.tree} --queue queue.yaml\n', File.getContent('${line.shims}/asked')
+			);
 			goes('cloud_result', line, 'cloud_mark');
-			FileSystem.deleteDirectory('${line.tree}-cloud');
-			goes('prepare', line, 'cloud_route');
+			shim(line, 'node', '#!/bin/sh\nexit 10\n');
+			goes('prepare', line, 'cloud_route', '', queue);
 			utest.Assert.equals('cloud_route', WorkflowRoutes.statesOf(PIPELINE)['claim']?.transitions['prepare']);
 		});
 	}
@@ -199,8 +206,12 @@ private typedef CloudLine = {
 			final put: String = CliFixture.captureStdout(() -> CloudRound.main([LINE, '--take', sent, '--repo', line.project]));
 			utest.Assert.equals('$root-cloud\n', put);
 			final there: Map<String, String> = ['WT_ROOT' => '', 'WF_PROJECT_ROOT' => clone, 'WT' => root];
-			FileSystem.deleteFile('${line.shims}/node');
+			final queue: String = '${line.shims}/queue.yaml';
+			File.saveContent(queue, 'tasks:\n  - id: $LINE\n    status: running\n');
+			utest.Assert.equals(0, CloudClaim.main([LINE, '--wt', root, '--queue', queue, '--repo', line.project]));
+			there['QUEUE'] = queue;
 			goes('cloud_mark', line, 'cloud_route', root, there);
+			FileSystem.deleteFile('${line.shims}/node');
 			goes('fix_tree', line, 'cloud_mark', '', there);
 			goes('fixes', line, 'fix_tree', 'made $root', there);
 			utest.Assert.equals(line.base, asked(root, ['rev-parse', 'HEAD^']));

@@ -42,6 +42,9 @@ typedef QueueLine = {
 	/** The step the parent owes when the line ends (`on_end_tell_parent`). */
 	final onEndTellParent: String;
 
+	/** The branch of origin a cloud run of the line gave its result on (`cloud_result`); the engine writes it, and it stays for good. */
+	final cloudResult: String;
+
 }
 
 /**
@@ -92,23 +95,24 @@ typedef QueueLine = {
 				fields[key] = value.startsWith('|') ? body.map(unindent).join('\n').rtrim() : scalar(value);
 		}
 		return {
-			id: fields['id'] ?? '',
-			status: fields['status'] ?? '',
-			owner: fields['owner'] ?? '',
-			priority: fields['priority'] ?? '',
-			difficulty: fields['difficulty'] ?? '',
-			kind: fields['kind'] ?? '',
-			workflow: fields['workflow'] ?? '',
-			repo: fields['repo'] ?? '',
-			text: fields['text'] ?? '',
-			ended: fields['ended'] ?? '',
-			base: fields['base'] ?? '',
+			id: field(fields, 'id'),
+			status: field(fields, 'status'),
+			owner: field(fields, 'owner'),
+			priority: field(fields, 'priority'),
+			difficulty: field(fields, 'difficulty'),
+			kind: field(fields, 'kind'),
+			workflow: field(fields, 'workflow'),
+			repo: field(fields, 'repo'),
+			text: field(fields, 'text'),
+			ended: field(fields, 'ended'),
+			base: field(fields, 'base'),
 			touches: list(fields, 'touches'),
-			sweep: fields['sweep'] ?? '',
+			sweep: field(fields, 'sweep'),
 			after: list(fields, 'after'),
 			notes: notes,
 			exclusive: fields['exclusive'] == 'true',
-			onEndTellParent: fields['on_end_tell_parent'] ?? ''
+			onEndTellParent: field(fields, 'on_end_tell_parent'),
+			cloudResult: field(fields, 'cloud_result')
 		};
 	}
 
@@ -135,12 +139,12 @@ typedef QueueLine = {
 
 	/** The items of the flow list under `key`, none when the line lacks it; any other value is refused with the line named. */
 	private static function list(fields: Map<String, String>, key: String): Array<String> {
-		final value: String = fields[key] ?? '';
+		final value: String = field(fields, key);
 		if (value == '') return [];
 		final parsed: QueueFlowList = try {
 			QueueFlowListParser.parse(value);
 		} catch (exception: Exception) {
-			throw new Exception('the queue line ${fields['id'] ?? ''} has no flow list in $key: ${exception.message}');
+			throw new Exception('the queue line ${field(fields, 'id')} has no flow list in $key: ${exception.message}');
 		}
 		return switch parsed {
 			case Items(items): items.map(item -> switch item {
@@ -153,6 +157,11 @@ typedef QueueLine = {
 
 	private static function unindent(row: String): String {
 		return row.startsWith('      ') ? row.substr(6) : row.trim();
+	}
+
+	/** The value under `key`, empty when the line lacks it. */
+	private static function field(fields: Map<String, String>, key: String): String {
+		return fields[key] ?? '';
 	}
 
 }

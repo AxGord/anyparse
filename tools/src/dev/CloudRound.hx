@@ -5,6 +5,7 @@ import devkit.Args;
 import devkit.Cmd.cmd;
 import devkit.Result;
 import devkit.TempDir;
+import haxe.Exception;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
@@ -36,10 +37,6 @@ using StringTools;
 	public static final TEMPLATE: String = 'tools/cloud/round.md';
 
 	private static inline final EXIT_REFUSED: Int = 1;
-
-	/** What `git ls-remote --exit-code` ends with when origin has no such branch. */
-	private static inline final EXIT_ABSENT: Int = 2;
-
 	private static final COMMIT_MARK: String = '{{COMMIT}}';
 
 	/** Where `slice-pipeline` keeps the worktrees of its lines, beside the main checkout. */
@@ -111,16 +108,19 @@ using StringTools;
 	private static function push(repo: String, id: String, dir: String, names: Null<String>): Null<String> {
 		final why: Null<String> = refusal(dir, LessonsFile.privateRules(names));
 		if (why != null) return why;
-		final result: String = 'refs/heads/${CloudResult.branchOf(id)}';
-		final asked: Result = FileBranch.reach(cmd('git -C $repo ls-remote --exit-code origin $result'));
-		if (!asked.ok && asked.status != EXIT_ABSENT) return 'origin did not answer: ${asked.firstError()}';
+		final result: String = CloudResult.branchOf(id);
+		final stands: Bool = try {
+			FileBranch.onOrigin(repo, result);
+		} catch (exception: Exception) {
+			return exception.message;
+		}
 		final commit: String = TempDir.with(scratch -> {
 			final input: String = scratch.file('round');
 			FileSystem.createDirectory(input);
 			for (name in FILES) File.copy(Path.join([dir, name]), Path.join([input, name]));
 			return FileBranch.commit(repo, input, scratch.file('index'), 'cloud round of $id');
 		});
-		final changes: Array<String> = ['+$commit:refs/heads/${branchOf(id)}'].concat(asked.ok ? [':$result'] : []);
+		final changes: Array<String> = ['+$commit:refs/heads/${branchOf(id)}'].concat(stands ? [':refs/heads/$result'] : []);
 		final pushed: Result = FileBranch.reach(cmd('git -C $repo push -q --atomic origin $changes'));
 		if (!pushed.ok) return 'the push failed: ${pushed.err.trim()} ${pushed.failure}';
 		cmd('git -C $repo update-ref ${refOf(id)} $commit').check();
