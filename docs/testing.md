@@ -1032,11 +1032,11 @@ build ──┬─ suite ── corpus          build = apq.js + test.js + a rec
         ├─ fmt
         ├─ typer probes ── jvm probe ── kit probes ── workflows   the jvm probe: § "The core stays target-independent"
         └─ oracle ── lint ── blast
-                                    lint reuses the oracle's verdict; blast diffs lint's own output;
+                                    lint reuses the oracle's verdict and typed facts; blast diffs lint's own output;
                                     kit probes runs every test/probes kit on the built engine
 ```
 
-The oracle branch leases several threads (`Battery.branchThreads`), one more when the run lints a client tree: the typechecks of `oracle` and the facts compiles that open `lint` fan out over them, one process per `compilerOracle` configuration. The rules after them are one node process, so the other threads stay leased and idle until the branch ends. Where memory is bounded each `apq oracle` or lint process runs at most two compiles at once (`LintHeap.spawn`), whatever the lease; with a client tree two lints run side by side, each under its own bound.
+The oracle branch leases several threads (`Battery.branchThreads`), one more when the run lints a client tree: the facts compiles of `oracle`, which carry its typechecks, fan out over them, one process per `compilerOracle` configuration, and so do those a client tree's lint opens with. The rules after them are one node process, so the other threads stay leased and idle until the branch ends. Where memory is bounded each `apq oracle` or lint process runs at most two compiles at once (`LintHeap.spawn`), whatever the lease; with a client tree two lints run side by side, each under its own bound.
 
 `kit probes` reads nothing of the oracle branch, so it ends the probes branch rather than waiting behind lint, the longest row of a battery whose suite is not the whole monolith, and runs its kits on that branch's one leased thread (`BatteryBranch.kitThreads`; the slice gate's `kits` row keeps `Probe.GATE_THREADS`); it runs `Probe.checkAll`: every kit of `test/probes/` with its compile checks, strict (§ "Review probe kits"), so main's kits pass on main; a deviating row fails the landing until the slice that changed the answer re-records it. The failure names the `dev probe <area> --record --compile` command of each failed area; a moved known-defect row also needs its `knownDefect` field deleted by hand, since `--record` keeps every other field.
 
@@ -1052,13 +1052,16 @@ No branch prints while they run; each branch's output is captured and replayed i
 
 ### `apq oracle` — the battery's hand-off
 
-The oracle LEADS the lint branch, so it overlaps the other branches and `lint` — the next step in the same branch — hits the cache instead of typechecking the same hxml twice. It sits in the branch rather than in the driver as a background job because a branch subshell cannot `wait` on a pid that is not its own child.
+The oracle LEADS the lint branch, so it overlaps the other branches and `lint` — the next step in the same branch — hits the caches instead of compiling the same hxml twice. It sits in the branch rather than in the driver as a background job because a branch subshell cannot `wait` on a pid that is not its own child.
 
 ```sh
-apq oracle src        # one COLD typecheck, verdict recorded under the fingerprint
+apq oracle src           # one COLD typecheck, verdict recorded under the fingerprint
+apq oracle --facts src   # the battery's: one compile for the verdict and the typed facts, both stored
 ```
 
-It cannot lie. There is no flag that asserts "this already typechecked" — the compiler always runs, and only an observed verdict is stored, so a misuse (running it on a tree that does not build) records a rejection, which is the truth. A tree that moves between the two steps misses the fingerprint and is compiled again. Its exit status is not a battery gate: the `lint` step reads the same verdict and fails there, with the compiler's error text. The store keeps one verdict per compile input, a bounded number of them, so alternating between two tree states hits both, as long as the files beside the sources stand (below).
+It cannot lie. There is no flag that asserts "this already typechecked" — without `--facts` the compiler always runs, and only an observed verdict is stored, so a misuse (running it on a tree that does not build) records a rejection, which is the truth. A tree that moves between the two steps misses the fingerprint and is compiled again. Its exit status is not a battery gate: the `lint` step reads the same verdict and fails there, with the compiler's error text. The store keeps one verdict per compile input, a bounded number of them, so alternating between two tree states hits both, as long as the files beside the sources stand (below).
+
+The checks of `lint` ask the compiler's typed facts, and the compile that writes them is a `-v` typecheck as well, so a lint after the plain command compiles every configuration a second time. `--facts` runs that compile instead of the typecheck: it stores the facts where the lint looks for them (`TypedFactsCache`) and records the verdict the same compile observed. Facts an earlier run stored for this very input are reused, and the verdict is then the one that run's compile observed: nothing is compiled, so an input the fingerprint does not cover (below) goes unseen, where the plain command would meet it. A failed facts compile says nothing but its first error line, so that configuration is typechecked plainly, outside the run's memo, and its verdict and error text are those of the plain command. A build whose shared compile answers nothing, an hxml of several `--next` arms for one (the cases: § "The oracle answers for what it COMPILED, not for what you linted", "One compile per configuration answers the facts, the baseline and the builds"), is the exception to the single compile: its facts are not stored, so it is compiled again for its verdict, on every `--facts` run and by a lint that asks the facts. With `APQ_NO_ORACLE_CACHE` the facts are compiled and not stored.
 
 ### The verdict cache: one content, one typecheck
 

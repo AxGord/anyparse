@@ -11059,8 +11059,8 @@
 			"name": "M-BATTERY-ORACLE-COMPILES-UNBOUNDED",
 			"type": "dev.Battery",
 			"method": "oracle",
-			"find": "LintHeap.spawn(hxq(['oracle', 'src'])).run()",
-			"replace": "hxq(['oracle', 'src']).run()",
+			"find": "LintHeap.spawn(hxq(['oracle', '--facts', 'src'])).run()",
+			"replace": "hxq(['oracle', '--facts', 'src']).run()",
 			"note": "the oracle row compiles on every thread of its branch where memory is bounded, so a cloud machine holds more compiles at once than it has memory for"
 		},
 		{
@@ -11262,6 +11262,14 @@
 			"find": "record.base != base",
 			"replace": "false",
 			"note": "a rebased slice stands on verdicts read over another base"
+		},
+		{
+			"name": "M-BATTERY-ORACLE-STORES-NO-FACTS",
+			"type": "dev.Battery",
+			"method": "oracle",
+			"find": "'--facts', ",
+			"replace": "",
+			"note": "the oracle row stores the verdicts alone, so the lint after it compiles every configuration again for the typed facts"
 		}
 	]
 }

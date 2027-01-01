@@ -4,6 +4,7 @@ import anyparse.check.ConfigDisagreement;
 import anyparse.check.ConfigNotes;
 import anyparse.check.LintConfig;
 import anyparse.query.ExitCode.*;
+import anyparse.query.GrammarPlugin;
 import anyparse.query.OracleProvider;
 import haxe.io.Path;
 
@@ -25,7 +26,7 @@ import haxe.io.Path;
 	}
 
 	public function flags(): CliFlags {
-		return new CliFlags(['--forget-rejects'], []);
+		return new CliFlags(['--facts', '--forget-rejects'], []);
 	}
 
 	public function run(args: Array<String>, ctx: CliContext): Int {
@@ -41,7 +42,11 @@ import haxe.io.Path;
 	 * the current content fingerprint, so a following `apq lint` reuses it instead of
 	 * typechecking the same tree a second time. It cannot lie: the compiler ALWAYS runs, and
 	 * nothing is recorded that was not observed. A tree that moves between the two commands
-	 * simply misses the fingerprint and recompiles.
+	 * simply misses the fingerprint and recompiles. Under `--facts` the compile is the one that
+	 * writes the typed facts, and a configuration whose facts are stored already is not compiled
+	 * again: its verdict is the one the compile that wrote them observed. A build whose one compile
+	 * cannot answer for both, such as an hxml of several arms, stores no facts: it is compiled again
+	 * for its verdict, on every such run and by a lint that asks the facts.
 	 *
 	 * The scope is there to locate the project's `apq.json` exactly as `lint` does; without
 	 * a `compilerOracle` key the command is inert and exits 0, again exactly like `lint`.
@@ -49,6 +54,7 @@ import haxe.io.Path;
 	private static function runOracle(args: Array<String>, ledger: RunLedger): Int {
 		var lang: String = 'haxe';
 		var forget: Bool = false;
+		var facts: Bool = false;
 		final specs: Array<String> = [];
 		for (arg in new OracleCommand().flags().walk(args)) {
 			final a: String = arg.token;
@@ -57,6 +63,8 @@ import haxe.io.Path;
 					// hxq shim auto-injects --lang haxe; the scope is resolved through the same
 					// helper `lint` uses, so accept + consume the value to keep shim invariance.
 					lang = arg.value();
+				case '--facts':
+					facts = true;
 				case '--forget-rejects':
 					forget = true;
 				case '-h', '--help':
@@ -93,13 +101,14 @@ import haxe.io.Path;
 			configByDir[dir] = discovered;
 			return discovered;
 		}
-		final compiler: OracleProvider = OracleProviders.of(CliArgs.pickPlugin(lang));
+		final plugin: GrammarPlugin = CliArgs.pickPlugin(lang);
+		final compiler: OracleProvider = OracleProviders.of(plugin);
 		ConfigDisagreement.warnOracle(compiler, resolveConfig, paths, notes);
 		final oracles: Array<OracleConfig> = resolveConfig(paths[0]).compilerOracles(compiler, notes);
 		ConfigNotes.say(ledger, notes, CliIo.stderr);
 		// asked for, never implied: a typecheck of the tree changes no input of a recorded rejection
 		if (forget) compiler.forgetRejects(oracles);
-		if (oracles.length > 0) return recordOracleVerdicts(compiler, oracles);
+		if (oracles.length > 0) return recordOracleVerdicts(compiler, oracles, facts ? plugin : null);
 		CliIo.stderr('apq oracle: no compilerOracle configured for ${specs.join(', ')} — nothing to typecheck\n');
 		return EXIT_OK;
 	}
@@ -112,8 +121,11 @@ import haxe.io.Path;
 	 * early would leave the rest to recompile. The compiles overlap (`CompilerOracle.typecheckEach`);
 	 * each fingerprint is taken BEFORE them, since it describes the input the compiler is about to
 	 * read. A configuration whose `generate` command failed is reported unavailable and records nothing.
+	 * With `factsGrammar`, the grammar of a `--facts` run, the verdicts are those of `typecheckStoringFacts`.
 	 */
-	private static function recordOracleVerdicts(compiler: OracleProvider, oracles: Array<OracleConfig>): Int {
+	private static function recordOracleVerdicts(
+		compiler: OracleProvider, oracles: Array<OracleConfig>, factsGrammar: Null<GrammarPlugin>
+	): Int {
 		final prepared: PreparedOracles = compiler.prepareBuilds(oracles);
 		for (note in prepared.notes) CliIo.stderr('apq oracle: compilerOracle $note\n');
 		final ready: Array<OracleConfig> = prepared.oracles;
@@ -124,7 +136,9 @@ import haxe.io.Path;
 			oracle -> oracle.unavailable == null ? compiler.fingerprint(oracle.hxml, oracle.dir, oracle.defines, before) : null
 		);
 		// the compiles print what they parse, so a verdict is kept only when each file it read is one the fingerprint hashed
-		final readings: Array<OracleReading> = compiler.typecheckEachReading(ready, false);
+		final readings: Array<OracleReading> = factsGrammar == null
+			? compiler.typecheckEachReading(ready, false)
+			: typecheckStoringFacts(compiler, ready, factsGrammar);
 		var exit: Int = EXIT_OK;
 		final answered: Array<OracleOutcome> = [];
 		for (i in 0...ready.length) {
@@ -174,7 +188,7 @@ import haxe.io.Path;
 		CliIo.sysPrint('re-derives that fingerprint and reuses the verdict only while it still\n');
 		CliIo.sysPrint('matches, so an edited tree is recompiled rather than trusted.\n');
 		CliIo.sysPrint('\n');
-		CliIo.sysPrint('The compiler ALWAYS runs here — there is no flag that records a verdict\n');
+		CliIo.sysPrint('Without --facts the compiler ALWAYS runs here, and no flag records a verdict\n');
 		CliIo.sysPrint('nobody observed. The scope only locates the project apq.json; without a\n');
 		CliIo.sysPrint('`compilerOracle` key the command is inert. Exit 0 when the build typechecks\n');
 		CliIo.sysPrint('or the oracle could not run, 1 when it does not typecheck, 2 on usage. The\n');
@@ -189,7 +203,18 @@ import haxe.io.Path;
 		CliIo.sysPrint('A configuration with a `generate` command has it run first when its hxml is\n');
 		CliIo.sysPrint('stale; the configurations then compile concurrently (APQ_ORACLE_PARALLEL=<n>).\n');
 		CliIo.sysPrint('\n');
+		CliIo.sysPrint('With --facts each configuration is compiled ONCE for its verdict and for the\n');
+		CliIo.sysPrint('typed facts the checks of `apq lint` ask, and the facts are stored, so a lint\n');
+		CliIo.sysPrint('of the unchanged tree compiles neither. A configuration whose facts an earlier\n');
+		CliIo.sysPrint('run stored for this very input is not compiled again: its verdict is the one\n');
+		CliIo.sysPrint('that compile observed. One whose facts compile fails is typechecked plainly,\n');
+		CliIo.sysPrint('so its verdict and errors are those of a run without the flag.\n');
+		CliIo.sysPrint('The exception is a build whose one compile cannot answer for both, such as an\n');
+		CliIo.sysPrint('hxml of several arms (`--next`): its facts are not stored, so it is compiled\n');
+		CliIo.sysPrint('again for its verdict, on every --facts run and by a lint that asks the facts.\n');
+		CliIo.sysPrint('\n');
 		CliIo.sysPrint('Options:\n');
+		CliIo.sysPrint('  --facts           Store the typed facts with the verdicts, from one compile\n');
 		CliIo.sysPrint('  --forget-rejects  Drop the recorded fix rejections of this project first\n');
 		CliIo.sysPrint('  -h, --help        Show this help\n');
 	}
@@ -205,6 +230,28 @@ import haxe.io.Path;
 		final unavailable: Int = outcomes.length - confirmed - rejected;
 		final tail: String = unavailable == 0 ? '' : ', $unavailable UNAVAILABLE (no verdict recorded for them)';
 		return 'apq oracle: $confirmed of ${outcomes.length} configuration(s) typecheck, $rejected do NOT$tail\n';
+	}
+
+	/**
+	 * The verdict of each configuration of `ready` from the compile that writes its typed facts, which stores them for the
+	 * lint that follows. One that compile dropped is typechecked without the run's memo: the memo also recalls an earlier
+	 * green of the same sources, which is no answer to a compile that has just failed.
+	 */
+	private static function typecheckStoringFacts(
+		compiler: OracleProvider, ready: Array<OracleConfig>, grammar: GrammarPlugin
+	): Array<OracleReading> {
+		final remembered: Array<OracleConfig> = compiler.attachRun(ready, true, () -> [], grammar);
+		final dropped: Array<{ name: String, reason: String }> = compiler.startFacts(remembered).finish()?.dropped ?? [];
+		for (d in dropped) CliIo.stderr('apq oracle: ${d.name}: no compiler facts — ${d.reason}\n');
+		final names: Array<String> = dropped.map(d -> d.name);
+		final plain: Array<Bool> = ready.map(oracle -> names.contains(compiler.describeOracle(oracle)));
+		function readings(of: Array<OracleConfig>, failed: Bool): Iterator<OracleReading> {
+			final asked: Array<OracleConfig> = [ for (i => oracle in of) if (plain[i] == failed) oracle ];
+			return compiler.typecheckEachReading(asked, false).iterator();
+		}
+		final again: Iterator<OracleReading> = readings(ready, true);
+		final carried: Iterator<OracleReading> = readings(remembered, false);
+		return plain.map(failed -> (failed ? again : carried).next());
 	}
 
 }

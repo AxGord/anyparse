@@ -386,12 +386,12 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	}
 
 	/**
-	 * The compiler's verdict on the tree, recorded under a fingerprint of the compile input so the lint step reuses it
-	 * instead of compiling again. Not a gate: the lint step fails on the same verdict, with the compiler's error. Where memory is
-	 * bounded its compiles are bounded as a lint's are.
+	 * The compiler's verdict on the tree and its typed facts, stored from one compile under a fingerprint of the compile input
+	 * so the lint step reuses both instead of compiling again. Not a gate: the lint step fails on the same verdict, with the
+	 * compiler's error. Where memory is bounded its compiles are bounded as a lint's are.
 	 */
 	private function oracle(): Outcome {
-		final run: Result = LintHeap.spawn(hxq(['oracle', 'src'])).run();
+		final run: Result = LintHeap.spawn(hxq(['oracle', '--facts', 'src'])).run();
 		File.saveContent(workFile('oracle.log'), run.out + run.err);
 		return Passed;
 	}

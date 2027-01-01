@@ -102,6 +102,17 @@ import unit.devkit.DeclaredMemory;
 		});
 	}
 
+	/** The oracle row stores the typed facts with the verdicts, so the lint after it compiles neither. */
+	@:pin('control')
+	@:killer('M-BATTERY-ORACLE-STORES-NO-FACTS')
+	public function testTheOracleRowStoresTheFactsForTheLint(): Void {
+		TempDir.with(dir -> {
+			final tree: String = LintStandIn.engine(dir.file('tree'), 'echo "$$*"\n');
+			Assert.equals('passed', LintStandIn.battery(dir, tree, 'oracle').outcome);
+			Assert.stringContains('--facts src', File.getContent(dir.file('work/oracle.log')));
+		});
+	}
+
 	private static function noSweep(file: String): Result {
 		throw 'no sweep to save to $file';
 	}

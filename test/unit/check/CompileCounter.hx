@@ -10,18 +10,25 @@ package unit.check;
 	/** The hxml line that runs the counting macro in every compile of the build. */
 	public static inline final MACRO: String = '--macro Counter.hit()\n';
 
-	/** `Counter.hx`: `hit` appends one line to `compiles.log`. */
-	public static final SOURCE: String = 'class Counter {\n\tpublic static function hit():Void {\n'
-		+ '\t\tfinal out = sys.io.File.append(\'compiles.log\', false);\n\t\tout.writeString(\'x\\n\');\n\t\tout.close();\n\t}\n}\n';
+	/** `Counter.hx`: `hit` appends one line to `compiles.log`, the name it is given or `x`. */
+	public static final SOURCE: String = 'class Counter {\n\tpublic static function hit(name = \'x\'):Void {\n'
+		+ '\t\tfinal out = sys.io.File.append(\'compiles.log\', false);\n\t\tout.writeString(name + \'\\n\');\n\t\tout.close();\n\t}\n}\n';
 
-	/** How many compiles of the build in `dir` ran. */
-	public static function count(dir: String): Int {
+	/** How many compiles of the builds in `dir` ran, or of the one whose `macroOf` bears `name`. */
+	public static function count(dir: String, ?name: String): Int {
 		#if (sys || nodejs)
 		final log: String = '$dir/compiles.log';
-		return sys.FileSystem.exists(log) ? sys.io.File.getContent(log).split('\n').length - 1 : 0;
+		if (!sys.FileSystem.exists(log)) return 0;
+		final hits: Array<String> = sys.io.File.getContent(log).split('\n').filter(line -> line != '');
+		return name == null ? hits.length : hits.filter(line -> line == name).length;
 		#else
 		return 0;
 		#end
+	}
+
+	/** `MACRO` for one build of several that share a directory: its compiles are tallied under `name`. */
+	public static function macroOf(name: String): String {
+		return '--macro Counter.hit("$name")\n';
 	}
 
 }

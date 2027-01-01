@@ -988,8 +988,8 @@
 			"name": "M-ORACLE-COMMAND-COMPILES-WITHOUT-PROVIDER",
 			"type": "anyparse.query.cli.command.OracleCommand",
 			"method": "recordOracleVerdicts",
-			"find": "= compiler.typecheckEachReading(ready, false);",
-			"replace": "= anyparse.check.haxe.oracle.CompilerOracle.typecheckEachReading(ready, false);",
+			"find": "= null\n\t\t\t? compiler.typecheckEachReading(ready, false)\n\t\t\t: typecheckStoringFacts(compiler, ready, factsGrammar);",
+			"replace": "= null\n\t\t\t? anyparse.check.haxe.oracle.CompilerOracle.typecheckEachReading(ready, false)\n\t\t\t: typecheckStoringFacts(compiler, ready, factsGrammar);",
 			"note": "apq oracle on a grammar with no compiler runs the Haxe compiler and claims a verdict it cannot record"
 		},
 		{
@@ -2199,6 +2199,54 @@
 			"find": "if (sources != null) cached.rebuildResolutionIndex(sources);",
 			"replace": "",
 			"note": "the oracle-assisted phase resolves names over the texts the verified phase before it already rewrote"
+		},
+		{
+			"name": "M-ORACLE-FACTS-FLAG-IGNORED",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "runOracle",
+			"find": "facts ? plugin : null",
+			"replace": "null",
+			"note": "apq oracle --facts records the verdicts alone, so the lint after it compiles the configurations again for their facts"
+		},
+		{
+			"name": "M-ORACLE-FACTS-ASKED-WITHOUT-MEMO",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "typecheckStoringFacts",
+			"find": "compiler.attachRun(ready, true, () -> [], grammar)",
+			"replace": "ready",
+			"note": "the facts compile neither stores what it wrote nor answers the verdict, so each run compiles every configuration twice"
+		},
+		{
+			"name": "M-ORACLE-FACTS-RED-FROM-THE-MEMO",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "typecheckStoringFacts",
+			"find": "names.contains(compiler.describeOracle(oracle))",
+			"replace": "false",
+			"note": "a configuration whose facts compile failed is answered by the earlier green of the same sources the memo recalls"
+		},
+		{
+			"name": "M-ORACLE-FACTS-VERDICTS-OUT-OF-ORDER",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "typecheckStoringFacts",
+			"find": "plain.map(failed -> (failed ? again : carried).next())",
+			"replace": "[ for (_ in plain) (again.hasNext() ? again : carried).next() ]",
+			"note": "the verdicts of the configurations compiled plainly come first, so in a project that typechecks in part each one is given to another configuration"
+		},
+		{
+			"name": "M-ORACLE-HELP-SILENT-ON-STORED-FACTS",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "printOracleUsage",
+			"find": "run stored for this very input is not compiled again: its verdict is the one\\n",
+			"replace": "run stored is compiled again, whatever it holds\\n",
+			"note": "the help page promises a compile where a --facts run answers from the store"
+		},
+		{
+			"name": "M-ORACLE-NO-BUILD-COUNTS-NOTHING",
+			"type": "anyparse.query.cli.command.OracleCommand",
+			"method": "runOracle",
+			"find": "if (oracles.length > 0) return",
+			"replace": "return",
+			"note": "a project that names no build is answered '0 of 0 configuration(s) typecheck', which reads as a run that typechecked"
 		}
 	]
 }

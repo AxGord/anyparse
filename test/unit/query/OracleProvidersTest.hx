@@ -95,12 +95,14 @@ class OracleProvidersTest extends Test {
 			{ name: 'b.hxml', source: '--interp\n--no-output\n' },
 			{ name: 'a.json', source: '{}' }
 		]);
-		var exit: Int = -1;
-		final err: String = CliFixture.captureStderr(() -> exit = Cli.run(['oracle', '--lang', 'json', '$dir/a.json']));
-		Assert.equals(0, exit);
-		Assert.isTrue(err.indexOf(OracleProviders.NO_ORACLE) >= 0, err);
-		Assert.isTrue(err.indexOf('typechecks — verdict recorded') < 0, err);
-		Assert.isTrue(err.indexOf('no fingerprint') < 0, err);
+		for (flags in [[], ['--facts']]) {
+			var exit: Int = -1;
+			final err: String = CliFixture.captureStderr(() -> exit = Cli.run(['oracle', '--lang', 'json', '$dir/a.json'].concat(flags)));
+			Assert.equals(0, exit);
+			Assert.isTrue(err.indexOf(OracleProviders.NO_ORACLE) >= 0, err);
+			Assert.isTrue(err.indexOf('typechecks — verdict recorded') < 0, err);
+			Assert.isTrue(err.indexOf('no fingerprint') < 0, err);
+		}
 		CliFixture.removeDir(dir);
 		#else
 		Assert.pass('non-sys target');
