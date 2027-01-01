@@ -11,6 +11,12 @@ import anyparse.proc.Sleep;
 	/** Microseconds in a millisecond. */
 	private static inline final MICROS_PER_MS: Int = 1000;
 
+	/** Pauses a parked thread has to show one undisturbed reading in. */
+	private static inline final PAUSES: Int = 5;
+
+	/** CPU milliseconds no spinning pause stays under, even one a loaded machine keeps off its core for most of the span. */
+	private static inline final PARKED_CPU_MS: Int = 3;
+
 	/** The call returns only after the span has passed. */
 	@:pin('control')
 	@:killer('M-SLEEP-RETURNS-AT-ONCE')
@@ -20,14 +26,22 @@ import anyparse.proc.Sleep;
 		Assert.isTrue(Date.now().getTime() - began >= SPAN_MS, 'the thread waited the whole span');
 	}
 
-	/** The wait parks the thread: the process spends a small share of the span on a CPU, where a clock-polling wait spends all of it. */
+	/**
+	 * The wait parks the thread: some pause costs next to no CPU time, where a clock-polling wait computes in every one.
+	 * The reading is the whole process's, so one pause proves nothing: the engine's helper threads (garbage collection, compilation)
+	 * go on working through it.
+	 */
 	@:pin('control')
 	@:killer('M-SLEEP-SPINS')
 	public function testPauseParksTheThread(): Void {
 		#if nodejs
-		final before: Float = cpuMicros();
-		Sleep.pause(SPAN_MS);
-		Assert.isTrue((cpuMicros() - before) / MICROS_PER_MS < SPAN_MS / 2, 'the CPU time spent is under half the span');
+		var least: Float = Math.POSITIVE_INFINITY;
+		for (_ in 0...PAUSES) if (least >= PARKED_CPU_MS) {
+			final before: Float = cpuMicros();
+			Sleep.pause(SPAN_MS);
+			least = Math.min(least, (cpuMicros() - before) / MICROS_PER_MS);
+		}
+		Assert.isTrue(least < PARKED_CPU_MS, 'the least CPU time of $PAUSES pauses is next to none: $least ms');
 		#else
 		Assert.pass('no parked wait to measure on this target');
 		#end
