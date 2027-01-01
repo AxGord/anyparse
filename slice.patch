@@ -1,0 +1,1001 @@
+From 50df4c7b264417447179a50660603b5e037b5738 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 15:09:56 +0000
+Subject: [PATCH] simplify-boolean-return-chain reads a returned if-expression
+ or ternary chain of boolean literals, alone or closing a guard run
+
+The rule read only a run of `if (c) return true/false;` guards closed by `return true/false;`. The same control flow
+whose last guards were already folded into `return if (c1) false else if (c2) false else true;` had no reader, and
+neither had such a chain alone.
+
+A run is now the guards, none or more, plus the conditionals down the else spine of the closing value, parentheses
+ignored, with two conditions in all. It goes through `reduceBooleanGuardChain` as before, so De Morgan, the gate on
+ordered comparisons, the regrouping or refusal of a stranded null test and the refusal of a degenerate chain are the
+same; a value that is no boolean literal refuses it. With no guard in front only the returned value is replaced, which
+also covers an expression body and an unbraced branch. A comment inside the replaced text declines the fix.
+
+A `case` or `default` arm is read as a statement list like a block, so a run in it folds whole. Guards directly inside
+a `#if` region are still not joined with the return after them: the region holds its branches as one flat list.
+
+The run is one finding, on its first statement. The rule is a `Supersedes` check, and a finding may now list further
+offsets it answers for (`Violation.covers`), which `Linter.withoutSuperseded` reads: the pair, conditional and ternary
+rules are silent on the pieces of a run this rule reports, pure guard runs included, and speak as before where it is
+disabled, suppressed or silent. A function inside a condition keeps its own findings.
+
+The lint-fix probe kit gains a row that folds a run in a block and in two switch arms and runs the program after it.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFfCeiMdKEp66hCo1z9
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/control.md                    |  23 +-
+ src/anyparse/check/Check.hx                   |  18 +-
+ src/anyparse/check/Linter.hx                  |  18 +-
+ .../control/SimplifyBooleanReturnChain.hx     | 164 ++++++++---
+ src/anyparse/query/BooleanLogic.hx            |   4 +-
+ test/probes/lint-fix/kit.json                 |  32 +++
+ .../arms/anyparse.check.common.control.json   |  83 +++++-
+ test/testkit/arms/anyparse.check.json         |   8 +
+ .../arms/anyparse.grammar.haxe.query.json     |  24 ++
+ .../SimplifyBooleanReturnChainCheckTest.hx    | 271 +++++++++++++++++-
+ 10 files changed, 577 insertions(+), 68 deletions(-)
+
+diff --git a/docs/guide/lint/control.md b/docs/guide/lint/control.md
+index 194034611..d18b859d2 100644
+--- a/docs/guide/lint/control.md
++++ b/docs/guide/lint/control.md
+@@ -325,7 +325,28 @@ an `if/else` whose two branch BLOCKS assign OPPOSITE boolean literals to the sam
+ 
+ ## `simplify-boolean-return-chain`
+ 
+-a contiguous run of two-or-more `if (cond) return true/false;` guards (no `else`, each boolean return bare or a `{ … }` wrapping exactly one) closed by a final `return true/false;`, reducible to one flat boolean `return` — `if (a) return true; if (b) return true; return false;` → `return a || b;` (`!a && !b` / `a || !b` by De Morgan); `Info`, `--fix` rewrites it. It reduces on the guard form, where each `cond` is an `if` condition (non-null `Bool` under strict null-safety, since the source already compiles) — so joining with `||` / `&&` is sound and conditions are kept verbatim (an `if (a() == true)` stays `a() == true || …`), succeeding where the ternary path stalls on a `Call` / `switch` condition. Registered before `prefer-ternary-return` so it reaches the chain first; a degenerate chain that would drop a condition's evaluation is left alone. A NEGATED guard condition (`if (cond) return false;`) is inverted through the same order-gated engine as `simplify-boolean-ternary`: an ordered comparison flips only where the type resolver proves both operands totally ordered by `<` (`Int` / `UInt`, or a totally ordered literal), else it keeps the `!(s < t)` wrap — and a declined flip still reduces the chain rather than refusing it. A POSITIVE guard (`return true`) is never negated, so its operand types are moot
++a contiguous run of two-or-more `if (cond) return true/false;` guards (no `else`, each boolean return bare or a `{ … }` wrapping exactly one) closed by a final `return true/false;`, reducible to one flat boolean `return` — `if (a) return true; if (b) return true; return false;` → `return a || b;` (`!a && !b` / `a || !b` by De Morgan); `Info`, `--fix` rewrites it.
++
++The run may also end in a returned if-expression or ternary chain whose every value is a boolean
++literal, and such a chain counts alone; the run needs two conditions in all. One value that is not a
++literal leaves it to the rules that read conditionals, and so does a chain outside a `return`.
++
++```haxe
++if (a.x != null && a.x != b.x) return false;
++return if (c) false else if (d) false else true;
++// --fix: return (a.x == null || a.x == b.x) && !c && !d;
++```
++
++A run is read in a block or in a `switch` arm. Directly inside a `#if` region the guards are not joined
++with the `return` after them: there only a returned chain of two or more conditions is reported, on its
++own `return`.
++
++Elsewhere the run is one finding, on its first statement. The finding supersedes `prefer-ternary-return`,
++`prefer-ternary-expression`, `simplify-boolean-ternary`, `prefer-if-expression-chain` and
++`invert-negated-if-else` on its own pieces (`Check.Supersedes`), and a function inside a condition
++keeps its findings. A comment inside the run leaves the finding and declines the fix.
++
++It reduces on the guard form, where each `cond` is an `if` condition (non-null `Bool` under strict null-safety, since the source already compiles) — so joining with `||` / `&&` is sound and conditions are kept verbatim (an `if (a() == true)` stays `a() == true || …`), succeeding where the ternary path stalls on a `Call` / `switch` condition. Registered before `prefer-ternary-return` so it reaches the chain first; a degenerate chain that would drop a condition's evaluation is left alone. A NEGATED guard condition (`if (cond) return false;`) is inverted through the same order-gated engine as `simplify-boolean-ternary`: an ordered comparison flips only where the type resolver proves both operands totally ordered by `<` (`Int` / `UInt`, or a totally ordered literal), else it keeps the `!(s < t)` wrap — and a declined flip still reduces the chain rather than refusing it. A POSITIVE guard (`return true`) is never negated, so its operand types are moot
+ 
+ ## `simplify-boolean-ternary`
+ 
+diff --git a/src/anyparse/check/Check.hx b/src/anyparse/check/Check.hx
+index d348adfde..fdb3bcb04 100644
+--- a/src/anyparse/check/Check.hx
++++ b/src/anyparse/check/Check.hx
+@@ -76,6 +76,13 @@ typedef Violation = {
+ 	@:optional
+ 	var withheld: Null<String>;
+ 
++	/**
++	 * Offsets this finding answers for beside its own start, or null: a `Supersedes` check whose finding speaks for a run of
++	 * statements lists where the rules it names anchor theirs inside that run. Only `Linter.withoutSuperseded` reads it.
++	 */
++	@:optional
++	var covers: Null<Array<Int>>;
++
+ }
+ 
+ /**
+@@ -870,15 +877,16 @@ interface ScopeDependent {}
+ interface AmbientGoverned extends ScopeDependent {}
+ 
+ /**
+- * A check whose finding on a declaration REPLACES another rule's finding on that same declaration: the two rules
+- * judge one identifier, and a reader told about it twice gets one fact in two sentences. `Linter.collect` drops a
++ * A check whose finding on a declaration or a run of statements REPLACES another rule's finding on the same code: the two
++ * rules judge one thing, and a reader told about it twice gets one fact in two sentences. `Linter.collect` drops a
+  * finding of a rule `supersedes` names when this check reported, in the same run and after every per-file gate,
+- * a finding starting where it starts. Asked of the run's surviving findings, so a rule disabled, gated off or
+- * suppressed for the file leaves the other rule's finding standing - one finding per identifier, never zero.
++ * a finding starting where it starts, or one that lists its start in `Violation.covers`. Asked of the run's surviving
++ * findings, so a rule disabled, gated off or suppressed for the file leaves the other rule's finding standing - one
++ * finding per place, never zero.
+  */
+ interface Supersedes {
+ 
+-	/** The rule ids whose same-span findings this check's findings replace. */
++	/** The rule ids whose findings this check's findings replace. */
+ 	function supersedes(): Array<String>;
+ 
+ }
+diff --git a/src/anyparse/check/Linter.hx b/src/anyparse/check/Linter.hx
+index b67065f78..d02716a77 100644
+--- a/src/anyparse/check/Linter.hx
++++ b/src/anyparse/check/Linter.hx
+@@ -18,6 +18,7 @@ import anyparse.check.Check.VolatileMessage;
+ import anyparse.check.Check.WindowAnchored;
+ import anyparse.check.LintConfig.ConfigNote;
+ import anyparse.core.PhaseTimings;
++import anyparse.ds.Set;
+ import anyparse.macro.RuleDiscovery;
+ import anyparse.query.CachingGrammarPlugin;
+ import anyparse.query.RefsCache;
+@@ -250,21 +251,24 @@ typedef FindingNarrow = { final window: Null<FindingWindow>; final keep: (Array<
+ 
+ 	/**
+ 	 * `found` without each finding a `Supersedes` check in `checks` replaces: one of a rule it names, starting in the same file at
+-	 * the same offset as one of ITS surviving findings. A run holding no such check returns `found` itself.
++	 * the same offset as one of ITS surviving findings, or at an offset that finding `covers`. A run holding no such check
++	 * returns `found` itself.
+ 	 */
+ 	public static function withoutSuperseded(found: Array<Violation>, checks: Array<Check>): Array<Violation> {
+ 		final replaced: Map<String, Array<String>> = [
+ 			for (check in checks) if (check is Supersedes) check.id() => (cast check: Supersedes).supersedes()
+ 		];
+ 		if (!replaced.keys().hasNext()) return found;
+-		final claimed: Array<String> = [];
++		final claimed: Set<String> = new Set();
+ 		for (v in found) {
+ 			final ids: Null<Array<String>> = replaced[v.rule];
+ 			final span: Null<Span> = v.span;
+ 			// A finding without a span anchors nothing, so it replaces nothing.
+-			if (ids != null && span != null) for (id in ids) claimed.push(supersessionKey(id, v.file, span));
++			if (ids != null && span != null)
++				for (id in ids)
++					for (at in [span.from].concat(v.covers ?? [])) claimed.add(supersessionKey(id, v.file, at));
+ 		}
+-		return claimed.length == 0 ? found : [ for (v in found) if (!claimed.contains(supersessionKey(v.rule, v.file, v.span))) v ];
++		return [ for (v in found) if (!claimed.has(supersessionKey(v.rule, v.file, v.span?.from ?? -1))) v ];
+ 	}
+ 
+ 	/**
+@@ -277,9 +281,9 @@ typedef FindingNarrow = { final window: Null<FindingWindow>; final keep: (Array<
+ 		return out;
+ 	}
+ 
+-	/** The identity `withoutSuperseded` compares findings by: rule, file and start offset (none for a finding without a span). */
+-	private static inline function supersessionKey(rule: String, file: String, span: Null<Span>): String {
+-		return '$rule\t$file\t${span == null ? -1 : span.from}';
++	/** The identity `withoutSuperseded` compares findings by: rule, file and start offset (-1 for a finding without a span). */
++	private static inline function supersessionKey(rule: String, file: String, at: Int): String {
++		return '$rule\t$file\t$at';
+ 	}
+ 
+ 	/**
+diff --git a/src/anyparse/check/common/control/SimplifyBooleanReturnChain.hx b/src/anyparse/check/common/control/SimplifyBooleanReturnChain.hx
+index 0bbe10327..879aca86b 100644
+--- a/src/anyparse/check/common/control/SimplifyBooleanReturnChain.hx
++++ b/src/anyparse/check/common/control/SimplifyBooleanReturnChain.hx
+@@ -1,9 +1,15 @@
+ package anyparse.check.common.control;
+ 
++import anyparse.check.Check.Supersedes;
++import anyparse.check.scan.IfExpressionChain;
++import anyparse.query.BoolExprShape;
+ import anyparse.query.BooleanLogic.BooleanLogicSupport;
+ import anyparse.query.Constructs;
+ import anyparse.query.ControlFlow.ControlFlowSupport;
+ import anyparse.query.LexicalRegions;
++import anyparse.query.NodeShape;
++import anyparse.query.ShapeVocab;
++import anyparse.query.SourceComments;
+ import anyparse.query.SymbolIndex;
+ 
+ private typedef Ctx = {
+@@ -11,21 +17,38 @@ private typedef Ctx = {
+ 	blockKinds: Array<String>,
+ 	ifKinds: Array<String>,
+ 	returnKind: String,
++	valueReturnKinds: Array<String>,
++	conditionalKinds: Array<String>,
++	parenKind: Null<String>,
+ 	boolLitKind: String
+ };
+ 
++/**
++ * A run of boolean returns read as conditions, the literal each one answers, and the final literal. `span` is what the finding
++ * reports, its first statement through the closing return. `loneValue` is the span of the returned value when no guard precedes
++ * the return, else null. `covers` lists where the other rules anchor a finding inside the run (`Violation.covers`).
++ */
+ private typedef Chain = {
+ 	span: Span,
+ 	conds: Array<QueryNode>,
+ 	lits: Array<QueryNode>,
+-	finalLit: QueryNode
++	finalLit: QueryNode,
++	loneValue: Null<Span>,
++	covers: Array<Int>
+ };
+ 
++/** A returned value read down its else branches: its conditionals (`links`, none for a plain value), their then values, the last else. */
++private typedef Spine = { links: Array<QueryNode>, values: Array<QueryNode>, last: QueryNode };
++
+ /**
+- * Flags a boolean guard chain — two or more contiguous `if (cond) return true;` /
+- * `if (cond) return false;` guards (no `else`) closed by a final `return true;` /
+- * `return false;` — and rewrites it to one flat boolean `return` (`a || b`,
+- * `!a && !b`, `a || !b`, ...). `Severity.Info` with an autofix.
++ * Flags a run of boolean returns holding two or more conditions and rewrites it to one flat
++ * boolean `return` (`a || b`, `!a && !b`, `a || !b`, ...). `Severity.Info` with an autofix.
++ *
++ * The run is a contiguous list, in a block or a `switch` arm, of `if (cond) return true;` /
++ * `if (cond) return false;` guards (no `else`) closed by a `return` whose value is a boolean
++ * literal, or an if-expression / ternary chain with a boolean literal for every value — a chain that
++ * also counts alone, with no guard: `return if (a) false else if (b) false else true;` is
++ * `return !a && !b;`. A chain with one other value, or outside a `return`, is left to other rules.
+  *
+  * ## Why a dedicated check rather than the ternary path
+  *
+@@ -35,25 +58,32 @@ private typedef Chain = {
+  * condition is a `Call` / `switch` (no typer to prove non-nullness) the ternary
+  * gets stuck half-reduced and ugly. This check reduces on the GUARD form instead,
+  * where every condition is an `if` condition — non-null `Bool` under
+- * `@:nullSafety(Strict)` by construction (the source compiles) — so the reduction
+- * is sound and the stuck ternary never forms. It is registered before
+- * `prefer-ternary-return`, so on a shared chain its edit wins and prefer-ternary's
+- * overlapping edit is deferred (and then finds nothing to do).
++ * `@:nullSafety(Strict)` by construction (the source compiles), and so is the condition
++ * of an if-expression or a ternary — so the reduction is sound and the stuck ternary never forms.
++ *
++ * ## One finding per run
++ *
++ * The rules that read a pair, a conditional or a ternary each see a piece of the run, so the
++ * check `Supersedes` them there. A run it does not report stays theirs.
+  *
+  * ## Grammar-agnostic
+  *
+- * Blocks come from `ControlFlowSupport.blockKinds`; the `if` / `return` / boolean
+- * literal kinds from `RefShape.ifStatementKinds` / `returnStatementKind` /
+- * `boolLitKind`; the De Morgan / precedence rewrite from
+- * `BooleanLogicSupport.reduceBooleanGuardChain` (which refuses a degenerate chain
+- * that would drop a condition's evaluation). Any unset seam makes the check a no-op.
++ * Statement lists come from `ControlFlowSupport.blockKinds` and `ShapeVocab.switchArmKinds`; the `if` / `return` / boolean
++ * literal kinds from `RefShape.ifStatementKinds` / `returnStatementKind` / `boolLitKind`;
++ * the closing value's conditionals from `ifExpressionKinds` / `ternaryKind`, the returns
++ * that count alone from `valueReturnKinds`, all three optional; the rewrite from
++ * `BooleanLogicSupport.reduceBooleanGuardChain` (which refuses a degenerate chain that would
++ * drop a condition's evaluation). Any other unset seam makes the check a no-op.
+  *
+  * ## Comments
+  *
+- * The rewrite rebuilds the whole span from the conditions alone, so `fix` declines (with a
+- * `Violation.declineReason`) a chain whose span holds a comment; the finding stays reported.
++ * The rewrite rebuilds the whole run from the conditions alone, so `fix` declines (with a
++ * `Violation.declineReason`) a run that holds a comment; the finding stays reported.
+  */
+-@:nullSafety(Strict) @:lintBefore(PreferTernaryReturn) final class SimplifyBooleanReturnChain extends RuleBase {
++@:nullSafety(Strict) @:lintBefore(PreferTernaryReturn) final class SimplifyBooleanReturnChain extends RuleBase implements Supersedes {
++
++	/** The fewest conditions a run needs: one condition over two literals is the ternary rules' to fold. */
++	private static inline final MIN_CONDITIONS: Int = 2;
+ 
+ 	/** Why `fix` leaves a chain whose span holds a comment: the rewrite is built from the conditions alone. */
+ 	private static final COMMENT_DECLINE: String =
+@@ -71,11 +101,25 @@ private typedef Chain = {
+ 					span: chain.span,
+ 					rule: 'simplify-boolean-return-chain',
+ 					severity: Severity.Info,
+-					message: 'this boolean guard chain can be a single boolean return'
++					message: chain.loneValue == null
++						? 'this boolean guard chain can be a single boolean return'
++						: 'this returned chain of boolean literals can be a single boolean expression',
++					covers: chain.covers
+ 				});
+ 		});
+ 	}
+ 
++	/** The rules that read one pair, one conditional or one ternary of a run this check folds whole. */
++	public function supersedes(): Array<String> {
++		return [
++			'prefer-ternary-return',
++			'prefer-ternary-expression',
++			'simplify-boolean-ternary',
++			'prefer-if-expression-chain',
++			'invert-negated-if-else'
++		];
++	}
++
+ 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+ 		final ctx: Null<Ctx> = context(plugin);
+ 		final build: Null<Constructs> = plugin.constructs();
+@@ -91,25 +135,30 @@ private typedef Chain = {
+ 					source, plugin, tree, violations[0].file, index
+ 				);
+ 				final regions: Array<LexRegion> = plugin.lexicalRegions(source);
++				final comments: Array<CommentTok> = SourceComments.collectCommentTokens(regions);
+ 				return RunScan.spanEdits(violations, (v, span) -> {
+ 					final chain: Null<Chain> = bySpan['${span.from}:${span.to}'];
+ 					if (chain == null) return null;
+-					// The edit regenerates the WHOLE span from the conditions alone, so a comment anywhere in it - between two
++					final loneValue: Null<Span> = chain.loneValue;
++					// With no guard in front the `return` stays as written and only its value is replaced, cut back to its last
++					// token: a node's span runs on through the trivia after it, which the edit would delete.
++					final target: Span = loneValue == null ? span : IfExpressionChain.tokenSpan(loneValue, source, comments);
++					// The edit regenerates the WHOLE target from the conditions alone, so a comment anywhere in it - between two
+ 					// guards, between a guard's condition and its return, in a condition's operator glue - would be dropped.
+-					if (LexicalRegions.commentIntersects(span.from, span.to, regions)) {
++					if (LexicalRegions.commentIntersects(target.from, target.to, regions)) {
+ 						v.declineReason = COMMENT_DECLINE;
+ 						return null;
+ 					}
+ 					final expr: Null<String> = ctx.support.reduceBooleanGuardChain(chain.conds, chain.lits, chain.finalLit, source, types);
+ 					final value: Null<Built> = expr == null ? null : build.copied(expr, new Span(0, expr.length), Expression);
+-					final exit: Null<Built> = value == null ? null : build.returning(value);
+-					return exit == null ? null : { span: span, text: exit.text };
++					final exit: Null<Built> = value == null || loneValue != null ? value : build.returning(value);
++					return exit == null ? null : { span: target, text: exit.text };
+ 				});
+ 			});
+ 	}
+ 
+ 	/**
+-	 * Whether the seam can reduce `chain` without dropping a condition's evaluation.
++	 * Whether the seam can reduce `chain`: every value is a boolean literal, and no condition's evaluation is dropped.
+ 	 *
+ 	 * No type resolver is passed, and none is needed: the probe only decides whether a negated
+ 	 * ordered comparison FLIPS or stays wrapped, never whether the chain reduces at all (no
+@@ -128,6 +177,7 @@ private typedef Chain = {
+ 		final ifKinds: Array<String> = shape.ifStatementKinds ?? [];
+ 		final returnKind: Null<String> = shape.returnStatementKind;
+ 		final boolLitKind: Null<String> = shape.boolLitKind;
++		final ternaryKind: Null<String> = shape.ternaryKind;
+ 		if (support == null || cf == null || ifKinds.length == 0 || returnKind == null || boolLitKind == null) return null;
+ 		final s: BooleanLogicSupport = support;
+ 		final ctrl: ControlFlowSupport = cf;
+@@ -135,14 +185,17 @@ private typedef Chain = {
+ 		final bk: String = boolLitKind;
+ 		return {
+ 			support: s,
+-			blockKinds: ctrl.blockKinds(),
++			blockKinds: ctrl.blockKinds().concat(ShapeVocab.switchArmKinds(shape)),
+ 			ifKinds: ifKinds,
+ 			returnKind: rk,
++			valueReturnKinds: shape.valueReturnKinds ?? [rk],
++			conditionalKinds: (shape.ifExpressionKinds ?? []).concat(ternaryKind == null ? [] : [ternaryKind]),
++			parenKind: shape.parenKind,
+ 			boolLitKind: bk
+ 		};
+ 	}
+ 
+-	/** Every boolean guard chain (>= 2 guards closed by a boolean return) in `node`, recursively. */
++	/** Every run of boolean returns (`makeChain`) in `node`, recursively. */
+ 	private static function collectChains(node: QueryNode, c: Ctx): Array<Chain> {
+ 		final out: Array<Chain> = [];
+ 		walk(out, node, c);
+@@ -150,34 +203,45 @@ private typedef Chain = {
+ 	}
+ 
+ 	private static function walk(out: Array<Chain>, node: QueryNode, c: Ctx): Void {
+-		if (c.blockKinds.contains(node.kind)) findChainsInBlock(out, node, c);
++		if (c.blockKinds.contains(node.kind))
++			findChainsInBlock(out, node, c);
++		else
++			for (i in 0...node.children.length) pushChain(out, node.children, i, i, c);
+ 		for (child in node.children) walk(out, child, c);
+ 	}
+ 
+-	/** Scan `block`'s direct children for maximal `if-return` guard runs closed by a boolean return. */
++	/** Scan `block`'s direct children for maximal `if-return` guard runs, none or more, closed by a boolean return. */
+ 	private static function findChainsInBlock(out: Array<Chain>, block: QueryNode, c: Ctx): Void {
+ 		final kids: Array<QueryNode> = block.children;
+ 		var i: Int = 0;
+ 		while (i < kids.length) {
+ 			var j: Int = i;
+ 			while (j < kids.length && isGuard(kids[j], c)) j++;
+-			final guardCount: Int = j - i;
+-			if (guardCount >= 2 && j < kids.length && isBoolReturn(kids[j], c)) {
+-				final chain: Null<Chain> = makeChain(kids, i, j, c);
+-				if (chain != null) out.push(chain);
+-				i = j + 1;
+-			} else {
+-				i = guardCount > 0 ? j : i + 1;
+-			}
++			if (j < kids.length) pushChain(out, kids, i, j, c);
++			i = j + 1;
+ 		}
+ 	}
+ 
+-	/** A `Chain` over the `kids[i...j]` guards + the closing return `kids[j]`, or null if a span or a guard's bool return is missing. */
++	/** Push the `Chain` of the `kids[i...j]` guards and the closing return `kids[j]`, when they make one. */
++	private static function pushChain(out: Array<Chain>, kids: Array<QueryNode>, i: Int, j: Int, c: Ctx): Void {
++		final chain: Null<Chain> = makeChain(kids, i, j, c);
++		if (chain != null) out.push(chain);
++	}
++
++	/**
++	 * A `Chain` over the `kids[i...j]` guards and the closing return `kids[j]` with the conditionals of its value (`spineOf`);
++	 * null under `MIN_CONDITIONS`, or if a span or a guard's bool return is missing. Whether the closing values are boolean
++	 * literals is `reducible`'s to answer.
++	 */
+ 	private static function makeChain(kids: Array<QueryNode>, i: Int, j: Int, c: Ctx): Null<Chain> {
+ 		final firstSpan: Null<Span> = kids[i].span;
+ 		final lastSpan: Null<Span> = kids[j].span;
+-		if (firstSpan == null || lastSpan == null) return null;
+-		final conds: Array<QueryNode> = [ for (k in i ... j) kids[k].children[0] ];
++		final closing: QueryNode = kids[j];
++		if (firstSpan == null || lastSpan == null || !c.valueReturnKinds.contains(closing.kind)) return null;
++		final value: Null<QueryNode> = NodeShape.returnValueOf(closing, closing.kind);
++		if (value == null) return null;
++		final tail: Spine = spineOf(value, c);
++		if (j - i + tail.links.length < MIN_CONDITIONS) return null;
+ 		final lits: Array<QueryNode> = [];
+ 		for (k in i ... j) {
+ 			final ret: Null<QueryNode> = boolReturnOf(kids[k].children[1], c);
+@@ -186,12 +250,30 @@ private typedef Chain = {
+ 		}
+ 		return {
+ 			span: new Span(firstSpan.from, lastSpan.to),
+-			conds: conds,
+-			lits: lits,
+-			finalLit: kids[j].children[0]
++			conds: [ for (k in i ... j) kids[k].children[0] ].concat(tail.links.map(BranchChain.condOf)),
++			lits: lits.concat(tail.values),
++			finalLit: tail.last,
++			loneValue: i == j ? value.span : null,
++			covers: [ for (node in kids.slice(i + 1, j + 1).concat(tail.links)) {
++				final at: Null<Span> = node.span;
++				if (at != null) at.from;
++			} ]
+ 		};
+ 	}
+ 
++	/** The `Spine` of a returned `value`, parentheses around it and around each of its values ignored. */
++	private static function spineOf(value: QueryNode, c: Ctx): Spine {
++		final links: Array<QueryNode> = [];
++		final values: Array<QueryNode> = [];
++		var at: QueryNode = BoolExprShape.unwrapParens(value, c.parenKind);
++		while (c.conditionalKinds.contains(at.kind) && BranchChain.hasElse(at)) {
++			links.push(at);
++			values.push(BoolExprShape.unwrapParens(BranchChain.thenOf(at), c.parenKind));
++			at = BoolExprShape.unwrapParens(BranchChain.elseBranch(at), c.parenKind);
++		}
++		return { links: links, values: values, last: at };
++	}
++
+ 	/** `if (cond) return <bool>;` with no `else` — the bool return bare, or wrapped in a single-statement block (`{ return true; }`). */
+ 	private static function isGuard(node: QueryNode, c: Ctx): Bool {
+ 		return c.ifKinds.contains(node.kind) && node.children.length == 2 && boolReturnOf(node.children[1], c) != null;
+diff --git a/src/anyparse/query/BooleanLogic.hx b/src/anyparse/query/BooleanLogic.hx
+index 1f0f47604..ce5e31184 100644
+--- a/src/anyparse/query/BooleanLogic.hx
++++ b/src/anyparse/query/BooleanLogic.hx
+@@ -50,7 +50,9 @@ package anyparse.query;
+ 	 * The flat boolean expression equivalent to a boolean guard chain
+ 	 * `if (cond_i) return <bool>; … return <bool>;` (every return a boolean literal),
+ 	 * or null when it cannot be built without dropping a condition's evaluation
+-	 * (a degenerate chain whose conditions are all absorbed by a literal). `conds[i]`
++	 * (a degenerate chain whose conditions are all absorbed by a literal), or when one of
++	 * the values is no boolean literal. The chain may equally be written as an if-expression
++	 * or a ternary, whose conditions carry the same facts. `conds[i]`
+ 	 * are the guard condition nodes, `lits[i]` their return's boolean literal node
+ 	 * (parallel to `conds`), `finalLit` the trailing return's literal; `source` indexes
+ 	 * the node spans. Each `cond_i` is an `if` condition — non-null `Bool` under strict
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e771..51b824130 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -6004,6 +6004,38 @@
+ 				]
+ 			}
+ 		},
++		{
++			"name": "simplify-boolean-return-chain-run",
++			"note": "a run of boolean returns closed by a returned if-expression chain, in a block and in a switch arm, and a pure guard run in a default arm: each folds whole to one return and the program prints the same.",
++			"argv": [
++				"apq",
++				"lint",
++				"BoolReturnRun.hx",
++				"--rule",
++				"simplify-boolean-return-chain",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"BoolReturnRun.hx": "class BoolReturnRun {\n\tpublic static function checkPort(a:Dynamic, b:Dynamic):Bool {\n\t\tif (a.x != null && a.x != b.x) return false;\n\t\treturn if (a.z != null && a.z != b.z) false else if (a.w != null && a.w != b.w) false else true;\n\t}\n\n\tpublic static function caseBody(k:Int, a:Bool, b:Bool, c:Bool):Bool {\n\t\tswitch k {\n\t\t\tcase 1:\n\t\t\t\tif (a) return true;\n\t\t\t\treturn if (b) false else if (c) false else true;\n\t\t\tdefault:\n\t\t\t\tif (a) return true;\n\t\t\t\tif (b) return true;\n\t\t\t\treturn false;\n\t\t}\n\t}\n}\n",
++				"Main.hx": "class Main {\n\tstatic function main():Void {\n\t\tfor (x in [0, 1, 2]) {\n\t\t\tfor (z in [0, 1, 2]) Sys.print(BoolReturnRun.checkPort(port(x, z, 1), port(1, 1, z)) ? 'T' : 'F');\n\t\t\tfor (bits in 0...8) Sys.print(BoolReturnRun.caseBody(x, bits & 1 != 0, bits & 2 != 0, bits & 4 != 0) ? 'T' : 'F');\n\t\t\tSys.println('');\n\t\t}\n\t}\n\n\tstatic function port(x:Int, z:Int, w:Int):Dynamic {\n\t\treturn {x: x == 0 ? null : x, z: z == 0 ? null : z, w: w == 0 ? null : w};\n\t}\n}\n",
++				"apq.json": "{}\n"
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "084d1eb0d4b0c5b7",
++				"files": "2876a30a290f73da",
++				"compiles": [
++					true,
++					true
++				],
++				"sameRun": [
++					true,
++					true
++				]
++			}
++		},
+ 		{
+ 			"name": "PIA2",
+ 			"note": "a receiver that is an element of a declared container, by index or get: rewritten where the element is a Map, kept for a StringMap; prefer-map-literal beside it leaves the construction; the fixed program compiles and prints the same",
+diff --git a/test/testkit/arms/anyparse.check.common.control.json b/test/testkit/arms/anyparse.check.common.control.json
+index 3b52bd727..6c8ce27f3 100644
+--- a/test/testkit/arms/anyparse.check.common.control.json
++++ b/test/testkit/arms/anyparse.check.common.control.json
+@@ -356,7 +356,7 @@
+ 			"name": "M-RETURN-CHAIN-COMMENT-ADMITTED",
+ 			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
+ 			"method": "fix",
+-			"find": "if (LexicalRegions.commentIntersects(span.from, span.to, regions)) {",
++			"find": "if (LexicalRegions.commentIntersects(target.from, target.to, regions)) {",
+ 			"replace": "if (false) {",
+ 			"note": "the flat guard-chain rewrite drops a comment inside the chain"
+ 		},
+@@ -1533,7 +1533,7 @@
+ 			"name": "M-RETURN-CHAIN-STRING-BLIND",
+ 			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
+ 			"method": "fix",
+-			"find": "if (LexicalRegions.commentIntersects(span.from, span.to, regions)) {",
++			"find": "if (LexicalRegions.commentIntersects(target.from, target.to, regions)) {",
+ 			"replace": "if (source.substring(span.from, span.to).indexOf('//') != -1) {",
+ 			"note": "a comment marker inside a string literal of the chain counts as a comment, so the chain is left unreduced"
+ 		},
+@@ -1573,6 +1573,85 @@
+ 			"force": "[{ span: new Span(0, 0), text: 'return true;' }]",
+ 			"note": "the boolean return chain fix writes its return without asking the grammar, so a grammar that builds none still gets text the rule spelled"
+ 		},
++		{
++			"name": "M-RETURN-CHAIN-SPINE-UNREAD",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "spineOf",
++			"find": "while (c.conditionalKinds.contains(at.kind) && BranchChain.hasElse(at)) {",
++			"replace": "while (false) {",
++			"note": "a returned if-expression or ternary chain is one opaque value, so neither it nor the guards in front of it are reported"
++		},
++		{
++			"name": "M-RETURN-CHAIN-PARENS-END-SPINE",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "spineOf",
++			"find": "at = BoolExprShape.unwrapParens(BranchChain.elseBranch(at), c.parenKind);",
++			"replace": "at = BranchChain.elseBranch(at);",
++			"note": "a parenthesised else branch ends the returned chain, so the chain is left unreduced"
++		},
++		{
++			"name": "M-RETURN-CHAIN-LONE-KEEPS-NO-RETURN",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "fix",
++			"find": "value == null || loneValue != null ? value : build.returning(value)",
++			"replace": "value == null ? null : build.returning(value)",
++			"note": "a second return is written inside the return whose value alone the edit replaces"
++		},
++		{
++			"name": "M-RETURN-CHAIN-TRAILING-TRIVIA",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "fix",
++			"find": "IfExpressionChain.tokenSpan(loneValue, source, comments)",
++			"replace": "loneValue",
++			"note": "a comment after the last token of a returned chain counts as inside it, so the fix declines"
++		},
++		{
++			"name": "M-RETURN-CHAIN-BLOCKS-ONLY",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "walk",
++			"find": "for (i in 0...node.children.length) pushChain(out, node.children, i, i, c);",
++			"replace": "{}",
++			"note": "a returned chain that is an expression body or an unbraced branch is not read"
++		},
++		{
++			"name": "M-RETURN-CHAIN-ARMS-UNREAD",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "context",
++			"find": "ctrl.blockKinds().concat(ShapeVocab.switchArmKinds(shape))",
++			"replace": "ctrl.blockKinds()",
++			"note": "a guard run in a switch arm is not joined with its closing return, whose chain folds alone"
++		},
++		{
++			"name": "M-RETURN-CHAIN-ONE-CONDITION",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "makeChain",
++			"find": "tail.links.length < MIN_CONDITIONS",
++			"replace": "tail.links.length < 1",
++			"note": "one condition over two literals is taken from the ternary rules"
++		},
++		{
++			"name": "M-RETURN-CHAIN-COVERS-NOTHING",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "makeChain",
++			"find": "kids.slice(i + 1, j + 1).concat(tail.links)",
++			"replace": "([]: Array<QueryNode>)",
++			"note": "the finding answers for its first statement only, so the ternary rules report the rest of the same run beside it"
++		},
++		{
++			"name": "M-RETURN-CHAIN-COVERS-EVERYTHING",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "makeChain",
++			"find": "covers: [ for (node in kids.slice(i + 1, j + 1).concat(tail.links)) {\n\t\t\t\tfinal at: Null<Span> = node.span;\n\t\t\t\tif (at != null) at.from;\n\t\t\t} ]",
++			"replace": "covers: [ for (at in firstSpan.from ... lastSpan.to) at ]",
++			"note": "a finding of a function nested inside one of the run's conditions is dropped with the run's own pieces"
++		},
++		{
++			"name": "M-RETURN-CHAIN-SUPERSEDES-NOTHING",
++			"type": "anyparse.check.common.control.SimplifyBooleanReturnChain",
++			"method": "supersedes",
++			"force": "[]",
++			"note": "the rules that read a pair, a conditional or a ternary report pieces of a run this check folds whole"
++		},
+ 		{
+ 			"name": "M-COMPARISON-TO-BOOLEAN-FOLD-SPELLED",
+ 			"type": "anyparse.check.common.control.ComparisonToBoolean",
+diff --git a/test/testkit/arms/anyparse.check.json b/test/testkit/arms/anyparse.check.json
+index c7225e26e..6cfcb2e0c 100644
+--- a/test/testkit/arms/anyparse.check.json
++++ b/test/testkit/arms/anyparse.check.json
+@@ -268,6 +268,14 @@
+ 			"force": "found",
+ 			"note": "naming and no-underscore-prefix both report the same underscore-prefixed binding"
+ 		},
++		{
++			"name": "M-LINT-SUPERSEDES-COVERS-IGNORED",
++			"type": "anyparse.check.Linter",
++			"method": "withoutSuperseded",
++			"find": "[span.from].concat(v.covers ?? [])",
++			"replace": "[span.from]",
++			"note": "a superseding finding replaces another rule only at its own start, not at the further offsets it covers"
++		},
+ 		{
+ 			"name": "M-XVERIFY-NO-MERGE",
+ 			"type": "anyparse.check.FixVerifierCrossFile",
+diff --git a/test/testkit/arms/anyparse.grammar.haxe.query.json b/test/testkit/arms/anyparse.grammar.haxe.query.json
+index 553427a61..0d2bcc790 100644
+--- a/test/testkit/arms/anyparse.grammar.haxe.query.json
++++ b/test/testkit/arms/anyparse.grammar.haxe.query.json
+@@ -271,6 +271,30 @@
+ 			"replace": "run = null;",
+ 			"note": "a negated `&&` guard's `||` is one opaque operand of the chain before it, so its null test strands"
+ 		},
++		{
++			"name": "M-GUARD-CHAIN-NON-LITERAL-VALUE",
++			"type": "anyparse.grammar.haxe.query.HaxeBooleanLogicSupport",
++			"method": "reduceBooleanGuardChain",
++			"find": "if (litVal == null) return null;",
++			"replace": "if (false) return null;",
++			"note": "a value of the chain that is no boolean literal is folded as if it were false, and lost"
++		},
++		{
++			"name": "M-GUARD-CHAIN-NON-LITERAL-END",
++			"type": "anyparse.grammar.haxe.query.HaxeBooleanLogicSupport",
++			"method": "reduceBooleanGuardChain",
++			"find": "final finalVal: Null<Bool> = boolValue(finalLit, source);",
++			"replace": "final finalVal: Null<Bool> = boolValue(finalLit, source) ?? true;",
++			"note": "a last value that is no boolean literal is folded as if it were true, and lost"
++		},
++		{
++			"name": "M-GUARD-CHAIN-ABSORBS-CONDITION",
++			"type": "anyparse.grammar.haxe.query.HaxeBooleanLogicSupport",
++			"method": "reduceBooleanGuardChain",
++			"find": "if (accLit == true) return null;",
++			"replace": "if (false) return null;",
++			"note": "a condition whose literal repeats the last one is folded into a constant operand instead of refusing the chain"
++		},
+ 		{
+ 			"name": "M-NAMING-ENUMVALUE-PROPERTY",
+ 			"type": "anyparse.grammar.haxe.query.HaxeNamingSupport",
+diff --git a/test/unit/check/common/control/SimplifyBooleanReturnChainCheckTest.hx b/test/unit/check/common/control/SimplifyBooleanReturnChainCheckTest.hx
+index b424cfd5d..916f97ed4 100644
+--- a/test/unit/check/common/control/SimplifyBooleanReturnChainCheckTest.hx
++++ b/test/unit/check/common/control/SimplifyBooleanReturnChainCheckTest.hx
+@@ -1,12 +1,25 @@
+ package unit.check.common.control;
+ 
++import anyparse.check.Check;
++import anyparse.check.Linter;
+ import anyparse.check.Severity;
++import anyparse.check.common.control.InvertNegatedIfElse;
++import anyparse.check.common.control.PreferIfExpressionChain;
++import anyparse.check.common.control.PreferIfExpressionReturn;
++import anyparse.check.common.control.PreferTernaryExpression;
++import anyparse.check.common.control.PreferTernaryReturn;
+ import anyparse.check.common.control.SimplifyBooleanReturnChain;
++import anyparse.check.common.control.SimplifyBooleanTernary;
++import anyparse.query.CachingGrammarPlugin;
++
++using StringTools;
+ 
+ /**
+  * The `simplify-boolean-return-chain` check: a contiguous run of two-or-more
+  * `if (cond) return true/false;` guards closed by a final `return true/false;`
+- * reduces to a single flat boolean `return` (`||` / `!… &&` by De Morgan). The
++ * reduces to a single flat boolean `return` (`||` / `!… &&` by De Morgan), and so
++ * does a returned if-expression or ternary chain of boolean literals, alone or
++ * closing a guard run. The
+  * conditions are kept verbatim and are sound to join because each is an `if`
+  * condition (non-null `Bool`). Value-returning guards, single guards,
+  * non-contiguous runs, and degenerate chains that would drop a condition's
+@@ -14,6 +27,12 @@ import anyparse.check.common.control.SimplifyBooleanReturnChain;
+  */
+ class SimplifyBooleanReturnChainCheckTest extends Test {
+ 
++	/** The fixture around one method body. */
++	private static final HEAD: String =
++		'class C { static function f(a: Bool, b: Bool, c: Bool, x: Int, s: String, t: String, y: Float): Dynamic ';
++
++	private static final TAIL: String = ' }';
++
+ 	public function testAllTrueToOr(): Void {
+ 		Assert.equals('return a || b;', reduce('{ if (a) return true; if (b) return true; return false; }'));
+ 	}
+@@ -215,11 +234,9 @@ class SimplifyBooleanReturnChainCheckTest extends Test {
+ 			'{ if (a /* x */ && b) return false; if (c) return false; return true; }'
+ 		]) {
+ 			Assert.equals('', reduce(body), body);
+-			final src: String =
+-				'class C { static function f(a: Bool, b: Bool, c: Bool, x: Int, s: String, t: String, y: Float): Dynamic ${body} }';
+ 			final found: Array<Violation> = violations(body);
+ 			Assert.equals(1, found.length, 'still reported: $body');
+-			CheckFixture.fixOf(new SimplifyBooleanReturnChain(), src, found);
++			CheckFixture.fixOf(new SimplifyBooleanReturnChain(), sourceOf(body), found);
+ 			Assert.isTrue((found[0].declineReason ?? '').indexOf('comment') >= 0, 'the decline names the comment: $body');
+ 		}
+ 	}
+@@ -236,19 +253,251 @@ class SimplifyBooleanReturnChainCheckTest extends Test {
+ 		Assert.equals("return s == 'http://x' || b;", reduce("{ if (s == 'http://x') return true; if (b) return true; return false; }"));
+ 	}
+ 
++	/** Guards closed by a returned if-expression are one run with it: every condition joins one `return`, the null guards De Morganed. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-SPINE-UNREAD')
++	public function testGuardsClosedByAnIfExpression(): Void {
++		Assert.equals(
++			'return (a.x == null || a.x == b.x) && (a.y == null || a.y == b.y) && (a.z == null || a.z == b.z) && ('
++			+ 'a.w == null || a.w == b.w);',
++			reduce(
++				'{ if (a.x != null && a.x != b.x) return false; if (a.y != null && a.y != b.y) return false; '
++				+ 'return if (a.z != null && a.z != b.z) false else if (a.w != null && a.w != b.w) false else true; }'
++			)
++		);
++		Assert.equals('return a || b || !c;', reduce('{ if (a) return true; if (b) return true; return c ? false : true; }'));
++		Assert.equals('return a || !b;', reduce('{ if (a) return true; return if (b) false else true; }'));
++	}
++
++	/** A returned chain with no guard keeps its `return`: only the value is replaced, whatever mix of literals it answers. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-LONE-KEEPS-NO-RETURN')
++	public function testReturnedChainAlone(): Void {
++		Assert.equals('{ return !a && !b; }', applied('{ return if (a) false else if (b) false else true; }'));
++		Assert.equals('{ return a || !b; }', applied('{ return if (a) true else if (b) false else true; }'));
++		Assert.equals('{ return a || !b && c; }', applied('{ return a ? true : b ? false : c ? true : false; }'));
++	}
++
++	/** Parentheses around the chain, a link or a value do not end it. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-PARENS-END-SPINE')
++	public function testParenthesisedChainIsRead(): Void {
++		Assert.equals('{ return a || !b; }', applied('{ return (a ? (true) : (b ? false : true)); }'));
++	}
++
++	/** A `return` that is no statement of a block holds a chain too: an expression body, an unbraced branch. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-BLOCKS-ONLY')
++	public function testReturnedChainOutsideABlock(): Void {
++		Assert.equals('return a || !b;', applied('return if (a) true else if (b) false else true;'));
++		Assert.equals('{ if (c) return !a && !b; trace(c); }', applied('{ if (c) return a ? false : b ? false : true; trace(c); }'));
++	}
++
++	/** One condition over two literals, and a lone guard before a literal, stay the ternary rules'. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-ONE-CONDITION')
++	public function testOneConditionNotFlagged(): Void {
++		Assert.equals(0, violations('{ return if (a) false else true; }').length);
++		Assert.equals(0, violations('{ if (a) return true; return false; }').length);
++	}
++
++	/** One then value that is no boolean literal leaves the whole chain to its present owner, in front of a guard run or not. */
++	@:pin('control')
++	@:killer('M-GUARD-CHAIN-NON-LITERAL-VALUE')
++	public function testNonLiteralValueNotFlagged(): Void {
++		Assert.equals(0, violations('{ return if (a) true else if (b) c else true; }').length);
++		Assert.equals(0, violations('{ if (x > 0) return true; if (b) return true; return if (a) c else true; }').length);
++	}
++
++	/** The same for the last value of the chain, and for the value a guard run returns. */
++	@:pin('control')
++	@:killer('M-GUARD-CHAIN-NON-LITERAL-END')
++	public function testNonLiteralLastValueNotFlagged(): Void {
++		Assert.equals(0, violations('{ return if (a) true else if (b) false else c; }').length);
++		Assert.equals(0, violations('{ if (a) return true; if (b) return false; return c; }').length);
++	}
++
++	/** Two equal last values absorb the last condition: folding them would drop its evaluation. */
++	@:pin('control')
++	@:killer('M-GUARD-CHAIN-ABSORBS-CONDITION')
++	public function testDegenerateReturnedChainNotFlagged(): Void {
++		Assert.equals(0, violations('{ return if (a) true else if (b) true else true; }').length);
++		Assert.equals(0, violations('{ if (a) return true; return if (b) true else true; }').length);
++	}
++
++	/**
++	 * The reduction is the guard run's own: an ordered comparison flips only for proven operands, a stranded null test regroups,
++	 * and a compound condition whose null test narrows a later one refuses the chain.
++	 * REGRESSION PIN: every gate here is the seam's, which the guard-run tests kill.
++	 */
++	@:pin('guard')
++	public function testReturnedChainKeepsTheReductionGates(): Void {
++		Assert.equals('{ return !(s < t) && !b; }', applied('{ return if (s < t) false else if (b) false else true; }'));
++		Assert.equals('{ return x >= 0 && !b; }', applied('{ return if (x < 0) false else if (b) false else true; }'));
++		Assert.equals(
++			'{ return a || (s == null || s.length == 0); }',
++			applied('{ return if (a) true else if (s == null) true else if (s.length == 0) true else false; }')
++		);
++		Assert.equals(0, violations('{ return if (!(s != null && a)) true else if (s.length == 0) true else false; }').length);
++	}
++
++	/** A comment inside the chain declines the fix and keeps the finding, as it does between guards. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-COMMENT-ADMITTED')
++	public function testCommentInsideAReturnedChainDeclines(): Void {
++		for (body in [
++			'{ return if (a) false /* why */ else if (b) false else true; }',
++			'{ if (a) return false; return if (b) false else /* why */ true; }'
++		]) {
++			final found: Array<Violation> = violations(body);
++			Assert.equals(1, found.length, 'still reported: $body');
++			Assert.equals(0, CheckFixture.fixOf(new SimplifyBooleanReturnChain(), sourceOf(body), found).length, body);
++			Assert.isTrue((found[0].declineReason ?? '').indexOf('comment') >= 0, 'the decline names the comment: $body');
++		}
++	}
++
++	/** A comment outside the value of a lone return is outside the edit, on either side of it. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-TRAILING-TRIVIA')
++	public function testCommentBesideAReturnedChainStays(): Void {
++		Assert.equals(
++			'{ return /* before */ !a && !b /* after */; }',
++			applied('{ return /* before */ if (a) false else if (b) false else true /* after */; }')
++		);
++	}
++
++	/**
++	 * The run is reported once, at its first statement: a rule that reads a pair, a conditional or a ternary inside it speaks there
++	 * only when this check does not.
++	 */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-COVERS-NOTHING')
++	@:killer('M-RETURN-CHAIN-SUPERSEDES-NOTHING')
++	@:killer('M-LINT-SUPERSEDES-COVERS-IGNORED')
++	public function testOneFindingForTheWholeRun(): Void {
++		final others: Array<Check> = [
++			new PreferTernaryReturn(),
++			new PreferTernaryExpression(),
++			new SimplifyBooleanTernary(),
++			new PreferIfExpressionChain(),
++			new PreferIfExpressionReturn(),
++			new InvertNegatedIfElse()
++		];
++		final runs: Map<String, String> = [
++			'{ if (a) return true; if (b) return true; return false; }' => 'prefer-ternary-return',
++			'{ if (a) return false; if (c) return false; return if (b) false else true; }' => 'prefer-ternary-expression',
++			'{ if (a) return true; return b ? false : true; }' => 'simplify-boolean-ternary',
++			'{ return a ? false : b ? false : true; }' => 'simplify-boolean-ternary',
++			'{ return a ? true : (s != null && s.ok) ? false : true; }' => 'prefer-if-expression-chain',
++			'{ if (a) return true; return if (!b) false /* why */ else true; }' => 'invert-negated-if-else'
++		];
++		for (body => rule in runs) {
++			final alone: Array<String> = collected(body, others).map(v -> v.rule);
++			Assert.isTrue(alone.contains(rule), 'without this check $rule reads $body: $alone');
++			final found: Array<Violation> = collected(body, others.concat([new SimplifyBooleanReturnChain()]));
++			Assert.equals('simplify-boolean-return-chain', found.map(v -> v.rule).join(' '), body);
++			Assert.equals(HEAD.length + '{ '.length, found[0].span?.from, body);
++		}
++		final flagship: String =
++			'{ if (a && x > 0) return false; if (b) return false; return if (c) false else if (x > 1) false else true; }';
++		Assert.equals(1, collected(flagship, others.concat([new SimplifyBooleanReturnChain()])).length);
++	}
++
++	/** Only the run's own pieces are covered: a pair in a function inside one of its conditions keeps its finding. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-COVERS-EVERYTHING')
++	public function testPairInsideAConditionKeepsItsFinding(): Void {
++		final found: Array<Violation> = collected(
++			'{ if (g(function(n) { if (n) return 1; return 2; })) return true; return if (b) false else true; }',
++			[new PreferTernaryReturn(), new SimplifyBooleanReturnChain()]
++		);
++		Assert.equals('prefer-ternary-return simplify-boolean-return-chain', found.map(v -> v.rule).join(' '));
++	}
++
++	/** The message says what the run becomes: a `return` for guards, an expression for a returned value with none in front. */
++	public function testMessageNamesWhatTheRunBecomes(): Void {
++		Assert.equals(
++			'this boolean guard chain can be a single boolean return',
++			violations('{ if (a) return true; return if (b) false else true; }')[0].message
++		);
++		Assert.equals(
++			'this returned chain of boolean literals can be a single boolean expression',
++			violations('{ return if (a) true else if (b) false else true; }')[0].message
++		);
++	}
++
++	/** A guard in one branch of a conditional-compilation region and a return in the other are never one run: no build holds both. */
++	public function testGuardAndReturnOfTwoRegionBranchesNotJoined(): Void {
++		Assert.equals(0, violations('{ #if js if (a) return true; #else return if (b) false else true; #end }').length);
++	}
++
++	/** Guards that end their block close on nothing: the code after the block decides what they fall through to. */
++	public function testGuardsEndingTheirBlockNotFlagged(): Void {
++		Assert.equals(0, violations('{ if (c) { if (a) return true; if (b) return false; } return false; }').length);
++	}
++
++	/** Only a conditional continues the chain: a call whose arguments are boolean literals is a value like any other. */
++	public function testCallOfLiteralsEndsTheChain(): Void {
++		Assert.equals(0, violations('{ return if (a) true else g(true, false); }').length);
++	}
++
++	/** A closing if-expression with no `else` has a path with no value, so the chain is not one of literals. */
++	public function testChainWithoutAFinalElseNotFlagged(): Void {
++		Assert.equals(0, violations('{ return if (a) false else if (b) true; }').length);
++		Assert.equals(0, violations('{ if (a) return true; if (c) return true; return if (b) true; }').length);
++	}
++
++	/** A `switch` arm is a statement list: a run in it folds whole, and never reaches into the next arm. */
++	@:pin('control')
++	@:killer('M-RETURN-CHAIN-ARMS-UNREAD')
++	public function testRunInASwitchArm(): Void {
++		final run: String = 'if (a) return true; return if (b) false else if (c) false else true;';
++		for (body in [
++			'{ switch k { case 1: $run default: } }',
++			'{ switch k { case 1: trace(k); default: $run } }'
++		]) {
++			final found: Array<Violation> = violations(body);
++			Assert.equals(1, found.length, body);
++			Assert.equals(HEAD.length + body.indexOf(run), found[0].span?.from, body);
++			Assert.equals(body.replace(run, 'return a || !b && !c;'), applied(body));
++		}
++		Assert.equals(
++			'{ switch k { case 1: return a || b; default: } }',
++			applied('{ switch k { case 1: if (a) return true; if (b) return true; return false; default: } }')
++		);
++		Assert.equals(0, violations('{ switch k { case 1: if (a) return true; if (b) return true; default: return false; } }').length);
++	}
++
++	/** Directly inside a conditional-compilation region no guard is joined, its branches being one flat list: only the chain is read. */
++	public function testGuardDirectlyInARegionLeftOutOfTheRun(): Void {
++		final body: String = '{ #if js if (a) return true; return if (b) false else if (c) false else true; #end }';
++		final found: Array<Violation> = violations(body);
++		Assert.equals(1, found.length);
++		Assert.equals(HEAD.length + body.indexOf('return if'), found[0].span?.from);
++	}
++
+ 	private function violations(body: String): Array<Violation> {
+-		final src: String =
+-			'class C { static function f(a: Bool, b: Bool, c: Bool, x: Int, s: String, t: String, y: Float): Dynamic ${body} }';
+-		return CheckFixture.violations(new SimplifyBooleanReturnChain(), src);
++		return CheckFixture.violations(new SimplifyBooleanReturnChain(), sourceOf(body));
+ 	}
+ 
+ 	/** The rewrite text the fix emits for the first chain in `body` (empty if none). */
+ 	private function reduce(body: String): String {
+-		final src: String =
+-			'class C { static function f(a: Bool, b: Bool, c: Bool, x: Int, s: String, t: String, y: Float): Dynamic ${body} }';
+-		final check: SimplifyBooleanReturnChain = new SimplifyBooleanReturnChain();
+-		final edits: Array<{ span: Span, text: String }> = CheckFixture.edits(check, src);
++		final edits: Array<{ span: Span, text: String }> = CheckFixture.edits(new SimplifyBooleanReturnChain(), sourceOf(body));
+ 		return edits.length > 0 ? edits[0].text : '';
+ 	}
+ 
++	private function sourceOf(body: String): String {
++		return HEAD + body + TAIL;
++	}
++
++	/** `body` after the fix's edits. */
++	private function applied(body: String): String {
++		final fixed: String = CheckFixture.fixedSource(new SimplifyBooleanReturnChain(), sourceOf(body));
++		return fixed.substring(HEAD.length, fixed.length - TAIL.length);
++	}
++
++	private function collected(body: String, checks: Array<Check>): Array<Violation> {
++		return Linter.collect([{ file: 'C.hx', source: sourceOf(body) }], new CachingGrammarPlugin(new HaxeQueryPlugin()), checks);
++	}
++
+ }
+-- 
+2.43.0
+

@@ -1,0 +1,20 @@
+build          passed    138.9s
+arms           passed    262.5s  42 not run: killed at the last gate, untouched since; 7 tracks: 7 killed, 0 survived, 0 mismatch, 0 error (M-RETURN-CHAIN-COMMENT-ADMITTED, M-RETURN-CHAIN-STRING-BLIND, M-BOOLEAN-RETURN-CHAIN-FIX-SPELLED, M-RETURN-CHAIN-LONE-KEEPS-NO-RETURN, M-RETURN-CHAIN-TRAILING-TRIVIA, M-RETURN-CHAIN-ARMS-UNREAD, …); kill run held 1 thread
+suite          passed   1200.9s  5460 tests / 25511 assertions / 0F / 0E, 1 shard(s); whole suite — a macro depends on the change: src/anyparse/macro/AstPredLowering.hx <- src/anypar…  waited 1312s
+lists          passed      3.6s  classes 2054 pins 10600 (+14) arms 10456 (+14) claims 280 dead 0 bases 6
+corpus         passed   2849.8s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   5167.2s  total: 183 mutant(s), 66 killed (6 hung), 65 survived, 0 accepted, 0 equivalent, 52 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 5158s (plan 14s, reach 4053s, render 22s, build 324s, runs 745s), thread-seconds 5118 — resumed: 0 verdict(s)
+fmt            passed    183.4s  0 of 4701 file(s) would be rewritten
+lint           passed   1198.2s  0 new on 1793 file(s)  waited 113s
+jvm            passed     38.5s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.2s  none configured, declared
+artifacts      passed      0.0s  10 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     20.1s  2 functions, 0 unreached, 1 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed    111.8s  7 kit(s), 1084 invocations
+typer probes   passed     40.8s  waited 210s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
