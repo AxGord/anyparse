@@ -198,9 +198,11 @@ private typedef FixRound = {
 
 	@:pin('guard')
 	public function testTheReviewerIsToldBothTags(): Void {
-		final prompt: String = WorkflowRoutes.statesOf('.claude/workflows/slice-review.yaml')['verdict']?.text ?? '';
-		utest.Assert.stringContains('Start an item with `[docs] ` only when', prompt);
-		utest.Assert.stringContains('or with `[report] ` only when', prompt);
+		WorkflowStates.with('.claude/workflows/slice-review.yaml', states -> {
+			final prompt: String = states['verdict']?.text ?? '';
+			utest.Assert.stringContains('Start an item with `[docs] ` only when', prompt);
+			utest.Assert.stringContains('or with `[report] ` only when', prompt);
+		});
 	}
 
 	/** The record of the decision is of the last round alone, and names what the round changed, not what main brought. */

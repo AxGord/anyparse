@@ -8,7 +8,6 @@ import dev.Dev;
 import dev.GateReuse;
 import dev.ProseRound;
 import devkit.Command;
-import devkit.Result;
 import haxe.PosInfos;
 import sys.FileSystem;
 import sys.io.File;
@@ -42,9 +41,10 @@ private typedef AnsweredList = { final fixes: String; final wrote: Array<String>
 		withRound({ fixes: DOCS, wrote: ['README.md'] }, (run, target) -> {
 			Assert.equals('look_route', target);
 			Assert.equals('RESULT: READY\n', given(run));
-			final taken: Result = run.taken();
-			Assert.isTrue(taken.ok, taken.out + taken.err);
-			Assert.equals('-\n-\n-\n$PASSED\n', taken.out);
+			run.taken(taken -> {
+				Assert.isTrue(taken.ok, taken.out + taken.err);
+				Assert.equals('-\n-\n-\n$PASSED\n', taken.out);
+			});
 		});
 	}
 
@@ -66,7 +66,7 @@ private typedef AnsweredList = { final fixes: String; final wrote: Array<String>
 			final said: String = given(run) ?? '';
 			Assert.stringContains('the prose round was let through at ', said);
 			Assert.stringContains(', the gate judged ${run.base}', said);
-			Assert.isFalse(run.taken().ok);
+			run.taken(taken -> Assert.isFalse(taken.ok));
 		});
 	}
 
@@ -246,7 +246,7 @@ private typedef AnsweredList = { final fixes: String; final wrote: Array<String>
 		withRound(round, (run, target) -> {
 			Assert.equals('review', target);
 			Assert.stringContains('RESULT: STOPPED the gate is green, the review says FIXES: ${why(run)}', given(run) ?? '');
-			Assert.isFalse(run.taken().ok);
+			run.taken(taken -> Assert.isFalse(taken.ok));
 		});
 	}
 

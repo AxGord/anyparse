@@ -20,6 +20,10 @@ typedef ExecFixture = {
 	final visits: Map<String, String>;
 	final context: Map<String, String>;
 
+	/** Values of the templates that name neither a context key nor a visit, such as the `stdout` of the step before. */
+	@:optional
+	final vars: Map<String, String>;
+
 	/** The main checkout of the session's project, `cwd` when absent. */
 	@:optional
 	final projectRoot: String;
@@ -56,6 +60,8 @@ typedef ExecFixture = {
 			JValueTools.entry('visits', object(fixture.visits)),
 			JValueTools.entry('context', object(fixture.context))
 		];
+		final more: Null<Map<String, String>> = fixture.vars;
+		if (more != null) for (key => value in more) vars.push(JValueTools.entry(key, JString(value)));
 		final projectRoot: Null<String> = fixture.projectRoot;
 		if (projectRoot != null) vars.push(JValueTools.entry('project_root', JString(projectRoot)));
 		final given: Array<JEntry> = [
@@ -94,6 +100,11 @@ typedef ExecFixture = {
 			JValueTools.entry('stack', JArray([object(['current_state' => 'finish'])])),
 			JValueTools.entry('context', object(context))
 		])));
+	}
+
+	/** What the state printed on `stream` (`stdout` or `stderr`) in the reply of `run`. */
+	public static function printed(reply: JValue, stream: String = 'stdout'): String {
+		return JValueTools.text(JValueTools.at(reply, 'result.$stream')) ?? '';
 	}
 
 }

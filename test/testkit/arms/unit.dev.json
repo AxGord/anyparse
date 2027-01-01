@@ -82,6 +82,38 @@
 			"find": "if (ran.status !== 0) return answer(ran.stdout, ran.stderr, ran.status);",
 			"replace": "",
 			"note": "a refused compile is kept and answered as a green one"
+		},
+		{
+			"name": "M-WORKFLOW-STATES-READS-EVERY-KEY",
+			"type": "unit.dev.WorkflowStates",
+			"method": "reads",
+			"find": "SourceText.mentionsIdent(state.text, new Span(0, state.text.length), 'context.$key')",
+			"replace": "true",
+			"note": "every state reads every key, so a list of the readers of one key holds the whole workflow"
+		},
+		{
+			"name": "M-WORKFLOW-STATES-REFUSAL-UNREAD",
+			"type": "unit.dev.WorkflowStates",
+			"method": "of",
+			"find": "read.check().out",
+			"replace": "read.run().out",
+			"note": "a workflow file the loader refuses no longer fails with the loader's reason"
+		},
+		{
+			"name": "M-WORKFLOW-STATES-NOTE-NAMES-THE-HELPER",
+			"type": "unit.dev.WorkflowStates",
+			"method": "with",
+			"find": "body(of(root, file)), pos)",
+			"replace": "body(of(root, file)))",
+			"note": "the note of a skipped test names the helper, so nobody sees which test asserted nothing"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FIXTURE-REVIEW-FORM",
+			"type": "unit.dev.CloudResultFixture",
+			"method": "review",
+			"find": "$verdict -->\\n<!--",
+			"replace": "$verdict -->\\n\\n<!--",
+			"note": "the review the tests of a cloud result read has another form than the one slice-review files"
 		}
 	]
 }

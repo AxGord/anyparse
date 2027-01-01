@@ -1,5 +1,6 @@
 package unit.dev;
 
+import anyparse.grammar.json.JValueTools;
 import dev.MainPush;
 import devkit.Args;
 import devkit.Command;
@@ -7,7 +8,7 @@ import devkit.Result;
 import sys.FileSystem;
 import sys.io.File;
 import unit.dev.ReleaseStandIn.StepRun;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 /** `dev main-push` on a checkout whose origin is a bare repository beside it, and the state of `slice-pipeline` that runs it. */
 @:nullSafety(Strict) final class MainPushTest extends Test {
@@ -149,39 +150,43 @@ import unit.dev.WorkflowRoutes.WorkflowState;
 
 	/** Every way to a landed main starts the push, no end of it leads anywhere but on, and the engine waits for none. */
 	public function testThePipelinePushesAfterEveryLandAndDoesNotWait(): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		Assert.equals('main_push', states['land']?.cases['0']);
-		Assert.equals('main_push', states['triage']?.transitions['bookkeeping']);
-		final push: Null<WorkflowState> = states['main_push'];
-		if (push == null) {
-			Assert.fail('slice-pipeline has no state main_push');
-			return;
-		}
-		for (target in WorkflowRoutes.targetsOf(push)) Assert.equals('mark_landed', target);
-		Assert.stringContains('result_key', push.fields['detach'] ?? '');
+		WorkflowStates.with(PIPELINE, states -> {
+			Assert.equals('main_push', states['land']?.cases['0']);
+			Assert.equals('main_push', states['triage']?.transitions['bookkeeping']);
+			final push: Null<WorkflowState> = states['main_push'];
+			if (push == null) {
+				Assert.fail('slice-pipeline has no state main_push');
+				return;
+			}
+			for (target in WorkflowStates.targetsOf(push)) Assert.equals('mark_landed', target);
+			Assert.notNull(JValueTools.at(push.loaded, 'detach.result_key'));
+		});
 	}
 
 	public function testAPushThatDidNotGoOutReachesTheParent(): Void {
-		for (status in [0, 1]) TempDir.with(dir -> {
-			final notes: String = dir.file('.claude/backups/slice-logs/lessons-pending.txt');
-			FileSystem.createDirectory(dir.file('.claude/backups/slice-logs'));
-			final shim: String = dir.file('node');
-			File.saveContent(shim, '#!/bin/sh\necho "ran $$*"\nexit $status\n');
-			Command.of(['chmod', '+x', shim]).check();
-			final state: Null<WorkflowState> = WorkflowRoutes.statesOf(PIPELINE)['main_push'];
-			final ran: Result = Command.of(['sh', '-c', state == null ? 'exit 9' : WorkflowRoutes.blockOf(state, 'command')])
-				.at(dir.path)
-				.env('PATH', '${dir.path}:${Sys.getEnv('PATH') ?? ''}')
-				.env('SLICE', 'SOME-LINE')
-				.run();
-			Assert.equals(status, ran.status);
-			Assert.equals('ran bin/dev.js main-push --watch\n', ran.out);
-			Assert.equals(status != 0, FileSystem.exists(notes));
-			if (status != 0)
-				Assert.equals(
-					'== SOME-LINE\nmain-push after the land (exit 1):\nran bin/dev.js main-push --watch\n', File.getContent(notes)
-				);
-		});
+		WorkflowStates.with(
+			PIPELINE,
+			states -> for (status in [0, 1])
+				TempDir.with(dir -> {
+					final notes: String = dir.file('.claude/backups/slice-logs/lessons-pending.txt');
+					FileSystem.createDirectory(dir.file('.claude/backups/slice-logs'));
+					final shim: String = dir.file('node');
+					File.saveContent(shim, '#!/bin/sh\necho "ran $$*"\nexit $status\n');
+					Command.of(['chmod', '+x', shim]).check();
+					final ran: Result = WorkflowStates.shell(WorkflowStates.named(states, 'main_push'))
+						.at(dir.path)
+						.env('PATH', '${dir.path}:${Sys.getEnv('PATH') ?? ''}')
+						.env('SLICE', 'SOME-LINE')
+						.run();
+					Assert.equals(status, ran.status);
+					Assert.equals('ran bin/dev.js main-push --watch\n', ran.out);
+					Assert.equals(status != 0, FileSystem.exists(notes));
+					if (status != 0)
+						Assert.equals(
+							'== SOME-LINE\nmain-push after the land (exit 1):\nran bin/dev.js main-push --watch\n', File.getContent(notes)
+						);
+				})
+		);
 	}
 
 	@:pin('control')

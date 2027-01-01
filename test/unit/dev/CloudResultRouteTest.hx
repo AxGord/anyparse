@@ -11,11 +11,12 @@ import dev.MergeBrief;
 import dev.ProseRound;
 import devkit.Command;
 import devkit.Result;
+import haxe.PosInfos;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 /** A queue line whose slice was gated and reviewed on another machine, and what this machine holds of it. */
 private typedef CloudLine = {
@@ -38,6 +39,9 @@ private typedef CloudLine = {
 	/** A folder of programs that stand before the machine's own on `PATH`. */
 	final shims: String;
 
+	/** The states of `slice-pipeline` by name. */
+	final states: Map<String, WorkflowState>;
+
 	/** The review of the gated commit with this verdict, as `slice-review` files it. */
 	final review: (verdict: String) -> String;
 
@@ -51,7 +55,7 @@ private typedef CloudLine = {
 
 /**
  * A line sent to a cloud session goes from the claim to the land on what the session returned: the states' real commands run on
- * a scratch repository whose `origin` holds the result branch, and the review in it is filed by `slice-review`'s own state.
+ * a scratch repository whose `origin` holds the result branch, and the review in it is held to the one `slice-review`'s own state files.
  */
 @:nullSafety(Strict) final class CloudResultRouteTest extends Test {
 
@@ -178,7 +182,7 @@ private typedef CloudLine = {
 			goes('cloud_result', line, 'cloud_mark');
 			shim(line, 'node', '#!/bin/sh\nexit 10\n');
 			goes('prepare', line, 'cloud_route', '', queue);
-			utest.Assert.equals('cloud_route', WorkflowRoutes.statesOf(PIPELINE)['claim']?.transitions['prepare']);
+			utest.Assert.equals('cloud_route', line.states['claim']?.transitions['prepare']);
 		});
 	}
 
@@ -195,7 +199,7 @@ private typedef CloudLine = {
 			git(line.project, ['branch', LOCAL]);
 			final input: String = '${line.tree}-logs/round';
 			goes('cloud_round_sent', line, 'cloud_round', 'bin/dev.js cloud-round $LINE --push $input', roundOf('Settle C.f.'));
-			utest.Assert.equals('cloud_round', WorkflowRoutes.statesOf(PIPELINE)['triage']?.transitions['cloud_round']);
+			utest.Assert.equals('cloud_round', line.states['triage']?.transitions['cloud_round']);
 			utest.Assert.equals('Settle C.f.\n\n### `C.f`\n', File.getContent('$input/${CloudRound.FIXES}'));
 			utest.Assert.equals(COUNTS, File.getContent('$input/${CloudRound.COUNTS}'));
 			utest.Assert.equals('', asked(line.project, ['branch', '--list', LOCAL]), 'the second patch is not passed over for this branch');
@@ -222,7 +226,7 @@ private typedef CloudLine = {
 			utest.Assert.equals('class A { var gated: Int; }\n', File.getContent('$root/a.hx'));
 			utest.Assert.equals('Settle C.f.\n\n### `C.f`\n', File.getContent('$root-logs/cloud/${CloudRound.FIXES}'));
 			utest.Assert.equals(COUNTS, File.getContent('$root-logs/${CloudRound.KEPT_COUNTS}'));
-			final fixes: String = WorkflowRoutes.statesOf(PIPELINE)['fixes']?.text ?? '';
+			final fixes: String = line.states['fixes']?.text ?? '';
 			utest.Assert.stringContains('after `cloud_mark`: `read {{context.wt}}-logs/cloud/${CloudRound.FIXES} whole', fixes);
 		});
 	}
@@ -249,11 +253,13 @@ private typedef CloudLine = {
 	/** The queue sends no line to the cloud twice, so the parent is asked and told what to start. */
 	@:pin('guard')
 	public function testASentRoundEndsInAQuestionThatSaysWhatToStart(): Void {
-		final sent: Null<WorkflowState> = WorkflowRoutes.statesOf(PIPELINE)['cloud_round_sent'];
-		utest.Assert.equals('parent', sent?.fields['ask']);
-		utest.Assert.stringContains('node bin/dev.js cloud-brief {{context.slice}} --out <file>', sent?.text ?? '');
-		utest.Assert.equals('cloud_result', sent?.transitions['arrived']);
-		utest.Assert.equals('released', sent?.transitions['release']);
+		WorkflowStates.with(PIPELINE, states -> {
+			final sent: Null<WorkflowState> = states['cloud_round_sent'];
+			utest.Assert.equals('parent', sent?.fields['ask']);
+			utest.Assert.stringContains('node bin/dev.js cloud-brief {{context.slice}} --out <file>', sent?.text ?? '');
+			utest.Assert.equals('cloud_result', sent?.transitions['arrived']);
+			utest.Assert.equals('released', sent?.transitions['release']);
+		});
 	}
 
 	/** Each count is the sum over both runs, or not known when one of them did not name it. */
@@ -298,22 +304,24 @@ private typedef CloudLine = {
 	/** The worktree of a fix round holds the gated commit on the base of its gate, wherever main stands by then. */
 	@:pin('guard')
 	public function testAFixRoundGetsTheWorktreeTheClaimDidNotMake(): Void {
-		withLine(line -> {
-			shim(line, 'haxe', NOTHING);
-			File.saveContent('${line.project}/later.txt', 'main moved');
-			LiveGitTree.commit(line.project, 'later');
-			returned(line);
-			goes('fixes', line, 'fix_tree');
-			holdsTheSlice(line);
-			utest.Assert.equals('Here <here@example.invalid>', asked(line.tree, ['log', '-1', '--format=%an <%ae>']));
-			utest.Assert.isFalse(FileSystem.exists('${line.tree}-cloud'), 'the line is a local one from here on');
-			utest.Assert.isTrue(FileSystem.exists('${line.tree}-logs/cloud/${LandCloud.PATCH}'));
-			goes('fixes', line, 'fix_tree');
-			final baseline: Null<WorkflowState> = WorkflowRoutes.statesOf(WORKER)['baseline_kept'];
-			utest.Assert.equals('rebaseline_start', baselineAfter(baseline, line.tree), 'never measured over the slice itself');
-			git(line.tree, ['reset', '-q', '--hard', line.base]);
-			utest.Assert.equals('isolate', baselineAfter(baseline, line.tree));
-		});
+		WorkflowStates.with(
+			WORKER, worker -> withLine(line -> {
+				shim(line, 'haxe', NOTHING);
+				File.saveContent('${line.project}/later.txt', 'main moved');
+				LiveGitTree.commit(line.project, 'later');
+				returned(line);
+				goes('fixes', line, 'fix_tree');
+				holdsTheSlice(line);
+				utest.Assert.equals('Here <here@example.invalid>', asked(line.tree, ['log', '-1', '--format=%an <%ae>']));
+				utest.Assert.isFalse(FileSystem.exists('${line.tree}-cloud'), 'the line is a local one from here on');
+				utest.Assert.isTrue(FileSystem.exists('${line.tree}-logs/cloud/${LandCloud.PATCH}'));
+				goes('fixes', line, 'fix_tree');
+				final baseline: Null<WorkflowState> = worker['baseline_kept'];
+				utest.Assert.equals('rebaseline_start', baselineAfter(baseline, line.tree), 'never measured over the slice itself');
+				git(line.tree, ['reset', '-q', '--hard', line.base]);
+				utest.Assert.equals('isolate', baselineAfter(baseline, line.tree));
+			})
+		);
 	}
 
 	@:pin('guard')
@@ -343,13 +351,15 @@ private typedef CloudLine = {
 
 	@:pin('guard')
 	public function testEveryFixRoundAfterALandPassesTheStepThatMakesTheWorktree(): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		utest.Assert.equals('fix_tree', states['triage']?.transitions['fixes']);
-		utest.Assert.equals('fix_tree', states['land_red_owner']?.cases['0']);
-		utest.Assert.equals('owner_tree', states['owner_look']?.transitions['fix']);
-		utest.Assert.equals('*fix_tree', states['owner_tree']?.fields['command']);
-		utest.Assert.equals('owner_fix', states['owner_tree']?.fields['on_success']);
-		utest.Assert.stringContains('If `worker_agent` is empty', states['owner_fix']?.text ?? '');
+		WorkflowStates.with(PIPELINE, states -> {
+			utest.Assert.equals('fix_tree', states['triage']?.transitions['fixes']);
+			utest.Assert.equals('fix_tree', states['land_red_owner']?.cases['0']);
+			utest.Assert.equals('owner_tree', states['owner_look']?.transitions['fix']);
+			utest.Assert.notNull(states['fix_tree']?.fields['command']);
+			utest.Assert.equals(states['fix_tree']?.fields['command'], states['owner_tree']?.fields['command']);
+			utest.Assert.equals('owner_fix', states['owner_tree']?.fields['on_success']);
+			utest.Assert.stringContains('If `worker_agent` is empty', states['owner_fix']?.text ?? '');
+		});
 	}
 
 	@:pin('guard')
@@ -453,18 +463,19 @@ private typedef CloudLine = {
 	/** The second result is read in the same session; the engine sets the keys of a command that ended with 0, and of no other. */
 	@:pin('guard')
 	public function testWhatWasSaidOfTheFirstResultIsNotReadForTheSecond(): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		utest.Assert.same(['land_resolve' => '', 'cloud_review' => '', 'cloud_fixes' => ''], states['cloud_round']?.contextSet);
-		utest.Assert.equals('cloud_round_failed', states['cloud_round']?.fields['on_error'], 'a failed push sets none of them');
-		utest.Assert.same([], [ for (key in states['cloud_round_failed']?.contextSet ?? []) key ]);
-		utest.Assert.equals('cloud_round', states['cloud_round_failed']?.transitions['retry']);
+		WorkflowStates.with(PIPELINE, states -> {
+			utest.Assert.same(['land_resolve' => '', 'cloud_review' => '', 'cloud_fixes' => ''], states['cloud_round']?.contextSet);
+			utest.Assert.equals('cloud_round_failed', states['cloud_round']?.fields['on_error'], 'a failed push sets none of them');
+			utest.Assert.same([], [ for (key in states['cloud_round_failed']?.contextSet ?? []) key ]);
+			utest.Assert.equals('cloud_round', states['cloud_round_failed']?.transitions['retry']);
+		});
 	}
 
 	/** The branch a fix round leaves is another one than the land met, on this machine as well. */
 	@:pin('guard')
 	public function testAFixRoundForgetsTheChoicesOfTheLandBeforeIt(): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		for (name in ['fix_tree', 'owner_tree']) utest.Assert.same(['land_resolve' => ''], states[name]?.contextSet, name);
+		WorkflowStates.with(PIPELINE, states -> for (name in ['fix_tree', 'owner_tree'])
+			utest.Assert.same(['land_resolve' => ''], states[name]?.contextSet, name));
 	}
 
 	/** The commits of the round stayed in the cloud, so its record is held against the marks, the gate and the reader of the tags. */
@@ -500,7 +511,7 @@ private typedef CloudLine = {
 			line.files.remove(ProseRound.FILE);
 			line.publish(BRANCH);
 			goes('cloud_ask', line, 'cloud_result', 'there is no ${ProseRound.FILE}', env);
-			final verdict: Null<String> = WorkflowRoutes.statesOf(PIPELINE)['cloud_result']?.contextSet['verdict'];
+			final verdict: Null<String> = line.states['cloud_result']?.contextSet['verdict'];
 			utest.Assert.equals('{{stdout_lines.3}}', verdict, 'the line the verdict is printed on');
 		}));
 	}
@@ -554,24 +565,43 @@ private typedef CloudLine = {
 		});
 	}
 
+	/** The review the other tests of a cloud result read, `dev cloud-result`'s own among them, has the form `slice-review` gives one. */
+	@:pin('control')
+	@:killer('M-CLOUD-RESULT-FIXTURE-REVIEW-FORM')
+	public function testTheReviewOfTheFixtureIsTheOneSliceReviewFiles(): Void {
+		WorkflowExec.withEngine(root -> TempDir.with(scratch -> {
+			final tree: String = LiveGitTree.make(scratch);
+			final tip: String = asked(tree, ['rev-parse', 'HEAD']);
+			for (verdict in ['MERGE', 'FIXES', 'REJECT']) {
+				final filed: JValue = WorkflowExec.run(root, '.claude/workflows/slice-review.yaml', 'write_review', {
+					cwd: tree,
+					env: [],
+					visits: [],
+					context: [
+						'review_lessons' => '',
+						'review_text' => CloudResultFixture.prose(verdict),
+						'review_tip' => tip,
+						'verdict' => verdict
+					]
+				});
+				utest.Assert.equals('finish', JValueTools.stringAt(filed, 'target'), WorkflowExec.printed(filed, 'stderr'));
+				final text: String = File.getContent('$tree-logs/$REVIEW_FILE');
+				utest.Assert.equals(text, CloudResultFixture.review(tree, tip, verdict));
+			}
+		}));
+	}
+
 	/** Runs `state` for `line` and asserts the state it leads to and what it says on the way. */
 	private static function goes(expected: String, line: CloudLine, state: String, says: String = '', ?env: Map<String, String>): Void {
 		final ran: Result = line.run(state, env ?? []);
-		final from: Null<WorkflowState> = WorkflowRoutes.statesOf(PIPELINE)[state];
-		utest.Assert.equals(expected, from == null ? null : WorkflowRoutes.nextOf(from, ran.status ?? -1), ran.out + ran.err);
+		final from: Null<WorkflowState> = line.states[state];
+		utest.Assert.equals(expected, from == null ? null : WorkflowStates.nextOf(from, ran.status ?? -1), ran.out + ran.err);
 		utest.Assert.stringContains(says, ran.out);
 	}
 
 	/** Where the worker's entry goes for the branch in `tree`, which has no recorded baseline. */
 	private static function baselineAfter(state: Null<WorkflowState>, tree: String): Null<String> {
-		return state == null ? null : WorkflowRoutes.nextOf(
-			state,
-			Command.of(['sh', '-c', WorkflowRoutes.blockOf(state, 'command')])
-				.at(tree)
-				.run()
-				.status
-			?? -1
-		);
+		return state == null ? null : WorkflowStates.nextOf(state, WorkflowStates.shell(state).at(tree).run().status ?? -1);
 	}
 
 	/** Asserts that the line's worktree stands on its branch and holds the gated change over the gate's base. */
@@ -617,75 +647,73 @@ private typedef CloudLine = {
 	}
 
 	/** Gives `body` a line whose slice was gated in another clone and whose directory says so; nothing is published yet. */
-	private static function withLine(body: (line: CloudLine) -> Void): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		TempDir.with(scratch -> {
-			final project: String = LiveGitTree.make(scratch);
-			final cloud: String = scratch.file('cloud');
-			final origin: String = scratch.file('origin.git');
-			final shims: String = scratch.file('shims');
-			final tree: String = scratch.file('wt/$LINE');
-			Command.of(['git', 'init', '-q', '--bare', origin]).check();
-			git(project, ['remote', 'add', 'origin', origin]);
-			git(project, ['config', 'user.name', 'Here']);
-			git(project, ['config', 'user.email', 'here@example.invalid']);
-			Command.of(['git', 'clone', '-q', project, cloud]).check();
-			git(cloud, ['checkout', '-q', '-b', LOCAL]);
-			File.saveContent('$cloud/a.hx', 'class A { var gated: Int; }\n');
-			LiveGitTree.commit(cloud, 'slice');
-			for (dir in [shims, '$tree-cloud']) FileSystem.createDirectory(dir);
-			final base: String = asked(project, ['rev-parse', 'HEAD']);
-			final tip: String = asked(cloud, ['rev-parse', 'HEAD']);
-			final files: Map<String, String> = [
-				RUN => 'RESULT: READY\n$COUNTS',
-				LandCloud.PATCH => Command.of(['git', 'format-patch', '-1', '--stdout', '--binary']).at(cloud).text(),
-				GateReuse.FILE => recordOf(base, tip, '/elsewhere/${GateReuse.SWEEP}'),
-				GateReuse.SWEEP => '{}',
-				'report.md' => 'report\n',
-				REVIEW_FILE => CloudResultFixture.review(cloud, tip, 'MERGE'),
-				TABLE => 'PASS\n',
-				'lessons.json' => '{"lessons":[]}'
-			];
-			body({
-				project: project,
-				tree: tree,
-				base: base,
-				tip: tip,
-				files: files,
-				shims: shims,
-				review: verdict -> CloudResultFixture.review(cloud, tip, verdict),
-				publish: name -> TempDir.with(result -> {
-					Command.of(['git', 'init', '-q', '-b', 'result', result.path]).check();
-					for (file => text in files) {
-						final target: String = result.file(file);
-						FileSystem.createDirectory(Path.directory(target));
-						File.saveContent(target, text);
+	private static function withLine(body: (line: CloudLine) -> Void, ?pos: PosInfos): Void {
+		WorkflowStates.with(
+			PIPELINE, states -> TempDir.with(scratch -> {
+				final project: String = LiveGitTree.make(scratch);
+				final cloud: String = scratch.file('cloud');
+				final origin: String = scratch.file('origin.git');
+				final shims: String = scratch.file('shims');
+				final tree: String = scratch.file('wt/$LINE');
+				Command.of(['git', 'init', '-q', '--bare', origin]).check();
+				git(project, ['remote', 'add', 'origin', origin]);
+				git(project, ['config', 'user.name', 'Here']);
+				git(project, ['config', 'user.email', 'here@example.invalid']);
+				Command.of(['git', 'clone', '-q', project, cloud]).check();
+				git(cloud, ['checkout', '-q', '-b', LOCAL]);
+				File.saveContent('$cloud/a.hx', 'class A { var gated: Int; }\n');
+				LiveGitTree.commit(cloud, 'slice');
+				for (dir in [shims, '$tree-cloud']) FileSystem.createDirectory(dir);
+				final base: String = asked(project, ['rev-parse', 'HEAD']);
+				final tip: String = asked(cloud, ['rev-parse', 'HEAD']);
+				final files: Map<String, String> = [
+					RUN => 'RESULT: READY\n$COUNTS',
+					LandCloud.PATCH => Command.of(['git', 'format-patch', '-1', '--stdout', '--binary']).at(cloud).text(),
+					GateReuse.FILE => recordOf(base, tip, '/elsewhere/${GateReuse.SWEEP}'),
+					GateReuse.SWEEP => '{}',
+					'report.md' => 'report\n',
+					REVIEW_FILE => CloudResultFixture.review(cloud, tip, 'MERGE'),
+					TABLE => 'PASS\n',
+					'lessons.json' => '{"lessons":[]}'
+				];
+				body({
+					project: project,
+					tree: tree,
+					base: base,
+					tip: tip,
+					files: files,
+					shims: shims,
+					states: states,
+					review: verdict -> CloudResultFixture.review(cloud, tip, verdict),
+					publish: name -> TempDir.with(result -> {
+						Command.of(['git', 'init', '-q', '-b', 'result', result.path]).check();
+						for (file => text in files) {
+							final target: String = result.file(file);
+							FileSystem.createDirectory(Path.directory(target));
+							File.saveContent(target, text);
+						}
+						LiveGitTree.commit(result.path, 'result');
+						git(result.path, ['push', '-q', '--force', origin, 'HEAD:refs/heads/$name']);
+					}),
+					run: (name, env) -> {
+						var command: Command = WorkflowStates.shell(WorkflowStates.named(states, name))
+							.at(project)
+							.env('PATH', '$shims:${Sys.getEnv('PATH') ?? ''}')
+							.env('TMPDIR', scratch.path)
+							.env('WF_PROJECT_ROOT', project)
+							.env('WT_ROOT', scratch.file('wt'))
+							.env('SLICE', LINE)
+							.env('WT', tree)
+							.env('CLOUD_REVIEW', '')
+							.env('GATE_FLAGS', '')
+							.env('LAND_RESOLVE', '');
+						for (key => value in env) command = command.env(key, value);
+						return command.run();
 					}
-					LiveGitTree.commit(result.path, 'result');
-					git(result.path, ['push', '-q', '--force', origin, 'HEAD:refs/heads/$name']);
-				}),
-				run: (name, env) -> {
-					final state: Null<WorkflowState> = states[name];
-					var command: Command = Command.of([
-						'sh',
-						'-c',
-						state == null ? 'echo "no such state"; exit 1' : WorkflowRoutes.blockOf(state, 'command')
-					])
-						.at(project)
-						.env('PATH', '$shims:${Sys.getEnv('PATH') ?? ''}')
-						.env('TMPDIR', scratch.path)
-						.env('WF_PROJECT_ROOT', project)
-						.env('WT_ROOT', scratch.file('wt'))
-						.env('SLICE', LINE)
-						.env('WT', tree)
-						.env('CLOUD_REVIEW', '')
-						.env('GATE_FLAGS', '')
-						.env('LAND_RESOLVE', '');
-					for (key => value in env) command = command.env(key, value);
-					return command.run();
-				}
-			});
-		});
+				});
+			}),
+			pos
+		);
 	}
 
 	/** What git answers in `tree`, without the last line break. */

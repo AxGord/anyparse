@@ -1,10 +1,12 @@
 package unit.dev;
 
+import anyparse.grammar.json.JValueTools;
 import devkit.Command;
 import devkit.Result;
+import haxe.PosInfos;
 import sys.FileSystem;
 import sys.io.File;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 using StringTools;
 
@@ -72,13 +74,12 @@ private typedef FinishedLine = {
 
 	@:pin('guard')
 	public function testTheRemovalIsAStepThatCannotFailTheSession(): Void {
-		for (flow => ends in [RESEARCH => ['close', 'present'], PIPELINE => ['cleanup', 'done']]) {
-			final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(flow);
+		for (flow => ends in [RESEARCH => ['close', 'present'], PIPELINE => ['cleanup', 'done']]) WorkflowStates.with(flow, states -> {
 			final removal: Null<WorkflowState> = removalAfter(states, ends[0]);
 			utest.Assert.notNull(removal, '$flow: a detached step follows ${ends[0]}');
 			if (removal != null) for (code in [0, 1])
-				utest.Assert.equals(ends[1], WorkflowRoutes.nextOf(removal, code), '$flow: exit $code of the removal');
-		}
+				utest.Assert.equals(ends[1], WorkflowStates.nextOf(removal, code), '$flow: exit $code of the removal');
+		});
 	}
 
 	@:pin('guard')
@@ -127,8 +128,8 @@ private typedef FinishedLine = {
 	/** The detached state the `ending` state goes to on success, or null when it goes to another kind of state. */
 	private static function removalAfter(states: Map<String, WorkflowState>, ending: String): Null<WorkflowState> {
 		final end: Null<WorkflowState> = states[ending];
-		final next: Null<WorkflowState> = end == null ? null : states[WorkflowRoutes.nextOf(end, 0) ?? ''];
-		return next != null && next.fields.exists('detach') ? next : null;
+		final next: Null<WorkflowState> = end == null ? null : states[WorkflowStates.nextOf(end, 0) ?? ''];
+		return next != null && JValueTools.field(next.loaded, 'detach') != null ? next : null;
 	}
 
 	/**
@@ -136,50 +137,49 @@ private typedef FinishedLine = {
 	 * removal after `ending`, with an `rm` that hangs, fails or works.
 	 */
 	private static function withLine(
-		flow: String, ending: String, body: (line: FinishedLine, run: (state: String, rm: String) -> Result) -> Void
+		flow: String, ending: String, body: (line: FinishedLine, run: (state: String, rm: String) -> Result) -> Void, ?pos: PosInfos
 	): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(flow);
-		TempDir.with(scratch -> {
-			final project: String = LiveGitTree.make(scratch);
-			final queue: String = scratch.file('queue.yaml');
-			final scripts: String = scratch.file('scripts');
-			final trees: String = scratch.file('wt');
-			final tree: String = '$trees/$LINE';
-			Command.of(['git', 'worktree', 'add', '-q', '-b', 'batch/hxqb-$LINE', tree]).at(project).check();
-			FileSystem.createDirectory('$tree-logs/notes');
-			File.saveContent('$tree-logs/report.md', 'report\n');
-			File.saveContent('$tree-logs/notes/a.txt', 'note\n');
-			FileSystem.createDirectory(scripts);
-			File.saveContent('$scripts/rm', RM);
-			File.saveContent('$scripts/wf-queue', QUEUE);
-			Command.of(['chmod', '+x', '$scripts/rm', '$scripts/wf-queue']).check();
-			File.saveContent(queue, '');
-			body({
-				project: project,
-				trees: trees,
-				kept: '$project/.claude/backups/slice-logs/$LINE',
-				mark: '$queue.marked'
-			}, (name, rm) -> {
-				final state: Null<WorkflowState> = name == '' ? removalAfter(states, ending) : states[name];
-				return Command.of([
-					'sh',
-					'-c',
-					state == null ? 'echo "no such state"; exit 1' : WorkflowRoutes.blockOf(state, 'command')
-				])
-					.at(project)
-					.env('PATH', '$scripts:${Sys.getEnv('PATH')}')
-					.env('WF_PLUGIN_ROOT', scratch.path)
-					.env('WF_PROJECT_ROOT', project)
-					.env('WF_SESSION_ID', SESSION)
-					.env('SLICE', LINE)
-					.env('WT', tree)
-					.env('QUEUE', queue)
-					.env('LAND_TABLE', '')
-					.env('RM_MODE', rm)
-					.timeout(CAP_MS)
-					.run();
-			});
-		});
+		WorkflowStates.with(
+			flow, states -> TempDir.with(scratch -> {
+				final project: String = LiveGitTree.make(scratch);
+				final queue: String = scratch.file('queue.yaml');
+				final scripts: String = scratch.file('scripts');
+				final trees: String = scratch.file('wt');
+				final tree: String = '$trees/$LINE';
+				Command.of(['git', 'worktree', 'add', '-q', '-b', 'batch/hxqb-$LINE', tree]).at(project).check();
+				FileSystem.createDirectory('$tree-logs/notes');
+				File.saveContent('$tree-logs/report.md', 'report\n');
+				File.saveContent('$tree-logs/notes/a.txt', 'note\n');
+				FileSystem.createDirectory(scripts);
+				File.saveContent('$scripts/rm', RM);
+				File.saveContent('$scripts/wf-queue', QUEUE);
+				Command.of(['chmod', '+x', '$scripts/rm', '$scripts/wf-queue']).check();
+				File.saveContent(queue, '');
+				body({
+					project: project,
+					trees: trees,
+					kept: '$project/.claude/backups/slice-logs/$LINE',
+					mark: '$queue.marked'
+				}, (name, rm) -> {
+					final state: Null<WorkflowState> = name == '' ? removalAfter(states, ending) : states[name];
+					if (state == null) throw '$flow has no state "$name" here';
+					return WorkflowStates.shell(state)
+						.at(project)
+						.env('PATH', '$scripts:${Sys.getEnv('PATH')}')
+						.env('WF_PLUGIN_ROOT', scratch.path)
+						.env('WF_PROJECT_ROOT', project)
+						.env('WF_SESSION_ID', SESSION)
+						.env('SLICE', LINE)
+						.env('WT', tree)
+						.env('QUEUE', queue)
+						.env('LAND_TABLE', '')
+						.env('RM_MODE', rm)
+						.timeout(CAP_MS)
+						.run();
+				});
+			}),
+			pos
+		);
 	}
 
 }

@@ -13,7 +13,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import unit.dev.ReleaseStandIn.StepRun;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 using StringTools;
 
@@ -242,8 +242,11 @@ private typedef SyncedSlice = {
 	/** A main that moves while a gate runs asks for no other gate: only the commit step leads to the sync before it. */
 	@:pin('guard')
 	public function testNoGateLeadsBackToASync(): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(WORKER);
-		Assert.same(['commit'], [ for (name => state in states) if (WorkflowRoutes.targetsOf(state).contains('sync_gate')) name ]);
+		WorkflowStates.with(
+			WORKER,
+			states ->
+				Assert.same(['commit'], [ for (name => state in states) if (WorkflowStates.targetsOf(state).contains('sync_gate')) name ])
+		);
 	}
 
 	/** The workflows name the main checkout with `--repo`: the command runs in the slice's worktree. */
@@ -317,7 +320,7 @@ private typedef SyncedSlice = {
 
 	/** Runs the steps from `state` on, as a session does, up to the first that is no sync step; gives their names, that one last. */
 	private static function walked(slice: SyncedSlice, state: String): Array<String> {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(WORKER);
+		final states: Map<String, WorkflowState> = WorkflowStates.of(slice.engine, WORKER);
 		final path: Array<String> = [];
 		var at: String = state;
 		while (!path.contains(at) && at.startsWith('sync_') && states[at]?.fields['type'] == 'exec') {
@@ -384,7 +387,7 @@ private typedef SyncedSlice = {
 			projectRoot: slice.world.repo,
 			bin: '${slice.world.repo}/../shims'
 		});
-		slice.out = JValueTools.text(JValueTools.at(reply, 'result.stdout')) ?? '';
+		slice.out = WorkflowExec.printed(reply);
 		switch JValueTools.field(reply, 'context_set') {
 			case JObject(entries):
 				for (entry in entries) slice.context[entry.key] = JValueTools.text(entry.value) ?? '';

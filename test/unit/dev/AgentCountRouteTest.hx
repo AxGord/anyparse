@@ -1,10 +1,9 @@
 package unit.dev;
 
-import devkit.Command;
 import devkit.Result;
 import sys.FileSystem;
 import sys.io.File;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 /** A round an agent ends: the step that counts that agent, and the step that reads how the round ended. */
 private typedef AgentRound = {
@@ -62,8 +61,8 @@ private typedef AgentRound = {
 
 	@:pin('guard')
 	public function testEveryAnswerOfAnAgentGoesThroughTheCountToTheEndOfItsRound(): Void {
-		for (round in ROUNDS) {
-			final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(round.file);
+		WorkflowExec.withEngine(root -> for (round in ROUNDS) {
+			final states: Map<String, WorkflowState> = WorkflowStates.of(root, round.file);
 			var entered: Int = 0;
 			for (name => state in states) for (label => target in state.transitions) {
 				utest.Assert.notEquals(round.end, target, '$name.$label goes on with no count of the agent');
@@ -77,19 +76,19 @@ private typedef AgentRound = {
 			}
 			// One line, not the whole stdout: the land takes a count with a line end in it for no number.
 			utest.Assert.equals('{{stdout_lines.0}}', count.contextSet[round.tokens], '${round.count} writes ${round.tokens}');
-			utest.Assert.isTrue(WorkflowRoutes.reads(count, round.agent), '${round.count} counts ${round.agent}');
-			for (code in [0, 1]) utest.Assert.equals(round.end, WorkflowRoutes.nextOf(count, code), '${round.count} exit $code');
-		}
+			utest.Assert.isTrue(WorkflowStates.reads(count, round.agent), '${round.count} counts ${round.agent}');
+			for (code in [0, 1]) utest.Assert.equals(round.end, WorkflowStates.nextOf(count, code), '${round.count} exit $code');
+		});
 	}
 
 	@:pin('guard')
 	public function testACountIsTheAgentsContextOrADashAndNeverStopsTheRound(): Void {
-		TempDir.with(dir -> {
+		WorkflowExec.withEngine(root -> TempDir.with(dir -> {
 			final engine: String = dir.file('engine');
 			FileSystem.createDirectory('$engine/build');
 			File.saveContent('$engine/build/spend.js', READER);
 			for (round in ROUNDS) {
-				final count: Null<WorkflowState> = WorkflowRoutes.statesOf(round.file)[round.count];
+				final count: Null<WorkflowState> = WorkflowStates.of(root, round.file)[round.count];
 				if (count == null) {
 					utest.Assert.fail('${round.file} has no ${round.count}');
 					continue;
@@ -100,7 +99,7 @@ private typedef AgentRound = {
 					{ agent: '', engine: engine, says: '-' },
 					{ agent: 'a1b2', engine: dir.file('nowhere'), says: '-' }
 				]) {
-					final ran: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(count, 'command')])
+					final ran: Result = WorkflowStates.shell(count)
 						.env('WF_PROJECT_ROOT', Sys.getCwd())
 						.env('WF_PLUGIN_ROOT', reading.engine)
 						.env('AGENT', reading.agent)
@@ -109,7 +108,7 @@ private typedef AgentRound = {
 					utest.Assert.equals('${reading.says}\n', ran.out, '${round.count} of "${reading.agent}"');
 				}
 			}
-		});
+		}));
 	}
 
 }

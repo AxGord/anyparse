@@ -6,10 +6,11 @@ import dev.Dev;
 import dev.LandCloud;
 import devkit.Command;
 import devkit.Result;
+import haxe.PosInfos;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
-import unit.dev.WorkflowRoutes.WorkflowState;
+import unit.dev.WorkflowStates.WorkflowState;
 
 /** A claimed queue line, and what this machine and origin hold of its cloud run. */
 private typedef ClaimedLine = {
@@ -31,6 +32,9 @@ private typedef ClaimedLine = {
 
 	/** Gives the queue line the key the engine writes when the cloud run gave its result. */
 	final resultCameBack: () -> Void;
+
+	/** The states of `slice-pipeline` by name. */
+	final states: Map<String, WorkflowState>;
 
 	/** Runs the command of a state of `slice-pipeline` and answers the state it leads to. */
 	final next: (state: String) -> Null<String>;
@@ -133,7 +137,7 @@ private typedef ClaimedLine = {
 		withClaim(line -> {
 			line.resultCameBack();
 			Assert.equals('cloud_mark', line.next('cloud_route'));
-			Assert.equals('cloud_here', WorkflowRoutes.statesOf(PIPELINE)['cloud_ask']?.transitions['here']);
+			Assert.equals('cloud_here', line.states['cloud_ask']?.transitions['here']);
 			Assert.equals('prepare', line.next('cloud_here'));
 			Assert.equals('prepare', line.next('cloud_route'));
 			Assert.isFalse(FileSystem.exists(line.cloud));
@@ -174,11 +178,11 @@ private typedef ClaimedLine = {
 	/** Each of these holds with an empty value, or is out of reach of it. What reads the key anywhere else fails in such a session. */
 	@:pin('guard')
 	public function testOnlyTheClaimReadsTheQueueFileOfTheDispatcher(): Void {
-		final readers: Array<String> = [
-			for (name => state in WorkflowRoutes.statesOf(PIPELINE)) if (WorkflowRoutes.reads(state, 'queue_file')) name
-		];
-		readers.sort(Compare.compareString);
-		Assert.same(['cloud_route', 'misrouted', 'prepare'], readers);
+		WorkflowStates.with(PIPELINE, states -> {
+			final readers: Array<String> = [ for (name => state in states) if (WorkflowStates.reads(state, 'queue_file')) name ];
+			readers.sort(Compare.compareString);
+			Assert.same(['cloud_route', 'misrouted', 'prepare'], readers);
+		});
 	}
 
 	private static function loseOrigin(line: ClaimedLine): Void {
@@ -186,54 +190,57 @@ private typedef ClaimedLine = {
 	}
 
 	/** Gives `body` a claimed line that was never sent to the cloud. */
-	private static function withClaim(body: (line: ClaimedLine) -> Void): Void {
-		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
-		TempDir.with(scratch -> {
-			final project: String = LiveGitTree.make(scratch);
-			final origin: String = scratch.file('origin.git');
-			final tree: String = scratch.file('wt/$LINE');
-			final queue: String = '$project/.claude/batch/queue.yaml';
-			var queueFile: String = queue;
-			final asked: String = scratch.file('asked');
-			final node: String = scratch.file('shims/node');
-			Command.of(['git', 'init', '-q', '--bare', origin]).check();
-			Command.of(['git', 'remote', 'add', 'origin', origin]).at(project).check();
-			for (file in [tree, node, queue]) FileSystem.createDirectory(Path.directory(file));
-			File.saveContent(queue, queueOf([]));
-			function run(state: WorkflowState, answer: Int): Int {
-				File.saveContent(asked, '');
-				File.saveContent(node, '#!/bin/sh\necho "$$@" > $asked\nexit $answer\n');
-				Command.of(['chmod', '+x', node]).check();
-				final ran: Result = Command.of(['sh', '-c', WorkflowRoutes.blockOf(state, 'command')])
-					.at(project)
-					.env('PATH', '${Path.directory(node)}:${Sys.getEnv('PATH') ?? ''}')
-					.env('WF_PROJECT_ROOT', project)
-					.env('WT_ROOT', Path.directory(tree))
-					.env('SLICE', LINE)
-					.env('QUEUE', queueFile)
-					.env('WT', tree)
-					.run();
-				return ran.status ?? -1;
-			}
-			body({
-				project: project,
-				queue: queue,
-				queueFileIs: value -> queueFile = value,
-				tree: tree,
-				cloud: '$tree-cloud',
-				resultCameBack: () -> File.saveContent(queue, queueOf(['    cloud_result: $BRANCH'])),
-				next: name -> {
-					final state: Null<WorkflowState> = states[name];
-					if (state == null) return null;
-					final first: Int = run(state, 0);
-					final words: Array<String> = File.getContent(asked).split('\n')[0].split(' ');
-					if (words[0] != 'bin/dev.js') return WorkflowRoutes.nextOf(state, first);
-					// the state runs in the main checkout, this process does not
-					final answer: Int = Dev.run(words.slice(1).concat(['--repo', project]));
-					return WorkflowRoutes.nextOf(state, run(state, answer));
+	private static function withClaim(body: (line: ClaimedLine) -> Void, ?pos: PosInfos): Void {
+		WorkflowStates.with(
+			PIPELINE, states -> TempDir.with(scratch -> {
+				final project: String = LiveGitTree.make(scratch);
+				final origin: String = scratch.file('origin.git');
+				final tree: String = scratch.file('wt/$LINE');
+				final queue: String = '$project/.claude/batch/queue.yaml';
+				var queueFile: String = queue;
+				final asked: String = scratch.file('asked');
+				final node: String = scratch.file('shims/node');
+				Command.of(['git', 'init', '-q', '--bare', origin]).check();
+				Command.of(['git', 'remote', 'add', 'origin', origin]).at(project).check();
+				for (file in [tree, node, queue]) FileSystem.createDirectory(Path.directory(file));
+				File.saveContent(queue, queueOf([]));
+				function run(state: WorkflowState, answer: Int): Int {
+					File.saveContent(asked, '');
+					File.saveContent(node, '#!/bin/sh\necho "$$@" > $asked\nexit $answer\n');
+					Command.of(['chmod', '+x', node]).check();
+					final ran: Result = WorkflowStates.shell(state)
+						.at(project)
+						.env('PATH', '${Path.directory(node)}:${Sys.getEnv('PATH') ?? ''}')
+						.env('WF_PROJECT_ROOT', project)
+						.env('WT_ROOT', Path.directory(tree))
+						.env('SLICE', LINE)
+						.env('QUEUE', queueFile)
+						.env('WT', tree)
+						.run();
+					return ran.status ?? -1;
 				}
-			});
-		});
+				body({
+					project: project,
+					queue: queue,
+					queueFileIs: value -> queueFile = value,
+					tree: tree,
+					cloud: '$tree-cloud',
+					resultCameBack: () -> File.saveContent(queue, queueOf(['    cloud_result: $BRANCH'])),
+					states: states,
+					next: name -> {
+						final state: Null<WorkflowState> = states[name];
+						if (state == null) return null;
+						final first: Int = run(state, 0);
+						final words: Array<String> = File.getContent(asked).split('\n')[0].split(' ');
+						if (words[0] != 'bin/dev.js') return WorkflowStates.nextOf(state, first);
+						// the state runs in the main checkout, this process does not
+						final answer: Int = Dev.run(words.slice(1).concat(['--repo', project]));
+						return WorkflowStates.nextOf(state, run(state, answer));
+					}
+				});
+			}),
+			pos
+		);
 	}
 
 	/** A queue whose one line has these fields beside its own. */

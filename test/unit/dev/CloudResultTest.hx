@@ -39,8 +39,7 @@ using StringTools;
 				LandCloud.PATCH
 			], run.names());
 			Assert.equals('', CloudResultFixture.git(run.tree, ['status', '--porcelain']));
-			final taken: Result = run.taken();
-			Assert.isTrue(taken.ok, taken.out + taken.err);
+			run.taken(taken -> Assert.isTrue(taken.ok, taken.out + taken.err));
 		});
 	}
 
@@ -65,7 +64,7 @@ using StringTools;
 			File.saveContent(notes, 'review-rounds: 2\n\n| state | result |\n');
 			ends(run, 0, ['--notes', notes]);
 			Assert.equals('${READY}review-rounds: 2\n\n| state | result |\n', run.pushed(CloudResult.RUN));
-			Assert.equals('2\n-\n-\nMERGE\n', run.taken().out);
+			run.taken(taken -> Assert.equals('2\n-\n-\nMERGE\n', taken.out));
 		});
 	}
 
@@ -439,8 +438,7 @@ using StringTools;
 			Assert.equals('{"invocations":[]}', run.pushed(CloudResult.PROBE_ROWS));
 			Assert.equals('class B {}\n', run.pushed('review-probe/fx/a b.hx'));
 			Assert.isNull(run.pushed('review-probe/link.md'), 'a link may lead out of the slice');
-			final taken: Result = run.taken();
-			Assert.isTrue(taken.ok, taken.out + taken.err);
+			run.taken(taken -> Assert.isTrue(taken.ok, taken.out + taken.err));
 		});
 	}
 
@@ -517,9 +515,10 @@ using StringTools;
 	private static function stops(run: CloudRun, why: String, ?more: Array<String>, ?says: Array<String>): Void {
 		ends(run, 0, more, says);
 		Assert.equals('RESULT: STOPPED $why\n', run.pushed(CloudResult.RUN));
-		final taken: Result = run.taken();
-		Assert.isFalse(taken.ok);
-		Assert.stringContains('STOPPED $why', taken.out);
+		run.taken(taken -> {
+			Assert.isFalse(taken.ok);
+			Assert.stringContains('STOPPED $why', taken.out);
+		});
 	}
 
 	private static function said(argv: Array<String>): { status: Int, out: String } {
