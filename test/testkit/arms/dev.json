@@ -6177,9 +6177,9 @@
 			"name": "M-BATTERY-CLIENT-LINT-PAIR-UNHELD",
 			"type": "dev.Battery",
 			"method": "branchThreads",
-			"find": "case 'oracle': client ? 2 : 1;",
-			"replace": "case 'oracle': 1;",
-			"note": "the oracle branch leases one thread whatever the client tree, so a client run's lint row runs two node engines on one held thread"
+			"find": "case 'oracle': client ? ORACLE_THREADS + 1 : ORACLE_THREADS;",
+			"replace": "case 'oracle': ORACLE_THREADS;",
+			"note": "the oracle branch leases the same threads whatever the client tree, so a client run's second lint runs on no thread of its own"
 		},
 		{
 			"name": "M-MUTANT-LOOP-ENDLESS",
@@ -11054,6 +11054,22 @@
 			"find": "bytes > PROBES_LIMIT",
 			"replace": "false",
 			"note": "probes of any size go into the one push of the result"
+		},
+		{
+			"name": "M-BATTERY-ORACLE-BRANCH-ONE-THREAD",
+			"type": "dev.Battery",
+			"method": "branchThreads",
+			"find": "case 'oracle': client ? ORACLE_THREADS + 1 : ORACLE_THREADS;",
+			"replace": "case 'oracle': client ? 2 : 1;",
+			"note": "the oracle branch leases one thread, so the compiler builds of its configurations run one after another"
+		},
+		{
+			"name": "M-BATTERY-ORACLE-COMPILES-UNBOUNDED",
+			"type": "dev.Battery",
+			"method": "oracle",
+			"find": "LintHeap.spawn(hxq(['oracle', 'src'])).run()",
+			"replace": "hxq(['oracle', 'src']).run()",
+			"note": "the oracle row compiles on every thread of its branch where memory is bounded, so a cloud machine holds more compiles at once than it has memory for"
 		}
 	]
 }

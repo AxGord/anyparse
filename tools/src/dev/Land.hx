@@ -773,7 +773,7 @@ typedef LandOptions = {
 	 * is the default (`fullReason` says when it is not); under a pool lease (`leased` threads) a quick battery's suite takes the
 	 * shards the lease leaves beside the battery's light branches, and a full one runs on one shard, which is the monolith run
 	 * itself — more shards would add a second, monolith run to the cross-check; `client` is whether the battery lints a client tree,
-	 * whose lint holds the oracle branch a second thread; otherwise the battery
+	 * whose lint holds the oracle branch one thread more; otherwise the battery
 	 * sizes it, from its own count or from the lease its suite's branch takes. `reuse` is the gate record
 	 * of the branch's worktree; the battery itself judges which rows it may take over (`GateReuse`).
 	 */

@@ -61,6 +61,12 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	/** A wall reading in seconds becomes one in milliseconds. */
 	private static inline final MS_PER_SECOND: Float = 1000;
 
+	/**
+	 * The threads the oracle branch holds without a client tree: the compiler builds of its rows fan out over them, and past this
+	 * count the longest single configuration sets the wall.
+	 */
+	private static inline final ORACLE_THREADS: Int = 3;
+
 	/** The readings a branch leaves: the suite's counts, the corpus sweep's, and whether the client tree was linted. */
 	private static final TESTS: String = 'tests';
 
@@ -76,7 +82,6 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	private static final SWEEP_SKIP: String = 'sweep-skip';
 	private static final CLIENT_LINTED: String = 'lint-client';
 	private static final LINTED: String = 'lint-anyparse';
-
 
 	/** The prefix `devkit.TmpLifecycle` claims the run's work directory under. */
 	private static final WORK_PREFIX: String = 'apq-battery';
@@ -382,10 +387,11 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 
 	/**
 	 * The compiler's verdict on the tree, recorded under a fingerprint of the compile input so the lint step reuses it
-	 * instead of compiling again. Not a gate: the lint step fails on the same verdict, with the compiler's error.
+	 * instead of compiling again. Not a gate: the lint step fails on the same verdict, with the compiler's error. Where memory is
+	 * bounded its compiles are bounded as a lint's are.
 	 */
 	private function oracle(): Outcome {
-		final run: Result = hxq(['oracle', 'src']).run();
+		final run: Result = LintHeap.spawn(hxq(['oracle', 'src'])).run();
 		File.saveContent(workFile('oracle.log'), run.out + run.err);
 		return Passed;
 	}
@@ -811,14 +817,14 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	/**
 	 * The threads the branch running `rows` holds: null for the quick suite's, which takes what the others leave under a held lease
 	 * and asks up to `Branches.heavyShare` on its own, and one for a full
-	 * run's, whose one shard is the monolith run (`BatteryBranch.suiteShards`); one for each other. The oracle branch holds one for
-	 * its long lint, so its compiler-oracle builds run one at a time, and two when the run has a `client` tree, whose lint runs
-	 * beside the project's; the probes branch runs its kit probes on its one (`BatteryBranch.kitThreads`).
+	 * run's, whose one shard is the monolith run (`BatteryBranch.suiteShards`); one for each other but the oracle branch, which
+	 * holds `ORACLE_THREADS`, and one more when the run has a `client` tree, whose lint runs beside the project's; the probes
+	 * branch runs its kit probes on its one (`BatteryBranch.kitThreads`).
 	 */
 	public static function branchThreads(rows: Array<String>, quick: Bool, client: Bool): Null<Int> {
 		return switch rows[0] {
 			case SUITE_ROW: quick ? null : 1;
-			case 'oracle': client ? 2 : 1;
+			case 'oracle': client ? ORACLE_THREADS + 1 : ORACLE_THREADS;
 			case _: 1;
 		};
 	}

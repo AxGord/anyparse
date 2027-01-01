@@ -115,8 +115,8 @@ import sys.FileSystem;
 			Assert.equals(Battery.branchThreads(probes, quick, false), BatteryBranch.kitThreads(Battery.branches(), quick, false));
 		Assert.equals(1, BatteryBranch.kitThreads(Battery.branches(), false, false), 'the probes branch holds one thread');
 		Assert.equals(
-			2, BatteryBranch.kitThreads([['oracle', 'lint', 'kit probes']], false, true),
-			'kits in a client run\'s oracle branch run on its two'
+			4, BatteryBranch.kitThreads([['oracle', 'lint', 'kit probes']], false, true),
+			'kits in a client run\'s oracle branch run on its four'
 		);
 	}
 
@@ -129,15 +129,16 @@ import sys.FileSystem;
 	}
 
 	/**
-	 * The oracle branch holds one thread for its one long lint, and two when the run lints a client tree beside the project, whose
-	 * two lints run side by side; the client is the tree `--client` or `ANYPARSE_CLIENT_TREE` names when it has a `src`.
+	 * The oracle branch holds three threads, over which its compiler builds overlap, and a fourth when the run lints a client tree
+	 * beside the project; the client is the tree `--client` or `ANYPARSE_CLIENT_TREE` names when it has a `src`.
 	 */
 	@:pin('control')
 	@:killer('M-BATTERY-CLIENT-LINT-PAIR-UNHELD')
-	public function testTheOracleBranchHoldsASecondThreadOnlyForAClientLint(): Void {
+	@:killer('M-BATTERY-ORACLE-BRANCH-ONE-THREAD')
+	public function testTheOracleBranchHoldsThreadsForItsBuildsAndOneMoreForAClientLint(): Void {
 		final oracle: Array<String> = Battery.branches().filter(rows -> rows.contains('oracle'))[0] ?? [];
-		Assert.equals(1, Battery.branchThreads(oracle, true, false), 'one lint, one thread');
-		Assert.equals(2, Battery.branchThreads(oracle, true, true), 'the client lint runs beside the project lint');
+		Assert.equals(3, Battery.branchThreads(oracle, true, false), 'the compiler builds overlap');
+		Assert.equals(4, Battery.branchThreads(oracle, true, true), 'the client lint runs beside the project lint');
 		Assert.equals(Battery.lightThreads(false) + 1, Battery.lightThreads(true));
 		Assert.equals(FileSystem.fullPath('.'), Battery.clientTree('.', false));
 		Assert.isNull(Battery.clientTree('.', true), '--no-client');

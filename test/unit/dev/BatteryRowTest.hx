@@ -8,6 +8,7 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 import unit.cli.CliFixture;
+import unit.devkit.DeclaredMemory;
 
 /** The battery's lint and blast rows over a stand-in engine, and the snapshot files they leave and read. */
 @:nullSafety(Strict) final class BatteryRowTest extends Test {
@@ -79,6 +80,25 @@ import unit.cli.CliFixture;
 			Battery.carryOver(dir.file('abc'), dir.file('def'), false);
 			Assert.equals('own', File.getContent(own));
 			Assert.equals('3 4\n', File.getContent(dir.file('def-suite.txt')));
+		});
+	}
+
+	/** Where memory is bounded the oracle row's compiles are bounded as a lint's are, whatever threads the branch holds. */
+	@:pin('control')
+	@:killer('M-BATTERY-ORACLE-COMPILES-UNBOUNDED')
+	public function testTheOracleRowsCompilesAreBoundedWhereMemoryIs(): Void {
+		TempDir.with(dir -> {
+			final tree: String = LintStandIn.engine(dir.file('tree'), 'echo "$$* compiles=$${APQ_ORACLE_PARALLEL:-free}"\n');
+			final logged: Int -> String = mib -> {
+				DeclaredMemory.with(mib, () -> LintStandIn.battery(dir, tree, 'oracle'));
+				return File.getContent(dir.file('work/oracle.log'));
+			};
+			CliFixture.withEnv('APQ_ORACLE_PARALLEL', '', () -> {
+				final bounded: String = logged(15 * 1024);
+				Assert.stringContains('oracle --lang-default', bounded);
+				Assert.stringContains('compiles=2', bounded);
+				Assert.stringContains('compiles=free', logged(0));
+			});
 		});
 	}
 

@@ -405,10 +405,10 @@ private typedef Setup = {
 	}
 
 	public function testTheSuiteTakesTheShardsALeaseLeavesBesideTheLightBranches(): Void {
-		Assert.same(['--quick', '-n', '5'], Land.batteryFlags(false, false, false, 8, false, []));
+		Assert.same(['--quick', '-n', '3'], Land.batteryFlags(false, false, false, 8, false, []));
 		Assert.same(
-			['--quick', '-n', '4'],
-			Land.batteryFlags(false, false, false, 8, true, []), 'a client lint holds the oracle branch a second thread'
+			['--quick', '-n', '2'],
+			Land.batteryFlags(false, false, false, 8, true, []), 'a client lint holds the oracle branch one thread more'
 		);
 		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 4, false, []));
 		Assert.same(['--quick', '-n', '1'], Land.batteryFlags(false, false, false, 2, false, []));
