@@ -164,7 +164,10 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
  *    `CondBranch` in its tail) never being inside a loop of that same function;
  *  - holds at least TWO statements. A one-statement then-branch
  *    (`if (c) { return a; } return b;`) is `prefer-ternary-return`'s shape - a turf split,
- *    not a correctness gate - and this check does not fight it.
+ *    not a correctness gate - and this check does not fight it. The implicit-tail arm also takes ONE
+ *    statement that is an `if` with an `else`, a chain included. Any other lone statement keeps its
+ *    positive branch there: an else-less `if` is `collapsible-if`'s shape, a loop is the form
+ *    `prefer-null-guarded-loop` writes, and one call or assignment gains nothing from a guard.
  *
  * Additionally refused:
  *
@@ -217,9 +220,9 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
 @:nullSafety(Strict) @:lintAfter(PreferTernaryReturn) final class GuardReturn extends RuleBase {
 
 	/**
-	 * The fewest statements a de-nestable then-branch may hold. A ONE-statement branch is
-	 * `prefer-ternary-return`'s shape (`if (c) return a;` + `return b;` → `return c ? a : b;`),
-	 * left to that check.
+	 * The fewest statements a de-nestable then-branch may hold whatever they are; a lone statement counts only as
+	 * an `if` with an `else` (`isIfWithElse`). Before a trailing `return`, a ONE-statement branch is
+	 * `prefer-ternary-return`'s shape (`if (c) return a;` + `return b;` → `return c ? a : b;`), left to that check.
 	 */
 	private static inline final MIN_THEN_STATEMENTS: Int = 2;
 
@@ -370,7 +373,8 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
 	 *    braced, terminal, >= 2 statements) and a lone trailing `return`;
 	 *  - the IMPLICIT TAIL - `block` IS the implicit-tail statement list of `tailFn`, that
 	 *    function provably returns nothing (`returnsNothing`), and `block`'s LAST statement is
-	 *    such an `if`. The candidate's `tail` is then null and the guard returns no value.
+	 *    such an `if`, or one whose then-branch is a single `if` with an `else`. The candidate's `tail`
+	 *    is then null and the guard returns no value.
 	 *
 	 * Every gate but the terminal one is shared between the arms - see `gatedCandidate`.
 	 */
@@ -401,6 +405,10 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
 	 * rewritten span, no comment the rewrite would strand, and no de-nested local that would
 	 * same-scope re-declare a name already bound where the run lands.
 	 *
+	 * A then-branch of ONE statement passes when that statement is an `if` with an `else` (`isIfWithElse`).
+	 * Only the implicit-tail arm can take it: such a statement is never TERMINAL, so the explicit pair
+	 * refuses it by its own gate.
+	 *
 	 * The TERMINAL gate is the one that is NOT shared - it applies only when there IS a `tail`.
 	 * The explicit-pair arm needs it because falling off the end of the then-branch reached that
 	 * trailing `return` in the original and would fall out of the enclosing block after the
@@ -415,9 +423,10 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
 		block: QueryNode, ifNode: QueryNode, tail: Null<QueryNode>, s: Seams, source: String, regions: () -> Array<LexRegion>,
 		scopeNames: Array<String>
 	): Null<Candidate> {
-		final g: Null<GuardedIf> = GuardScan.guardedIf(ifNode, s.ifKinds, s.blockKinds, MIN_THEN_STATEMENTS);
+		final g: Null<GuardedIf> = GuardScan.guardedIf(ifNode, s.ifKinds, s.blockKinds, 1);
 		if (g == null) return null;
 		final thenBlock: QueryNode = g.thenBlock;
+		if (thenBlock.children.length < MIN_THEN_STATEMENTS && !isIfWithElse(thenBlock.children[0], s)) return null;
 		if (tail != null && !s.flow.isTerminal(thenBlock.children[thenBlock.children.length - 1])) return null;
 		if (hasConditionalRegion(ifNode, s.shape) || (tail != null && hasConditionalRegion(tail, s.shape))) return null;
 		final blocked: Bool = spanCommentBlocked(source, regions(), g, tail ?? ifNode)
@@ -547,6 +556,14 @@ private typedef Candidate = GuardedIf & { var tail: Null<QueryNode>; }
 		final inner: Null<Built> = build.copied(source, new Span(cut.innerFrom, cut.innerFrom + cut.inner.length), Statements);
 		final run: Null<Built> = guard == null || inner == null ? null : build.sequence([guard, inner]);
 		return run == null ? null : { span: new Span(cut.ifSpan.from, tailSpan?.to ?? cut.ifSpan.to), text: run.text };
+	}
+
+	/**
+	 * Whether `stmt` is a statement-position `if` that has an `else`, a chain
+	 * included: the one lone statement an implicit-tail then-branch may hold.
+	 */
+	private static function isIfWithElse(stmt: QueryNode, s: Seams): Bool {
+		return BranchChain.elseOf(stmt, s.ifKinds) != null;
 	}
 
 }

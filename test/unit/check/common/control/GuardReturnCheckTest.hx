@@ -251,7 +251,7 @@ class GuardReturnCheckTest extends Test {
 
 	// --- gates: safe misses ----------------------------------------------------------
 
-	@:killer('M-GUARD-MIN-THEN-IGNORED')
+	@:killer('M-GUARD-RETURN-LONE-ANY-STATEMENT')
 	@:pin('control')
 	public function testSingleStatementThenNotFlagged(): Void {
 		// One statement is `prefer-ternary-return`'s shape.
@@ -486,7 +486,7 @@ class GuardReturnCheckTest extends Test {
 		Assert.equals(0, vVoid('#if debug\n\t\tif (a > 0) {\n\t\t\tr(a);\n\t\t\ts(a);\n\t\t}\n\t\t#end\n\t\tafter(a);').length);
 	}
 
-	/** `MIN_THEN_STATEMENTS` applies to this arm too — one statement is not worth a guard. */
+	/** One plain call is not worth a guard on this arm either; only an `if` with an `else` counts alone. */
 	public function testOneStatementThenBranchNotFlagged(): Void {
 		Assert.equals(0, vVoid('if (a > 0) {\n\t\t\tr(a);\n\t\t}').length);
 	}

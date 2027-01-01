@@ -249,74 +249,73 @@ using anyparse.macro.MetaInspect;
 		hasBeforeLeadingSlot: Bool, hasBeforeNewlineSlot: Bool, beforeNlLocal: String, beforeLeadingLocal: String,
 		beforeBlankLocal: Null<String>, beforeLeadingNewlineLocal: Null<String>, afterLeadLocal: Null<String>
 	): Void {
-		if (!triviaEofStar && !isOptionalRef && !isOptionalKwStar && !optStarWithLead) {
-			if (hasBeforeLeadingSlot) {
-				// ω-598-member-leading-comment: capture the full
-				// `collectTrivia` result once, then split into the
-				// `newlineBefore` bool (BeforeNewline slot) and the
-				// verbatim `leadingComments` array (BeforeLeading slot).
-				// The array holds a comment dropped in the gap between the
-				// last modifier and the member keyword; emitted by the
-				// writer's bare-Ref non-first separator. Empty in the
-				// common case (no inter-modifier comment) → byte-inert.
-				final arrayStrCT: ComplexType = TPath(
-					{ pack: [], name: 'Array', params: [TPType(TPath({ pack: [], name: 'String', params: [] }))] }
-				);
-				parseSteps.push(macro final _beforeTrivia = collectTrivia(ctx));
-				parseSteps.push({
-					expr: EVars([{
-						name: beforeNlLocal,
-						type: macro : Bool,
-						expr: macro _beforeTrivia.newlineBefore,
-						isFinal: true
-					}]),
-					pos: Context.currentPos()
-				});
-				parseSteps.push({
-					expr: EVars([{
-						name: beforeLeadingLocal,
-						type: arrayStrCT,
-						expr: macro _beforeTrivia.leadingComments,
-						isFinal: true
-					}]),
-					pos: Context.currentPos()
-				});
-				// ω-region-prefix-blank: third split of the SAME scan — whether
-				// the gap held a blank line, which `newlineBefore` cannot say.
-				// Null local = the field did not opt in, and no slot exists to
-				// write it onto.
-				if (beforeBlankLocal != null) parseSteps.push({
-					expr: EVars([{
-						name: beforeBlankLocal,
-						type: macro : Bool,
-						expr: macro _beforeTrivia.blankBefore,
-						isFinal: true
-					}]),
-					pos: Context.currentPos()
-				});
-				if (beforeLeadingNewlineLocal != null)
-					parseSteps.push(boolLocal(beforeLeadingNewlineLocal, macro _beforeTrivia.newlineBeforeLeadingComments));
-			} else if (hasBeforeNewlineSlot) {
-				// Route through `collectTrivia` — drains any
-				// `pendingTrivia` stash from a preceding empty
-				// bare-tryparse Star and captures `newlineBefore` into
-				// the local that the struct literal writes onto the
-				// synth slot. `skipWs` would silently discard both.
-				parseSteps.push({
-					expr: EVars([{
-						name: beforeNlLocal,
-						type: macro : Bool,
-						expr: macro collectTrivia(ctx).newlineBefore,
-						isFinal: true
-					}]),
-					pos: Context.currentPos()
-				});
-			} else if (afterLeadLocal != null) {
-				// The gap after the field's lead literal: its comments go to the `<field>AfterLead` slot.
-				parseSteps.push(macro final $afterLeadLocal: Array<String> = collectTrivia(ctx).leadingComments);
-			} else {
-				parseSteps.push(macro skipWs(ctx));
-			}
+		if (triviaEofStar || isOptionalRef || isOptionalKwStar || optStarWithLead) return;
+		if (hasBeforeLeadingSlot) {
+			// ω-598-member-leading-comment: capture the full
+			// `collectTrivia` result once, then split into the
+			// `newlineBefore` bool (BeforeNewline slot) and the
+			// verbatim `leadingComments` array (BeforeLeading slot).
+			// The array holds a comment dropped in the gap between the
+			// last modifier and the member keyword; emitted by the
+			// writer's bare-Ref non-first separator. Empty in the
+			// common case (no inter-modifier comment) → byte-inert.
+			final arrayStrCT: ComplexType = TPath(
+				{ pack: [], name: 'Array', params: [TPType(TPath({ pack: [], name: 'String', params: [] }))] }
+			);
+			parseSteps.push(macro final _beforeTrivia = collectTrivia(ctx));
+			parseSteps.push({
+				expr: EVars([{
+					name: beforeNlLocal,
+					type: macro : Bool,
+					expr: macro _beforeTrivia.newlineBefore,
+					isFinal: true
+				}]),
+				pos: Context.currentPos()
+			});
+			parseSteps.push({
+				expr: EVars([{
+					name: beforeLeadingLocal,
+					type: arrayStrCT,
+					expr: macro _beforeTrivia.leadingComments,
+					isFinal: true
+				}]),
+				pos: Context.currentPos()
+			});
+			// ω-region-prefix-blank: third split of the SAME scan — whether
+			// the gap held a blank line, which `newlineBefore` cannot say.
+			// Null local = the field did not opt in, and no slot exists to
+			// write it onto.
+			if (beforeBlankLocal != null) parseSteps.push({
+				expr: EVars([{
+					name: beforeBlankLocal,
+					type: macro : Bool,
+					expr: macro _beforeTrivia.blankBefore,
+					isFinal: true
+				}]),
+				pos: Context.currentPos()
+			});
+			if (beforeLeadingNewlineLocal != null)
+				parseSteps.push(boolLocal(beforeLeadingNewlineLocal, macro _beforeTrivia.newlineBeforeLeadingComments));
+		} else if (hasBeforeNewlineSlot) {
+			// Route through `collectTrivia` — drains any
+			// `pendingTrivia` stash from a preceding empty
+			// bare-tryparse Star and captures `newlineBefore` into
+			// the local that the struct literal writes onto the
+			// synth slot. `skipWs` would silently discard both.
+			parseSteps.push({
+				expr: EVars([{
+					name: beforeNlLocal,
+					type: macro : Bool,
+					expr: macro collectTrivia(ctx).newlineBefore,
+					isFinal: true
+				}]),
+				pos: Context.currentPos()
+			});
+		} else if (afterLeadLocal != null) {
+			// The gap after the field's lead literal: its comments go to the `<field>AfterLead` slot.
+			parseSteps.push(macro final $afterLeadLocal: Array<String> = collectTrivia(ctx).leadingComments);
+		} else {
+			parseSteps.push(macro skipWs(ctx));
 		}
 	}
 

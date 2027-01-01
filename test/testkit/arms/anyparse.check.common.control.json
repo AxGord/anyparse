@@ -178,7 +178,7 @@
 			"method": "guardedIf",
 			"find": " && thenBlock.children.length >= minThen",
 			"replace": "",
-			"note": "a then-branch under the rule's minimum is inverted, so guard-return flattens a one-statement branch"
+			"note": "a then-branch under the rule's minimum is taken, so both guard rules read an empty branch as a run"
 		},
 		{
 			"name": "M-GUARD-GLUE-COMMENT-BLIND",
@@ -1993,6 +1993,57 @@
 			"find": "if (IfExpressionChain.holdsElseLessConditional(rung.value, source, s.shape)) return false;",
 			"replace": "",
 			"note": "a rung unrolled from a ternary ends in an if without else in front of the emitted else"
+		},
+		{
+			"name": "M-GUARD-RETURN-LONE-IF-ELSE-KEPT",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "isIfWithElse",
+			"force": "false",
+			"note": "a Void-tail branch holding one if / else keeps its positive form"
+		},
+		{
+			"name": "M-GUARD-RETURN-LONE-ANY-STATEMENT",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "isIfWithElse",
+			"force": "true",
+			"note": "any lone statement at a Void tail inverts: a call, an assignment, a loop, a switch or a try"
+		},
+		{
+			"name": "M-GUARD-RETURN-LONE-ELSELESS-IF",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "isIfWithElse",
+			"find": "BranchChain.elseOf(stmt, s.ifKinds) != null",
+			"replace": "s.ifKinds.contains(stmt.kind)",
+			"note": "a lone else-less if inverts ahead of collapsible-if"
+		},
+		{
+			"name": "M-GUARD-RETURN-TERMINAL-UNASKED",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "gatedCandidate",
+			"find": "if (tail != null && !s.flow.isTerminal(thenBlock.children[thenBlock.children.length - 1])) return null;",
+			"replace": "",
+			"note": "the explicit pair takes a branch that can fall through to its trailing return"
+		},
+		{
+			"name": "M-GUARD-RETURN-VOID-UNPROVED",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "returnsNothing",
+			"force": "true",
+			"note": "a bare return is spliced into a function that returns a value"
+		},
+		{
+			"name": "M-GUARD-RETURN-COMMENT-UNASKED",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "spanCommentBlocked",
+			"force": "false",
+			"note": "a comment in the dropped glue or after the closing brace no longer refuses the inversion"
+		},
+		{
+			"name": "M-GUARD-RETURN-REGION-UNASKED",
+			"type": "anyparse.check.common.control.GuardReturn",
+			"method": "hasConditionalRegion",
+			"force": "false",
+			"note": "a conditional-compilation region inside the de-nested run no longer refuses the inversion"
 		}
 	]
 }
