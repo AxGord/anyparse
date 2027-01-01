@@ -1,0 +1,4 @@
+src/anyparse/core/CollapsePass.hx:326: characters 22-27 : Warning : Potential typo detected (expected similar values are Group). Consider using `var group` instead
+src/anyparse/format/BodyFit.hx:687: characters 72-76 : Warning : Potential typo detected (expected similar values are Line). Consider using `var line` instead
+src/anyparse/grammar/haxe/format/HxTypedOptionsRewrite.hx:202: characters 9-16 : Warning : Potential typo detected (expected similar values are Refused). Consider using `var refused` instead
+src/anyparse/grammar/haxe/format/HxTypedOptionsRewrite.hx:217: characters 9-16 : Warning : Potential typo detected (expected similar values are Refused). Consider using `var refused` instead

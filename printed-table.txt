@@ -1,0 +1,20 @@
+build          passed    121.0s
+arms           passed    242.9s  49 tracks: 49 killed, 0 survived, 0 mismatch, 0 error (M-BRANCHCHAIN-COND-IS-THEN, M-COMPR-NESTED-NEVER, M-KEPT-BLOCK-DECLINED, M-KEPT-GUARD-BLIND, M-KEPT-ANY-STATEMENT, M-KEPT-INIT-UNGATED, …); kill run held 1 thread
+suite          passed   1361.9s  3808 tests / 28811 assertions / 0F / 0E, 1 shard(s); impact — 247 class(es) the change reaches  waited 1173s
+lists          passed      2.7s  classes 2054 pins 10598 (+12) arms 10448 (+6) claims 280 dead 0 bases 6
+corpus         skipped     0.0s  the impact suite ran no corpus case — the land runs it
+mutation-auto  passed   3594.5s  total: 125 mutant(s), 35 killed (0 hung), 65 survived, 0 accepted, 0 equivalent, 25 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 3584s (plan 11s, reach 3066s, render 21s, build 356s, runs 130s), thread-seconds 3685 — resumed: 0 verdict(s)
+fmt            passed    161.8s  0 of 4701 file(s) would be rewritten
+lint           passed   1053.1s  0 new on 1200 file(s)  waited 34s
+jvm            passed     32.6s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.0s  none configured, declared
+artifacts      passed      0.0s  7 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     20.2s  5 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     84.7s  7 kit(s), 1084 invocations  waited 1087s
+typer probes   passed     49.3s  waited 187s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s

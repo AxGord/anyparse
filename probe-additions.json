@@ -1,0 +1,14 @@
+{
+	"area": "lint-fix",
+	"invocations": [
+		{
+			"name": "prefer-comprehension-arm-continue-guard-narrowing",
+			"argv": ["apq", "lint", "--lang-default", "haxe", "Main.hx", "--rule", "prefer-comprehension", "--no-oracle", "--fix"],
+			"note": "a continue guard that narrows a local inside a switch arm: the fold writes code Strict null safety refuses (Cannot pass nullable value to not-nullable argument), where the loop compiled; the base engine answers the same",
+			"files": {
+				"Main.hx": "enum T {\n\tA(v:Int);\n\tB;\n}\n\n@:nullSafety(Strict)\nclass Main {\n\n\tstatic function f(x:Int):Null<Int> {\n\t\treturn x > 90 ? null : x;\n\t}\n\n\tstatic function arm(ts:Array<T>):Array<Int> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (t in ts) switch t {\n\t\t\tcase A(v):\n\t\t\t\tfinal w:Null<Int> = f(v);\n\t\t\t\tif (w == null) continue;\n\t\t\t\tout.push(w);\n\t\t\tcase _:\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function main()\n\t\tSys.println(Std.string(arm([A(1), B, A(99)])));\n\n}\n",
+				"apq.json": "{}\n"
+			}
+		}
+	]
+}

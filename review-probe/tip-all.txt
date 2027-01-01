@@ -1,0 +1,15 @@
+prefer-comprehension  274  info  194 file(s)
+    9  src/anyparse/grammar/haxe/query/HaxeConstructs.hx
+    4  src/anyparse/check/common/control/PreferCaseGuard.hx
+    4  src/anyparse/check/common/loops/LoopBoundLengthMismatch.hx
+    4  src/anyparse/check/common/nullsafety/PreferSafeNavComparison.hx
+    4  src/anyparse/query/FactsView.hx
+    4  src/anyparse/query/MemberReach.hx
+    4  src/anyparse/query/ModuleMove.hx
+    3  src/anyparse/check/common/control/CollapseNestedSwitch.hx
+    3  src/anyparse/check/common/control/JoinBranchCall.hx
+    3  src/anyparse/check/common/control/SimplifyBooleanBranchAssignment.hx
+  ... +184 more file(s)
+apq lint: 0 error(s), 0 warning(s), 274 info(s) in 4667 file(s)
+apq lint: summarised (274 finding(s), over the reportSummaryThreshold of 200) — the full list: --full, or narrow with --rule <id> / a smaller scope, or --format json
+apq lint: compiler oracle SKIPPED (--no-oracle) — nullSafety trust unproved for this run

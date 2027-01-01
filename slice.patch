@@ -1,0 +1,458 @@
+From 61b5c4c51e94e717a291373b88dfab4380544c84 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:39:05 +0000
+Subject: [PATCH] prefer-comprehension: a loop body folds when a guard ahead of
+ its push returns or throws
+
+ComprehensionFills.keptStatementText admitted `final` locals and bare `if (c) continue;` guards ahead of the push, so a body holding
+`if (v == null) return null;` was never reported. It now also keeps an else-less `if` whose branch leaves the function on every path,
+as LeaveScan.leaves reads it (a return, a throw, a block that ends in one). A comprehension is a loop in place, so the exit means what
+it meant in the loop: the guard is copied as written and only the push becomes the value. So
+`for (x in xs) { final v = f(x); if (v == null) return null; out.push({ n: x, v: v }); }` becomes
+`[for (x in xs) { final v = f(x); if (v == null) return null; { n: x, v: v }; }]`, also ahead of an else-less `if (c) out.push(e);`
+and of a switch ending.
+
+The whole guard joins the self-reference gate, so one that reads, fills or returns the array being built declines; so do a guard with
+an else, an `if` that may go on to the push, and an exit after the push.
+
+A guard that leaves from inside an arm of a switch declines too: the arm is typed as a value of its own, and Haxe 4.3.7 under Strict
+null safety then refuses the local the guard narrowed (found by folding this tree, HaxeStringFoldSupport.escapedTexts).
+
+A row of the lint-fix kit holds the fold end to end: under Strict null safety the fixed program compiles and prints what it printed.
+
+Over src, test and tools/src the rule now reports 275 loops where it reported 147. One of them stood in keptBlock itself and is folded
+here by the rule's own --fix; the rest are left for a sweep. Folding all of them in a scratch copy of the tree left the typechecks of
+test-js, apq-js and dev clean.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFfsJQZ4uCEbVpJ1Ghm
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/loops.md                      |  2 +-
+ .../check/common/loops/ComprehensionFills.hx  | 49 +++++++---
+ .../check/common/loops/PreferComprehension.hx | 15 ++-
+ test/probes/lint-fix/kit.json                 | 33 +++++++
+ .../arms/anyparse.check.common.loops.json     | 47 ++++++++++
+ .../loops/PreferComprehensionKeptTest.hx      | 92 ++++++++++++++++++-
+ .../PreferComprehensionSwitchBodyTest.hx      | 19 ++++
+ 7 files changed, 237 insertions(+), 20 deletions(-)
+
+diff --git a/docs/guide/lint/loops.md b/docs/guide/lint/loops.md
+index 629a5bd4e..656b3af49 100644
+--- a/docs/guide/lint/loops.md
++++ b/docs/guide/lint/loops.md
+@@ -32,7 +32,7 @@ an empty-argument `new Array()` / `new Array<T>()` replaceable with the array li
+ 
+ ## `prefer-comprehension`
+ 
+-an empty-array local declaration `var/final a = []` immediately followed by a `for` or `while` loop whose only effect is `a.push(<expr>)` — the user's rule: use a `[for]` / `[while]` array comprehension instead of `[] + push` when each iteration produces exactly one element; `Info`, `--fix` replaces both statements with `final a<:T> = [for (x in xs) <expr>];` (or `[while (c) <expr>]`). Grammar-agnostic over `RefShape.forStmtKind` / `whileStmtKind` (optional — unset costs only the `while` form) / `localDeclKinds` / `callKind` / `fieldAccessKind` / `exprStatementKind` / `blockStmtKind` / `identKind` (any required one unset → no-op), plus `ifStatementKinds` for the guard form and `opaqueKinds` to skip macro reification. The comprehension is transcribed from source, so a key-value `for (k => v in m)`, nested `for (a) for (b)`, a `while (c)` header and one trailing `if (cond)` guard all transfer verbatim; the produced element is the push argument. `do … while` is a separate kind and never matches. Soundness gates: the initializer's source (whitespace-stripped) must be EXACTLY `[]` (`new Array()` is left to `prefer-array-literal`, whose `--fix` produces `[]` this then catches next run); every body layer must be a `for`, a `while`, a single-statement block, a no-`else` `if`, a `switch` (below), or the terminal `a.push(e)`, so any second statement, an `else`, a non-push call, or a `break` is a safe miss, except that single-assignment `final` locals and bare `if (c) continue;` guards ahead of the push are KEPT in a block-bodied comprehension (`final y = f(x); if (y == null) continue; a.push(y);` becomes `[for (x in xs) { final y = f(x); if (y != null) y; }]`; a guard turns into the negated `if` around the rest, and a local or guard that reads `a` declines; the push itself may stand in an else-less `if`, so `final y = f(x); if (y != null) a.push(y);` becomes `[for (x in xs) { final y = f(x); if (y != null) y; }]`, while an `else`, a nested condition or a second statement in that `if` declines; a `var` local, a second push or a comment inside a kept statement or that `if` decline); `RefShape.continueStatementKind` unset costs only the guard; `a` must not appear in the element, an iterable, a `while` CONDITION, or a guard condition (a self-reference would change semantics — `while (a.length < 11) a.push('')` is the measured case that no comprehension can express, since the comprehension's own array is not that binding); `a` must be read after the loop (else it feeds no one — `unused-local`'s territory); and a comment trailing the declaration refuses the pair (an own-line comment between an adjacent pair is hoisted above the result instead, and a hoist that would weld together two comments code separated refuses). The fix always emits `final` (the binding becomes single-assignment, matching `prefer-final`) and preserves the type annotation verbatim. A body that is a `switch`, or ends in one after kept locals and guards, folds when every arm either ends in the one push or is empty: `for (x in xs) switch x { case A(v): a.push(v); case _: }` becomes `[for (x in xs) switch x { case A(v): v; case _: continue; }]`. An arm may keep the same `final` locals and `if (c) continue;` guards ahead of its push, may end in an else-less `if (c) a.push(v);`, which becomes `if (c) v; else continue;`, or may end in another such `switch`. Patterns, guards and the comments between the arms stay as written. Each `switch` needs a catch-all arm (`case _:` or `default:`), since as a value it must be exhaustive and the rule does not prove that it is; an arm that is or ends in anything else (a loop, a `break`, an `else`, a second push, a pushed value that reads as a statement of its own: a `switch`, a block, `{}`), a conditionally compiled arm, a `Map` fill, a comment inside a push but outside its value or inside an empty block arm, a case header that names `a`, and a subject that reads `a` decline. An array declared with no element type folds with one pushing arm only: its first push types it and converts the later values, which the arms of a value `switch` do not do for each other. A grammar that names no `switch` arms or builds no code (`GrammarPlugin.constructs`) loses only this form. A `switch` or an `if` AROUND the loop folds too, when every arm is one loop the rule folds, or nothing, or another such `if`, or (as a branch of an `if`) another such `switch`, and at least one arm fills: `final a: T = []; switch s { case A(xs): for (x in xs) a.push(f(x)); case _: }` becomes `final a: T = switch s { case A(xs): [for (x in xs) f(x)]; case _: []; }`, and `if (c) for (x in xs) a.push(x);` becomes `c ? [for (x in xs) x] : []`, an `else` read as the other arm. Only the declaration is written; `join-return` then returns the value itself. The `switch` needs a catch-all arm and keeps its patterns, guards and the comments between its arms. An arm with any other statement (a `return`, a second loop, a bare push), a `switch` directly in an arm of a `switch`, a conditionally compiled arm, a subject, pattern, guard or condition that names `a`, a `Map` fill, a comment inside such an `if`, inside an empty block arm, or one the loop's fold would lift out of its arm decline, and an array declared with no element type folds with one filling arm only. Two more loop shapes fold: a SEQUENTIAL INDEX FILL `for (j in 0...n) a[j] = v;` into the still-empty `a` (every write lands at `a.length`, so it appends — equivalent on `--interp` and js, `n == 0` included) becomes `[for (j in 0...n) v]`, only when the declaration is unannotated or annotated `Array<…>` (a `Map` would not compile, an `@:arrayAccess` abstract would lose its setter calls), only as the whole loop of the match, from the literal `0`, at exactly `a[j]`, the binder left for `unused-loop-binder` to blank on the next pass; and a NESTED BUILD `for (…) { final inner = []; <fill>; a.push(inner); }` becomes `[for (…) [<fill>]]` when the fill is itself a loop the rule folds. Both arrays pass the self-reference gate (`a[j] = a.length` diverges at runtime), an inner annotation the outer element type does not restate stays as an ascription, and an extra statement in the outer body refuses. A comment on its own line between an ADJACENT declaration and loop is hoisted above the result; one trailing the declaration still refuses. A third shape is the MAP FILL: a still-empty binding declared `Map<K, V>` and filled by key, `for (x in xs) m[k] = v;`, becomes `[for (x in xs) k => v]`. The loop and the comprehension both evaluate the key, then the value, and the later pair for a repeated key wins in both, so a repeated key is no reason to decline. A plain `for` / nested `for` / else-less `if` filter transfers verbatim; the write must be a plain `=` to the binding itself (`m[k] += 1`, another receiver, `m.set(k, v)` decline), `m` may not appear in the key, the value, an iterable or a filter, a `while`, an `else`, a `continue` guard or any second statement declines, and the declared type must be `Map` with its two arguments (unannotated, `Array`, an alias or an `@:arrayAccess` abstract decline). A map comprehension takes its pair type from the pair and is invariant against the declared `Map<K, V>` (`final c: Map<String, Float> = [for (x in xs) 'k$x' => x]` does not compile where the loop did), so the fold happens only when the typing proves the key and the value each have exactly the declared type; an operand it cannot prove (an `Int` value for a `Float` map, a subclass for its base, a null-narrowed key, a ternary or `cast` key) leaves the loop, since no type text is ever added to what the user wrote. A map site is reported as a map declaration and a map comprehension.
++an empty-array local declaration `var/final a = []` immediately followed by a `for` or `while` loop whose only effect is `a.push(<expr>)` — the user's rule: use a `[for]` / `[while]` array comprehension instead of `[] + push` when each iteration produces exactly one element; `Info`, `--fix` replaces both statements with `final a<:T> = [for (x in xs) <expr>];` (or `[while (c) <expr>]`). Grammar-agnostic over `RefShape.forStmtKind` / `whileStmtKind` (optional — unset costs only the `while` form) / `localDeclKinds` / `callKind` / `fieldAccessKind` / `exprStatementKind` / `blockStmtKind` / `identKind` (any required one unset → no-op), plus `ifStatementKinds` for the guard form and `opaqueKinds` to skip macro reification. The comprehension is transcribed from source, so a key-value `for (k => v in m)`, nested `for (a) for (b)`, a `while (c)` header and one trailing `if (cond)` guard all transfer verbatim; the produced element is the push argument. `do … while` is a separate kind and never matches. Soundness gates: the initializer's source (whitespace-stripped) must be EXACTLY `[]` (`new Array()` is left to `prefer-array-literal`, whose `--fix` produces `[]` this then catches next run); every body layer must be a `for`, a `while`, a single-statement block, a no-`else` `if`, a `switch` (below), or the terminal `a.push(e)`, so any second statement, an `else`, a non-push call, or a `break` is a safe miss, except that single-assignment `final` locals, bare `if (c) continue;` guards and guards that leave the function ahead of the push are KEPT in a block-bodied comprehension (`final y = f(x); if (y == null) continue; a.push(y);` becomes `[for (x in xs) { final y = f(x); if (y != null) y; }]`; a `continue` guard turns into the negated `if` around the rest, and a local or guard that reads `a` declines; a guard that leaves is an else-less `if` whose branch ends in a `return` or a `throw` on every path, and it stays as written, since a comprehension runs in the enclosing function: `if (y == null) return null; a.push(y);` becomes `if (y == null) return null; y;`, while one that reads, fills or returns `a` declines; the push itself may stand in an else-less `if`, so `final y = f(x); if (y != null) a.push(y);` becomes `[for (x in xs) { final y = f(x); if (y != null) y; }]`, while an `else`, a nested condition or a second statement in that `if` declines; a `var` local, a second push or a comment inside a kept statement or that `if` decline); `RefShape.continueStatementKind` unset costs only the guard; `a` must not appear in the element, an iterable, a `while` CONDITION, or a guard condition (a self-reference would change semantics — `while (a.length < 11) a.push('')` is the measured case that no comprehension can express, since the comprehension's own array is not that binding); `a` must be read after the loop (else it feeds no one — `unused-local`'s territory); and a comment trailing the declaration refuses the pair (an own-line comment between an adjacent pair is hoisted above the result instead, and a hoist that would weld together two comments code separated refuses). The fix always emits `final` (the binding becomes single-assignment, matching `prefer-final`) and preserves the type annotation verbatim. A body that is a `switch`, or ends in one after kept locals and guards, folds when every arm either ends in the one push or is empty: `for (x in xs) switch x { case A(v): a.push(v); case _: }` becomes `[for (x in xs) switch x { case A(v): v; case _: continue; }]`. An arm may keep the same `final` locals and `if (c) continue;` guards ahead of its push (a guard that returns or throws declines there: an arm is typed as a value of its own, where null safety no longer sees what the guard proved), may end in an else-less `if (c) a.push(v);`, which becomes `if (c) v; else continue;`, or may end in another such `switch`. Patterns, guards and the comments between the arms stay as written. Each `switch` needs a catch-all arm (`case _:` or `default:`), since as a value it must be exhaustive and the rule does not prove that it is; an arm that is or ends in anything else (a loop, a `break`, an `else`, a second push, a pushed value that reads as a statement of its own: a `switch`, a block, `{}`), a conditionally compiled arm, a `Map` fill, a comment inside a push but outside its value or inside an empty block arm, a case header that names `a`, and a subject that reads `a` decline. An array declared with no element type folds with one pushing arm only: its first push types it and converts the later values, which the arms of a value `switch` do not do for each other. A grammar that names no `switch` arms or builds no code (`GrammarPlugin.constructs`) loses only this form. A `switch` or an `if` AROUND the loop folds too, when every arm is one loop the rule folds, or nothing, or another such `if`, or (as a branch of an `if`) another such `switch`, and at least one arm fills: `final a: T = []; switch s { case A(xs): for (x in xs) a.push(f(x)); case _: }` becomes `final a: T = switch s { case A(xs): [for (x in xs) f(x)]; case _: []; }`, and `if (c) for (x in xs) a.push(x);` becomes `c ? [for (x in xs) x] : []`, an `else` read as the other arm. Only the declaration is written; `join-return` then returns the value itself. The `switch` needs a catch-all arm and keeps its patterns, guards and the comments between its arms. An arm with any other statement (a `return`, a second loop, a bare push), a `switch` directly in an arm of a `switch`, a conditionally compiled arm, a subject, pattern, guard or condition that names `a`, a `Map` fill, a comment inside such an `if`, inside an empty block arm, or one the loop's fold would lift out of its arm decline, and an array declared with no element type folds with one filling arm only. Two more loop shapes fold: a SEQUENTIAL INDEX FILL `for (j in 0...n) a[j] = v;` into the still-empty `a` (every write lands at `a.length`, so it appends — equivalent on `--interp` and js, `n == 0` included) becomes `[for (j in 0...n) v]`, only when the declaration is unannotated or annotated `Array<…>` (a `Map` would not compile, an `@:arrayAccess` abstract would lose its setter calls), only as the whole loop of the match, from the literal `0`, at exactly `a[j]`, the binder left for `unused-loop-binder` to blank on the next pass; and a NESTED BUILD `for (…) { final inner = []; <fill>; a.push(inner); }` becomes `[for (…) [<fill>]]` when the fill is itself a loop the rule folds. Both arrays pass the self-reference gate (`a[j] = a.length` diverges at runtime), an inner annotation the outer element type does not restate stays as an ascription, and an extra statement in the outer body refuses. A comment on its own line between an ADJACENT declaration and loop is hoisted above the result; one trailing the declaration still refuses. A third shape is the MAP FILL: a still-empty binding declared `Map<K, V>` and filled by key, `for (x in xs) m[k] = v;`, becomes `[for (x in xs) k => v]`. The loop and the comprehension both evaluate the key, then the value, and the later pair for a repeated key wins in both, so a repeated key is no reason to decline. A plain `for` / nested `for` / else-less `if` filter transfers verbatim; the write must be a plain `=` to the binding itself (`m[k] += 1`, another receiver, `m.set(k, v)` decline), `m` may not appear in the key, the value, an iterable or a filter, a `while`, an `else`, a `continue` guard or any second statement declines, and the declared type must be `Map` with its two arguments (unannotated, `Array`, an alias or an `@:arrayAccess` abstract decline). A map comprehension takes its pair type from the pair and is invariant against the declared `Map<K, V>` (`final c: Map<String, Float> = [for (x in xs) 'k$x' => x]` does not compile where the loop did), so the fold happens only when the typing proves the key and the value each have exactly the declared type; an operand it cannot prove (an `Int` value for a `Float` map, a subclass for its base, a null-narrowed key, a ternary or `cast` key) leaves the loop, since no type text is ever added to what the user wrote. A map site is reported as a map declaration and a map comprehension.
+ 
+ ## `prefer-count`
+ 
+diff --git a/src/anyparse/check/common/loops/ComprehensionFills.hx b/src/anyparse/check/common/loops/ComprehensionFills.hx
+index 23332afb7..7765250ea 100644
+--- a/src/anyparse/check/common/loops/ComprehensionFills.hx
++++ b/src/anyparse/check/common/loops/ComprehensionFills.hx
+@@ -7,6 +7,7 @@ import anyparse.check.common.loops.PreferComprehension.ComprehensionCtx;
+ import anyparse.check.common.loops.PreferComprehension.ComprehensionSeams;
+ import anyparse.check.common.loops.PreferComprehension.MapTypes;
+ import anyparse.check.scan.AssignmentTreeHoist;
++import anyparse.check.scan.LeaveScan;
+ import anyparse.check.scan.NegationScan;
+ import anyparse.query.CasePatterns;
+ import anyparse.query.Constructs;
+@@ -154,18 +155,19 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 	}
+ 
+ 	/**
+-	 * The produced element of a KEPT-STATEMENT body — locals and `if (c) continue;` guards ahead of a final
++	 * The produced element of a KEPT-STATEMENT body — locals, `if (c) continue;` and `if (c) return v;` guards ahead of a final
+ 	 * `name.push(e)`, `if (c) name.push(e);` or `switch` (`switchText`) — as a block `{ final y = f(x); if (y != null) y; }`,
+ 	 * or null when `kids` is anything else. The one answer to "which loop bodies may keep their own statements inside a
+ 	 * comprehension": the chain form inlines single-use locals first, so this arm sees what the chain refuses (a local read
+ 	 * twice, a guard, a conditional push, a `switch`).
+ 	 *
+ 	 * Statements keep their order and their evaluation, so the body is admitted only when every statement ahead of the
+-	 * ending is a single-assignment local with one initializer (a `var`, a list, a missing initializer refuse) or a bare
+-	 * else-less `if` whose branch is exactly `continue` — nothing else can run between the locals and the
+-	 * element. A guard becomes the negated `if` around the rest, braced when a local follows it. The locals'
+-	 * initializers and the conditions join the self-reference gate like any element, and a local named
+-	 * after the array, or a comment inside a kept statement, refuses.
++	 * ending is a single-assignment local with one initializer (a `var`, a list, a missing initializer refuse), a bare
++	 * else-less `if` whose branch is exactly `continue`, or an else-less `if` whose branch leaves the function (`isLeavingGuard`) —
++	 * nothing else can run between the locals and the element. A `continue` guard becomes the negated `if` around the rest,
++	 * braced when a local follows it; a leaving guard stays as written. The locals' initializers, the conditions and the whole
++	 * leaving guards join the self-reference gate like any element, and a local named after the array, or a comment
++	 * inside a kept statement, refuses.
+ 	 */
+ 	public static function keptBlock(
+ 		kids: Array<QueryNode>, name: String, ctx: ComprehensionCtx, acc: ComprehensionAcc, lead: Span
+@@ -173,12 +175,11 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 		final s: ComprehensionSeams = ctx.seams;
+ 		final last: Int = kids.length - 1;
+ 		final checks: Array<QueryNode> = [];
+-		final texts: Array<String> = [];
+-		for (i in 0...last) {
++		final texts: Array<String> = [ for (i in 0...last) {
+ 			final text: Null<String> = keptStatementText(kids[i], name, ctx, checks);
+ 			if (text == null) return null;
+-			texts.push(text);
+-		}
++			text;
++		} ];
+ 		final ending: String = keptEndingText(kids[last], name, ctx, acc) ?? return null;
+ 		for (c in checks) acc.checks.push(c);
+ 		var steps: Array<KeptStep> = [{ text: ending, terminated: false }];
+@@ -245,7 +246,8 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 	 * `continue`; null when an arm holds anything else. The one answer to "when is a switch over the loop's element an array
+ 	 * element".
+ 	 *
+-	 * An arm may keep the statements `keptBlock` keeps ahead of its ending, and may end in another `switch` read the same way. Each
++	 * An arm may keep the statements `keptBlock` keeps ahead of its ending, except a guard that leaves the function, and may end in
++	 * another `switch` read the same way. Each
+ 	 * switch needs a catch-all arm: as a value it must be exhaustive, which the statement it replaces need not be. An arm header
+ 	 * mentioning `name` refuses, whether it reads the array or binds a name that hides it. More than one pushing arm needs the
+ 	 * array's element type declared.
+@@ -328,7 +330,10 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 		return write != null && index != null && index.kind == s.identKind && index.name == binder ? write.value : null;
+ 	}
+ 
+-	/** The source text of one kept statement — a local verbatim, a guard as its NEGATED condition — or null when it is neither. */
++	/**
++	 * The source text of one kept statement — a local or a guard that leaves the function verbatim, a `continue` guard as its
++	 * NEGATED condition — or null when it is none of them.
++	 */
+ 	private static function keptStatementText(
+ 		stmt: QueryNode, name: String, ctx: ComprehensionCtx, checks: Array<QueryNode>
+ 	): Null<String> {
+@@ -340,6 +345,10 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 			checks.push(cond);
+ 			return NegationScan.negateConditionText(cond, ctx.source, s.negation, s.support, null, null, ctx.regions);
+ 		}
++		if (isLeavingGuard(stmt, s)) {
++			checks.push(stmt);
++			return ctx.source.substring(stmtSpan.from, stmtSpan.to);
++		}
+ 		if (!s.localDeclKinds.contains(stmt.kind) || s.mutableDeclKinds.contains(stmt.kind)) return null;
+ 		if (s.continuationKinds.contains(stmt.kind) || stmt.children.length != 1 || stmt.name == name) return null;
+ 		checks.push(stmt.children[0]);
+@@ -428,7 +437,9 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 			return next == null ? null : soleEdit(body.at, next, false);
+ 		}
+ 		final last: Int = stmts.length - 1;
+-		return stmts.slice(0, last).foreach(stmt -> keptStatementText(stmt, name, ctx, acc.checks) != null)
++		// An arm is typed as a value of its own, where null safety no longer sees what a guard ahead of that value proved.
++		return stmts.slice(0, last)
++			.foreach(stmt -> !isLeavingGuard(stmt, ctx.seams) && keptStatementText(stmt, name, ctx, acc.checks) != null)
+ 			? armEndingEdits(stmts[last], name, arms, ctx, acc) : null;
+ 	}
+ 
+@@ -474,4 +485,16 @@ typedef ArmSeams = { final tree: TreeSeams; final switchKinds: Array<String>; fi
+ 		return [{ span: span, by: by, isElement: isElement }];
+ 	}
+ 
++	/**
++	 * Whether `stmt` is an else-less `if` whose branch leaves the function on every path: a comprehension is a loop in place,
++	 * so the exit means there what it meant in the loop.
++	 */
++	private static function isLeavingGuard(stmt: QueryNode, s: ComprehensionSeams): Bool {
++		final leave: Null<LeaveSeams> = s.leave;
++		return leave != null
++			&& s.ifKinds.contains(stmt.kind)
++			&& !BranchChain.hasElse(stmt)
++			&& LeaveScan.leaves(BranchChain.thenOf(stmt), leave);
++	}
++
+ }
+diff --git a/src/anyparse/check/common/loops/PreferComprehension.hx b/src/anyparse/check/common/loops/PreferComprehension.hx
+index 56bc61de3..bf7c4361c 100644
+--- a/src/anyparse/check/common/loops/PreferComprehension.hx
++++ b/src/anyparse/check/common/loops/PreferComprehension.hx
+@@ -2,6 +2,7 @@ package anyparse.check.common.loops;
+ 
+ import anyparse.check.common.control.BranchChain;
+ import anyparse.check.common.loops.ComprehensionFills.ArmSeams;
++import anyparse.check.scan.LeaveScan;
+ import anyparse.check.scan.NegationScan;
+ import anyparse.query.BinderScan;
+ import anyparse.query.BooleanLogic.BooleanLogicSupport;
+@@ -60,6 +61,9 @@ typedef ComprehensionSeams = {
+ 	/** How the arms of a `switch` are read and rewritten, null when the grammar names no such arms or builds no code. */
+ 	var arms: Null<ArmSeams>;
+ 
++	/** How a guard that leaves the function is read, null when the grammar names no exit statement. */
++	var leave: Null<LeaveSeams>;
++
+ 	var atomKinds: Array<String>;
+ 	var pureKinds: Array<String>;
+ 	var eagerKinds: Array<String>;
+@@ -224,10 +228,12 @@ private typedef Use = {
+  * (`ComprehensionFills.keptBlock`): `for (x in xs) { final y = f(x); if (y == null) continue; out.push(y); }` and
+  * `for (x in xs) { final y = f(x); if (y != null) out.push(y); }` both become
+  * `for (x in xs) { final y = f(x); if (y != null) y; }`. The body is admitted only when every statement ahead of
+- * the ending is a single-assignment `final` local or a bare `if (c) continue;`, so nothing runs between them that the
+- * comprehension would reorder; a `var`, a second push or any other statement declines. A guard turns into the
+- * negated `if` around the statements after it, and the locals' initializers and the conditions
+- * go through the self-reference gate below.
++ * the ending is a single-assignment `final` local, a bare `if (c) continue;` or an else-less `if` whose branch leaves the
++ * function by a `return` or a `throw`, so nothing runs between them that the comprehension would reorder; a `var`, a second
++ * push or any other statement declines. A `continue` guard turns into the negated `if` around the statements after it. A
++ * leaving guard stays as written, since a comprehension runs in the enclosing function: `if (y == null) return null; out.push(y);`
++ * becomes `if (y == null) return null; y;`. The locals' initializers, the conditions and the whole leaving guards go through the
++ * self-reference gate below.
+  *
+  * ## A switch as the body
+  *
+@@ -502,6 +508,7 @@ private typedef Use = {
+ 			elementTypeParams: shape.indexedElementTypeParams ?? [],
+ 			typeSyntax: plugin.typeSyntax,
+ 			arms: ComprehensionFills.readArmSeams(plugin),
++			leave: LeaveScan.seamsOf(plugin),
+ 			atomKinds: readAtomKinds(shape),
+ 
+ 			pureKinds: readPureKinds(shape),
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e771..3fd1e30b0 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -6047,6 +6047,39 @@
+ 					true
+ 				]
+ 			}
++		},
++		{
++			"name": "prefer-comprehension-leaving-guard",
++			"note": "a guard that returns or throws is kept in the comprehension and still narrows under Strict null safety; one that returns or reads the array, and one in an arm of a switch, leave the loop",
++			"argv": [
++				"apq",
++				"lint",
++				"--lang-default",
++				"haxe",
++				"Main.hx",
++				"--rule",
++				"prefer-comprehension",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"Main.hx": "enum T {\n\tA(v:Int);\n\tB;\n}\n\n@:nullSafety(Strict)\nclass Main {\n\n\tstatic function f(x:Int):Null<Int> {\n\t\treturn x > 90 ? null : x;\n\t}\n\n\tstatic function shape(xs:Array<Int>):Null<Array<{n:Int, v:Int}>> {\n\t\tfinal out:Array<{n:Int, v:Int}> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal v:Null<Int> = f(x);\n\t\t\tif (v == null) return null;\n\t\t\tout.push({n: x, v: v});\n\t\t}\n\t\treturn out;\n\t}\n\n\tstatic function cond(xs:Array<Int>):Null<Array<Int>> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal v:Null<Int> = f(x);\n\t\t\tfinal w:Null<Int> = v == null ? f(x - 50) : null;\n\t\t\tif (w != null) return null;\n\t\t\tif (v != null) out.push(v);\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function thrown(xs:Array<Int>):Array<Int> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tif (x > 90) {\n\t\t\t\tSys.println('bad $x');\n\t\t\t\tthrow 'bad';\n\t\t\t}\n\t\t\tif (x == 2) continue;\n\t\t\tif (x == 7) return [];\n\t\t\tout.push(-x);\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function arm(ts:Array<T>):Null<Array<Int>> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (t in ts) switch t {\n\t\t\tcase A(v):\n\t\t\t\tfinal w:Null<Int> = f(v);\n\t\t\t\tif (w == null) return null;\n\t\t\t\tout.push(w);\n\t\t\tcase _:\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function nested(xs:Array<Int>):Null<Array<Array<Int>>> {\n\t\tfinal out:Array<Array<Int>> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal inner:Array<Int> = [];\n\t\t\tfor (y in 0...x) {\n\t\t\t\tif (y > 5) return null;\n\t\t\t\tinner.push(y);\n\t\t\t}\n\t\t\tout.push(inner);\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function partial(xs:Array<Int>):Array<Int> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tif (x > 90) return out;\n\t\t\tout.push(x);\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function bounded(xs:Array<Int>):Null<Array<Int>> {\n\t\tfinal out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tif (out.length > 1) return null;\n\t\t\tout.push(x);\n\t\t}\n\t\tSys.println(out.length);\n\t\treturn out;\n\t}\n\n\tstatic function main() {\n\t\tSys.println(Std.string([shape([1, 2]), shape([1, 99])]));\n\t\tSys.println(Std.string([cond([1, 2]), cond([1, 99]), cond([150])]));\n\t\tSys.println(Std.string([thrown([1, 2, 3]), thrown([1, 7])]));\n\t\ttry\n\t\t\tthrown([1, 99])\n\t\tcatch (e:String)\n\t\t\tSys.println(e);\n\t\tSys.println(Std.string([arm([A(1), B, A(2)]), arm([A(99)])]));\n\t\tSys.println(Std.string([nested([1, 3]), nested([9])]));\n\t\tSys.println(Std.string([partial([1, 99, 2]), partial([1])]));\n\t\tSys.println(Std.string([bounded([1, 2]), bounded([1, 2, 3])]));\n\t}\n\n}\n",
++				"apq.json": "{}\n"
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "fd5900dbe61e3972",
++				"files": "266f1d9e20af08c1",
++				"compiles": [
++					true,
++					true
++				],
++				"sameRun": [
++					true,
++					true
++				]
++			}
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.common.loops.json b/test/testkit/arms/anyparse.check.common.loops.json
+index a8d620b01..c52af620e 100644
+--- a/test/testkit/arms/anyparse.check.common.loops.json
++++ b/test/testkit/arms/anyparse.check.common.loops.json
+@@ -1766,6 +1766,53 @@
+ 			"find": " || IfExpressionChain.elseRebinds(ifNode, ctx.source, s.dangling)",
+ 			"replace": "",
+ 			"note": "a break some configuration runs under an inner condition becomes the loop condition"
++		},
++		{
++			"name": "M-KEPT-LEAVING-BLIND",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "isLeavingGuard",
++			"force": "false",
++			"note": "no guard is read as leaving the function, so a loop body holding a return or throw guard stays the loop it was"
++		},
++		{
++			"name": "M-KEPT-LEAVING-UNGATED",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "keptStatementText",
++			"find": "checks.push(stmt);",
++			"replace": "",
++			"note": "a guard that leaves the function skips the self-reference gate, so one reading the array being built folds into a comprehension that cannot read it"
++		},
++		{
++			"name": "M-KEPT-LEAVING-BRANCH-UNGATED",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "keptStatementText",
++			"find": "checks.push(stmt);",
++			"replace": "checks.push(BranchChain.condOf(stmt));",
++			"note": "only the condition of a leaving guard joins the self-reference gate, so one returning or filling the array being built folds"
++		},
++		{
++			"name": "M-KEPT-LEAVING-WITH-ELSE",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "isLeavingGuard",
++			"find": "!BranchChain.hasElse(stmt)",
++			"replace": "true",
++			"note": "an if with an else is kept as a guard when its first branch leaves the function"
++		},
++		{
++			"name": "M-KEPT-LEAVING-ANY-BRANCH",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "isLeavingGuard",
++			"find": "LeaveScan.leaves(BranchChain.thenOf(stmt), leave)",
++			"replace": "true",
++			"note": "any else-less if ahead of the push is kept, one that goes on to the push included"
++		},
++		{
++			"name": "M-SWBODY-LEAVING-GUARD",
++			"type": "anyparse.check.common.loops.ComprehensionFills",
++			"method": "armEdits",
++			"find": "!isLeavingGuard(stmt, ctx.seams)",
++			"replace": "true",
++			"note": "a return guard is kept in an arm of a switch, whose value null safety then reads as still nullable"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/common/loops/PreferComprehensionKeptTest.hx b/test/unit/check/common/loops/PreferComprehensionKeptTest.hx
+index d3f6232ac..a77e29f80 100644
+--- a/test/unit/check/common/loops/PreferComprehensionKeptTest.hx
++++ b/test/unit/check/common/loops/PreferComprehensionKeptTest.hx
+@@ -4,8 +4,8 @@ import anyparse.check.common.loops.PreferComprehension;
+ 
+ /**
+  * The kept-statement arm of `prefer-comprehension`: a loop body whose statements ahead of the push are
+- * single-assignment `final` locals and bare `if (c) continue;` guards folds to a block-bodied comprehension
+- * that keeps them, `{ final y = f(x); if (y != null) y; }`, where the chain form would have inlined or refused.
++ * single-assignment `final` locals, bare `if (c) continue;` guards and guards that return or throw folds to a block-bodied
++ * comprehension that keeps them, `{ final y = f(x); if (y != null) y; }`, where the chain form would have inlined or refused.
+  * The refusals pin what the arm must not admit: a second push, a `var`, a break, the array read by a kept
+  * local or guard, a comment inside a kept statement.
+  */
+@@ -107,6 +107,94 @@ class PreferComprehensionKeptTest extends Test {
+ 		Assert.equals(0, violations(fnRet(body('final y = x * 2, w = 3;\n\t\t\tout.push(y + y + w);'))).length);
+ 	}
+ 
++	/** A comprehension runs in the enclosing function, so a guard that returns stays as written and still narrows the local after it. */
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testAReturnGuardStaysAsWritten(): Void {
++		Assert.equals(
++			fnRet('final out:Array<{n: Int, v: Int}> = [for (x in xs) { final y = f(x); if (y == null) return null; {n: x, v: y}; }];'),
++			applyFix(fnRet(
++				'final out:Array<{n: Int, v: Int}> = [];\n\t\tfor (x in xs) {\n\t\t\tfinal y = f(x);\n'
++				+ '\t\t\tif (y == null) return null;\n\t\t\tout.push({n: x, v: y});\n\t\t}'
++			))
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testAReturnGuardAheadOfAConditionalPushFolds(): Void {
++		Assert.equals(
++			fnRet('final out:Array<Int> = [for (x in xs) { final y = f(x); final w = g(y); if (w != null) return w; if (y != null) y; }];'),
++			applyFix(
++				fnRet(body('final y = f(x);\n\t\t\tfinal w = g(y);\n\t\t\tif (w != null) return w;\n\t\t\tif (y != null) out.push(y);'))
++			)
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testAThrowGuardAloneFolds(): Void {
++		Assert.equals(
++			fnRet('final out:Array<Int> = [for (x in xs) { if (x < 2) throw "low"; x; }];'),
++			applyFix(fnRet(body('if (x < 2) throw "low";\n\t\t\tout.push(x);')))
++		);
++	}
++
++	/** A braced branch keeps the statements ahead of its exit: they run where they ran. */
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testABracedGuardKeepsWhatItRunsBeforeTheExit(): Void {
++		Assert.equals(
++			fnRet('final out:Array<Int> = [for (x in xs) { if (x < 2) { trace(x); return null; } x; }];'),
++			applyFix(fnRet(body('if (x < 2) { trace(x); return null; }\n\t\t\tout.push(x);')))
++		);
++	}
++
++	/** Only the `continue` guard is inverted; the leaving one keeps its place among the statements around it. */
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testAReturnGuardAfterAContinueGuardKeepsItsPlace(): Void {
++		Assert.equals(
++			fnRet('final out:Array<Int> = [for (x in xs) if (!(x < 2)) { if (x > 9) return null; x; }];'),
++			applyFix(fnRet(body('if (x < 2) continue;\n\t\t\tif (x > 9) return null;\n\t\t\tout.push(x);')))
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-UNGATED')
++	public function testAReturnGuardReadingTheArrayIsDeclined(): Void {
++		Assert.equals(0, violations(fnRet(body('if (out.length > 3) return null;\n\t\t\tout.push(x);'))).length);
++	}
++
++	/** The array a guard returns is the one built so far, which no binding names inside the comprehension. */
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BRANCH-UNGATED')
++	public function testAGuardReturningTheArrayIsDeclined(): Void {
++		Assert.equals(0, violations(fnRet(body('if (x > 3) return out;\n\t\t\tout.push(x);'))).length);
++		Assert.equals(0, violations(fnRet(body('if (x > 3) { out.push(0); return null; }\n\t\t\tout.push(x);'))).length);
++	}
++
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-WITH-ELSE')
++	public function testAReturnGuardWithAnElseIsDeclined(): Void {
++		Assert.equals(0, violations(fnRet(body('if (x > 3) return null; else trace(x);\n\t\t\tout.push(x);'))).length);
++	}
++
++	/** A branch that may go on to the push is a statement between the element's own, not a guard. */
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-ANY-BRANCH')
++	public function testAnIfThatMayNotLeaveIsDeclined(): Void {
++		Assert.equals(0, violations(fnRet(body('if (x > 3) trace(x);\n\t\t\tout.push(x);'))).length);
++		Assert.equals(0, violations(fnRet(body('if (x > 3) { if (x > 4) return null; }\n\t\t\tout.push(x);'))).length);
++		Assert.equals(0, violations(fnRet(body('if (x > 3) { if (x > 4) continue; return null; }\n\t\t\tout.push(x);'))).length);
++	}
++
++	@:pin('guard')
++	public function testAnExitWithNoGuardOrAfterThePushIsDeclined(): Void {
++		Assert.equals(0, violations(fnRet(body('out.push(x);\n\t\t\tif (x > 3) return null;'))).length);
++		Assert.equals(0, violations(fnRet(body('out.push(x);\n\t\t\treturn null;'))).length);
++	}
++
+ 	private function body(stmts: String): String {
+ 		return 'final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\t$stmts\n\t\t}';
+ 	}
+diff --git a/test/unit/check/common/loops/PreferComprehensionSwitchBodyTest.hx b/test/unit/check/common/loops/PreferComprehensionSwitchBodyTest.hx
+index 49844f84f..4a205c927 100644
+--- a/test/unit/check/common/loops/PreferComprehensionSwitchBodyTest.hx
++++ b/test/unit/check/common/loops/PreferComprehensionSwitchBodyTest.hx
+@@ -282,6 +282,25 @@ class PreferComprehensionSwitchBodyTest extends Test {
+ 		Assert.equals(0, violations('final out:Map<Int, Int> = [];\n\t\tfor (x in 0...3) switch x { case 1: out[x] = x; case _: }').length);
+ 	}
+ 
++	/** An arm is typed as a value of its own, so a local a return guard narrowed would be nullable again where the arm yields it. */
++	@:pin('control')
++	@:killer('M-SWBODY-LEAVING-GUARD')
++	public function testAReturnGuardInAnArmIsDeclined(): Void {
++		declines('case A(v): final y = f(v); if (y == null) return null; out.push(y); case _:');
++	}
++
++	@:pin('control')
++	@:killer('M-KEPT-LEAVING-BLIND')
++	public function testASwitchAfterAReturnGuardFolds(): Void {
++		Assert.equals(
++			canonical('final out:Array<Int> = [for (x in xs) { if (x == B) return null; switch x { case A(v): v; case _: continue; }; }];'),
++			applyFix(
++				'final out:Array<Int> = [];\n\t\tfor (x in xs) {\n\t\t\tif (x == B) return null;\n'
++				+ '\t\t\tswitch x { case A(v): out.push(v); case _: }\n\t\t}'
++			)
++		);
++	}
++
+ 	private function folds(arms: String, folded: String, ?pos: PosInfos): Void {
+ 		Assert.equals(canonical('final out:Array<Int> = [for (x in xs) switch x { $folded }];'), applyFix(loop(arms)), pos);
+ 	}
+-- 
+2.43.0
+

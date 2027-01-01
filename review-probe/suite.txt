@@ -1,0 +1,140 @@
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: collapse-nested-switch
+apq lint: owned-types: "anyparse.query.SymbolIndex.ImportInfo" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.SymbolIndex.ImportKind" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.SymbolIndex.AmbientImportGroup" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.CompilerFacts" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.CallGraphTypes" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.CallGraphImports" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.SymbolIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.FieldWriteIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.FieldWriteIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeNameBinding" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeNameBinding" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.StdTypes" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.StdTypes" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.query.TypeRefIndex" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.check.haxe.facts.FactsTypeOracle" names no type in the resolution scope — matched by name
+apq lint: owned-types: "anyparse.check.haxe.**" matches no type in the resolution scope
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es), 1 risky-fix rule(s) left report-only (no compiler oracle for this run)
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 2 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es)
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 4 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es)
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es)
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 1 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-ternary-return
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint --fix: 6 edit(s) in 3 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: anon-type-dup
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: anon-type-dup: "named" is deprecated and still honoured — name a structure once with `apq extract-typedef <file>:<line> <pkg.Name> --scope <dir>` instead of configuring it
+apq lint: 0 error(s), 2 warning(s), 2 info(s) in 1 file(s)
+apq lint: 0 error(s), 0 warning(s), 1 info(s) in 1 file(s)
+apq lint: owned-types: "Sys" names no type in the resolution scope — matched by name
+apq lint: owned-types: "Sys" names no type in the resolution scope — matched by name
+apq lint: owned-types: "nowhere.*" matches no type in the resolution scope
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 3 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-existing-typedef
+apq lint: prefer-final-typedef-fields: unknown mode "bogus" — expected "wholeType" or "perField"
+apq lint: prefer-final-typedef-fields: unknown mode "bogus" — expected "wholeType" or "perField"
+apq lint: prefer-final-typedef-fields: unknown mode "bogus" — expected "wholeType" or "perField"
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: prefer-helper: util.Arrays.each is no template: it reads f other than by calling it
+apq lint: 0 error(s), 0 warning(s), 1 info(s) in 1 file(s)
+apq lint: compiler oracle SKIPPED (--no-oracle) — nullSafety trust unproved for this run
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 2 edit(s) in 1 file(s) over 2 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-private-secondary-type
+apq lint: typed-event-constant: "typeAbstract" "ev.OneWay" is not an abstract of one type parameter over String converting from String and to String — rule inert
+tests executed: 4178
+utest/ui/text/PrintReport.hx:52: 
+assertations: 15321
+successes: 15321
+errors: 0
+failures: 0
+warnings: 0
+execution time: 37.869
+
+results: ALL TESTS OK (success: true)
+

@@ -1,0 +1,10 @@
+apq lint: --lang haxe (run 1 of 3)
+apq lint: 0 error(s), 0 warning(s), 147 info(s) in 4667 file(s)
+apq lint: 147 info advisory(ies) hidden — pass --all to show
+apq lint: compiler oracle SKIPPED (--no-oracle) — nullSafety trust unproved for this run
+apq lint: --lang json (run 2 of 3)
+apq lint: no issues in 117 file(s)
+apq lint: compiler oracle SKIPPED (--no-oracle) — nullSafety trust unproved for this run
+apq lint: --lang mermaid (run 3 of 3)
+apq lint: no issues in 317 file(s)
+apq lint: compiler oracle SKIPPED (--no-oracle) — nullSafety trust unproved for this run
