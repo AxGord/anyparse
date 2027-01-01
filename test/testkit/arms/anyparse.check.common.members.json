@@ -1416,6 +1416,110 @@
 			"note": "an afterMainKinds word the grammar does not declare is no longer said"
 		},
 		{
+			"name": "M-MTO-EARLY-BUILT-MOVES",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "resolvesImports",
+			"find": "mayBeBuilt(type, shape) || isEnumAbstract(type, shape)",
+			"replace": "isEnumAbstract(type, shape)",
+			"note": "a macro-built helper moves above the built type whose static the module imports, and the module stops compiling"
+		},
+		{
+			"name": "M-MTO-EARLY-ENUM-ABSTRACT-MOVES",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "resolvesImports",
+			"find": "mayBeBuilt(type, shape) || isEnumAbstract(type, shape)",
+			"replace": "mayBeBuilt(type, shape)",
+			"note": "an enum abstract moves above the built type whose static the module imports"
+		},
+		{
+			"name": "M-MTO-EARLY-ENUM-ABSTRACT-OWNER",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "earlyImport",
+			"find": "resolvesImports(owner, shape)",
+			"replace": "mayBeBuilt(owner, shape)",
+			"note": "an enum abstract that owns the imported static reads as plain, and a built helper moves above it"
+		},
+		{
+			"name": "M-MTO-EARLY-BUILT-ENUM-MOVES",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "earlyImport",
+			"find": ": isBuiltEnum(t, shape)",
+			"replace": ": false",
+			"note": "a macro-built enum moves above a plain type whose static the module imports"
+		},
+		{
+			"name": "M-MTO-EARLY-PLAIN-HELD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "earlyImport",
+			"find": "resolvesImports(t, shape)",
+			"replace": "true",
+			"note": "a typedef or a class no macro builds is held below the main type"
+		},
+		{
+			"name": "M-MTO-EARLY-PLAIN-OWNER-HELD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "earlyImport",
+			"find": "resolving ?",
+			"replace": "true ?",
+			"note": "a built helper is held below a main type no macro builds"
+		},
+		{
+			"name": "M-MTO-EARLY-HERITAGE-UNREAD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "mayBeBuilt",
+			"find": "hasBuildTag(type, shape) || hasHeritage(type.node, shape)",
+			"replace": "hasBuildTag(type, shape)",
+			"note": "a type that inherits its build macro reads as plain"
+		},
+		{
+			"name": "M-MTO-EARLY-UNMOVED-HELD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "earlyImport",
+			"find": "sorted.indexOf(t) < sorted.indexOf(owner)",
+			"replace": "true",
+			"note": "a built helper that stays below the main type withholds the move of every other type"
+		},
+		{
+			"name": "M-MTO-EARLY-GUARDED-TAG-UNREAD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "leadOf",
+			"find": ".flatMap(withDescendants)",
+			"replace": "",
+			"note": "a build tag written under a conditional region reads as absent"
+		},
+		{
+			"name": "M-MTO-EARLY-ALIAS-UNREAD",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "ownStaticOwners",
+			"find": "decl.target ?? decl.name",
+			"replace": "decl.name",
+			"note": "an alias import of the own static is read by its alias, which names no module"
+		},
+		{
+			"name": "M-MTO-EARLY-SECONDARY-OWNER",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "ownStaticOwners",
+			"find": "owners.pushUnique(head)",
+			"replace": "owners.pushUnique(module.base)",
+			"note": "a static of a secondary type is taken for one of the main type"
+		},
+		{
+			"name": "M-MTO-EARLY-TYPE-IMPORT-COUNTS",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "ownStaticOwners",
+			"find": "!types.exists(t -> t.name == head)",
+			"replace": "path.rest.length == 1",
+			"note": "an import of a sub-type by its name is taken for an import of a static"
+		},
+		{
+			"name": "M-MTO-EARLY-FOREIGN-IMPORT-COUNTS",
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"method": "ownStaticOwners",
+			"find": "path.module != module.path",
+			"replace": "false",
+			"note": "a static of another module withholds the fix"
+		},
+		{
 			"name": "M-MO-DOC-OPTION-IGNORED",
 			"type": "anyparse.check.common.members.MemberOrder",
 			"method": "subRank",

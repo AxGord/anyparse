@@ -146,6 +146,22 @@
 			"site": "And:0",
 			"hash": "598ca597df291434a44d0cbf2145efa6",
 			"reason": "a conditional prefix holds only annotations, nested regions and modifiers, and the last two have no name"
+		},
+		{
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"member": "earlyImport",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "9a2d522d44353c6ab001b5fe8e45fbc7",
+			"reason": "equivalent: t is searched behind owner in types, so they are two entries and never share an index in sorted"
+		},
+		{
+			"type": "anyparse.check.common.members.ModuleTypeOrder",
+			"member": "hasHeritage",
+			"operator": "drop-left-operand",
+			"site": "And:0",
+			"hash": "8216b54ce299ab58887787ec7776d050",
+			"reason": "equivalent: a supertype clause stands only in a type header, directly or under a conditional region, so entering the other children finds none; the test only spares the walk over the body"
 		}
 	]
 }

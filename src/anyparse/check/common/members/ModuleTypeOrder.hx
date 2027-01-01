@@ -4,18 +4,23 @@ import anyparse.check.Check.ConfigAware;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.design.ConfiguredTypes;
+import anyparse.check.scan.EnumAbstractForms;
 import anyparse.query.CondRegionScan;
+import anyparse.query.CtorFieldWrite;
 import anyparse.query.ElementSpan;
 import anyparse.query.LexicalRegions;
+import anyparse.query.ModuleScan;
 import anyparse.query.RefactorSupport;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
+import anyparse.query.TypeNameBinding;
 import haxe.ds.ArraySort;
 
 using anyparse.util.Groups;
 
 /**
- * One top-level type declaration of a module, in source order. `slot` is the source it owns as
+ * One top-level type declaration of a module, in source order. `kind` and `node` are the declaration's own, a `final` wrapper
+ * aside; `lead` is every node of the annotation and modifier run before it, conditional regions opened. `slot` is the source it owns as
  * a movable unit - leading doc comment, metadata and modifier run, the declaration, a comment
  * closing its last line - and is null on the report path, which moves nothing. `region` names
  * the conditional-compilation region holding the declaration, 0 for the module's top level: a
@@ -26,6 +31,9 @@ using anyparse.util.Groups;
 private typedef ModuleType = {
 	final name: String;
 	final word: String;
+	final kind: String;
+	final node: QueryNode;
+	final lead: Array<QueryNode>;
 	final isMain: Bool;
 	final rank: Int;
 	final after: Bool;
@@ -36,6 +44,9 @@ private typedef ModuleType = {
 
 /** A pair the options forbid: `earlier` precedes `later` in the source but must follow it, for `reason`. */
 private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleType; final reason: String; }
+
+/** A move that stops the module compiling: `type` goes above `owner`, a static of which the module imports by its own path. */
+private typedef EarlyImport = { final type: ModuleType; final owner: ModuleType; }
 
 /**
  * The one answer to "is a module's set of top-level type declarations in the configured order":
@@ -50,9 +61,10 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
  * side apart. The fix is a stable permutation of whole slots that keeps the
  * blank-line layout positional, so the gap between the k-th and the next declaration stays what
  * the source wrote there. It is withheld, the finding kept with its reason, when the moved range
- * spans more than one conditional region (the top level counting as one), or when anything but whitespace separates
+ * spans more than one conditional region (the top level counting as one), when anything but whitespace separates
  * two of its slots - a comment no slot owns, a module-level function, a conditional block - since
- * a permutation would carry that to the wrong neighbour.
+ * a permutation would carry that to the wrong neighbour, or when it would put a macro-built type above another whose
+ * static the module imports by its own path, which stops the module compiling (`earlyImport`).
  */
 @:nullSafety(Strict) final class ModuleTypeOrder extends RuleBase implements DefaultOff implements ConfigAware implements OptionKeyed {
 
@@ -92,9 +104,7 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, entry.file);
 			warnUnknownAfterKinds(config, plugin);
 			final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(entry.source, plugin);
-			final types: Array<ModuleType> = typesOf(
-				entry.file, entry.source, tree, plugin, kindOrderOf(config), afterKindsOf(config), regions, false
-			);
+			final types: Array<ModuleType> = typesOf(entry.file, entry.source, tree, plugin, config, regions, false);
 			final broken: Null<OrderBreak> = firstBreak(types, mainPlacement(config));
 			if (broken == null) return;
 			violations.push({
@@ -112,7 +122,7 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 			final file: String = violations[0].file;
 			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
 			final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
-			final types: Array<ModuleType> = typesOf(file, source, tree, plugin, kindOrderOf(config), afterKindsOf(config), regions, true);
+			final types: Array<ModuleType> = typesOf(file, source, tree, plugin, config, regions, true);
 			final sorted: Array<ModuleType> = canonicalOrder(types, mainPlacement(config));
 			var lo: Int = 0;
 			while (lo < types.length && types[lo] == sorted[lo]) lo++;
@@ -141,6 +151,16 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 					'something other than blank lines separates ${moved[stray].name} from ${moved[stray + 1].name} (a comment no '
 					+ 'declaration owns, a module-level declaration or a conditional block), which a reorder would carry to the wrong '
 					+ 'neighbour'
+				);
+			final early: Null<EarlyImport> = earlyImport(
+				types, sorted, ownStaticOwners(types, tree, source, file, plugin), plugin.refShape()
+			);
+			if (early != null)
+				return decline(
+					violations,
+					'${early.type.word} ${early.type.name} would move above ${early.owner.word} ${early.owner.name}, a static of which '
+					+ 'the module imports by its own path: the compiler may then resolve that import before ${early.owner.name} has its '
+					+ 'fields'
 				);
 			final parts: Array<String> = [];
 			for (k in 0...moved.length) {
@@ -199,9 +219,11 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 	 * numbered apart from the top level and from every other region.
 	 */
 	private static function typesOf(
-		file: String, source: String, tree: QueryNode, plugin: GrammarPlugin, kindOrder: Array<String>, afterKinds: Array<String>,
-		regions: () -> Array<LexRegion>, withSlots: Bool
+		file: String, source: String, tree: QueryNode, plugin: GrammarPlugin, config: LintConfig, regions: () -> Array<LexRegion>,
+		withSlots: Bool
 	): Array<ModuleType> {
+		final kindOrder: Array<String> = kindOrderOf(config);
+		final afterKinds: Array<String> = afterKindsOf(config);
 		final shape: RefShape = plugin.refShape();
 		final words: Map<String, String> = shape.typeDeclKindWords ?? [];
 		final mainName: String = RefactorSupport.moduleNameOf(file);
@@ -221,6 +243,9 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 				out.push({
 					name: decl.name,
 					word: word,
+					kind: decl.kind,
+					node: decl.nameNode,
+					lead: leadOf(parent, group.from, decl.fullSpan.from),
 					isMain: isMain,
 					rank: listed < 0 ? kindOrder.length : listed,
 					after: !isMain && afterKinds.contains(word),
@@ -298,6 +323,94 @@ private typedef OrderBreak = { final earlier: ModuleType; final later: ModuleTyp
 	private static function decline(violations: Array<Violation>, reason: String): Array<FixEdit> {
 		for (v in violations) v.declineReason = reason;
 		return [];
+	}
+
+	/**
+	 * Every node of the run between `from` and `to` among `parent`'s
+	 * children, those inside a conditional region or an annotation included.
+	 */
+	private static function leadOf(parent: QueryNode, from: Int, to: Int): Array<QueryNode> {
+		return parent.children.filter(child -> {
+			final span: Null<Span> = child.span;
+			span != null && span.from >= from && span.to <= to;
+		}).flatMap(withDescendants);
+	}
+
+	private static function withDescendants(node: QueryNode): Array<QueryNode> {
+		return [node].concat(node.children.flatMap(withDescendants));
+	}
+
+	/**
+	 * The first move of `sorted` that may make the compiler resolve an import of the module's own static too early. It resolves
+	 * the imports from the LAST type of the module for which `resolvesImports` holds, and when that is the owner of the static
+	 * itself, its fields are not there yet; a macro-built enum breaks above a plain owner too. Any such type crossing its owner
+	 * counts, though another one left below the owner would keep the module compiling: that is the safe side.
+	 */
+	private static function earlyImport(
+		types: Array<ModuleType>, sorted: Array<ModuleType>, owners: Array<String>, shape: RefShape
+	): Null<EarlyImport> {
+		for (at => owner in types) if (owners.contains(owner.name)) {
+			final resolving: Bool = resolvesImports(owner, shape);
+			final type: Null<ModuleType> = types.slice(at + 1)
+				.find(t -> sorted.indexOf(t) < sorted.indexOf(owner) && (resolving ? resolvesImports(t, shape) : isBuiltEnum(t, shape)));
+			if (type != null) return { type: type, owner: owner };
+		}
+		return null;
+	}
+
+	/**
+	 * The names of `types` whose statics the module imports by its own path, in any `#if` branch: `<module>.<Type>.x`, or
+	 * `<module>.x` for the main type, wildcards and aliases included. An import of a type by its name asks for no static.
+	 */
+	private static function ownStaticOwners(
+		types: Array<ModuleType>, tree: QueryNode, source: String, file: String, plugin: GrammarPlugin
+	): Array<String> {
+		final module: ModulePath = ModuleScan.moduleOf(tree, file);
+		final decls: Array<QueryNode> = tree.children.filter(child -> ModuleScan.IMPORT_DECL_KINDS.contains(child.kind))
+			.concat(ModuleScan.guardedImportScopes(tree, source, plugin).map(guarded -> guarded.decl));
+		final owners: Array<String> = [];
+		for (decl in decls) {
+			final path: Null<ImportPath> = TypeNameBinding.splitPath(decl.target ?? decl.name ?? '');
+			if (path == null || path.module != module.path || path.rest.length == 0) continue;
+			final head: String = path.rest[0];
+			if (!types.exists(t -> t.name == head))
+				owners.pushUnique(module.base);
+			else if (path.rest.length > 1)
+				owners.pushUnique(head);
+		}
+		return owners;
+	}
+
+	/** Whether a macro may build `type`: a build tag leads it, or it has a supertype, which may hand its own macro down. */
+	private static function mayBeBuilt(type: ModuleType, shape: RefShape): Bool {
+		return hasBuildTag(type, shape) || hasHeritage(type.node, shape);
+	}
+
+	private static function hasBuildTag(type: ModuleType, shape: RefShape): Bool {
+		final tags: Array<String> = shape.typeBuildMacroMetaNames ?? [];
+		return type.lead.exists(node -> tags.contains(node.name ?? ''));
+	}
+
+	/** Whether `node` has a supertype clause of its own or under a conditional region of its header. */
+	private static function hasHeritage(node: QueryNode, shape: RefShape): Bool {
+		return CtorFieldWrite.hasSupertypeClause(node, shape)
+			|| node.children.exists(child -> CondRegionScan.isConditionalKind(child.kind, shape) && hasHeritage(child, shape));
+	}
+
+	private static function isBuiltEnum(type: ModuleType, shape: RefShape): Bool {
+		return (shape.runtimeTaggedTypeKinds ?? []).contains(type.kind) && hasBuildTag(type, shape);
+	}
+
+	private static function isEnumAbstract(type: ModuleType, shape: RefShape): Bool {
+		final prefixes: Array<String> = shape.condDeclPrefixKeywordKinds ?? [];
+		return EnumAbstractForms.isEnumAbstract(
+			shape, type.kind, type.lead.exists(node -> prefixes.contains(node.kind)), [ for (node in type.lead) node.name ?? '' ]
+		);
+	}
+
+	/** Whether the compiler may resolve the module's imports when it reaches `type`: a macro may build it, or it is an enum abstract. */
+	private static function resolvesImports(type: ModuleType, shape: RefShape): Bool {
+		return mayBeBuilt(type, shape) || isEnumAbstract(type, shape);
 	}
 
 }

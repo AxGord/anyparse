@@ -5886,6 +5886,90 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "MTO1",
+			"note": "module-type-order over a built class below the built main type whose static the module imports from itself: the move is withheld, since the module would stop compiling",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"p/M.hx",
+				"--rule",
+				"module-type-order",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"B.hx": "import haxe.macro.Context;\n\nclass B {\n\n\tpublic static macro function build():Array<haxe.macro.Expr.Field>\n\t\treturn Context.getBuildFields();\n\n}\n",
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\ttrace(p.M.D);\n\t}\n\n}\n",
+				"p/M.hx": "package p;\n\nimport p.M.D;\n\n@:build(B.build())\nclass M {\n\n\tpublic static final D:Int = 1;\n\n}\n\n@:build(B.build())\nprivate class R {\n\n\tstatic final d:Int = D;\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"Main",
+					"--interp"
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "MTO2",
+			"note": "the same with an enum abstract as the main type, which no macro builds",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"p/M.hx",
+				"--rule",
+				"module-type-order",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"B.hx": "import haxe.macro.Context;\n\nclass B {\n\n\tpublic static macro function build():Array<haxe.macro.Expr.Field>\n\t\treturn Context.getBuildFields();\n\n}\n",
+				"Main.hx": "class Main {\n\n\tstatic function main():Void {\n\t\ttrace(p.M.D);\n\t}\n\n}\n",
+				"p/M.hx": "package p;\n\nimport p.M.D;\n\nenum abstract M(Int) to Int {\n\n\tfinal D = 1;\n\n}\n\n@:build(B.build())\nprivate class R {\n\n\tstatic final d:Int = D;\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"Main",
+					"--interp"
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
 		}
 	]
 }
