@@ -1,8 +1,8 @@
 package anyparse.grammar.haxe.lit;
 
 /**
- * Identifier terminal for the `var`/`final` binding-name slot, allowing one optional leading
- * `$` for a macro-reification name (`var $x = …`, `final $localName = …`).
+ * Identifier terminal for the `var`/`final` binding-name slot and the binder of a catch clause, allowing one optional leading
+ * `$` for a macro-reification name (`var $x = …`, `final $localName = …`, `catch ($name:String)`).
  *
  * A structural mirror of `HxIdentLit` with the regex widened by a leading `\$?`. It is a
  * separate, scoped terminal rather than a change to `HxIdentLit`: that one is shared by

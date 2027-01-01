@@ -3,6 +3,7 @@ package unit.grammar.haxe;
 import anyparse.grammar.haxe.HaxeParser;
 import anyparse.grammar.haxe.decl.HxVarDecl;
 import anyparse.grammar.haxe.expr.HxExpr;
+import anyparse.grammar.haxe.query.HaxeQueryPlugin;
 import anyparse.grammar.haxe.types.HxType;
 import anyparse.runtime.ParseError;
 import utest.Assert;
@@ -302,6 +303,23 @@ class HxDollarReifSliceTest extends HxTestHelpers {
 		// brace production for the name slot when a real `var ${e} = …`
 		// site appears.
 		Assert.raises(HaxeParser.parse.bind("class C { var ${e} = 1; }"), ParseError);
+	}
+
+	/** A catch clause binds a `$name` in each of its three forms, and the writer gives it back with its `$`. */
+	@:pin('control')
+	@:killer('M-CATCH-BINDER-NOT-REIFIED')
+	public function testDollarCatchBinder(): Void {
+		for (body in [
+			"try {\n\t\t\ta();\n\t\t} catch ($e:String) {\n\t\t\tb();\n\t\t}",
+			"try a() catch ($e:String) b();",
+			"var x = try a() catch ($e) b();"
+		]) {
+			final source: String = 'class C {\n\tstatic function f() {\n\t\t$body\n\t}\n}';
+			roundTrip(source, body);
+			final written: Null<String> = new HaxeQueryPlugin().writeRoundTrip(source);
+			Assert.notNull(written);
+			if (written != null) Assert.isTrue(written.indexOf("catch ($e") != -1, 'got: $written');
+		}
 	}
 
 	private function initOf(source: String): HxExpr {

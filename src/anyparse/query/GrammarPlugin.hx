@@ -4442,6 +4442,14 @@ typedef AmbientImportGovernedFiles = { var files: Array<String>; var bounded: Bo
 	public function typeSyntax(typeSource: String): Null<TypeSyntax>;
 
 	/**
+	 * The type the catch clause whose keyword starts at `at` of `source` catches, as the type node this grammar's own parser
+	 * hangs on the clause (`QueryNode.type`), or null when there is none to read: the clause names no type, its head is missing,
+	 * left open or not one the grammar reads, or the grammar has no catch clause. Only the head is read, so a source that does
+	 * not parse as a whole answers like any other. The node's spans do not index `source`.
+	 */
+	public function caughtType(source: String, at: Int): Null<QueryNode>;
+
+	/**
 	 * Optional: the grammar's naming-convention capability, consumed by the
 	 * `naming` analysis check. Return null when the grammar has no naming
 	 * concept (binary formats) — the check then no-ops for it, mirroring the

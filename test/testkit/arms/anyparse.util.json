@@ -762,6 +762,22 @@
 			"find": "c <= 'z'.code",
 			"replace": "c < 'z'.code",
 			"note": "a small z is no lowercase letter"
+		},
+		{
+			"name": "M-UTIL-NAME-LIST-MORE-UNSAID",
+			"type": "anyparse.util.NameList",
+			"method": "firstFew",
+			"find": "more > 0 ?",
+			"replace": "more < 0 ?",
+			"note": "a list cut to its first names no longer says how many were left out, so the reader takes the named ones for all of them"
+		},
+		{
+			"name": "M-UTIL-NAME-LIST-NONE-LEFT-SAID",
+			"type": "anyparse.util.NameList",
+			"method": "firstFew",
+			"find": "more > 0 ?",
+			"replace": "more >= 0 ?",
+			"note": "a list named whole still claims a rest, as none more"
 		}
 	]
 }

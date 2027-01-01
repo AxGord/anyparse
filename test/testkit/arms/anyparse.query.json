@@ -20594,6 +20594,14 @@
 			"find": "d.span.to > raw.region.from",
 			"replace": "d.span.from >= raw.region.from",
 			"note": "a region whose raw text starts behind its opening keyword is judged by the next region of the file"
+		},
+		{
+			"name": "M-SHOWN-PATH-ABSOLUTE",
+			"type": "anyparse.query.ShownPath",
+			"method": "of",
+			"find": "absolute.startsWith(here) ? absolute.substr(here.length) : absolute",
+			"replace": "absolute",
+			"note": "a file under the working directory is named by its absolute path, so a message spells it otherwise than the run that was handed it"
 		}
 	]
 }

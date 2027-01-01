@@ -7,6 +7,8 @@ import anyparse.query.CachingGrammarPlugin;
 import anyparse.query.StdResolver;
 import haxe.io.Path;
 
+using StringTools;
+
 /**
  * The `prefer-typed-throw` check: `throw '<string>'` is flagged `Info` and — when the
  * catch-clause gate passes — boxed into `throw new Exception('<string>')` with the exception
@@ -134,6 +136,27 @@ class PreferTypedThrowCheckTest extends Test {
 			check, [{ file: 'C.hx', source: thrower }, { file: 'D.hx', source: handler }]
 		);
 		Assert.isTrue(vs[0].message.indexOf('report-only') != -1, 'degraded message, got: ${vs[0].message}');
+	}
+
+	/** A handler a macro builds with a reified binder catches the raw throw like any other, so the gate stays closed on it. */
+	@:pin('control')
+	@:killer('M-CATCH-BINDER-NOT-REIFIED')
+	public function testACatchWithAReifiedBinderDegrades(): Void {
+		final message: String = messageBeside(
+			"class M {\n\n\tmacro static function g(name:String, b:Expr):Expr {\n\t\treturn macro try $b catch ($name:String) {};\n"
+			+ '\t}\n\n}\n'
+		);
+		Assert.isTrue(message.indexOf('report-only') != -1, 'degraded message, got: $message');
+	}
+
+	/** A type path with layout at its dot names the same type, so the gate stays closed on it. */
+	@:pin('control')
+	@:killer('M-CATCH-HEAD-PATH-LAYOUT-KEPT')
+	public function testACatchWithLayoutInItsTypePathDegrades(): Void {
+		final message: String = messageBeside(
+			'class D {\n\n\tfunction g():Void {\n\t\ttry h() catch (e : haxe . ValueException) {}\n\t}\n\n}\n'
+		);
+		Assert.isTrue(message.indexOf('report-only') != -1, 'degraded message, got: $message');
 	}
 
 	public function testThrowInExpressionPositionFlaggedAndFixed(): Void {
@@ -340,7 +363,7 @@ class PreferTypedThrowCheckTest extends Test {
 	 * The degraded verdict has to reach `--fix`, which prints no findings at all — which is exactly
 	 * how a tree's worth of degraded findings came to be read as "this rule has no autofix" and a queue
 	 * item was written on it. `declineReason` is that verdict in the slot the fix ledger reads, and
-	 * asserting it is a SUBSTRING of the message pins the two spellings to one constant.
+	 * asserting it is a SUBSTRING of the message pins the two spellings to one text.
 	 */
 	public function testDegradedFindingCarriesTheDeclineReasonTheFixLedgerReads(): Void {
 		final check: PreferTypedThrow = new PreferTypedThrow();
@@ -388,12 +411,146 @@ class PreferTypedThrowCheckTest extends Test {
 		Assert.isTrue(vs[0].message.indexOf('report-only') != -1, 'degraded, got: ${vs[0].message}');
 	}
 
+	/**
+	 * A degraded finding names each blocking clause by file and line, the project's own before a library's, whose path sorts
+	 * first and whose file the scan reads first, as one the index could not parse.
+	 */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CLAUSE-LIBRARY-FIRST')
+	public function testDegradedFindingNamesProjectClausesBeforeLibraryOnes(): Void {
+		final report: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: THROWER }];
+		final scoped: CachingGrammarPlugin = scopedPlugin(
+			report, [{ file: 'lib/broken/B.hx', source: UNREADABLE_CATCH }], [{ file: 'src/H.hx', source: STRING_CATCH }]
+		);
+		final reason: Null<String> = CheckFixture.violationsIn(new PreferTypedThrow(), report, scoped)[0].declineReason;
+		Assert.notNull(reason);
+		if (reason != null) Assert.isTrue(reason.endsWith(': src/H.hx:4, lib/broken/B.hx:3'), 'got: $reason');
+	}
+
+	/** A clause in a file the run reports on is the project's own: it is named before a library's, whose path sorts first. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CLAUSE-REPORT-AS-LIBRARY')
+	public function testAClauseInAReportFileIsNamedBeforeALibraryOne(): Void {
+		final report: Array<{ file: String, source: String }> =
+			[{ file: 'C.hx', source: THROWER }, { file: 'src/H.hx', source: STRING_CATCH }];
+		final scoped: CachingGrammarPlugin = scopedPlugin(report, [{ file: 'lib/broken/B.hx', source: UNREADABLE_CATCH }]);
+		final reason: Null<String> = CheckFixture.violationsIn(new PreferTypedThrow(), report, scoped)[0].declineReason;
+		Assert.notNull(reason);
+		if (reason != null) Assert.isTrue(reason.endsWith(': src/H.hx:4, lib/broken/B.hx:3'), 'got: $reason');
+	}
+
+	/** Every clause of a file counts, and a list past the cap names its first three and says how many it leaves out. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CLAUSE-FIRST-ONLY')
+	public function testDegradedFindingCountsTheClausesItDoesNotName(): Void {
+		final clause: String = '\t\ttry h() catch (e: String) {}\n';
+		final handler: String = 'class H {\n\n\tpublic function g():Void {\n$clause$clause$clause$clause$clause\t}\n\n}\n';
+		final vs: Array<Violation> = CheckFixture.violationsIn(
+			new PreferTypedThrow(), [{ file: 'C.hx', source: THROWER }, { file: 'H.hx', source: handler }]
+		);
+		Assert.isTrue(vs[0].message.endsWith(': H.hx:4, H.hx:5, H.hx:6 (+2 more))'), 'got: ${vs[0].message}');
+	}
+
+	/** A blocking clause that moves to another line, or one more of them, leaves the finding the same one; an opened gate does not. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-IDENTITY-UNMASKED')
+	public function testFindingIdentityIgnoresWhichClausesBlock(): Void {
+		final check: PreferTypedThrow = new PreferTypedThrow();
+		final messageWith: (String) -> String = handler ->
+			CheckFixture.violationsIn(check, [{ file: 'C.hx', source: THROWER }, { file: 'H.hx', source: handler }])[0].message;
+		final before: String = messageWith(STRING_CATCH);
+		final moved: String = messageWith('\n\n$STRING_CATCH');
+		Assert.notEquals(before, moved);
+		Assert.equals(check.messageIdentity(before), check.messageIdentity(moved));
+		Assert.notEquals(check.messageIdentity(before), check.messageIdentity(messageWith('class H {}\n')));
+	}
+
+	/** The clauses stand by path, not in the order the run was handed its files, so two runs over one scope word the finding alike. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CLAUSE-BY-READ-ORDER')
+	public function testDegradedFindingOrdersItsClausesByPath(): Void {
+		final vs: Array<Violation> = CheckFixture.violationsIn(new PreferTypedThrow(), [
+			{ file: 'C.hx', source: THROWER },
+			{ file: 'b/H.hx', source: STRING_CATCH },
+			{ file: 'a/H.hx', source: STRING_CATCH }
+		]);
+		Assert.isTrue(vs[0].message.endsWith(': a/H.hx:4, b/H.hx:4)'), 'got: ${vs[0].message}');
+	}
+
+	/** A clause in a file a resolution root found, which spells it absolute, is named as a run handed that file would name it. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CLAUSE-AS-HELD')
+	public function testAClauseFoundThroughARootIsNamedFromTheWorkingDirectory(): Void {
+		#if (sys || nodejs)
+		final report: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: THROWER }];
+		final found: String = Path.join([Sys.getCwd(), 'src/H.hx']);
+		final scoped: CachingGrammarPlugin = scopedPlugin(report, [], [{ file: found, source: STRING_CATCH }]);
+		final vs: Array<Violation> = CheckFixture.violationsIn(new PreferTypedThrow(), report, scoped);
+		Assert.isTrue(vs[0].message.endsWith(': src/H.hx:4)'), 'got: ${vs[0].message}');
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** The clause scan reads every source in scope, so a run that flags nothing never asks for that scope. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-SCAN-WITHOUT-A-FINDING')
+	public function testARunWithNoFindingReadsNoScope(): Void {
+		final asked: Array<String> = [];
+		final runOn: (String) -> Int = source -> {
+			final report: Array<{ file: String, source: String }> = [{ file: 'C.hx', source: source }];
+			final scoped: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+			scoped.setResolutionScope({
+				declared: true,
+				sources: () -> {
+					asked.push(source);
+					return { report: report, projectRoots: [], library: new LibrarySources([]) };
+				}
+			});
+			return CheckFixture.violationsIn(new PreferTypedThrow(), report, scoped).length;
+		};
+		Assert.equals(0, runOn(STRING_CATCH));
+		Assert.same([], asked);
+		Assert.equals(1, runOn(THROWER));
+		Assert.isTrue(asked.contains(THROWER), 'a finding does ask for the scope');
+	}
+
+	/** In a source the grammar cannot read, a `catch` with no `(` after it is no clause, whatever a later parenthesis types. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CATCH-UNTYPED-CLOSES')
+	public function testACatchWordWithNoHeadDoesNotDegrade(): Void {
+		final message: String = unreadableLibraryOutcome('class B {\n\tfunction q(: {{{\n\tcatch\n\tfinal s = (b : String);\n}\n');
+		Assert.isTrue(message.indexOf('report-only') == -1, 'no clause head follows the word, got: $message');
+	}
+
+	/** A source cut off inside a clause head holds no whole clause there, so it does not degrade the rule. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CATCH-UNTYPED-CLOSES')
+	public function testACatchHeadTheSourceLeavesOpenDoesNotDegrade(): Void {
+		final message: String = unreadableLibraryOutcome('class B {\n\tfinal q = {{{\n\ttry h catch (e: String {');
+		Assert.isTrue(message.indexOf('report-only') == -1, 'the head never closes, got: $message');
+	}
+
+	/** An untyped clause catches by no type, a binder spelled like a blocking one included. */
+	@:pin('control')
+	@:killer('M-TYPEDTHROW-CATCH-UNTYPED-CLOSES')
+	public function testAnUntypedCatchWhoseBinderIsNamedLikeATypeDoesNotDegrade(): Void {
+		final handler: String = 'class H {\n\n\tpublic function g():Void {\n\t\ttry h() catch (Dynamic) {}\n\t}\n\n}\n';
+		final vs: Array<Violation> = CheckFixture.violationsIn(
+			new PreferTypedThrow(), [{ file: 'C.hx', source: THROWER }, { file: 'H.hx', source: handler }]
+		);
+		Assert.equals(1, vs.length);
+		Assert.isTrue(vs[0].message.indexOf('report-only') == -1, 'the clause names no type, got: ${vs[0].message}');
+	}
+
 	private function scopedPlugin(
-		report: Array<{ file: String, source: String }>, library: Array<{ file: String, source: String }>
+		report: Array<{ file: String, source: String }>, library: Array<{ file: String, source: String }>,
+		?projectRoots: Array<{ file: String, source: String }>
 	): CachingGrammarPlugin {
 		final scoped: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
+		final roots: Array<{ file: String, source: String }> = projectRoots ?? [];
 		scoped.setResolutionScope(
-			{ declared: true, sources: () -> { report: report, projectRoots: [], library: new LibrarySources(library) } }
+			{ declared: true, sources: () -> { report: report, projectRoots: roots, library: new LibrarySources(library.concat(roots)) } }
 		);
 		return scoped;
 	}
@@ -412,6 +569,13 @@ class PreferTypedThrowCheckTest extends Test {
 		final degraded: Bool = vs[0].message.indexOf('report-only') != -1;
 		Assert.equals(degraded, CheckFixture.fixIn(check, report, vs, scoped).length == 0, 'the fix arm follows the message');
 		return vs[0].message;
+	}
+
+	/** The message of the one finding on `THROWER` with `handler` beside it in the run. */
+	private function messageBeside(handler: String): String {
+		return CheckFixture.violationsIn(
+			new PreferTypedThrow(), [{ file: 'C.hx', source: THROWER }, { file: 'H.hx', source: handler }]
+		)[0].message;
 	}
 
 	private function violations(src: String): Array<Violation> {

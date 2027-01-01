@@ -92,6 +92,10 @@ import haxe.exceptions.NotImplementedException;
 		throw new NotImplementedException();
 	}
 
+	public function caughtType(source: String, at: Int): Null<QueryNode> {
+		throw new NotImplementedException();
+	}
+
 	public function namingSupport(): Null<NamingSupport> {
 		throw new NotImplementedException();
 	}

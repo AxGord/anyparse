@@ -1,6 +1,6 @@
 package anyparse.grammar.haxe.stmt;
 
-import anyparse.grammar.haxe.lit.HxIdentLit;
+import anyparse.grammar.haxe.lit.HxVarNameLit;
 import anyparse.grammar.haxe.types.HxType;
 
 /**
@@ -22,6 +22,8 @@ import anyparse.grammar.haxe.types.HxType;
  * optional `:Type`), minus the default-value slot — catch clauses
  * have no default-value form in any Haxe surface syntax.
  *
+ * `name` is `HxVarNameLit`, as in `HxVarDecl`, so a macro-reification binder (`catch ($name:String)`) reads as one.
+ *
  * `@:fmt(space('typeHintColon', 'lead')))` on `type` mirrors `HxParamBody.type` /
  * `HxLambdaParamBody.type` / `HxVarDecl.type`: the colon emission
  * flips between tight (`e:E`) and around (`e : E`) per
@@ -29,7 +31,7 @@ import anyparse.grammar.haxe.types.HxType;
  */
 @:peg typedef HxCatchParam = {
 
-	var name: HxIdentLit;
+	var name: HxVarNameLit;
 
 	@:optional
 	@:fmt(space('typeHintColon', 'lead'))

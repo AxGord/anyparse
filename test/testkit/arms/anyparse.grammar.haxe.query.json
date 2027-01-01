@@ -1539,6 +1539,30 @@
 			"find": "HaxeRefShape.OPEN_CONDITION_KINDS.contains(kind) ? PREC_ASSIGN : PREC_ATOM",
 			"replace": "PREC_ATOM",
 			"note": "an operand the negation engine carries verbatim joins bare, so the && it writes lands inside it"
+		},
+		{
+			"name": "M-CATCH-HEAD-FIRST-CLOSE",
+			"type": "anyparse.grammar.haxe.query.HaxeCatchHead",
+			"method": "headEnds",
+			"find": "if (--depth <= 0) return ends;",
+			"replace": "return ends;",
+			"note": "a head is tried only up to the first closing token after the keyword, so a clause whose type holds parentheses of its own reads as no clause"
+		},
+		{
+			"name": "M-CATCH-HEAD-MORE-THAN-ONE",
+			"type": "anyparse.grammar.haxe.query.HaxeCatchHead",
+			"method": "headedBy",
+			"find": " && tokens[tokens.length - 1].to == start + text.length",
+			"replace": "",
+			"note": "a text that opens with a head is taken whole as one, so what follows the head goes into an edit as a part of it"
+		},
+		{
+			"name": "M-CATCH-HEAD-PATH-LAYOUT-KEPT",
+			"type": "anyparse.grammar.haxe.query.HaxeCatchHead",
+			"method": "headText",
+			"find": "i == 0 || text == PATH_SEPARATOR || texts[i - 1] == PATH_SEPARATOR",
+			"replace": "i == 0",
+			"note": "a head is handed to the grammar with the layout at the dots of its type path, which the path's terminal refuses, so a valid clause reads as none and the prefer-typed-throw gate opens on a handler that catches the throw"
 		}
 	]
 }

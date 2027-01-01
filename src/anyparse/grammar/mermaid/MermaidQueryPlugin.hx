@@ -132,6 +132,10 @@ using StringTools;
 		return null;
 	}
 
+	public function caughtType(source: String, at: Int): Null<QueryNode> {
+		return null;
+	}
+
 	public function namingSupport(): Null<NamingSupport> {
 		return null;
 	}

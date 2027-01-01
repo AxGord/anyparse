@@ -18,6 +18,14 @@
 			"site": "And:0",
 			"hash": "dd2a219ee9afa2ab30bde09464f355de",
 			"reason": "equivalent: the grammar gives a parenthesis exactly one child, the count only guards the index"
+		},
+		{
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"member": "declineReasonOf",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "ad557ce7d5efd44d9ad96d4db18a4d1e",
+			"reason": "a clause has no line only when the index lost the text of its file, and the index build keeps the text of every file it is handed, parsed or skipped: no run reaches the lineless arm, which stays so that such a file would block instead of passing unread"
 		}
 	]
 }

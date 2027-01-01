@@ -109,6 +109,10 @@ using StringTools;
 		return _inner.typeSyntax(typeSource);
 	}
 
+	public function caughtType(source: String, at: Int): Null<QueryNode> {
+		return _inner.caughtType(source, at);
+	}
+
 	public function namingSupport(): Null<NamingSupport> {
 		return _inner.namingSupport();
 	}

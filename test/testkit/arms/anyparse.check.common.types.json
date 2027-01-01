@@ -6,7 +6,7 @@
 		{
 			"name": "M-TYPEDTHROW-CATCH-REPORT-ONLY",
 			"type": "anyparse.check.common.types.PreferTypedThrow",
-			"method": "catchAllInScope",
+			"method": "blockingClauses",
 			"find": "\t\tfinal index: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin);",
 			"replace": "\t\tfinal index: Null<SymbolIndex> = null;",
 			"note": "the catch-clause gate narrows to the report files, so a one-file `--fix` boxes a raw-string throw that a `catch (e: String)` in an unlinted sibling still catches — the wholesale-degrade twin of the S177 shape, found by T919's `string-catch` cell"
@@ -493,9 +493,9 @@
 		{
 			"name": "M-TYPEDTHROW-CATCH-HOLE-UNSEEN",
 			"type": "anyparse.check.common.types.PreferTypedThrow",
-			"method": "sourceHasBlockingCatch",
-			"find": "for (at in TokenSpans.codeWordOffsets(source, 0, source.length, CATCH_KEYWORD, plugin)) {",
-			"replace": "for (at in plugin.tokenSpans(source, 0, source.length).filter(t -> TokenSpans.spellsWord(t, source, CATCH_KEYWORD)).map(t -> t.from)) {",
+			"method": "blockingCatchLines",
+			"find": "for (at in TokenSpans.codeWordOffsets(source, 0, source.length, CATCH_KEYWORD, plugin))",
+			"replace": "for (at in plugin.tokenSpans(source, 0, source.length).filter(t -> TokenSpans.spellsWord(t, source, CATCH_KEYWORD)).map(t -> t.from))",
 			"note": "only top-level tokens are searched for a catch clause, so one written as code inside a string-interpolation hole no longer degrades the rule and its boxing fix makes that handler stop matching"
 		},
 		{
@@ -648,6 +648,69 @@
 			"find": "stated.foreach(text -> text == stated[0]) ? stated[0] : null",
 			"replace": "stated[0]",
 			"note": "the first branch declaring the supertype method types the parameter for every build"
+		},
+		{
+			"name": "M-TYPEDTHROW-CLAUSE-LIBRARY-FIRST",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "blockingClauses",
+			"find": "clause -> clause.library ? 1 : 0, ",
+			"replace": "",
+			"note": "the clauses stand by path alone, so a library clause can come before the project clause the reader can remove"
+		},
+		{
+			"name": "M-TYPEDTHROW-CLAUSE-FIRST-ONLY",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "clausesOf",
+			"find": "blockingCatchLines(source, blocking, plugin).map(",
+			"replace": "blockingCatchLines(source, blocking, plugin).slice(0, 1).map(",
+			"note": "a file is left at its first blocking clause, so the count of the clauses not named is short of what stands in the way"
+		},
+		{
+			"name": "M-TYPEDTHROW-IDENTITY-UNMASKED",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "messageIdentity",
+			"force": "message",
+			"note": "the clause lines stay in the identity of a finding, so an edit that moves a handler re-keys every finding of the rule"
+		},
+		{
+			"name": "M-TYPEDTHROW-CLAUSE-BY-READ-ORDER",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "blockingClauses",
+			"find": "clause -> clause.file, ",
+			"replace": "",
+			"note": "the clauses stand in the order the run read its files, so a narrow lint words the finding otherwise than the whole one"
+		},
+		{
+			"name": "M-TYPEDTHROW-CLAUSE-AS-HELD",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "clausesOf",
+			"find": "ShownPath.of(file)",
+			"replace": "file",
+			"note": "a clause is named by the path its file is held under, absolute when a resolution root found it and as typed when the run was handed it"
+		},
+		{
+			"name": "M-TYPEDTHROW-SCAN-WITHOUT-A-FINDING",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "run",
+			"find": "violations.length > 0 ? blockingClauses(files, plugin, seams) : []",
+			"replace": "blockingClauses(files, plugin, seams)",
+			"note": "a run that flags nothing still builds the resolution scope and scans every source in it"
+		},
+		{
+			"name": "M-TYPEDTHROW-CATCH-UNTYPED-CLOSES",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "closesGate",
+			"find": "type == null ? null",
+			"replace": "type == null ? blocking[0]",
+			"note": "a catch word with no type to read after it — no head, one the source leaves open, an untyped clause — counts as a blocking clause and closes the gate"
+		},
+		{
+			"name": "M-TYPEDTHROW-CLAUSE-REPORT-AS-LIBRARY",
+			"type": "anyparse.check.common.types.PreferTypedThrow",
+			"method": "blockingClauses",
+			"find": "clausesOf(entry.file, entry.source, false, blocking, plugin)",
+			"replace": "clausesOf(entry.file, entry.source, true, blocking, plugin)",
+			"note": "a clause in a file the run reports on is ranked with the libraries', so a library clause whose path sorts first is named ahead of it"
 		}
 	]
 }

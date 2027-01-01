@@ -13,6 +13,7 @@ import anyparse.query.StringFold.StringFoldSupport;
 import anyparse.query.StringFold.StringLiteral;
 import anyparse.query.SymbolIndex;
 import anyparse.query.WriteSites;
+import anyparse.util.NameList;
 
 using anyparse.util.Groups;
 
@@ -90,11 +91,10 @@ typedef FieldWriteSite = {
  */
 @:nullSafety(Strict) final class FieldWrites {
 
-	private static inline final REFLECT: String = 'Reflect';
-
 	/** How many functions making an `unplaced` write the notice names (`notices`). */
 	private static inline final NOTICE_NAMES: Int = 3;
 
+	private static final REFLECT: String = 'Reflect';
 	private static final DYNAMIC_ACCESS: String = 'DynamicAccess';
 
 	/**
@@ -558,9 +558,8 @@ typedef FieldWriteSite = {
 	}
 
 	/** The first `NOTICE_NAMES` of `names`, and how many more there are. */
-	public static function firstNames(names: Array<String>): String {
-		final more: String = names.length > NOTICE_NAMES ? ' (+${names.length - NOTICE_NAMES} more)' : '';
-		return names.slice(0, NOTICE_NAMES).join(', ') + more;
+	public static inline function firstNames(names: Array<String>): String {
+		return NameList.firstFew(names, NOTICE_NAMES);
 	}
 
 	/** Whether `node` names a member of the running object under `shape`: a bare name, or a member read off `this`. */

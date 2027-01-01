@@ -959,6 +959,10 @@ final class CachingGrammarPlugin implements GrammarPlugin implements TypeInfoPro
 		return read;
 	}
 
+	public function caughtType(source: String, at: Int): Null<QueryNode> {
+		return _inner.caughtType(source, at);
+	}
+
 	/** `TypeInfoProvider`: forward + memoize the type-parameter names per declaring span. */
 	public function typeParamNames(source: String): Map<Int, Array<String>> return spanTypeInfo(source).typeParamNames;
 

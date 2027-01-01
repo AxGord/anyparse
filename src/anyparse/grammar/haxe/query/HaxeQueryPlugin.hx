@@ -756,6 +756,11 @@ final class HaxeQueryPlugin implements GrammarPlugin implements TypeInfoProvider
 		return HxTypeSyntax.of(typeSource);
 	}
 
+	/** `GrammarPlugin` — `HaxeCatchHead` reads the clause's head. */
+	public function caughtType(source: String, at: Int): Null<QueryNode> {
+		return new HaxeCatchHead(this, new HaxeParseBack(this)).typeAt(source, at);
+	}
+
 	public function invocations(): Int {
 		return CompilerOracle.invocations;
 	}

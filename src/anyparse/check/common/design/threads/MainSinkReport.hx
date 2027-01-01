@@ -10,6 +10,7 @@ import anyparse.check.common.design.threads.LockTaint.BlockingTrail;
 import anyparse.check.common.design.threads.MainRepeats.MainClimb;
 import anyparse.check.common.design.threads.MainRepeats.RepeatOwner;
 import anyparse.query.CallGraph;
+import anyparse.util.NameList;
 
 using anyparse.util.Arrays;
 using anyparse.util.Groups;
@@ -413,9 +414,7 @@ typedef MainRepetition = { final repetition: CallRepetition; final main: MainRep
 
 	/** The note of a warning whose repetition is unknown: the functions on its ways `assumed` that no call the graph resolves runs. */
 	private static function unknownNote(assumed: Array<String>): String {
-		final named: Array<String> = assumed.slice(0, ThreadSafety.CHAIN_CAP);
-		final more: Int = assumed.length - named.length;
-		return ' — repetition unknown: no call the graph resolves runs ${named.join(', ')}${more > 0 ? ' (+$more more)' : ''}, which'
+		return ' — repetition unknown: no call the graph resolves runs ${NameList.firstFew(assumed, ThreadSafety.CHAIN_CAP)}, which'
 			+ ' may run any number of times';
 	}
 

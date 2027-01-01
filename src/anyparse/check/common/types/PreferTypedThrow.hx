@@ -1,18 +1,24 @@
 package anyparse.check.common.types;
 
 import anyparse.check.Check.DefaultOff;
+import anyparse.check.Check.VolatileMessage;
+import anyparse.check.common.design.threads.CatchTypes;
 import anyparse.ds.Set;
 import anyparse.query.BoolExprShape;
 import anyparse.query.IndexScope;
 import anyparse.query.ParseGate;
+import anyparse.query.ShownPath;
 import anyparse.query.SourceText;
 import anyparse.query.StdResolver;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TokenSpans;
 import anyparse.query.TypeInfoProvider;
 import anyparse.query.TypeRefPrinter;
+import anyparse.util.Compare;
+import anyparse.util.NameList;
 
 using anyparse.util.Groups;
+using anyparse.util.Strings;
 
 /** The resolved grammar seams of one `prefer-typed-throw` run — read once per `run` / `fix` rather than per node. */
 private typedef Seams = {
@@ -23,6 +29,12 @@ private typedef Seams = {
 	var exceptionPath: String;
 	var blockingCatchTypes: Array<String>;
 }
+
+/**
+ * A `catch` clause that keeps the rewrite closed: its file as a message names it, its 1-based line, null for a file whose text
+ * the index lost, and whether the file belongs to a third-party library rather than the project.
+ */
+private typedef BlockingClause = { final file: String; final line: Null<Int>; final library: Bool; }
 
 /**
  * Flags `throw '<string>'` — a raw string thrown as an exception. The value carries no
@@ -58,7 +70,7 @@ private typedef Seams = {
  * `IndexScope.resolutionIndexOf`): if ANY `catch` clause there is typed one of those
  * names, the rule DEGRADES WHOLESALE to report-only — every finding keeps its diagnostic, no
  * finding gets an edit. A source the index could not PARSE is scanned like any
- * other — the gate is lexical and the index retains its bytes — so a skipped project file
+ * other — the gate reads clause heads alone and the index retains its bytes — so a skipped project file
  * degrades only when its own text carries such a clause. The `Cli` fixed-point loop lists this
  * rule in
  * `fullScopeIds` so a later pass sees every file rather than the changed subset. With NO
@@ -91,15 +103,14 @@ private typedef Seams = {
  * On a real tree that catches raw Strings the run reports every finding as degraded and `--fix`
  * writes nothing: a couple of `catch (_: String)` clauses are enough to close the gate
  * permanently, and a caller who reads only `fixed 0 issue(s)` beside a nonzero count
- * concludes the rule has NO autofix. It has one; the DEGRADED message is where the run says
- * why, and that message is visible only in report mode. A tree that wants the rewrite has to
+ * concludes the rule has NO autofix. It has one; the DEGRADED message, and the reason `--fix` prints for its unfixed findings, name
+ * the first blocking clauses as `file:line`, the project's own before those of its libraries. A tree that wants the rewrite has to
  * stop catching raw Strings first, which is the rule's own argument turned around.
  *
- * The scan is TEXTUAL (a `catch` token, its parenthesised parameter, the nominal after the
- * `:`), not a parse: it must visit every indexed project source, a parse of each would dominate
- * the run, and for the shapes that matter (`catch (e:String)`, `catch(e : Dynamic)`, a
- * line-broken parameter) it decodes, while its over-matches (the token inside a comment or a
- * string) only degrade the rule further. It does NOT resolve names: a clause typed through a
+ * The scan reads the HEADS of the clauses, not the files: every `catch` token of code, its head
+ * read by the grammar (`GrammarPlugin.caughtType`). It must visit every indexed project source, and a parse of each
+ * would dominate the run and answer nothing for one that does not parse. A head the grammar does not read, and a type that is
+ * not a plain name, do not degrade. It does NOT resolve names: a clause typed through a
  * `typedef Raw = String` alias reads as `Raw` and does not degrade — a KNOWN unsound miss,
  * since the project's own alias would still be catching a raw String.
  *
@@ -114,26 +125,25 @@ private typedef Seams = {
  * path and adds no import: a top-level import would be unused in a build where that branch
  * is compiled out (the same convention `catch-dynamic` follows).
  */
-@:nullSafety(Strict) final class PreferTypedThrow extends RuleBase implements DefaultOff {
+@:nullSafety(Strict) final class PreferTypedThrow extends RuleBase implements DefaultOff implements VolatileMessage {
 
 	private static inline final RULE_ID: String = 'prefer-typed-throw';
 
+	/** How many blocking clauses a degraded finding names before it counts the rest. */
+	private static inline final NAMED_CLAUSES: Int = 3;
+
 	/** The finding message when the catch-clause gate passed — the rewrite is available. */
-	private static inline final MSG_FIXABLE: String = 'a raw string throw — prefer throwing a typed exception';
+	private static final MSG_FIXABLE: String = 'a raw string throw — prefer throwing a typed exception';
 
-	/**
-	 * Why the gate withheld the rewrite, in the words the run prints after `fix DECLINED — `.
-	 * ONE constant, rendered into `MSG_DEGRADED` below and written to `Violation.declineReason`
-	 * beside it, so the report-mode message and the `--fix` ledger can never say different things.
-	 */
-	private static inline final DECLINE_CATCH_IN_SCOPE: String =
-		'a String / Dynamic / Any catch clause in the resolution scope would stop matching, or rebind, a typed exception';
-
-	/** The clause keyword the textual gate scans for — its length is the scan's step, so the two must stay one constant. */
+	/** The clause keyword the gate scans for. */
 	private static final CATCH_KEYWORD: String = 'catch';
 
-	/** The finding message when the gate found a catch-all / String clause in scope — the rule is report-only. */
-	private static final MSG_DEGRADED: String = '$MSG_FIXABLE (report-only: $DECLINE_CATCH_IN_SCOPE)';
+	/**
+	 * Why the gate withheld the rewrite, up to the clauses that closed it; `messageIdentity` masks what follows, since a
+	 * clause's line moves with edits that change no finding.
+	 */
+	private static final DECLINE_LEAD: String =
+		'a String / Dynamic / Any catch clause in the resolution scope would stop matching, or rebind, a typed exception: ';
 
 	public function new() {
 		super(RULE_ID, 'a throw of a raw string literal, replaceable with a typed exception', RuleCategory.Types);
@@ -159,12 +169,15 @@ private typedef Seams = {
 		}
 		// The gate reads every source in the resolution scope, so it runs ONLY once a candidate
 		// exists — a run that flags nothing must not pay for it.
-		if (violations.length > 0 && catchAllInScope(files, plugin, seams)) for (v in violations) {
-			v.message = MSG_DEGRADED;
+		final blocking: Array<BlockingClause> = violations.length > 0 ? blockingClauses(files, plugin, seams) : [];
+		if (blocking.length == 0) return violations;
+		final reason: String = declineReasonOf(blocking);
+		for (v in violations) {
+			v.message = '$MSG_FIXABLE (report-only: $reason)';
 			// The same verdict in the slot `--fix` reads. The message is where a REPORT-mode
 			// reader learns why; a `--fix` run prints no findings at all, which is how a tree's
 			// degraded findings come to read as "this rule has no autofix".
-			v.declineReason = DECLINE_CATCH_IN_SCOPE;
+			v.declineReason = reason;
 		}
 		return violations;
 	}
@@ -172,7 +185,7 @@ private typedef Seams = {
 	/**
 	 * Box each flagged literal into `new <Exception>(…)`, plus the import its short form
 	 * needs. Only a finding the gate left FIXABLE yields an edit — a degraded run's findings
-	 * all carry `MSG_DEGRADED` and are skipped, which is what makes the whole-scope verdict
+	 * all carry another message and are skipped, which is what makes the whole-scope verdict
 	 * survive the per-file `fix` seam without re-scanning.
 	 */
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
@@ -205,6 +218,11 @@ private typedef Seams = {
 		});
 	}
 
+	/** The clauses a degraded finding names, and their lines, move with edits elsewhere; the finding stays the same one. */
+	public function messageIdentity(message: String): String {
+		return MessageMask.maskRestAfter(message, DECLINE_LEAD);
+	}
+
 	/**
 	 * Visit every `throw <string literal>` in `node`'s subtree, handing the LITERAL node and
 	 * whether it sits inside a conditional-compilation region to `found`. The throw's operand
@@ -220,58 +238,49 @@ private typedef Seams = {
 	}
 
 	/**
-	 * Whether ANY source in the PROJECT half of the resolution scope carries a `catch` clause
-	 * typed `String` or a catch-all name. The report `files` are scanned first (they are already
-	 * in memory and are the likeliest hit); the resolution index — report files UNION the
-	 * configured library roots — is scanned after, skipping the sources already seen AND every
-	 * file the auto-discovered std contributed (`StdResolver.isStdFile`; the class doc has the
-	 * reachability argument). True degrades the whole rule to report-only.
+	 * Every `catch` clause typed `String` or a catch-all name in the PROJECT half of the resolution
+	 * scope, the project's own before those of its third-party libraries, then by file and line, so a narrow run names
+	 * the clauses the whole one does; one is enough to degrade the whole rule to report-only. The report
+	 * `files` are read from memory; the resolution index — report files UNION the configured library
+	 * roots — after them, skipping the sources already seen AND every file the auto-discovered std
+	 * contributed (`StdResolver.isStdFile`; the class doc has the reachability argument).
 	 *
-	 * A SKIP-PARSED source is scanned like any other. The gate is textual by design, so parse
+	 * A SKIP-PARSED source is scanned like any other. The gate reads clause heads alone, so parse
 	 * status withholds nothing from it — asked as `skippedFiles().length > 0` it degraded the rule
 	 * run-wide for one unreadable file that may hold no `catch` at all.
 	 */
-	private static function catchAllInScope(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, seams: Seams): Bool {
-		for (entry in files) if (sourceHasBlockingCatch(entry.source, seams.blockingCatchTypes, plugin)) return true;
+	private static function blockingClauses(
+		files: Array<{ file: String, source: String }>, plugin: GrammarPlugin, seams: Seams
+	): Array<BlockingClause> {
+		final blocking: Array<String> = seams.blockingCatchTypes;
+		final clauses: Array<BlockingClause> = [
+			for (entry in files) for (clause in clausesOf(entry.file, entry.source, false, blocking, plugin)) clause
+		];
 		final index: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin);
-		if (index == null) return false;
-		final scanned: Map<String, Bool> = [ for (entry in files) entry.file => true ];
-		// A source the index could not PARSE never enters `allFiles` — but this gate never wanted a
-		// parse. `sourceHasBlockingCatch` is a token scan and the builder RETAINS a skipped file's raw
-		// source, so the clause question is asked of it exactly as of every other file. The `null`
-		// arm is the builder's contract restated, not a live case: `extract` stores the source before
-		// its `tree == null` bail, so a retained-nowhere source cannot occur. A std source is out of
-		// reach either way, and a skipped REPORT file was already read by the loop at the top.
-		for (skipped in index.skippedFiles()) if (!scanned.exists(skipped) && !StdResolver.isStdFile(skipped)) {
-			final skippedSource: Null<String> = index.sourceOf(skipped);
-			if (skippedSource == null || sourceHasBlockingCatch(skippedSource, seams.blockingCatchTypes, plugin)) return true;
+		if (index != null) {
+			final scanned: Map<String, Bool> = [ for (entry in files) entry.file => true ];
+			// A source the index could not PARSE never enters `allFiles`, yet the builder RETAINS its text,
+			// so the token scan asks it the clause question exactly as of every other file. A file with no
+			// text blocks unread: the fail-closed arm of the builder's contract, not a live case.
+			final held: Array<String> = index.skippedFiles().concat(index.allFiles().map(info -> info.file));
+			for (file in held)
+				if (!scanned.exists(file) && !StdResolver.isStdFile(file))
+					for (clause in clausesOf(file, index.sourceOf(file), index.isThirdParty(file), blocking, plugin)) clauses.push(clause);
 		}
-		for (info in index.allFiles()) if (!scanned.exists(info.file) && !StdResolver.isStdFile(info.file)) {
-			final src: Null<String> = index.sourceOf(info.file);
-			if (src != null && sourceHasBlockingCatch(src, seams.blockingCatchTypes, plugin)) return true;
-		}
-		return false;
+		clauses.sort(Compare.asc(clause -> clause.library ? 1 : 0, clause -> clause.file, clause -> clause.line ?? 0));
+		return clauses;
 	}
 
 	/**
-	 * Whether `source` carries a `catch (<name>:<T>)` whose `T` reduces to a `blocking` nominal.
-	 * A `catch` token, the next `(`, its first `)` and the nominal after the first `:`, all read
-	 * from the lexical token stream — no parse, so a skipped source answers like any other (see the
-	 * class doc). A clause with no `:` (an untyped `catch (e)`) or a non-nominal type (a function
-	 * type / generics) yields no name and never blocks.
+	 * The 1-based line of every `catch` clause in `source` typed a `blocking` nominal. Each clause is read by its head alone, so a
+	 * skipped source answers like any other (see the class doc).
 	 */
-	private static function sourceHasBlockingCatch(source: String, blocking: Array<String>, plugin: GrammarPlugin): Bool {
-		for (at in TokenSpans.codeWordOffsets(source, 0, source.length, CATCH_KEYWORD, plugin)) {
-			final texts: Array<String> = TokenSpans.texts(source, plugin.tokenSpans(source, at, source.length));
-			if (texts.length < 2 || texts[1] != '(') continue;
-			final close: Int = texts.indexOf(')', 2);
-			if (close < 0) return false;
-			final colon: Int = texts.indexOf(':', 2);
-			if (colon < 0 || colon > close) continue;
-			final name: Null<String> = TypeResolver.simpleNominalName(texts.slice(colon + 1, close).join(''));
-			if (name != null && blocking.contains(name)) return true;
-		}
-		return false;
+	private static function blockingCatchLines(source: String, blocking: Array<String>, plugin: GrammarPlugin): Array<Int> {
+		final shape: RefShape = plugin.refShape();
+		return [
+			for (at in TokenSpans.codeWordOffsets(source, 0, source.length, CATCH_KEYWORD, plugin))
+				if (closesGate(plugin.caughtType(source, at), blocking, shape)) source.lineOf(at)
+		];
 	}
 
 	/**
@@ -307,6 +316,34 @@ private typedef Seams = {
 			exceptionPath: exceptionPath,
 			blockingCatchTypes: blocking
 		};
+	}
+
+	/**
+	 * The text a degraded finding of the run carries, naming the first of the `blocking` clauses as `file:line`: ONE text, put
+	 * into the message and `Violation.declineReason` alike, so the report and the `--fix` ledger never say different things.
+	 */
+	private static function declineReasonOf(blocking: Array<BlockingClause>): String {
+		return DECLINE_LEAD
+			+ NameList.firstFew(blocking.map(clause -> clause.line == null ? clause.file : '${clause.file}:${clause.line}'), NAMED_CLAUSES);
+	}
+
+	/** The blocking clauses of `file`; a `source` the index lost blocks as a whole, named without a line. */
+	private static function clausesOf(
+		file: String, source: Null<String>, library: Bool, blocking: Array<String>, plugin: GrammarPlugin
+	): Array<BlockingClause> {
+		final shown: String = ShownPath.of(file);
+		return source == null
+			? [{ file: shown, line: null, library: library }]
+			: blockingCatchLines(source, blocking, plugin).map(line -> { file: shown, line: line, library: library });
+	}
+
+	/**
+	 * Whether a clause that catches `type` keeps the gate closed: a plain named type whose simple name is a `blocking` one. A clause
+	 * with no type to read (null) and a type of any other shape name nothing, so they never do.
+	 */
+	private static function closesGate(type: Null<QueryNode>, blocking: Array<String>, shape: RefShape): Bool {
+		final name: Null<String> = type == null ? null : TypeResolver.simpleNominalName(CatchTypes.writtenType(type, shape));
+		return name != null && blocking.contains(name);
 	}
 
 }

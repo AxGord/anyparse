@@ -83,6 +83,15 @@
 			"find": "@:rejectCondLedBy('case', 'default')",
 			"replace": "@:rejectCondLedBy('case')",
 			"note": "a region led by `default` is a statement of the arm before it"
+		},
+		{
+			"name": "M-CATCH-BINDER-NOT-REIFIED",
+			"type": "anyparse.grammar.haxe.stmt.HxCatchParam",
+			"method": "HxCatchParam",
+			"kind": "TypedefDecl",
+			"find": "var name: HxVarNameLit;",
+			"replace": "var name: anyparse.grammar.haxe.lit.HxIdentLit;",
+			"note": "a catch clause that binds a macro-reification name does not parse, so its file is skipped and the prefer-typed-throw gate does not see the handler"
 		}
 	]
 }
