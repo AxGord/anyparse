@@ -1,0 +1,20 @@
+build          passed      1.9s
+arms           passed    476.0s  1639 arms: 1639 apply, 0 did not apply apply-checked (M-DECLCHAIN-UNTYPED, M-DECLCHAIN-INIT-ANY, M-DECLCHAIN-OCCURRENCE-COUNT, M-DECLCHAIN-LVALUE, M-DECLCHAIN-PREFIX-DANGLING, M-NEGCOND-KEEP-DEFAULT-ON, …); 1639 reached only by a pin or a call neighbour, apply-checked alone: selection over the floor; 414 not run: killed at the last gate, untouched since
+suite          passed   3120.4s  27467 tests / 501058 assertions / 0F / 0E (+19 / +296), 1 shard(s); whole suite — test/testkit/TestConfigs.hx is under test/testkit/
+lists          passed      4.5s  classes 2050 (+1) pins 10558 (+19) arms 10428 (+21) claims 280 dead 0 bases 6
+corpus         passed      1.2s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  FAILED   8334.4s  /home/user/.wt/anyparse/PREFER-BIND-BARE-PARAM-LAMBDA-logs/slice-gate/mutation-auto.log — total: 1233 mutant(s), 880 killed (16 hung), 243 survived, 1 accepted, 0 equivalent, 101 not compiled, 0 left to an arm, 8 unchecked, 0 error; needs a declared arm: anyparse.check.common.expressions.PreferBind.new, anyparse.check.common.expressions.RedundantLambdaWrapper.mentions, dev.TyperConformance.UnknownCauses.new
+fmt            passed    373.4s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed    533.0s  0 new on 3536 file(s), base lint reused  waited 3123s
+jvm            passed     42.6s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.7s  none configured, declared
+artifacts      passed      2.5s  329 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          FAILED    217.0s  12 changed functions no test, arm or pinned caller reaches: anyparse.check.common.control.CasePatternSeparator.joinableOperands, anyparse.check.common.control.GuardContinue.namedAnywhere, anyparse.check.common.control.TryExpressionShape.referencesName, anyparse.check.common.loops.JoinArrayPushes.constantElement, anyparse.check.common.loops.JoinArrayPushes.referencesName, anyparse.check.common.members.BackingFieldRefs.collectExternalWritesInto, anyparse.check.common.nullsafety.PreferSafeNavComparison.mentionedAfter, anyparse.check.common.nullsafety.PreferSafeNavComparison.mentions, … 4 more — pin them, or name each in reach-exempt.md as `<Type.function> — <why>`; an entry point `main` needs an arm, a test that names it does not count
+workflows      skipped     0.0s  no workflow file changed
+kits           passed    111.8s  7 kit(s), 1083 invocations  waited 3657s
+typer probes   passed     63.6s  waited 3123s
+decisions      passed      0.0s  1 new line(s)
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
