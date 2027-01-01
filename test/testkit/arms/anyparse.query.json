@@ -20484,6 +20484,62 @@
 			"find": "shadowedByNonStdType(_scope.index, path, writer)",
 			"replace": "shadowedByNonStdType(_scope.index, SourceText.lastSegment(path), writer)",
 			"note": "a value written `x.ReadOnlyArray` is read as the std's view, so a copy the project's own type makes counts as a fresh array"
+		},
+		{
+			"name": "M-BES-TESTED-EQ",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "testsForNull",
+			"find": "cond.kind == shape.eqKind || ",
+			"replace": "",
+			"note": "a name tested by `== null` alone reads as untested, so the else branch that owes it its type merges"
+		},
+		{
+			"name": "M-BES-TESTED-NOT-EQ",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "testsForNull",
+			"find": " || cond.kind == shape.notEqKind",
+			"replace": "",
+			"note": "a name tested by `!= null` alone reads as untested, so two guards that each prove it merge"
+		},
+		{
+			"name": "M-BES-TESTED-NESTED",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "testsForNull",
+			"find": "cond.children.exists(c -> testsForNull(c, name, shape)) || ",
+			"replace": "",
+			"note": "only a condition that is itself the null test counts, so a test beside a flag is missed"
+		},
+		{
+			"name": "M-BES-TESTED-ANY-OPERAND",
+			"type": "anyparse.query.BoolExprShape",
+			"method": "testsForNull",
+			"find": "tested != null && NodeShape.ownName(tested, shape) == name",
+			"replace": "tested != null",
+			"note": "a null test of another name counts as a test of this one"
+		},
+		{
+			"name": "M-NS-OWN-NAME-SELF",
+			"type": "anyparse.query.NodeShape",
+			"method": "ownName",
+			"find": "receiver.kind == shape.identKind && receiver.name == shape.selfReferenceText ? node.name : null",
+			"replace": "null",
+			"note": "a member spelled through the self reference is another name than the bare one"
+		},
+		{
+			"name": "M-NS-OWN-NAME-ANY-RECEIVER",
+			"type": "anyparse.query.NodeShape",
+			"method": "ownName",
+			"find": "receiver.kind == shape.identKind && receiver.name == shape.selfReferenceText ? node.name : null",
+			"replace": "node.name",
+			"note": "a member of another object is taken for the own name it shares its spelling with"
+		},
+		{
+			"name": "M-NS-OWN-NAME-SELF-ALONE",
+			"type": "anyparse.query.NodeShape",
+			"method": "ownName",
+			"find": "return node.name;",
+			"replace": "return node.name == shape.selfReferenceText ? null : node.name;",
+			"note": "the self reference alone reads as no name, so two returns of an abstract's `this` each guard proves merge"
 		}
 	]
 }

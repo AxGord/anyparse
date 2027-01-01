@@ -1839,24 +1839,24 @@
 		{
 			"name": "M-PIER-MERGE-STRANDS",
 			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
-			"method": "matchChain",
-			"find": "merge: stranded ? null : merge,",
-			"replace": "merge: merge,",
+			"method": "losesNarrowing",
+			"find": "BoolExprShape.orJoinStrandsNarrowing(joined[0], joined[1], s.shape)",
+			"replace": "false",
 			"note": "two guards of one value merge by `||` even where the join loses a null narrowing the second one reads"
 		},
 		{
 			"name": "M-PIER-STRANDS-ANY-SHAPE",
 			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
-			"method": "matchChain",
-			"find": "merge != null && merge.shape == Leading",
-			"replace": "merge != null",
+			"method": "losesNarrowing",
+			"find": "merge.shape == Leading && ",
+			"replace": "",
 			"note": "the lost-narrowing refusal also stops the `&&` merge, which carries every null fact"
 		},
 		{
 			"name": "M-PIER-STRANDS-FIRST-RUNGS",
 			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
-			"method": "matchChain",
-			"find": "conds[merge.from], conds[merge.from + 1]",
+			"method": "losesNarrowing",
+			"find": "joined[0], joined[1]",
 			"replace": "conds[0], conds[1]",
 			"note": "the lost-narrowing question is asked of the first two conditions of the run, not of the two the merge joins"
 		},
@@ -1905,6 +1905,30 @@
 			"find": "if (branch.kind == seams.shape.rawLabelCaseKind) return true;",
 			"replace": "",
 			"note": "a trailing empty arm is deleted beside a raw label that may hold the catch-all"
+		},
+		{
+			"name": "M-PIER-TESTED-NAME",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "losesNarrowing",
+			"find": "repeated != null && joined.exists(cond -> BoolExprShape.testsForNull(cond, repeated, s.shape))",
+			"replace": "false",
+			"note": "two returns of one name merge even where each proves the name non-null by its own condition, and the merged condition proves it for neither"
+		},
+		{
+			"name": "M-PIER-TESTED-ANY-NAME",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "losesNarrowing",
+			"find": "repeated != null && joined.exists(cond -> BoolExprShape.testsForNull(cond, repeated, s.shape))",
+			"replace": "repeated != null",
+			"note": "a repeated name never merges, tested for null or not"
+		},
+		{
+			"name": "M-PIER-TESTED-FRONT-RUNGS",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "losesNarrowing",
+			"find": "joined.exists(",
+			"replace": "conds.exists(",
+			"note": "a guard in front of the merge refuses it too, though it stays a statement and its fact holds for the merged return"
 		}
 	]
 }

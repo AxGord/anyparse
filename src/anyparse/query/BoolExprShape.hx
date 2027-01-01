@@ -16,7 +16,8 @@ using Lambda;
  * reads the function's written RETURN TYPE, which is the proof an identifier or a call can
  * give and shape analysis cannot. `hasNullNarrowingGuard` is the refusal side: a condition that
  * null-narrows a binding cannot be collapsed away, because the narrowing is what makes the
- * branch type-check. `orJoinStrandsNarrowing` is the refusal of joining two conditions by `||`.
+ * branch type-check. `orJoinStrandsNarrowing` is the refusal of joining two conditions by `||`, and `testsForNull` names the
+ * conditions a value may owe its type to.
  */
 @:nullSafety(Strict) final class BoolExprShape {
 
@@ -184,6 +185,17 @@ using Lambda;
 	 */
 	public static function orJoinStrandsNarrowing(guard: QueryNode, later: QueryNode, shape: RefShape): Bool {
 		return operandFacts(guard, false, shape).slice(1).exists(name -> name != null && MemberKinds.subtreeContainsName(later, name));
+	}
+
+	/**
+	 * The one answer to "does this condition test this name for null": some comparison with the null literal in `cond`, at any
+	 * depth and in either order, holds `name` — bare, or as a member of the self reference. Which way the test narrows is not
+	 * read, so the answer is yes for more conditions than Haxe narrows by.
+	 */
+	public static function testsForNull(cond: QueryNode, name: String, shape: RefShape): Bool {
+		final tested: Null<QueryNode> = cond.kind == shape.eqKind || cond.kind == shape.notEqKind
+			? NodeShape.nullComparedSide(cond, shape.nullLiteralKind, shape.parenKind) : null;
+		return cond.children.exists(c -> testsForNull(c, name, shape)) || (tested != null && NodeShape.ownName(tested, shape) == name);
 	}
 
 	/** Increment the integer counter for `key`. */

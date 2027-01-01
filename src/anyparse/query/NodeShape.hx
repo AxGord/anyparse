@@ -1,5 +1,6 @@
 package anyparse.query;
 
+import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.runtime.Span;
 
 /** The pieces a `receiver.method(…)` call spells: the field-access callee, its one receiver child and the method name. */
@@ -180,6 +181,18 @@ typedef ReturnedAssignment = { final lhs: QueryNode; final name: String; final r
 		if (fillerKinds.contains(node.kind)) return true;
 		final span: Null<Span> = node.span;
 		return span != null && containerKinds.contains(node.kind) && node.children.length == 0 && SourceText.isBlankSpan(span, source);
+	}
+
+	/**
+	 * The name `node` spells when it is a bare identifier, the self reference among them, or a member of the self reference (`h`,
+	 * `this`, `this.h`), or null: the one answer to "which own name does this node read", whether a local, a parameter or a
+	 * member holds it.
+	 */
+	public static function ownName(node: QueryNode, shape: RefShape): Null<String> {
+		if (node.kind == shape.identKind) return node.name;
+		if (node.kind != shape.fieldAccessKind || !hasFieldAccessShape(node)) return null;
+		final receiver: QueryNode = node.children[0];
+		return receiver.kind == shape.identKind && receiver.name == shape.selfReferenceText ? node.name : null;
 	}
 
 }

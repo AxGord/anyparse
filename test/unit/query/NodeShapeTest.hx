@@ -1,5 +1,6 @@
 package unit.query;
 
+import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.NodeShape;
 import anyparse.query.QueryNode;
 import anyparse.runtime.Span;
@@ -125,6 +126,21 @@ import anyparse.runtime.Span;
 		}
 		Assert.isTrue(NodeShape.hasFieldAccessShape(one));
 		Assert.isTrue(NodeShape.hasSoleChild(one));
+	}
+
+	@:pin('control')
+	@:killer('M-NS-OWN-NAME-SELF')
+	@:killer('M-NS-OWN-NAME-ANY-RECEIVER')
+	@:killer('M-NS-OWN-NAME-SELF-ALONE')
+	public function testOwnNameReadsABareNameAndAMemberOfTheSelfReference(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		Assert.equals('h', NodeShape.ownName(ident('h'), shape));
+		Assert.equals('this', NodeShape.ownName(ident('this'), shape));
+		Assert.equals('h', NodeShape.ownName(new QueryNode(FIELD_ACCESS, 'h', [ident('this')]), shape));
+		Assert.isNull(NodeShape.ownName(new QueryNode(FIELD_ACCESS, 'h', [ident('o')]), shape));
+		Assert.isNull(NodeShape.ownName(new QueryNode(FIELD_ACCESS, 'h', [new QueryNode('Other', 'this', [])]), shape));
+		Assert.isNull(NodeShape.ownName(new QueryNode(FIELD_ACCESS, 'h', [ident('this'), ident('o')]), shape));
+		Assert.isNull(NodeShape.ownName(new QueryNode('SafeFieldAccess', 'h', [ident('this')]), shape));
 	}
 
 	private static function ident(name: String): QueryNode {

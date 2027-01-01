@@ -5731,6 +5731,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "prefer-if-expression-return-value-narrowing",
+			"note": "a repeated name each guard proves non-null by its own condition: field and lead stay, chain and outer become the if-expression chain, front and literal still merge, and the fixed program compiles under null safety and prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-if-expression-return",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "@:nullSafety(Strict)\nclass Main {\n\n\tvar h:Null<String>;\n\n\tfunction new(h:Null<String>) {\n\t\tthis.h = h;\n\t}\n\n\tfunction field(ok:Bool, z:Bool):String {\n\t\tif (this.h != null && ok) return h;\n\t\treturn this.h != null && z ? h : '';\n\t}\n\n\tstatic function lead(a:Null<String>, ok:Bool, z:Bool):String {\n\t\tif (a != null && ok) return a;\n\t\treturn a != null && z ? a : '';\n\t}\n\n\tstatic function chain(a:Null<String>, ok:Bool, z:Bool):String {\n\t\tif (a != null && ok) return a;\n\t\tif (a != null && z) return a;\n\t\treturn '';\n\t}\n\n\tstatic function outer(a:Null<String>, ok:Bool):String {\n\t\tif (a != null && ok) return a;\n\t\tif (a == null) return 'x';\n\t\treturn a;\n\t}\n\n\tstatic function front(a:Null<String>, ok:Bool, z:Bool):String {\n\t\tif (a == null) return 'w';\n\t\tif (ok) return a;\n\t\treturn z ? a : '';\n\t}\n\n\tstatic function literal(a:Null<String>, ok:Bool, z:Bool):Int {\n\t\tif (a != null && ok) return 1;\n\t\treturn a != null && z ? 1 : 0;\n\t}\n\n\tstatic function main() {\n\t\tfor (a in [null, 'p']) for (ok in [false, true]) for (z in [false, true]) {\n\t\t\tSys.println('${lead(a, ok, z)} ${chain(a, ok, z)} ${outer(a, ok)} ${front(a, ok, z)} ${literal(a, ok, z)} ${new Main(a).field(ok, z)}');\n\t\t}\n\t}\n\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "aaff6962cc501a95",
+				"files": "f7d25e5faea6e807",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

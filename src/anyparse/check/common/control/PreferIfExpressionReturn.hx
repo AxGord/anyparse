@@ -125,8 +125,8 @@ private typedef Emit = {
  * Either spelling is REWRITTEN into one `return if … else if … else …;` by default. A run whose
  * three values MERGE into two (`mergeShape`) becomes a ternary instead: `if (m == null) return null;
  * return x ? p : null;` becomes `return m != null && x ? p : null;`, and a longer fall-through run
- * merges its LAST three (`mergeOf`). Two guards of one value do not merge where the `||` would lose a
- * null narrowing the second one reads (`BoolExprShape.orJoinStrandsNarrowing`): the run is then judged
+ * merges its LAST three (`mergeOf`). A merge that would lose a null narrowing the repeated value or the
+ * second condition owes its type to is not taken (`losesNarrowing`): the run is then judged
  * without a merge. `plainRun` names the runs left as statements: a value spanning
  * several lines, and a GUARD - a constant early exit before a returned computation. A chain whose
  * author wrote two else-linked conditions is rewritten past those two refusals. An owned run that is
@@ -634,8 +634,6 @@ private typedef Emit = {
 		// Re-bound to a non-null local: the narrowing above does not reach into a structure literal.
 		final slots: Carried = carried;
 		final merge: Null<Merge> = mergeOf(values, chain, rungs, pairs, region, source, comments, s);
-		final stranded: Bool = merge != null && merge.shape == Leading
-			&& BoolExprShape.orJoinStrandsNarrowing(conds[merge.from], conds[merge.from + 1], s.shape);
 		return {
 			prefix: prefix,
 			pairs: pairs,
@@ -643,7 +641,7 @@ private typedef Emit = {
 			carried: slots,
 			conds: conds,
 			writtenRungs: chain.branches.length,
-			merge: stranded ? null : merge,
+			merge: merge == null || losesNarrowing(merge, values, conds, s) ? null : merge,
 			plain: plainRun(values, tail.pairs.length > 0, pairs.map(p -> p.value).concat([terminalValue]), source, s)
 		};
 	}
@@ -790,10 +788,11 @@ private typedef Emit = {
 	 * The repeated value must be on the positive list `mergeValueKinds` — a non-boolean literal or a
 	 * name. Equal TEXT is one value because the statements are siblings, so nothing rebinds a name
 	 * between them; what equal text does NOT promise is one TYPE, since a branch's value is typed under
-	 * the narrowing its own condition gave it and the merged one is not. A literal or a bare name does
-	 * not depend on that narrowing; a field read or a call can (`m.x` under `m != null`), so it stays
-	 * off the list. A boolean literal stays off too: a cascade of them is the march's, and
-	 * `simplify-boolean-*` reduces it further than a merge does.
+	 * the narrowing its own condition gave it and the merged one is not. A literal does not depend on
+	 * that narrowing, and a name that does is refused by `losesNarrowing`; a field read or a call can
+	 * depend on it too (`m.x` under `m != null`), so it stays off the list. A boolean literal stays off
+	 * as well: a cascade of them is the march's, and `simplify-boolean-*` reduces it further than a
+	 * merge does.
 	 *
 	 * Fail-closed on ANY comment in the replaced region: the rebuild drops one value and reorders the
 	 * rest, so no slot keeps a comment's position. A comment in front of a merged tail is outside it and
@@ -884,6 +883,19 @@ private typedef Emit = {
 	): Null<String> {
 		final span: Null<Span> = value.span;
 		return span == null ? null : text(source, IfExpressionChain.tokenSpan(span, source, comments));
+	}
+
+	/**
+	 * Whether the merged ternary would type a value or a condition without a null fact the statements gave it. A repeated value
+	 * is reached there from two branches, and Haxe keeps no fact both prove, so a name either merged condition tests for null
+	 * is not merged. The conditions in front of the merge stay statements and keep every fact they prove. A `||` join may also
+	 * strand a fact the second condition reads (`BoolExprShape.orJoinStrandsNarrowing`); a `&&` join carries them all.
+	 */
+	private static function losesNarrowing(merge: Merge, values: Array<QueryNode>, conds: Array<QueryNode>, s: Seams): Bool {
+		final joined: Array<QueryNode> = conds.slice(merge.from);
+		final repeated: Null<String> = NodeShape.ownName(values[merge.from], s.shape);
+		return (merge.shape == Leading && BoolExprShape.orJoinStrandsNarrowing(joined[0], joined[1], s.shape))
+			|| (repeated != null && joined.exists(cond -> BoolExprShape.testsForNull(cond, repeated, s.shape)));
 	}
 
 }

@@ -116,7 +116,7 @@ typedef ReachedMethod = {
 
 	/** Records every own method `node` names, and those their bodies name in turn, as reached from `from` unless reached earlier. */
 	private function reach(node: QueryNode, from: Int, methods: Map<String, QueryNode>, first: Map<String, Int>): Void {
-		final name: Null<String> = ownName(node);
+		final name: Null<String> = NodeShape.ownName(node, _shape);
 		final method: Null<QueryNode> = name == null ? null : methods[name];
 		if (name != null && method != null) {
 			final known: Null<Int> = first[name];
@@ -126,15 +126,6 @@ typedef ReachedMethod = {
 			}
 		}
 		for (c in node.children) reach(c, from, methods, first);
-	}
-
-	/** The member name of a bare identifier or a `this.name` access, or null. */
-	private function ownName(node: QueryNode): Null<String> {
-		final self: Null<String> = _shape.selfReferenceText;
-		if (node.kind == _shape.identKind) return node.name == self ? null : node.name;
-		if (node.kind != _shape.fieldAccessKind || node.children.length != 1) return null;
-		final inner: QueryNode = node.children[0];
-		return inner.kind == _shape.identKind && inner.name == self ? node.name : null;
 	}
 
 }
