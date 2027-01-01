@@ -30,7 +30,9 @@ import sys.io.File;
 		final args: Args = new Args(argv);
 		final tree: Null<String> = args.option('--wt');
 		final repo: String = Repo.resolve(args.option('--repo'));
-		final queue: String = args.option('--queue') ?? ReconFacts.queueOf(repo);
+		final named: String = args.option('--queue') ?? '';
+		// a session that no dispatcher started has no `queue_file`, and the state then hands an empty value over
+		final queue: String = named == '' ? ReconFacts.queueOf(repo) : named;
 		final id: String = args.positionals(['<ID>'])[0];
 		if (tree == null) throw new UsageError('--wt is missing');
 		final line: Null<QueueLine> = QueueFile.find(File.getContent(queue), id);

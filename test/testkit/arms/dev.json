@@ -10911,6 +10911,22 @@
 			"note": "a fix round made here is thrown away for the result it began from"
 		},
 		{
+			"name": "M-CLOUD-CLAIM-EMPTY-QUEUE-IS-A-PATH",
+			"type": "dev.CloudClaim",
+			"method": "main",
+			"find": "named == ''",
+			"replace": "false",
+			"note": "a cloud session, which no dispatcher gave a queue file, cannot claim its line"
+		},
+		{
+			"name": "M-CLOUD-CLAIM-NAMED-QUEUE-UNREAD",
+			"type": "dev.CloudClaim",
+			"method": "main",
+			"find": "named == ''",
+			"replace": "true",
+			"note": "a wrong queue file is not reported, another one is read in its place"
+		},
+		{
 			"name": "M-CLOUD-CLAIM-UNKNOWN-LINE",
 			"type": "dev.CloudClaim",
 			"method": "main",

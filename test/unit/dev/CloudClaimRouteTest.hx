@@ -1,5 +1,6 @@
 package unit.dev;
 
+import anyparse.util.Compare;
 import dev.CloudRound;
 import dev.Dev;
 import dev.LandCloud;
@@ -16,8 +17,11 @@ private typedef ClaimedLine = {
 	/** The main checkout; its `origin` is a bare repository that holds no branch. */
 	final project: String;
 
-	/** The queue file, whose one line this is. */
+	/** The queue file of the project, whose one line this is. */
 	final queue: String;
+
+	/** Gives the session this value for `queue_file`, which holds the path of `queue` until then. */
+	final queueFileIs: (value: String) -> Void;
 
 	/** Where the line's worktree would stand. */
 	final tree: String;
@@ -145,6 +149,38 @@ private typedef ClaimedLine = {
 		});
 	}
 
+	/** A dispatcher gives its sessions `queue_file`; one that starts `slice-pipeline` by itself has an empty value in each command. */
+	@:pin('control')
+	@:killer('M-CLOUD-CLAIM-EMPTY-QUEUE-IS-A-PATH')
+	public function testASessionNoDispatcherStartedReadsTheQueueOfItsProject(): Void {
+		withClaim(line -> {
+			line.queueFileIs('');
+			Assert.equals('prepare', line.next('cloud_route'));
+			Assert.equals('sweep_probe', line.next('prepare'));
+			line.resultCameBack();
+			Assert.equals('cloud_mark', line.next('cloud_route'));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CLOUD-CLAIM-NAMED-QUEUE-UNREAD')
+	public function testAQueueFileThatIsNotThereIsNotReplacedByAnother(): Void {
+		withClaim(line -> {
+			line.queueFileIs('${line.queue}.gone');
+			Assert.equals('prepare_failed', line.next('cloud_route'));
+		});
+	}
+
+	/** Each of these holds with an empty value, or is out of reach of it. What reads the key anywhere else fails in such a session. */
+	@:pin('guard')
+	public function testOnlyTheClaimReadsTheQueueFileOfTheDispatcher(): Void {
+		final readers: Array<String> = [
+			for (name => state in WorkflowRoutes.statesOf(PIPELINE)) if (WorkflowRoutes.reads(state, 'queue_file')) name
+		];
+		readers.sort(Compare.compareString);
+		Assert.same(['cloud_route', 'misrouted', 'prepare'], readers);
+	}
+
 	private static function loseOrigin(line: ClaimedLine): Void {
 		Command.of(['git', 'remote', 'set-url', 'origin', '${line.project}-nowhere']).at(line.project).check();
 	}
@@ -156,12 +192,13 @@ private typedef ClaimedLine = {
 			final project: String = LiveGitTree.make(scratch);
 			final origin: String = scratch.file('origin.git');
 			final tree: String = scratch.file('wt/$LINE');
-			final queue: String = scratch.file('queue.yaml');
+			final queue: String = '$project/.claude/batch/queue.yaml';
+			var queueFile: String = queue;
 			final asked: String = scratch.file('asked');
 			final node: String = scratch.file('shims/node');
 			Command.of(['git', 'init', '-q', '--bare', origin]).check();
 			Command.of(['git', 'remote', 'add', 'origin', origin]).at(project).check();
-			for (file in [tree, node]) FileSystem.createDirectory(Path.directory(file));
+			for (file in [tree, node, queue]) FileSystem.createDirectory(Path.directory(file));
 			File.saveContent(queue, queueOf([]));
 			function run(state: WorkflowState, answer: Int): Int {
 				File.saveContent(asked, '');
@@ -173,7 +210,7 @@ private typedef ClaimedLine = {
 					.env('WF_PROJECT_ROOT', project)
 					.env('WT_ROOT', Path.directory(tree))
 					.env('SLICE', LINE)
-					.env('QUEUE', queue)
+					.env('QUEUE', queueFile)
 					.env('WT', tree)
 					.run();
 				return ran.status ?? -1;
@@ -181,6 +218,7 @@ private typedef ClaimedLine = {
 			body({
 				project: project,
 				queue: queue,
+				queueFileIs: value -> queueFile = value,
 				tree: tree,
 				cloud: '$tree-cloud',
 				resultCameBack: () -> File.saveContent(queue, queueOf(['    cloud_result: $BRANCH'])),

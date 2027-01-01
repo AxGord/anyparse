@@ -603,7 +603,7 @@ states:
     context_set:
       split_brief: |-
         You are the SPLITTER of anyparse line {{context.slice}}: you cut it into queue lines; you change no file, no queue, no tree.
-        Read: the line (`rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - ).*)*' "{{context.queue_file}}"`),
+        Read: the line (`rg -UP '^  - id: {{context.slice}}$(?:\n(?!  - ).*)*' "{{project_root}}/.claude/batch/queue.yaml"`),
         {{context.wt}}-logs/recon.md and, when it exists, {{context.wt}}-logs/report.md (a blocked worker's reason),
         {{project_root}}/.claude/workflows/lib/difficulty.md ("How to cut a split"), and the code read-only through
         `apq owner|mentions|callers|show --select` (run plain apq in Codex; the launcher sets APQ_BIN).
