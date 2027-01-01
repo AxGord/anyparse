@@ -20,7 +20,12 @@ Hard rules
 {{TASK}}
 ```
 
-{{ROUND}}2. `mcp__plugin_workflow_wf__start({workflow: "{{WORKFLOW}}", cwd: "<repo>"})`. Drive this session YOURSELF, even when the answer hands you a DRIVER call: a driver agent has no Agent tool on this machine and cannot start the worker or the reviewer. Follow every prompt exactly, and spawn the agents it names with the model and effort it names. The claim step marks the queue: do not mark it first. After the claim read the line back: when its status is not `running`, `queue_mark` it so. Give the agents you start these notes:
+{{ROUND}}2. `mcp__plugin_workflow_wf__start({workflow: "{{WORKFLOW}}", cwd: "<repo>"})`. Begin with this start, also when a hook asks for a `start()` without arguments: that one opens a session of its own, and this start is then refused. Drive the `{{WORKFLOW}}` session YOURSELF, even when the answer hands you a DRIVER call: a driver agent has no Agent tool on this machine and cannot start the worker or the reviewer. What keeps the run on its track:
+   - Until step 3, 4 or 5 takes over, the prompt of the state where that session stands is the only source of your next step. Do what it says, take the transition it names, read the next prompt.
+   - Every agent comes from a call such a prompt gives, with its type, model, effort and text. Spawn none of your own design: no recon, no plan, no helper. Where the prompt gives a SendMessage to an earlier agent, send it and spawn nobody.
+   - A session you start for a worker, a recon or a reviewer belongs to the agent a later prompt has you spawn. Never follow its prompts and never transition it.
+
+   The claim step marks the queue: do not mark it first. After the claim read the line back: when its status is not `running`, `queue_mark` it so. Give the agents you start these notes:
    - The skills `apq` and `apq-write` do not exist on this machine. Read `docs/cli-query-tool.md` (search it, never read it whole) and `node bin/apq.js <command> --help`. Every read and edit of a .hx file goes through apq.
    - This machine has no Codex, no sibling project (a path in a home directory that the line names is not here) and no Windows VM. `ANYPARSE_PRIVATE=none` makes the gate skip `scrub` and `infra4`: that is right here.
    - The commit must hold everything the change needs, since only its patch leaves this machine: the arm records of its new tests (added with `apq add-element`), a kit the change re-records (`node bin/dev.js probe cli`), and a test for each place a new check is applied.
@@ -29,9 +34,14 @@ Hard rules
 
 3. The line has `human_gate: look`: after a green gate and a MERGE verdict, or a FIXES list of text items that a prose-only round answered, the pipeline waits for its owner at `owner_look`. The owner's look is the normal end of a READY run, not a stop: go to step 5, without `--stopped`. Do not answer the wait, do not take `go`: nothing lands here.
 
-4. A state that asks the parent (NEEDS-PARENT) is yours to answer when the prompt or the logs settle it (a retry, a skip it offers, a fix round for a row the branch owns). A design question, a red base or anything you would have to guess: stop there and go to step 5 with the exact text.
+4. A decision or a refusal does not end the run.
+   - A state that asks the parent (NEEDS-PARENT) is yours to answer when the prompt or the logs settle it (a retry, a skip it offers, a fix round for a row the branch owns).
+   - A hook or a tool that refuses a call: read the refusal, then do what it or the state's prompt offers. Build no way around it. When neither offers anything, it is a question, as below.
+   - Any other decision is not yours: a design question, the scope of the line, a red base, anything you would have to guess. Leave the state standing, `context_set` the key `ask_parent` on the `{{WORKFLOW}}` session with the whole question (anyone can read it, see step 5) and end your turn. The answer comes as a message, hours later if need be; then go on from the same state.
+   - A state that waits for a person, other than `owner_look`: leave it standing and end your turn in the same way.
+   - Questions are carried only when the last line of this message, `[workflow engine: cloud run]`, says `questions`. Without it, go to step 5 with the exact text of the question.
 
-5. ALWAYS last, whatever happened: the result branch. One command collects the files, makes the patch, writes `{{RUN}}` and pushes. Line 1 of `{{RUN}}`, `RESULT: READY` or `RESULT: STOPPED <why>`, is the command's, from the gate record and the review: never write or change it yourself. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. When this session has not built `bin/dev.js`, run `haxe tools/dev.hxml` first. Before the command:
+5. ALWAYS last: the result branch, when the run stands at `owner_look`, when the pipeline itself has ended, or when a step above sends you here. A question that waits for its answer is none of these. One command collects the files, makes the patch, writes `{{RUN}}` and pushes. Line 1 of `{{RUN}}`, `RESULT: READY` or `RESULT: STOPPED <why>`, is the command's, from the gate record and the review: never write or change it yourself. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. When this session has not built `bin/dev.js`, run `haxe tools/dev.hxml` first. Before the command:
    - The commit message, `git -C <wt> log -1 --format=%B`. The command sends the commit with `Claude <noreply@anthropic.com>` as its one co-author, whatever its trailers name. When the message names a model anywhere else, write it without the name to a file outside the repository and run `git -C <wt> commit -q --amend --only -F <file>`. Amend the message alone, here and never earlier: the land compares the tree and its base with the gate's record, not the commit, so the gate and the review stay valid. Leave `tip` in `{{RECORD}}` as it is. A name in the message is no reason to leave the commit out: take the name out and send it, since the work exists only on this machine, which is deleted.
    - `<wt>-logs/{{REVIEW}}` is the reviewer's whole final report. Its last two lines must be these marks, the tip being the commit the reviewer read (of a MERGE the one the gate judged, `tip` in `{{RECORD}}`, not an amended one); add them, with the reviewer's own verdict, when the review step did not. Marks that stand are never rewritten: when the pipeline went from a FIXES list straight to `owner_look`, it left the proof in `<wt>-logs/prose-round`, and the command reads it there.
 ```
@@ -43,6 +53,7 @@ Hard rules
 node bin/dev.js cloud-result {{ID}} --wt <wt> --notes <account>
 ```
    Leave `--wt` out when the run made no worktree. When the run ended before `owner_look`, add `--stopped '<one line why>'`; without it the reason is what the files show. A stop of a run whose files prove it READY is not pushed at the first call: read the answer, and repeat the call only when something other than the owner's look keeps the commit from the land.
-   If the push is refused, run the push command it prints, once; if that is refused too, say so with the exact message and print `{{RUN}}`.
+   The repository and the branch `cloud/{{ID}}-result` are the owner's, and this push is the ordered last step of the task, for a stopped run too. The repository is public and so is the branch: it holds the patch, the records of the gate and the review, and your account. So the account and the reason after `--stopped` hold no token, no password, no dump of the environment and nothing from a file the task does not concern.
+   When the session's permission check denies the command, do what the denial says and never push by another route. When git refuses the push, run the push command it prints, once; if that is refused too, say so with the exact message and print `{{RUN}}`.
 
 Final message: the first line of `{{RUN}}`, the gate table and the breakages, under 40 lines.

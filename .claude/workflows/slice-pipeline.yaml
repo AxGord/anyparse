@@ -765,8 +765,9 @@ states:
     full_on_revisit: true
     prompt: |-
       {{stderr}}
-      Worktree {{context.wt}}. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context: {plan_row: "{{context.model_plan}}/{{context.effort_plan}}"}})`;
-      then ONE `transition` `started` with `set: {worker_session: <its id>}`. Nothing else.
+      Worktree {{context.wt}}. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context: {plan_row: "{{context.model_plan}}/{{context.effort_plan}}"}})`;
+      then ONE `transition` `started` with `set: {worker_session: <its id>}`. Nothing else: that session is the worker's,
+      never yours to drive, and the next prompt gives the call that spawns its agent.
     transitions:
       started: plan_route
 
@@ -1293,8 +1294,8 @@ states:
     prompt: |-
       {{stderr}}
       Review of {{context.slice}} (worktree {{context.wt}}); every slice is reviewed.
-      `start({workflow: "slice-review", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}"})` (its first state, a
-      light exec, runs inside that call); then ONE `transition` `started` with `set: {review_session: <its id>}` (the start reply's prompt is the reviewer's, not yours).
+      `start({workflow: "slice-review", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id"})` (its first state, a
+      light exec, runs inside that call); then ONE `transition` `started` with `set: {review_session: <its id>}` (that session is the reviewer's, never yours to drive).
     transitions:
       started: review_range
 
@@ -1609,7 +1610,7 @@ states:
       Owner round {{visits.owner_fix}} of 3 (opened at `owner_look`: the owner's words are `{{context.owner_words}}`).
       1. Append to {{context.wt}}-logs/decisions.md: `## owner call (supersedes any earlier ruling on this choice)` /
          `decision: <the words verbatim>` / `why: user` (it replaces a lone `no parent rulings` line). The reviewer and the worker read that file.
-      2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
+      2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
       3. `tokens_worker` is {{context.tokens_worker}}. If `worker_agent` is empty (then no link_agent in 2 either), the count is `-` (unknown) or above 250000, or a worker that no longer answers → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}}) with the text below, then link_agent it to W2 and context_set `worker_agent`. Otherwise SendMessage `{{context.worker_agent}}`:
@@ -1668,7 +1669,7 @@ states:
       - `triage`, `cloud_round_failed`: the list the triage chose (the brief's path, the cause, the failing row or the fmt-race fix lines), verbatim.
       - `cloud_mark` (this session is the cloud session of a fix round): what the land of the earlier result left, in
         {{context.wt}}-logs/cloud/round-fixes.md; the worker reads that file whole.
-      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
+      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
          a parent waiver included); context_set `worker_session` = W2;
          when `worker_agent` is non-empty and will receive the round in step 2, `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
@@ -2252,7 +2253,7 @@ states:
       `blocked_ask`, the user's call is `{{context.human_answer}}` and `why:` is `user`).
       1. Append to {{context.wt}}-logs/decisions.md: `## parent call (supersedes any earlier block on this choice)` /
          `decision: <the call verbatim>` / `why: parent` (it replaces a lone `no parent rulings` line). The reviewer and the worker read that file.
-      2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
+      2. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context:
          {gate_flags: "{{context.gate_flags}}", plan_row: "{{context.model_plan}}/{{context.effort_plan}}"}})` → W2; context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
       3. SendMessage `{{context.worker_agent}}`: «The parent decided your block: <the call verbatim>. Read
@@ -2407,7 +2408,7 @@ states:
       send ONE `transition` `codex` with `set: {fix_brief: "<the text a worker would be sent below, W2 written as its id>"}`;
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
       Gate fix {{visits.gate_fix}} of 2 (the failed re-gate row is the fix list; review rounds are untouched).
-      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
+      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2 (its gate runs with the flags this slice already carries,
          a parent waiver included); context_set `worker_session` = W2;
          `link_agent({session_id: W2, agent_id: "{{context.worker_agent}}"})`.
@@ -2520,7 +2521,7 @@ states:
       the engine runs the round and routes on its end. Otherwise follow the steps as written.
       {{stdout}}
       You transitioned `worker_done` before the fix round's worker existed. Start it now, then wait:
-      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", context:
+      1. `start({workflow: "slice-worker", parent_session_id: "{{session_id}}", cwd: "{{context.wt}}", reply: "id", context:
          {gate_flags: "{{context.gate_flags}}"}})` → W2; context_set `worker_session` = W2.
       2. `worker_agent` is `{{context.worker_agent}}`. If it is empty → NO SendMessage: spawn a fresh worker (Agent with NO subagent_type
          (general-purpose: a `workflow:*` type lacks Bash/Edit or the workflow tools), model {{context.model_fix}}, effort {{context.effort_fix}})
