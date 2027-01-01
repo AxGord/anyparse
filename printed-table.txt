@@ -1,0 +1,20 @@
+build          passed    225.6s
+suite          passed   3691.4s  27227 tests / 499899 assertions / 0F / 0E, 1 shard(s); whole suite — src/anyparse/grammar/haxe/query/HaxeConstructs.hx is under src/anyparse/grammar/…  waited 2303s
+lists          passed      4.8s  classes 2054 pins 10588 (+3) arms 10444 (+4) claims 280 dead 0 bases 6  waited 52s
+corpus         not run     0.0s  its branch left no report: /opt/wf-market/workflow/scripts/wf-run timed out after 7200000 ms — /home/user/.wt/anyparse/INTROPARAM-OPTIONAL-PARAM-LOST-logs/slice-gate/rows/suite.json.log
+mutation-auto  passed   7076.0s  total: 122 mutant(s), 29 killed (0 hung), 65 survived, 0 accepted, 0 equivalent, 28 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 7068s (plan 44s, reach 6242s, render 29s, build 471s, runs 283s), thread-seconds 7009 — resumed: 0 verdict(s)
+fmt            passed    516.2s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed   2176.1s  0 new on 2153 file(s)
+jvm            passed     50.1s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.7s  none configured, declared
+artifacts      passed      0.1s  11 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     31.4s  3 functions, 0 unreached, 1 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed    124.0s  7 kit(s), 1083 invocations  waited 2178s
+typer probes   passed     71.4s  waited 607s
+arms           skipped     0.0s  19 arms killed at the last gate, untouched since
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.1s

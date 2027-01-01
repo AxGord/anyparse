@@ -1,0 +1,416 @@
+From 4f8546b71772fedf98e11669860d235cd4525512 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 07:54:38 +0000
+Subject: [PATCH] introduce-parameter-object folds an optional parameter as an
+ optional field and refuses one with a default value
+
+Folding `?b:String` wrote the field `b:String` into the generated typedef, so an object that leaves b out, as a
+call could before, did not compile. The op read a parameter's name and type and nothing of how a call may leave
+it out. It now marks the field by the grammar's optional parameter kind (`?b:String`).
+
+A parameter with a default value (`c:Int = 3`, with or without `?`) is refused with the parameter and its default
+named: no field of a structure holds a default, and the fold dropped it without a word. A default on a parameter
+outside the folded run stays in the signature. A call in the file that leaves an argument out still refuses the
+whole fold, as before, so no default has to move to a call site; a test now holds that refusal.
+
+`Constructs.structureType` takes `DeclaredField`s, a name, a type and whether a value may lack it, in place of
+method parameters, and the Haxe builder states them through the alias nodes `structureField` already uses; the
+typedef node that knew required fields only is gone. The callback record of `callback-out-param` states its fields
+as required, as before.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFenAK9uvtuvxYmNknw
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/refactoring.md                     |  2 +-
+ .../check/common/design/CallbackFold.hx       |  4 +-
+ .../grammar/haxe/query/HaxeConstructs.hx      | 16 ++++---
+ src/anyparse/grammar/haxe/query/HaxeNodes.hx  | 11 -----
+ src/anyparse/query/Constructs.hx              |  9 ++--
+ .../query/IntroduceParameterObject.hx         | 47 ++++++++++++++-----
+ .../arms/anyparse.grammar.haxe.query.json     | 12 ++++-
+ test/testkit/arms/anyparse.query.json         | 24 ++++++++++
+ .../expressions/RefusingConstructsPlugin.hx   |  2 +-
+ .../grammar/haxe/query/HaxeConstructsTest.hx  | 28 +++++++----
+ .../IntroduceParameterObjectSliceTest.hx      | 31 ++++++++++++
+ 11 files changed, 141 insertions(+), 45 deletions(-)
+
+diff --git a/docs/guide/refactoring.md b/docs/guide/refactoring.md
+index 17dff6928..b97544201 100644
+--- a/docs/guide/refactoring.md
++++ b/docs/guide/refactoring.md
+@@ -29,5 +29,5 @@ had it. Deleting a member that is the ONLY declaration of its region takes the r
+ | `safe-delete` | remove a member only when no reference to it survives across the scope — the guarded, cross-file, any-visibility form of `remove-member`; any `x.member` access or bare in-type reference blocks the deletion (self-recursion excluded) and is listed; with no `<member>` it removes a whole type the same way — the file when it is the module's only type, its declaration otherwise — and any type position, `new`, static access, import, `#if` branch, reflective string, `@:keep` / `@:expose`, an enum constructor (or enum abstract value) named bare, a `using` of the module of a type with a static function (a static extension) or a same-named type blocks it and is listed; comments, directives, ambient import sources and test companions are named, never removed |
+ | `encapsulate-field` | turn a stored `var` field into an `@:isVar` property with `get_`/`set_` accessors — the field stays the backing storage so no reference is renamed; requires a plain, non-final, non-static, explicitly-typed instance field |
+ | `make-final` | turn a mutable `var` field into `final` when it is never reassigned after its single initialisation (any write outside the constructor, cross-file `obj.field =` included, refuses) — unblocks the `move-member` instance path, whose final-fields contract needs it |
+-| `introduce-parameter-object` | replace a contiguous run of a function's parameters with one object parameter of a generated `typedef` — rewrites the signature, the body's references (`x` → `point.x`), and every resolvable in-file call site (`f(1, 2)` → `f({x: 1, y: 2})`); reuses the `remove-param` call-site completeness proof; a short `$x` string-interpolation use is refused |
++| `introduce-parameter-object` | replace a contiguous run of a function's parameters with one object parameter of a generated `typedef` — rewrites the signature, the body's references (`x` → `point.x`), and every resolvable in-file call site (`f(1, 2)` → `f({x: 1, y: 2})`); an optional parameter (`?y:Int`) becomes an optional field (`?y:Int`), and a parameter with a default value is refused, since no field holds a default; reuses the `remove-param` call-site completeness proof, so a call that leaves an argument out refuses the change; a short `$x` string-interpolation use is refused |
+ | `symbols` / `importers` / `declares` | list top-level type declarations across a scope / files importing a module / the declaration site(s) of one named type |
+diff --git a/src/anyparse/check/common/design/CallbackFold.hx b/src/anyparse/check/common/design/CallbackFold.hx
+index ce0994169..708b724e4 100644
+--- a/src/anyparse/check/common/design/CallbackFold.hx
++++ b/src/anyparse/check/common/design/CallbackFold.hx
+@@ -192,7 +192,9 @@ typedef FoldRecord = {
+ 		final build: Constructs = seams.build;
+ 		final source: String = callee.unit.source;
+ 		final top: Null<QueryNode> = topOf(callee.owner, callee.unit);
+-		final declared: Null<Built> = build.structureType(record.name, record.fields);
++		final declared: Null<Built> = build.structureType(
++			record.name, [ for (field in record.fields) { name: field.name, type: field.type, optional: false } ]
++		);
+ 		final typed: Null<Built> = build.typeRef(record.name);
+ 		final first: Null<QueryNode> = body.children[0];
+ 		if (top == null || declared == null || typed == null) return 'the grammar builds no record type \'${record.name}\'';
+diff --git a/src/anyparse/grammar/haxe/query/HaxeConstructs.hx b/src/anyparse/grammar/haxe/query/HaxeConstructs.hx
+index 5aa21dd65..b35c394cd 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeConstructs.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeConstructs.hx
+@@ -459,13 +459,17 @@ using Lambda;
+ 			? null : _parseBack.rooted(written.substring(span.from, span.to), ParameterDeclaration, HaxeParseBackKinds.PARAMETER);
+ 	}
+ 
+-	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
+-		final typed: Null<Array<{ name: String, type: HxTypeT }>> = isName(name) ? typedFields(fields) : null;
+-		return typed == null
++	public function structureType(name: String, fields: Array<DeclaredField>): Null<Built> {
++		final stated: Array<Parameter> = [ for (field in fields) { name: field.name, type: field.type } ];
++		final typed: Null<Array<{ name: String, type: HxTypeT }>> = isName(name) ? typedFields(stated) : null;
++		final decl: Null<HxDeclT> = typed == null
+ 			? null
+-			: _parseBack.rooted(
+-				HaxeModuleTriviaWriter.writeHxDeclNode(HaxeNodes.structureTypedef(name, typed)), TypeDeclaration, HaxeParseBackKinds.TYPEDEF
+-			);
++			: HaxeDeclarationNodes.aliasDecl(name, [], [
++				for (i => field in typed)
++					HaxeDeclarationNodes.bare(HaxeDeclarationNodes.structureMember(field.name, field.type, fields[i].optional))
++			], false);
++		return decl == null
++			? null : _parseBack.rooted(HaxeModuleTriviaWriter.writeHxDeclNode(decl), TypeDeclaration, HaxeParseBackKinds.TYPEDEF);
+ 	}
+ 
+ 	/** The field is written as the one field of a structure, and cut out of it. */
+diff --git a/src/anyparse/grammar/haxe/query/HaxeNodes.hx b/src/anyparse/grammar/haxe/query/HaxeNodes.hx
+index 7b4b7f253..1fc4dfb49 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeNodes.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeNodes.hx
+@@ -407,17 +407,6 @@ import haxe.Exception;
+ 		return structure;
+ 	}
+ 
+-	/** A typedef `name` of an anonymous structure holding `fields` in order. */
+-	public static function structureTypedef(name: String, fields: Array<{ name: String, type: HxTypeT }>): HxDeclT {
+-		final decl: HxDeclT = Converters.rawToPaired_HxDecl(TypedefDecl({ name: name, typeParams: null, type: HxType.DollarType('_') }));
+-		switch decl {
+-			case TypedefDecl(body, _):
+-				body.type = structureOf(fields);
+-			case _:
+-		}
+-		return decl;
+-	}
+-
+ 	/** A structure literal holding `fields` in order. */
+ 	public static function structureLiteral(fields: Array<{ name: String, value: HxExprT }>): HxExprT {
+ 		final literal: HxExprT = Converters.rawToPaired_HxExpr(
+diff --git a/src/anyparse/query/Constructs.hx b/src/anyparse/query/Constructs.hx
+index ba3663cd8..7b0d188c1 100644
+--- a/src/anyparse/query/Constructs.hx
++++ b/src/anyparse/query/Constructs.hx
+@@ -165,6 +165,9 @@ typedef Parameter = { final name: String; final type: Built; }
+ /** A field of a structure value: its name and the expression it holds. */
+ typedef FieldValue = { final name: String; final value: Built; }
+ 
++/** A field a structure type declares: its name, its type, and whether a value of the structure may lack it. */
++typedef DeclaredField = { final name: String; final type: Built; final optional: Bool; }
++
+ /**
+  * One arm of a choice among patterns: `body` runs, a statement or a run of them, or is the value, an expression, where one of
+  * `patterns`, each an expression, matches.
+@@ -399,10 +402,10 @@ typedef TypeHeader = {
+ 	public function parameter(name: String, type: Built): Null<Built>;
+ 
+ 	/**
+-	 * The declaration of a type `name` that is an anonymous structure holding `fields` in order, each typed as its `type` says.
+-	 * Null when a type is no type reference or a name is no identifier.
++	 * The declaration of a type `name` that is an anonymous structure holding `fields` in order, each typed as its `type` says
++	 * and one a value may lack when `optional`. Null when a type is no type reference or a name is no identifier.
+ 	 */
+-	public function structureType(name: String, fields: Array<Parameter>): Null<Built>;
++	public function structureType(name: String, fields: Array<DeclaredField>): Null<Built>;
+ 
+ 	/**
+ 	 * The field `name` of type `type` (a type reference) a structure declares, which a value of it may lack when `optional`.
+diff --git a/src/anyparse/query/IntroduceParameterObject.hx b/src/anyparse/query/IntroduceParameterObject.hx
+index 9a7ca7d02..de9ee1aaf 100644
+--- a/src/anyparse/query/IntroduceParameterObject.hx
++++ b/src/anyparse/query/IntroduceParameterObject.hx
+@@ -3,8 +3,8 @@ package anyparse.query;
+ import anyparse.query.CallSites.CollectResult;
+ import anyparse.query.CanonicalEdit.EditResult;
+ import anyparse.query.Constructs.Built;
++import anyparse.query.Constructs.DeclaredField;
+ import anyparse.query.Constructs.FieldValue;
+-import anyparse.query.Constructs.Parameter;
+ import anyparse.query.GrammarPlugin.RefShape;
+ import anyparse.query.Refs.RefKind;
+ import anyparse.runtime.Span;
+@@ -12,8 +12,13 @@ import anyparse.util.Compare;
+ 
+ using anyparse.util.Strings;
+ 
+-/** A resolved parameter to fold into the object: its name, type source, and node. */
+-private typedef Field = { var name: String; var type: String; var node: QueryNode; }
++/** A resolved parameter to fold into the object: its name, type source, whether a call may leave it out, and its node. */
++private typedef Field = {
++	var name: String;
++	var type: String;
++	var optional: Bool;
++	var node: QueryNode;
++}
+ 
+ /** Everything resolved before edits are built. */
+ private typedef Prep = {
+@@ -52,7 +57,9 @@ private enum Prepared {
+  * ## Boundary
+  *
+  * The chosen parameters must be a CONTIGUOUS run and each must carry an
+- * explicit type (the typedef needs field types). Reuses the `CallSites`
++ * explicit type (the typedef needs field types). An optional parameter
++ * (`?y:Int`) becomes an optional field; one with a default value is
++ * refused, since no field holds a default. Reuses the `CallSites`
+  * completeness proof: an unresolvable / receiver-qualified / arity-
+  * mismatched call refuses the whole change (like `remove-param`). A
+  * parameter used through a short string interpolation is refused (a braced
+@@ -154,7 +161,7 @@ private enum Prepared {
+ 		final rngNN: { start: Int, end: Int } = rng;
+ 
+ 		final fields: Array<Field> = [];
+-		final typeErr: Null<String> = resolveFields(params, rngNN, source, plugin, fields);
++		final typeErr: Null<String> = resolveFields(params, rngNN, source, plugin, shape, fields);
+ 		if (typeErr != null) return Refused(typeErr);
+ 
+ 		final obj: String = objName ?? SourceText.lowerCamel(typeName);
+@@ -194,9 +201,13 @@ private enum Prepared {
+ 		return { start: indices[0], end: indices[indices.length - 1] };
+ 	}
+ 
+-	/** Resolve each param in the range to a typed field (in signature order). Non-null error on a missing type. */
++	/**
++	 * Resolve each param in the range to a typed field (in signature order), optional where the parameter is. Non-null error
++	 * on a missing type, and on a default value: a structure's field carries none, so a call that left the parameter out
++	 * would lose it.
++	 */
+ 	private static function resolveFields(
+-		params: Array<QueryNode>, rng: { start: Int, end: Int }, source: String, plugin: GrammarPlugin, out: Array<Field>
++		params: Array<QueryNode>, rng: { start: Int, end: Int }, source: String, plugin: GrammarPlugin, shape: RefShape, out: Array<Field>
+ 	): Null<String> {
+ 		final provider: Null<TypeInfoProvider> = plugin is TypeInfoProvider ? cast plugin : null;
+ 		final types: Map<Int, String> = provider != null ? provider.declaredTypeSources(source) : [];
+@@ -207,9 +218,18 @@ private enum Prepared {
+ 			if (pName == null || pSpan == null) return 'a folded parameter has no name / span';
+ 			final type: Null<String> = types[pSpan.from];
+ 			if (type == null) return 'parameter "$pName" has no explicit type — introduce-parameter-object needs one';
++			final defaultSpan: Null<Span> = CtorFieldFold.declInitializer(p, shape)?.span;
++			if (defaultSpan != null)
++				return 'parameter "$pName" has a default value (${source.substring(defaultSpan.from, defaultSpan.to)}), which no field of '
++					+ 'an object holds — drop the default and pass the value at every call first, then retry';
+ 			final pNameNN: String = pName;
+ 			final typeNN: String = type;
+-			out.push({ name: pNameNN, type: typeNN, node: p });
++			out.push({
++				name: pNameNN,
++				type: typeNN,
++				optional: p.kind == shape.optionalParamKind,
++				node: p
++			});
+ 		}
+ 		return null;
+ 	}
+@@ -299,16 +319,19 @@ private enum Prepared {
+ 		return null;
+ 	}
+ 
+-	/** The declaration of the structure type `typeName` holding `fields`; null when the grammar builds none. */
++	/**
++	 * The declaration of the structure type `typeName` holding `fields`, an
++	 * optional one as a field a value may lack; null when the grammar builds none.
++	 */
+ 	private static function structureOf(build: Constructs, typeName: String, fields: Array<Field>): Null<Built> {
+-		final typed: Array<Parameter> = [];
++		final members: Array<DeclaredField> = [];
+ 		for (f in fields) {
+ 			final spelled: Null<Built> = build.typeRef(f.type);
+ 			if (spelled == null) return null;
+ 			final type: Built = spelled;
+-			typed.push({ name: f.name, type: type });
++			members.push({ name: f.name, type: type, optional: f.optional });
+ 		}
+-		return build.structureType(typeName, typed);
++		return build.structureType(typeName, members);
+ 	}
+ 
+ }
+diff --git a/test/testkit/arms/anyparse.grammar.haxe.query.json b/test/testkit/arms/anyparse.grammar.haxe.query.json
+index 553427a61..437187244 100644
+--- a/test/testkit/arms/anyparse.grammar.haxe.query.json
++++ b/test/testkit/arms/anyparse.grammar.haxe.query.json
+@@ -692,10 +692,18 @@
+ 			"name": "M-CONSTRUCTS-STRUCTTYPE-NAME",
+ 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+ 			"method": "structureType",
+-			"find": "isName(name) ? typedFields(fields) : null",
+-			"replace": "typedFields(fields)",
++			"find": "isName(name) ? typedFields(stated) : null",
++			"replace": "typedFields(stated)",
+ 			"note": "the type name is taken as written, so a name that spells type parameters is declared as a generic type"
+ 		},
++		{
++			"name": "M-CONSTRUCTS-STRUCTTYPE-OPTIONAL",
++			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
++			"method": "structureType",
++			"find": "fields[i].optional",
++			"replace": "false",
++			"note": "a field a value may lack is declared as one every value must hold"
++		},
+ 		{
+ 			"name": "M-CONSTRUCTS-STRUCTLIT-VALUE-KIND",
+ 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..9a533cfa7 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -18114,6 +18114,30 @@
+ 			"replace": "final build: Null<Constructs> = new anyparse.grammar.haxe.query.HaxeQueryPlugin().constructs();",
+ 			"note": "the object parameter, its type and the call-site literals are built by a grammar other than the one the op runs under, so a grammar that builds none still gets them"
+ 		},
++		{
++			"name": "M-INTROPARAM-OPTIONAL-FIELD-REQUIRED",
++			"type": "anyparse.query.IntroduceParameterObject",
++			"method": "resolveFields",
++			"find": "optional: p.kind == shape.optionalParamKind",
++			"replace": "optional: false",
++			"note": "a folded parameter a call may leave out becomes a field every value must hold, so a caller that left it out cannot state the object"
++		},
++		{
++			"name": "M-INTROPARAM-DEFAULT-FOLDED",
++			"type": "anyparse.query.IntroduceParameterObject",
++			"method": "resolveFields",
++			"find": "if (defaultSpan != null)",
++			"replace": "if (defaultSpan != null && source.length < 0)",
++			"note": "a folded parameter with a default value is folded and its default dropped without a word"
++		},
++		{
++			"name": "M-INTROPARAM-OMITTED-ARGUMENT-FOLDED",
++			"type": "anyparse.query.IntroduceParameterObject",
++			"method": "callSiteEdits",
++			"find": "if (args.length != prep.params.length)",
++			"replace": "if (args.length > prep.params.length)",
++			"note": "a call that leaves an argument out is taken as one passing every argument, so the fold reads an argument that is not there instead of refusing"
++		},
+ 		{
+ 			"name": "M-ENCAPSULATE-PROPERTY-REFUSAL",
+ 			"type": "anyparse.query.EncapsulateField",
+diff --git a/test/unit/check/haxe/expressions/RefusingConstructsPlugin.hx b/test/unit/check/haxe/expressions/RefusingConstructsPlugin.hx
+index a32666953..fa50d0641 100644
+--- a/test/unit/check/haxe/expressions/RefusingConstructsPlugin.hx
++++ b/test/unit/check/haxe/expressions/RefusingConstructsPlugin.hx
+@@ -219,7 +219,7 @@ import anyparse.runtime.Span;
+ 		return _declarations ? null : _inner.parameter(name, type);
+ 	}
+ 
+-	public function structureType(name: String, fields: Array<Parameter>): Null<Built> {
++	public function structureType(name: String, fields: Array<DeclaredField>): Null<Built> {
+ 		return _declarations ? null : _inner.structureType(name, fields);
+ 	}
+ 
+diff --git a/test/unit/grammar/haxe/query/HaxeConstructsTest.hx b/test/unit/grammar/haxe/query/HaxeConstructsTest.hx
+index b45c297ee..5175fb8bd 100644
+--- a/test/unit/grammar/haxe/query/HaxeConstructsTest.hx
++++ b/test/unit/grammar/haxe/query/HaxeConstructsTest.hx
+@@ -350,23 +350,35 @@ using anyparse.util.Arrays;
+ 		Assert.isNull(build.parameter('a, b', sure(build.typeRef('Point'))), 'a name that is no identifier');
+ 	}
+ 
+-	/** A structure type is a typedef of its fields in order; a part that is no type reference or a name that is no identifier fails. */
++	/**
++	 * A structure type is a typedef of its fields in order, marked where a value may lack one; a part that is no type reference
++	 * or a name that is no identifier fails.
++	 */
+ 	@:pin('control')
+ 	@:killer('M-CONSTRUCTS-STRUCTTYPE-PART-KIND')
+ 	@:killer('M-CONSTRUCTS-STRUCTTYPE-FIELD-NAME')
+ 	@:killer('M-CONSTRUCTS-STRUCTTYPE-NAME')
++	@:killer('M-CONSTRUCTS-STRUCTTYPE-OPTIONAL')
+ 	public function testAStructureTypeHoldsItsFieldsInOrder(): Void {
+ 		final build: Constructs = constructs();
+ 		final int: Built = sure(build.typeRef('Int'));
+ 		final list: Built = sure(build.typeRef('Array<String>'));
+-		Assert.equals(
+-			'typedef Point = {x:Int, tags:Array<String>}',
+-			build.structureType('Point', [{ name: 'x', type: int }, { name: 'tags', type: list }])?.text
++		Assert.equals('typedef Point = {x:Int, tags:Array<String>}', build.structureType('Point', [
++			{ name: 'x', type: int, optional: false },
++			{ name: 'tags', type: list, optional: false }
++		])?.text);
++		Assert.equals('typedef Point = {x:Int, ?tags:Array<String>}', build.structureType('Point', [
++			{ name: 'x', type: int, optional: false },
++			{ name: 'tags', type: list, optional: true }
++		])?.text);
++		Assert.equals(TypeDeclaration, build.structureType('Point', [{ name: 'x', type: int, optional: false }])?.kind);
++		Assert.isNull(
++			build.structureType('Point', [{ name: 'x', type: copied(build, 'Int'), optional: false }]), 'an expression is no type reference'
++		);
++		Assert.isNull(
++			build.structureType('Point', [{ name: 'x:Int, y', type: int, optional: false }]), 'a field name that is no identifier'
+ 		);
+-		Assert.equals(TypeDeclaration, build.structureType('Point', [{ name: 'x', type: int }])?.kind);
+-		Assert.isNull(build.structureType('Point', [{ name: 'x', type: copied(build, 'Int') }]), 'an expression is no type reference');
+-		Assert.isNull(build.structureType('Point', [{ name: 'x:Int, y', type: int }]), 'a field name that is no identifier');
+-		Assert.isNull(build.structureType('Point<T>', [{ name: 'x', type: int }]), 'a type name that is no identifier');
++		Assert.isNull(build.structureType('Point<T>', [{ name: 'x', type: int, optional: false }]), 'a type name that is no identifier');
+ 	}
+ 
+ 	/** A structure type with no name of its own is a type reference holding its fields in order. */
+diff --git a/test/unit/query/IntroduceParameterObjectSliceTest.hx b/test/unit/query/IntroduceParameterObjectSliceTest.hx
+index b7990a9a1..a81514c68 100644
+--- a/test/unit/query/IntroduceParameterObjectSliceTest.hx
++++ b/test/unit/query/IntroduceParameterObjectSliceTest.hx
+@@ -76,6 +76,37 @@ class IntroduceParameterObjectSliceTest extends Test {
+ 		Assert.isTrue(text.contains('$${t.a}-$${t.b}'), 'braced interpolation rewritten through the object');
+ 	}
+ 
++	/** A parameter a call may leave out becomes a field a value may lack; a required one beside it stays required. */
++	@:pin('control')
++	@:killer('M-INTROPARAM-OPTIONAL-FIELD-REQUIRED')
++	public function testOptionalParamBecomesAnOptionalField(): Void {
++		final src: String = 'package pkg;\n\nclass C {\n\tpublic function new() {}\n\tpublic function f(a:Int, ?b:String, c:Int = '
++			+ '3):String return a + b + c;\n\tpublic function g():String return f(1, "x", 2);\n}';
++		final text: String = okFold(src, 'f', ['a', 'b'], 'P', null);
++		Assert.isTrue(text.contains('typedef P = {a:Int, ?b:String}'), 'the optional parameter is an optional field:\n$text');
++		Assert.isTrue(text.contains('f(p:P, c:Int = 3)'), 'a default outside the run stays in the signature:\n$text');
++		Assert.isTrue(text.contains('f({a: 1, b: "x"}, 2)'), 'call site folded:\n$text');
++	}
++
++	/** A call in the file that leaves an optional argument out refuses the whole fold, the calls passing every argument included. */
++	@:pin('control')
++	@:killer('M-INTROPARAM-OMITTED-ARGUMENT-FOLDED')
++	public function testACallLeavingAnArgumentOutRefuses(): Void {
++		final src: String = 'package pkg;\n\nclass C {\n\tpublic function new() {}\n\tpublic function f(a:Int, ?b:String):Int return a;\n'
++			+ '\tpublic function g():Int return f(1, "x");\n\tpublic function h():Int return f(1);\n}';
++		assertErr('omitted optional arguments', introduce(src, 'f', ['a', 'b'], 'P', null));
++	}
++
++	/** A folded parameter with a default value is refused, written `?` or not: no field of a structure holds a default. */
++	@:pin('control')
++	@:killer('M-INTROPARAM-DEFAULT-FOLDED')
++	public function testDefaultedParamRefused(): Void {
++		final src: String = 'package pkg;\n\nclass C {\n\tpublic function new() {}\n'
++			+ '\tpublic function f(a:Int, c:Int = 3, ?d:Int = 4):Int return a + c + d;\n\tpublic function g():Int return f(1, 2, 5);\n}';
++		assertErr('parameter "c" has a default value (3)', introduce(src, 'f', ['a', 'c'], 'P', null));
++		assertErr('parameter "d" has a default value (4)', introduce(src, 'f', ['d'], 'P', null));
++	}
++
+ 	/** An unknown parameter is refused. */
+ 	public function testNoSuchParamRefused(): Void {
+ 		final src: String = 'package pkg;\n\nclass C {\n\tpublic function new() {}\n\tpublic function f(a:Int):Int return a;\n}';
+-- 
+2.43.0
+
