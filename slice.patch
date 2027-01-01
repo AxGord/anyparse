@@ -1,0 +1,746 @@
+From d7a494924ebea11b95079bf87ae1065828548a1b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 18:23:08 +0000
+Subject: [PATCH] the separator loop of a conditional branch body keeps the
+ comment that closes the branch, so fmt no longer refuses or moves it
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A branch body Star whose elements carry a separator went to a try-parse loop that only rewound when the next
+element did not parse. The own-line comment scanned last was then left to the region's closing literal, which
+dropped it, or to the next `#elseif` / `#else`, which took it as its own and wrote a blank line above it.
+Member branches and the statement-level `#else` go through two other loops, and both kept it.
+
+`starBranchExitArm` is now the one exit of all three loops: with `@:fmt(padTrailing)` the closing comments and the
+blank line above them go to the trailing slots of the branch, without it the caller's rewind runs. The two
+copies of that arm are gone, and the separator loop takes its exit arm as a parameter.
+
+The change reaches every Star of that loop: the statement `#if` and `#elseif`, the branches of an assigned
+region (`x = #if a … #else … #end`), and the `#if` and `#elseif` bodies in an array, an object literal, a call and a
+parameter list. Each has a test on its exact text.
+
+A branch of comments alone has no pad before the marker after it. A block comment glued that marker to itself, and
+a line comment asked for an optional break, which alignedDecrease and fixedZero do not read as a fresh line, so
+the marker stood at the body's column. `regionMarkerBreakExpr` gives such a branch a plain line break in every
+region. This changes a pinned layout: a member branch of a block comment alone used to end `/* only */#end`, and now
+puts the `#end` on its own line, as it does after a line comment.
+
+The two blank-line arms cut the two copies, so they are one arm on the shared exit. Two arms are new, on the
+separator loop's use of it and on the break after a branch of comments alone.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFdQy5cdiQm5eWKxySg
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ src/anyparse/macro/ParseDispatchLowering.hx   |  24 +++
+ src/anyparse/macro/StarFieldLowering.hx       |  33 ++-
+ src/anyparse/macro/StarLoopLowering.hx        |  65 ++----
+ src/anyparse/macro/TriviaTryparseLowering.hx  |  16 +-
+ src/anyparse/macro/WriterLoweringSupport.hx   |  17 ++
+ test/probes/comments/kit.json                 |  45 +++-
+ test/testkit/arms/anyparse.macro.json         |  28 ++-
+ .../haxe/HxCondBranchCommentAfterBlankTest.hx |  10 +-
+ .../haxe/HxCondCommentDirectiveSeamTest.hx    |  24 +--
+ .../haxe/HxCondSepBranchTrailCommentTest.hx   | 197 ++++++++++++++++++
+ 10 files changed, 357 insertions(+), 102 deletions(-)
+ create mode 100644 test/unit/grammar/haxe/HxCondSepBranchTrailCommentTest.hx
+
+diff --git a/src/anyparse/macro/ParseDispatchLowering.hx b/src/anyparse/macro/ParseDispatchLowering.hx
+index f347cbe1b..f175888de 100644
+--- a/src/anyparse/macro/ParseDispatchLowering.hx
++++ b/src/anyparse/macro/ParseDispatchLowering.hx
+@@ -943,6 +943,30 @@ using anyparse.macro.MetaInspect;
+ 		};
+ 	}
+ 
++	/**
++	 * How a try-parse trivia Star outside `@:fmt(nestBody)` leaves its loop when the next element does not parse.
++	 *
++	 * With `branchTrail` (`@:fmt(padTrailing)`: the body of a conditional branch) the own-line comments scanned last belong to
++	 * this branch, so they go to its trailing slots, the blank line before them included, and the cursor moves past them. In
++	 * every other case `rewind` puts the cursor back, so the enclosing Star scans the same trivia again.
++	 */
++	private static function starBranchExitArm(trailBBLocal: String, trailLCLocal: String, branchTrail: Bool, rewind: Expr): Expr {
++		return branchTrail
++			? macro {
++				if (_lead.leadingComments.length > 0) {
++					$i{trailBBLocal} = _lead.blankBefore;
++					$i{trailLCLocal} = _lead.leadingComments;
++					ctx.pos = _afterTriviaPos;
++				} else
++					$rewind;
++				break;
++			}
++			: macro {
++				$rewind;
++				break;
++			};
++	}
++
+ 	/**
+ 	 * Call-site first-token gate for a `@:tryparse` Star loop: a declared
+ 	 * local plus the same or-chain the Alt dispatch guards use, and the
+diff --git a/src/anyparse/macro/StarFieldLowering.hx b/src/anyparse/macro/StarFieldLowering.hx
+index 7bb6f3c94..bf5ec0ac7 100644
+--- a/src/anyparse/macro/StarFieldLowering.hx
++++ b/src/anyparse/macro/StarFieldLowering.hx
+@@ -463,7 +463,9 @@ final class StarFieldLowering {
+ 	 *    iteration (before `collectTrivia`) so the enclosing Star
+ 	 *    re-scans the bytes and attaches trivia to the correct site.
+ 	 *    Trailing slots stay at defaults — orphan trivia propagates
+-	 *    outward, not into `TrailingLeading`.
++	 *    outward, not into `TrailingLeading` — unless the Star is
++	 *    `@:fmt(nestBody)` or `@:fmt(padTrailing)`, whose exit arm keeps
++	 *    its closing comments there.
+ 	 *
+ 	 * `@:sep` combined with `@:trivia` is rejected upstream in
+ 	 * `emitStarFieldSteps` — no current grammar combines them and its
+@@ -508,6 +510,7 @@ final class StarFieldLowering {
+ 		}
+ 		final tryparse: Bool = starNode.hasMeta(':tryparse');
+ 		final nestBody: Bool = starNode.fmtHasFlag('nestBody');
++		final branchTrail: Bool = starNode.fmtHasFlag('padTrailing');
+ 		if (openText != null) {
+ 			parseSteps.push(macro expectLit(ctx, $v{openText}));
+ 			// ω-open-delim-interiority: mirror of the Alt-branch barrier in
+@@ -565,7 +568,8 @@ final class StarFieldLowering {
+ 		// dropped. Paired with the two synth slots on the parent Seq
+ 		// type (see `TriviaTypeSynth.buildStarTrailingSlots`).
+ 		//
+-		// In `@:tryparse` mode the rewind-on-fail path uncaptures any
++		// In `@:tryparse` mode, outside the exit arms that keep a closing
++		// comment, the rewind-on-fail path uncaptures any
+ 		// trivia the failed iteration had already scanned, so the
+ 		// trailing slots stay at their zero-initialised defaults — orphan
+ 		// trivia propagates outward through the enclosing Star's own
+@@ -617,9 +621,8 @@ final class StarFieldLowering {
+ 			// rewinds + breaks via the existing try/catch. The
+ 			// `blockEnded` flag does NOT affect parsing — it lives on
+ 			// the writer side (suppress sep emission when prior ends
+-			// with `}` / `;`). Both nestBody and non-nestBody variants
+-			// emit; nestBody keeps the orphan-trail capture on parse
+-			// failure.
++			// with `}` / `;`). The exit arm decides whether the comments
++			// scanned before the failure stay in this Star's trail.
+ 			if (sepText != null) {
+ 				// ω-sep-faithful: mirror the plain path's `@:fmt(sepBeforeOpt)`
+ 				// pre-loop leading-sep peek so trivia-collecting
+@@ -627,9 +630,8 @@ final class StarFieldLowering {
+ 				// leading sep into the `<localName>SepBefore` slot the ctor
+ 				// call references.
+ 				if (starNode.fmtHasFlag('sepBeforeOpt')) emitSepBeforeOptStep(localName, parseSteps, sepText.charCodeAt(0));
+-				parseSteps.push(buildTriviaTryparseSepBody(
+-					elemCT, elemCall, accumRef, sepText, trailPresentLocal, trailBBLocal, trailLCLocal, trailBALocal, nestBody, elemFirst
+-				));
++				final exitArm: Expr = sepStarExitArm(localName, nestBody, branchTrail);
++				parseSteps.push(buildTriviaTryparseSepBody(elemCT, elemCall, accumRef, sepText, trailPresentLocal, exitArm, elemFirst));
+ 				return;
+ 			}
+ 			// Try-parse termination: each iteration saves `ctx.pos` before
+@@ -649,8 +651,7 @@ final class StarFieldLowering {
+ 			// flow outward via rewind — preserving "blank line = belongs
+ 			// to next entity" convention.
+ 			parseSteps.push(buildTriviaTryparseNoSepBody(
+-				elemCT, elemCall, accumRef, trailBBLocal, trailLCLocal, trailBALocal, nestBody, starNode.fmtHasFlag('padTrailing'),
+-				elemFirst
++				elemCT, elemCall, accumRef, trailBBLocal, trailLCLocal, trailBALocal, nestBody, branchTrail, elemFirst
+ 			));
+ 			return;
+ 		}
+@@ -734,6 +735,18 @@ final class StarFieldLowering {
+ 		});
+ 	}
+ 
++	/**
++	 * How the separator loop of a try-parse trivia Star ends: the closing comments go to the trail of a `nestBody` or a
++	 * conditional-branch Star, and every other Star rewinds over them.
++	 */
++	private static function sepStarExitArm(localName: String, nestBody: Bool, branchTrail: Bool): Expr {
++		final trailBBLocal: String = trailingBlankBeforeLocalName(localName);
++		final trailLCLocal: String = trailingLeadingLocalName(localName);
++		return nestBody
++			? starNestExitArm(trailBBLocal, trailLCLocal, trailingBlankAfterLocalName(localName))
++			: starBranchExitArm(trailBBLocal, trailLCLocal, branchTrail, macro ctx.pos = _savedPos);
++	}
++
+ 	private static function buildOptKwStarInnerCommit(
+ 		sc: StructSeqCtx, hasKwTriviaSlots: Bool, afterKwLocal: String, bodyOnSameLineLocal: String
+ 	): Expr {
+diff --git a/src/anyparse/macro/StarLoopLowering.hx b/src/anyparse/macro/StarLoopLowering.hx
+index de5a6ba17..88a9ca84b 100644
+--- a/src/anyparse/macro/StarLoopLowering.hx
++++ b/src/anyparse/macro/StarLoopLowering.hx
+@@ -35,26 +35,7 @@ import haxe.macro.Expr;
+ 		trailLCLocal: String
+ 	): Expr {
+ 		final hWsSkip: Expr = buildOptKwStarHWsSkipExpr();
+-		// ω-cond-comp-branch-trail: on the terminating parse failure at
+-		// `#end`/`#elseif`/`#else`, an orphan own-line comment (a blank before
+-		// it is kept in the blank slot) belongs to THIS branch body — capture it into the trailing
+-		// slots and advance past it (mirror of the `nestBody` catch) instead of
+-		// rewind+discard. Gated on `branchTrail` (`@:fmt(padTrailing)`).
+-		final triviaCatch: Expr = branchTrail
+-			? macro {
+-				if (_lead.leadingComments.length > 0) {
+-					$i{trailBBLocal} = _lead.blankBefore;
+-					$i{trailLCLocal} = _lead.leadingComments;
+-					ctx.pos = _afterTriviaPos;
+-				} else {
+-					ctx.pos = _savedPos;
+-				}
+-				break;
+-			}
+-			: macro {
+-				ctx.pos = _savedPos;
+-				break;
+-			};
++		final triviaCatch: Expr = starBranchExitArm(trailBBLocal, trailLCLocal, branchTrail, macro ctx.pos = _savedPos);
+ 		return if (isTriviaCollects && sepText != null)
+ 			macro {
+ 				while (true) {
+@@ -146,22 +127,16 @@ import haxe.macro.Expr;
+ 	}
+ 
+ 	private static function buildTriviaTryparseSepBody(
+-		elemCT: ComplexType, elemCall: Expr, accumRef: Expr, sepText: String, trailPresentLocal: String, trailBBLocal: String,
+-		trailLCLocal: String, trailBALocal: String, nestBody: Bool, elemFirst: BranchFirstToken
++		elemCT: ComplexType, elemCall: Expr, accumRef: Expr, sepText: String, trailPresentLocal: String, exitArm: Expr,
++		elemFirst: BranchFirstToken
+ 	): Expr {
+ 		// ω-blockended-trivia-tryparse (Session 3): `@:tryparse +
+ 		// @:sep(text, tailRelax, blockEnded)` fork — permissive matchLit
+-		// on sep. Element-parse failure rewinds + breaks via the try/catch.
+-		// nestBody keeps the orphan-trail capture on parse failure.
++		// on sep. A failed element parse leaves the loop by `exitArm`, which
++		// also decides where the trivia scanned before it goes.
+ 		// ω-star-call-gate: every sep local is written only AFTER a
+ 		// successful element parse, so a gate break leaves them exactly
+ 		// where the catch arm would. Both exits splice the same `Expr`.
+-		final exitArm: Expr = nestBody
+-			? starNestExitArm(trailBBLocal, trailLCLocal, trailBALocal)
+-			: macro {
+-				ctx.pos = _savedPos;
+-				break;
+-			};
+ 		final gate: Expr = starGateStep(elemFirst, exitArm);
+ 		// ω-orphan-prefix-member: the sep twin of the no-sep loops' zero-width
+ 		// guard. Here "no progress" means neither the element NOR the separator
+@@ -263,28 +238,12 @@ import haxe.macro.Expr;
+ 			};
+ 		}
+ 		final restoreStash: Expr = buildPrattBlankRestoreStash();
+-		// ω-cond-comp-branch-trail: for a `@:fmt(padTrailing)` conditional branch
+-		// body (no `#else` — the `#if` body Star before `#end`), capture the
+-		// orphan own-line trailing comment into the trail slots on the
+-		// terminating parse failure (mirror the nestBody branch) instead of
+-		// rewind+discard. Non-branchTrail Stars keep the plain rewind+stash.
+-		final nonNestCatch: Expr = branchTrail
+-			? macro {
+-				if (_lead.leadingComments.length > 0) {
+-					$i{trailBBLocal} = _lead.blankBefore;
+-					$i{trailLCLocal} = _lead.leadingComments;
+-					ctx.pos = _leadStart;
+-				} else {
+-					ctx.pos = _savedPos;
+-					$restoreStash;
+-				}
+-				break;
+-			}
+-			: macro {
++		final nonNestCatch: Expr = starBranchExitArm(
++			trailBBLocal, trailLCLocal, branchTrail, macro {
+ 				ctx.pos = _savedPos;
+ 				$restoreStash;
+-				break;
+-			};
++			}
++		);
+ 		final nonNestGate: Expr = starGateStep(elemFirst, nonNestCatch);
+ 		return macro {
+ 			while (true) {
+@@ -300,14 +259,14 @@ import haxe.macro.Expr;
+ 				// `buildPrattBlankRestoreStash` for the rule.
+ 				final _savedPending = ctx.pendingTrivia;
+ 				final _lead = collectTrivia(ctx);
+-				// The element's first token, past its leading trivia: the zero-width guard and the branch-trail rewind read it.
+-				final _leadStart: Int = ctx.pos;
++				// The element's first token, past its leading trivia: the zero-width guard and `starBranchExitArm` read it.
++				final _afterTriviaPos: Int = ctx.pos;
+ 				$nonNestGate;
+ 				try {
+ 					final _node: $elemCT = $elemCall;
+ 					// ω-orphan-prefix-member: zero-width success guard — see the
+ 					// nestBody arm above.
+-					if (ctx.pos == _leadStart) throw anyparse.runtime.ParseError.backtrack;
++					if (ctx.pos == _afterTriviaPos) throw anyparse.runtime.ParseError.backtrack;
+ 					final _trailing: Null<String> = collectTrailingFull(ctx);
+ 					$accumRef.push({
+ 						blankBefore: _lead.blankBefore,
+diff --git a/src/anyparse/macro/TriviaTryparseLowering.hx b/src/anyparse/macro/TriviaTryparseLowering.hx
+index aba6950d3..8d690c648 100644
+--- a/src/anyparse/macro/TriviaTryparseLowering.hx
++++ b/src/anyparse/macro/TriviaTryparseLowering.hx
+@@ -739,6 +739,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 	 */
+ 	private function triviaTryparseWrapDispatchExpr(): Expr {
+ 		final regionTrailDocs: Expr = regionTrailDocsExpr(_plan.markerGapSlots());
++		final markerBreak: Expr = regionMarkerBreakExpr();
+ 		return macro {
+ 			// ω-force-flat-engine sister-coverage: tryparse Star is used
+ 			// for inner-Star bodies (case bodies, `HxConditionalDecl.body`)
+@@ -761,12 +762,10 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 				$regionTrailDocs;
+ 				// ω-line-comment-directive-break: under AlignedIncrease the close
+ 				// marker's pad is held OUT of `_docs` so the marker renders at the
+-				// surrounding indent. The break a line comment forces must ride the
++				// surrounding indent. The break a closing comment forces must ride the
+ 				// same channel - pushed into `_docs` it would capture the body's
+-				// `_dn` and land `#end` one level too deep. `_condTrailPad` is
+-				// provably null here: the only site that sets it also sets
+-				// `_lineTrailBroken` whenever `_trailEndsLine` holds.
+-				if (_trailEndsLine && !_lineTrailBroken) _condTrailPad = _dohsbh();
++				// `_dn` and land `#end` one level too deep.
++				_condTrailPad ??= $markerBreak;
+ 				final _nested: anyparse.core.Doc = _dn(_cols, _dc(_docs));
+ 				_dwb(_condTrailPad != null ? _dc([_nested, _condTrailPad]) : _nested);
+ 			} else {
+@@ -783,11 +782,8 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 							: ${trailPadSpaceDoc()}
+ 					);
+ 				}
+-				// ω-line-comment-directive-break: an arm that emits NO pad at all
+-				// (an EMPTY body holding only comments) still owes the break. The
+-				// guard is forward-looking, so it DROPS when the parent's next
+-				// emit is already a hardline - every sound seam stays byte-inert.
+-				if (_trailEndsLine && !_lineTrailBroken) _docs.push(_dohsbh());
++				final _markerBreak: Null<anyparse.core.Doc> = $markerBreak;
++				if (_markerBreak != null) _docs.push(_markerBreak);
+ 				${triviaTryparseDefaultTerminal(triviaTryparseFinalWrapDocs(_plan.lineLengthAwareSeps()), _plan.condExprFitBreak())};
+ 			}
+ 		};
+diff --git a/src/anyparse/macro/WriterLoweringSupport.hx b/src/anyparse/macro/WriterLoweringSupport.hx
+index 9da1ee000..6b3f86a2a 100644
+--- a/src/anyparse/macro/WriterLoweringSupport.hx
++++ b/src/anyparse/macro/WriterLoweringSupport.hx
+@@ -533,6 +533,23 @@ final class WriterLoweringSupport {
+ 		};
+ 	}
+ 
++	/**
++	 * The break a tryparse body's closing comments still owe the token after them, null when the body's pad has made it. A region
++	 * branch of comments alone has no pad and puts its marker on a line of its own with a plain hardline, which the marker
++	 * policies read as a fresh line. Any other body ending in a line comment takes the optional one, dropped when the parent
++	 * breaks next.
++	 */
++	private static function regionMarkerBreakExpr(): Expr {
++		return macro (
++			if (_padLeading && _padTrailing && _arr.length == 0)
++				_dhl();
++			else if (_trailEndsLine && !_lineTrailBroken)
++				_dohsbh();
++			else
++				null
++		);
++	}
++
+ 	/** Whether the elements a tryparse body wrote since `_bodyFrom` span several lines: more than one, or one holding a forced break. */
+ 	private static function bodyMultilineExpr(): Expr {
+ 		return macro (_arr.length > 1 || anyparse.format.wrap.WrapList.flatLength(_dc(_docs.slice(_bodyFrom))) < 0);
+diff --git a/test/probes/comments/kit.json b/test/probes/comments/kit.json
+index be3afbd5f..795085ec8 100644
+--- a/test/probes/comments/kit.json
++++ b/test/probes/comments/kit.json
+@@ -148,7 +148,10 @@
+ 		"varinit/v2.hx": "class A {\n\tvar f = /* c */ 1;\n\n\tfunction f() {\n\t\tvar y:Int = /* c */ 1;\n\t\tvar a = 1, b = /* d */ 2;\n\t\tvar z = // z\n\t\t\tsomeFunctionCall(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccccccccc, dddddddddddddddddddddddddddddd, eeeeeeeeeeeeeeeeeeee);\n\t\tvar p = // p\n\t\t\t{xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t\tvar q = // q\n\t\t\t[aaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccc, ddddddddddddddddddddddddddd];\n\t\tvar o = /* o */ {xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t}\n}\n",
+ 		"delete/t1.hx": "class T {\n\tpublic static inline final X = 1;\n\t// keep X in sync with Y\n\n\tpublic static inline final UNUSED = 2;\n\n\tpublic static inline final Y = 3;\n}\n",
+ 		"headc/hxformat.json": "{\"lineEnds\": {\"leftCurlyBeforeHeadComment\": true}}\n",
+-		"headc/mixfn.hx": "class C {\n\tfunction f() {\nfunction g():Int /* a */ // b\n{\none();\ntwo();\n}\n\t}\n}\n"
++		"headc/mixfn.hx": "class C {\n\tfunction f() {\nfunction g():Int /* a */ // b\n{\none();\ntwo();\n}\n\t}\n}\n",
++		"condtrail/hxformat.json": "{}\n",
++		"condtrail/blkElse.hx": "class C {\n\tfunction f() {\n\t\t#if php\n\t\t/* s */\n\t\t#else\n\t\ty();\n\t\t#end\n\t}\n}\n",
++		"condtrail/callIf.hx": "class C {\n\tfunction f() {\n\t\tg(a, #if php\n\t\tb,\n\t\t// s\n\t\t#end c);\n\t}\n}\n"
+ 	},
+ 	"invocations": [
+ 		{
+@@ -2809,6 +2812,46 @@
+ 				"onePass": true,
+ 				"commentsKept": true
+ 			}
++		},
++		{
++			"name": "condtrail/blkElse.hx",
++			"fixpoint": "condtrail/blkElse.hx",
++			"argv": [
++				"apq",
++				"fmt",
++				"--lang-default",
++				"haxe",
++				"condtrail/blkElse.hx"
++			],
++			"note": "the marker after a branch of a block comment alone stays on its own line",
++			"expect": {
++				"exit": 0,
++				"out": "2a9427c233d54e3b",
++				"err": "e3b0c44298fc1c14",
++				"files": "e3b0c44298fc1c14",
++				"onePass": true,
++				"commentsKept": true
++			}
++		},
++		{
++			"name": "condtrail/callIf.hx",
++			"fixpoint": "condtrail/callIf.hx",
++			"argv": [
++				"apq",
++				"fmt",
++				"--lang-default",
++				"haxe",
++				"condtrail/callIf.hx"
++			],
++			"note": "an own-line comment closing an #if body of a call argument list is kept before the #end",
++			"expect": {
++				"exit": 0,
++				"out": "9934bffcf9741ce2",
++				"err": "e3b0c44298fc1c14",
++				"files": "e3b0c44298fc1c14",
++				"onePass": true,
++				"commentsKept": true
++			}
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.macro.json b/test/testkit/arms/anyparse.macro.json
+index fdbc811cb..767d07d98 100644
+--- a/test/testkit/arms/anyparse.macro.json
++++ b/test/testkit/arms/anyparse.macro.json
+@@ -4414,20 +4414,28 @@
+ 			"note": "the ternary reads the comment after `?` or `:` and keeps none of it, so the comment is dropped; cut at the parse, not the grammar flag, whose slots hand-built nodes spell"
+ 		},
+ 		{
+-			"name": "M-BRANCH-TRAIL-BLANK-GATE-ELSE",
+-			"type": "anyparse.macro.StarLoopLowering",
+-			"method": "buildOptKwStarLoopBody",
++			"name": "M-BRANCH-TRAIL-BLANK-GATE",
++			"type": "anyparse.macro.ParseDispatchLowering",
++			"method": "starBranchExitArm",
+ 			"find": "if (_lead.leadingComments.length > 0) {",
+ 			"replace": "if (!_lead.blankBefore && _lead.leadingComments.length > 0) {",
+-			"note": "an own-line comment ending an else or elseif branch body after a blank line is rewound and dropped again"
++			"note": "an own-line comment ending a branch body after a blank line is rewound and dropped again"
+ 		},
+ 		{
+-			"name": "M-BRANCH-TRAIL-BLANK-GATE-IF",
+-			"type": "anyparse.macro.StarLoopLowering",
+-			"method": "buildTriviaTryparseNoSepBody",
+-			"find": "if (_lead.leadingComments.length > 0) {",
+-			"replace": "if (!_lead.blankBefore && _lead.leadingComments.length > 0) {",
+-			"note": "an own-line comment ending an if branch body after a blank line is rewound and dropped again"
++			"name": "M-SEP-STAR-BRANCH-TRAIL-OFF",
++			"type": "anyparse.macro.StarFieldLowering",
++			"method": "sepStarExitArm",
++			"find": "branchTrail, macro ctx.pos = _savedPos",
++			"replace": "false, macro ctx.pos = _savedPos",
++			"note": "a branch body whose elements carry a separator rewinds over its closing own-line comment again: `#end` drops it, the next marker takes it as its own"
++		},
++		{
++			"name": "M-COMMENT-ONLY-BRANCH-BREAK-OFF",
++			"type": "anyparse.macro.WriterLoweringSupport",
++			"method": "regionMarkerBreakExpr",
++			"find": "_padLeading && _padTrailing && _arr.length == 0",
++			"replace": "false",
++			"note": "a region branch of comments alone owes its marker no plain break: a block comment glues the marker, and a line comment leaves it at the body's column under alignedDecrease and fixedZero"
+ 		},
+ 		{
+ 			"name": "M-META-RUN-CAP-ROW-KEPT",
+diff --git a/test/unit/grammar/haxe/HxCondBranchCommentAfterBlankTest.hx b/test/unit/grammar/haxe/HxCondBranchCommentAfterBlankTest.hx
+index 6ed16376b..a2b9f9ed6 100644
+--- a/test/unit/grammar/haxe/HxCondBranchCommentAfterBlankTest.hx
++++ b/test/unit/grammar/haxe/HxCondBranchCommentAfterBlankTest.hx
+@@ -16,31 +16,31 @@ final class HxCondBranchCommentAfterBlankTest extends Test {
+ 	}
+ 
+ 	@:pin('control')
+-	@:killer('M-BRANCH-TRAIL-BLANK-GATE-ELSE')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
+ 	public function testMemberElseKeepsACommentAfterABlank(): Void {
+ 		keeps('class C {\n\t#if php\n\tvar a:Int;\n\t#else\n\n\t// nothing here\n\t#end\n}');
+ 	}
+ 
+ 	@:pin('control')
+-	@:killer('M-BRANCH-TRAIL-BLANK-GATE-IF')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
+ 	public function testMemberElseifKeepsACommentAfterABlank(): Void {
+ 		keeps('class C {\n\t#if php\n\tvar a:Int;\n\t#elseif x\n\n\t// nothing here\n\t#end\n}');
+ 	}
+ 
+ 	@:pin('control')
+-	@:killer('M-BRANCH-TRAIL-BLANK-GATE-IF')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
+ 	public function testMemberIfKeepsACommentAfterABlank(): Void {
+ 		keeps('class C {\n\t#if php\n\tvar a:Int;\n\n\t// nothing here\n\t#end\n}');
+ 	}
+ 
+ 	@:pin('control')
+-	@:killer('M-BRANCH-TRAIL-BLANK-GATE-ELSE')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
+ 	public function testMemberElseBodyKeepsATrailingCommentAfterABlank(): Void {
+ 		keeps('class C {\n\t#if php\n\tvar a:Int;\n\t#else\n\tvar b:Int;\n\n\t// nothing here\n\t#end\n}');
+ 	}
+ 
+ 	@:pin('control')
+-	@:killer('M-BRANCH-TRAIL-BLANK-GATE-ELSE')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
+ 	public function testStatementElseKeepsACommentAfterABlank(): Void {
+ 		keeps('class C {\n\tfunction f() {\n\t\t#if php\n\t\tx();\n\t\t#else\n\n\t\t// nothing here\n\t\t#end\n\t}\n}');
+ 	}
+diff --git a/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx b/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
+index ba783f840..d5811b35e 100644
+--- a/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
++++ b/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
+@@ -37,15 +37,12 @@ import utest.Test;
+  * `OptHardlineSkipBeforeHardline` guard for the arms that emit no pad at
+  * all, and folds the same signal into the field's `padTrailing` so the
+  * PARENT drops the leading separator it would otherwise put before the next
+- * field. Block-style comments do not terminate at a newline, so their
+- * same-line glue is legal and stays.
++ * field. A block comment does not terminate at a newline, so after code on its line the
++ * marker keeps the same-line glue; an arm of block comments alone still puts the
++ * marker on a line of its own.
+  *
+- * SCOPE. Adjacent pre-existing defects this class deliberately does NOT
+- * cover, because they are comment LOSS rather than directive glue and need
+- * parser work: a comment-only `#if` arm at STATEMENT scope drops its comment
+- * entirely (as does a trailing comment after a statement inside such an arm),
+- * and the same at cond-PARAM scope. Both are identical before and after
+- * this fix.
++ * SCOPE. This class covers the glue of the directive. That the parser keeps such a
++ * comment at statement and parameter scope is `HxCondSepBranchTrailCommentTest`'s subject.
+  */
+ class HxCondCommentDirectiveSeamTest extends Test {
+ 
+@@ -148,13 +145,14 @@ class HxCondCommentDirectiveSeamTest extends Test {
+ 		Assert.equals('$EMPTY_ELSE_STMT\n', roundTrip(EMPTY_ELSE_STMT));
+ 	}
+ 
+-	// --- 3. block comments keep their legal glue -----------------------
++	// --- 3. block comments: a break when alone, a cuddle after code ----
+ 
+-	/** A block comment does not terminate at `\n`, so `#end` may cuddle. */
+-	public function testMemberEmptyArmBlockCommentStaysGlued(): Void {
++	/** A branch of a block comment alone ends like one of a line comment: the marker stands on its own line. */
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testMemberEmptyArmBlockCommentKeepsEndOnOwnLine(): Void {
+ 		final source: String = 'class Foo {\n\t#if a\n\t/* only */\n\t#end\n\tvar v:Int;\n}';
+-		final expected: String = 'class Foo {\n\t#if a\n\t/* only */#end\n\tvar v:Int;\n}\n';
+-		Assert.equals(expected, roundTrip(source));
++		Assert.equals('$source\n', roundTrip(source));
+ 	}
+ 
+ 	/**
+diff --git a/test/unit/grammar/haxe/HxCondSepBranchTrailCommentTest.hx b/test/unit/grammar/haxe/HxCondSepBranchTrailCommentTest.hx
+new file mode 100644
+index 000000000..ba01a38db
+--- /dev/null
++++ b/test/unit/grammar/haxe/HxCondSepBranchTrailCommentTest.hx
+@@ -0,0 +1,197 @@
++package unit.grammar.haxe;
++
++import utest.Assert;
++import utest.Test;
++
++/**
++ * An own-line comment closing a branch of a conditional region whose elements carry a separator stays in that branch, in
++ * its source place: before the next marker, with a blank line above it only when the source has one.
++ * The marker after a branch of comments alone stands on a line of its own, at the column its indentation policy gives it.
++ */
++final class HxCondSepBranchTrailCommentTest extends Test {
++
++	private static final ALIGNED_DECREASE: String = '{"indentation": {"conditionalPolicy": "alignedDecrease"}}';
++	private static final FIXED_ZERO: String = '{"indentation": {"conditionalPolicy": "fixedZero"}}';
++
++	public function new(): Void {
++		super();
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testStatementIfKeepsATrailingComment(): Void {
++		statementStands('#if php\n\t\tx();\n\t\t// s\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
++	public function testStatementIfKeepsATrailingCommentAfterABlank(): Void {
++		statementStands('#if php\n\t\tx();\n\n\t\t// s\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testStatementElseifKeepsATrailingComment(): Void {
++		statementStands('#if php\n\t\tx();\n\t\t#elseif js\n\t\ty();\n\t\t// s\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-BRANCH-TRAIL-BLANK-GATE')
++	public function testStatementElseifKeepsATrailingCommentAfterABlank(): Void {
++		statementStands('#if php\n\t\tx();\n\t\t#elseif js\n\t\ty();\n\n\t\t// s\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testStatementCommentBeforeElseGainsNoBlank(): Void {
++		statementStands('#if php\n\t\tx();\n\t\t// r\n\t\t#elseif js\n\t\ty();\n\t\t// s\n\t\t#else\n\t\tz();\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testStatementBranchOfACommentAloneKeepsIt(): Void {
++		statementStands('#if php\n\t\t// r\n\t\t#elseif js\n\t\t// s\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testAssignedRegionKeepsTheBlankAboveAComment(): Void {
++		statementStands('x = #if php\n\t\ta();\n\n\t\t// r\n\t\t#elseif js\n\t\tb();\n\n\t\t// s\n\t\t#else\n\t\tc();\n\t\t// t\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testAssignedRegionElseKeepsATrailingComment(): Void {
++		statementStands('x = #if php\n\t\ta();\n\t\t#else\n\t\tc();\n\t\t// t\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testArrayIfKeepsATrailingComment(): Void {
++		statementStands('final a = [\n\t\t\t1,\n\t\t\t#if php\n\t\t\t2,\n\t\t\t// s\n\t\t\t#end\n\t\t\t3\n\t\t];');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testArrayElseifKeepsATrailingComment(): Void {
++		statementStands(
++			'final a = [\n\t\t\t1,\n\t\t\t#if php\n\t\t\t2,\n\t\t\t#elseif js\n\t\t\t4,\n\t\t\t// s\n\t\t\t#end\n\t\t\t3\n\t\t];'
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testObjectIfKeepsATrailingComment(): Void {
++		statementStands('final a = {\n\t\t\tp: 1,\n\t\t\t#if php\n\t\t\tq: 2,\n\t\t\t// s\n\t\t\t#end\n\t\t\tr: 3\n\t\t};');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testObjectElseifKeepsATrailingComment(): Void {
++		statementStands(
++			'final a = {\n\t\t\tp: 1,\n\t\t\t#if php\n\t\t\tq: 2,\n\t\t\t#elseif js\n\t\t\tq: 4,\n\t\t\t// s\n\t\t\t#end\n\t\t\tr: 3\n'
++			+ '\t\t};'
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testParameterIfKeepsATrailingComment(): Void {
++		stands('class C {\n\tfunction f(a:Int, #if php\n\t\tb:Int,\n\t\t// s\n\t\t#end c:Int) {}\n}');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testParameterElseifKeepsATrailingComment(): Void {
++		stands('class C {\n\tfunction f(a:Int, #if php\n\t\tb:Int,\n\t\t#elseif js\n\t\td:Int,\n\t\t// s\n\t\t#end c:Int) {}\n}');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testCallIfKeepsATrailingComment(): Void {
++		statementStands('g(a, #if php\n\t\t\tb,\n\t\t\t// s\n\t\t\t#end c);');
++	}
++
++	@:pin('control')
++	@:killer('M-SEP-STAR-BRANCH-TRAIL-OFF')
++	public function testCallElseifKeepsATrailingComment(): Void {
++		statementStands('g(a, #if php\n\t\t\tb,\n\t\t\t#elseif js\n\t\t\td,\n\t\t\t// s\n\t\t\t#end c);');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testElseStandsAloneAfterAnIfOfABlockComment(): Void {
++		statementStands('#if php\n\t\t/* s */\n\t\t#else\n\t\ty();\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testElseStandsAloneAfterAnIfOfAMultiLineComment(): Void {
++		statementStands('#if php\n\t\t/* s\n\t\t * t\n\t\t */\n\t\t#else\n\t\ty();\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testElseifStandsAloneAfterAnIfOfABlockComment(): Void {
++		statementStands('#if php\n\t\t/* s */\n\t\t#elseif js\n\t\ty();\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testElseStandsAloneAfterAnElseifOfABlockComment(): Void {
++		statementStands('#if php\n\t\tx();\n\t\t#elseif js\n\t\t/* s */\n\t\t#else\n\t\ty();\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testEndStandsAloneAfterAnIfOfABlockComment(): Void {
++		statementStands('#if php\n\t\t/* s */\n\t\t#end');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testMemberElseStandsAloneAfterAnIfOfABlockComment(): Void {
++		stands('class C {\n\t#if php\n\t/* s */\n\t#else\n\tvar y:Int;\n\t#end\n}');
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testAlignedDecreaseElseAfterALineCommentKeepsTheMarkerColumn(): Void {
++		stands('class T {\n\tfunction f() {\n\t#if php\n\t\t// s\n\t#else\n\t\ty();\n\t#end\n\t}\n}', ALIGNED_DECREASE);
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testAlignedDecreaseElseifAfterALineCommentKeepsTheMarkerColumn(): Void {
++		stands(
++			'class T {\n\tfunction f() {\n\t#if php\n\t\t// s\n\t#elseif js\n\t\t// r\n\t#else\n\t\ty();\n\t#end\n\t}\n}', ALIGNED_DECREASE
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testAlignedDecreaseEndAfterAnElseOfALineCommentKeepsTheMarkerColumn(): Void {
++		stands('class T {\n\tfunction f() {\n\t#if php\n\t\tx();\n\t#else\n\t\t// s\n\t#end\n\t}\n}', ALIGNED_DECREASE);
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testFixedZeroElseAfterALineCommentStandsAtColumnZero(): Void {
++		stands('class T {\n\tfunction f() {\n#if php\n\t\t// s\n#else\n\t\ty();\n#end\n\t}\n}', FIXED_ZERO);
++	}
++
++	@:pin('control')
++	@:killer('M-COMMENT-ONLY-BRANCH-BREAK-OFF')
++	public function testFixedZeroElseifAfterALineCommentStandsAtColumnZero(): Void {
++		stands('class T {\n\tfunction f() {\n#if php\n\t\t// s\n#elseif js\n\t\t// r\n#else\n\t\ty();\n#end\n\t}\n}', FIXED_ZERO);
++	}
++
++	private static function statementStands(stmt: String): Void {
++		stands(HxWriteFixture.statementBody(stmt));
++	}
++
++	private static function stands(src: String, config: String = '{}'): Void {
++		Assert.equals(src, HxWriteFixture.triviaWrite(src, config));
++	}
++
++}
+-- 
+2.43.0
+

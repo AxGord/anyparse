@@ -1,0 +1,20 @@
+build          passed    117.2s
+arms           passed    247.4s  2 not run: killed at the last gate, untouched since; 6 tracks: 6 killed, 0 survived, 0 mismatch, 0 error (M-MARKER-GAP-COND-TRAIL-HELD, M-MARKER-GAP-COMMENT-TRAIL, M-MARKER-GAP-COMMENT-ONLY, M-BRANCH-TRAIL-BLANK-GATE, M-SEP-STAR-BRANCH-TRAIL-OFF, M-COMMENT-ONLY-BRANCH-BREAK-OFF); kill run held 2 threads
+suite          passed   1997.9s  26990 tests / 498945 assertions / 0F / 0E, 1 shard(s); whole suite — src/anyparse/macro/ParseDispatchLowering.hx is under src/anyparse/macro/, 75 too…  waited 955s
+lists          passed      3.4s  classes 2055 (+1) pins 10614 (+28) arms 10443 (+1) claims 280 dead 0 bases 6
+corpus         passed   2381.8s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   1474.8s  total: 105 mutant(s), 18 killed (0 hung), 65 survived, 0 accepted, 0 equivalent, 22 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 1465s (plan 15s, render 28s, build 1234s, runs 187s), thread-seconds 1459 — resumed: 0 verdict(s)
+fmt            passed    317.3s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed    850.8s  0 new on 629 file(s)  waited 104s
+jvm            passed     37.1s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  no rule code touched
+scrub          skipped     0.9s  none configured, declared
+artifacts      passed      0.0s  10 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     18.9s  8 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed    102.5s  7 kit(s), 1085 invocations
+typer probes   passed     47.1s  waited 342s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
