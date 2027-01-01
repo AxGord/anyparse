@@ -1,0 +1,4 @@
+apq lint --fix: no compilerOracle configured — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert; add a "compilerOracle" hxml to apq.json to arm it
+apq lint --fix: 2 edit(s) in 1 file(s) over 3 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: fold-adjacent-string-literals

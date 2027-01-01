@@ -1,0 +1,11 @@
+class G {
+
+	private static function a(): Field {
+		return predField('elseIsCall', x -> {
+			a();
+			b();
+		}, macro : Bool, macro HxTernaryBranchBlocks.isPlain(c), 'True iff a ternary\'s else branch is a call or a construction, whose '
+		+ 'own flat form is too long for t');
+	}
+
+}

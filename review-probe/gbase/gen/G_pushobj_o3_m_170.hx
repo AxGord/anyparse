@@ -1,0 +1,16 @@
+class G {
+
+	private static function a(): Field {
+		cases.push({
+			values: [v],
+			expr: predField('elseIsCall', [
+				bareArg(NODE, rule),
+				{ name: CAP, type: macro : Int },
+				{ name: SUM_MODE, type: macro : Int }
+			], macro : Bool, macro HxTernaryBranchBlocks.isPlain(c), 'True iff a ternary\'s else branch is a call or a construction, whose '
+			+ 'own flat form is too long for the line, so the head rides the line '
+			+ 'the call opens here; any other sha')
+		});
+	}
+
+}

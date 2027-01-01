@@ -1,0 +1,525 @@
+From f6a8d08bfd0a27826a0aee6654878fd68db28000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 14:26:57 +0000
+Subject: [PATCH] fold-adjacent-string-literals prices each piece on the line
+ it lands on: a long argument hanging behind a broken one is cut once behind
+ it and keeps its later pieces wide
+
+A string that is the last argument after a broken argument (`], body, 'long text'`) shares its line with that head, while every later piece of the split is laid at the call's own indent. The back-off that verifies a plan through the writer had one budget for all pieces, so the overflow of the first line shrank them all and the text became a ladder of pieces as narrow as the room behind the head.
+
+- Budget holds the room of the first piece (head) and of each other one (later); fill prices segment 0 with the first and the rest with the second.
+- narrowed reads the lines of the writer's output that run over: the first piece is cut to the exact room its line leaves, the later pieces by what a line of theirs runs over, and an over-wide line that holds no piece cuts nothing.
+- A head already past the line width keeps one word behind it instead of ending the back-off.
+- unwrapped (a literal that would fit a line of its own, and overflows where it stands) re-prices the first piece alone at the hanging column, and every piece only when that cuts nothing.
+
+FoldStringLiteralsHangingPieceTest holds each case, with seven arms; fixedText moves from two test classes up to their base. docs/guide/lint/literals.md names the behaviour.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/literals.md                   |   2 +-
+ .../common/literals/FoldStringLiterals.hx     |  90 ++++++++++----
+ .../arms/anyparse.check.common.literals.json  |  56 +++++++++
+ .../FoldStringLiteralsCheckTestBase.hx        |  17 +++
+ .../FoldStringLiteralsHangingPieceTest.hx     | 110 ++++++++++++++++++
+ .../literals/FoldStringLiteralsNoGainTest.hx  |  15 ---
+ .../FoldStringLiteralsWidthCheckTest.hx       |  15 ---
+ 7 files changed, 249 insertions(+), 56 deletions(-)
+ create mode 100644 test/unit/check/common/literals/FoldStringLiteralsHangingPieceTest.hx
+
+diff --git a/docs/guide/lint/literals.md b/docs/guide/lint/literals.md
+index e88d21db9..51ad41e41 100644
+--- a/docs/guide/lint/literals.md
++++ b/docs/guide/lint/literals.md
+@@ -4,7 +4,7 @@ Strings, interpolation, magic numbers. One section per rule, by id; each rule's
+ 
+ ## `fold-adjacent-string-literals`
+ 
+-a string concatenation whose segmentation does not match the file's own `maxLineLength` (read from its `hxformat.json`). Both directions, one decision: adjacent literals and expression operands MERGE into one interpolated literal (`"a" + "b"` → `"ab"`, `'a' + name` → `'a$name'`), and a literal operand that prints alike on every target merges as TEXT (`0 + ' ' + n` → `'0 $n'`, not `'${0} $n'`), and a literal whose line overflows SPLITS back out at its seams — a `${ … }` interpolation, or an embedded `\n` ESCAPE, which stays with the left fragment (`'one\ntwo'` → `'one\n' + 'two'`). The `\n` seam is what makes a lone over-long string TOKEN layout-fixable at all: the writer can wrap a `+` chain, nothing can wrap one literal. `Info`, `--fix` re-segments; the candidate is VERIFIED through the writer, so a plan is only applied when it actually narrows the construct. A merge runs unconditionally; a split or a same-count re-cut needs the source lines to be genuinely over-long. Skips: reification and annotation arguments, `case` PATTERNS and parameter DEFAULTS (a concatenation is not legal there), enum-abstract VALUES (folding one costs the type its `case` patterns), a comment inside an OPERAND's own span (a comment BETWEEN operands is not a refusal — it locks that group boundary, and the gap's source is re-emitted verbatim, so a chain whose every line ends in a `//` still folds the adjacent pairs inside each line), and an operand holding a metadata expression (`'id ' + @await getId()`: the build macro that reads the metadata does not look inside a string literal, so the value would stay unread; the operands before it still fold, and so do the arguments of the annotated call, while the operand the metadata binds to stays out also when more operands follow it: `@await getId() + ' end'`), and an operand that cannot enter a `${ … }` block, or that carries the interpolation's OWN quote — `'a' + f('b')` stays a chain, because `'a${f('b')}'` compiles and is value-identical but puts a `'` two levels inside a `'`-delimited literal, and every highlighter that does not implement the `${ … }` re-entry loses the rest of the line. When a type in scope overloads `+` (an abstract with `@:op(A + B)`), a chain is fixed only if every operand is proven to be of another type, and is reported without a fix otherwise. A conditional operand (`c ? a : b`, `if (c) a else b`) is typed by its two branches, and by the type its position expects: under `final d: Dir = …` the compiler makes `(c ? 'b' : '')` a `Dir`. A chain inside an operand of an unfixed chain is judged and fixed on its own. A MACRO argument is reported but not fixed — a macro matching `EConst(CString)` breaks silently on a concatenation — unless the macro is named in `concatFoldingMacros` (`["pkg.Type.method"]`, the claim being that it folds an `OpAdd` chain of constants before it reads the string). An argument of a target INTRINSIC — a BARE callee spelled with `__` at both ends (`__lua__`, `__js__`, `__cpp__`, `__define_feature__`) — is likewise reported and never fixed, and `concatFoldingMacros` does NOT lift that one: such a name resolves to nothing anywhere, which is exactly why the two resolution refusals above cleared it, and on Haxe 4.3.7 `untyped __lua__("{x=" + "1}")` compiles with NO diagnostic and emits `__lua__(Std.string("{x=") .. Std.string("1}"))`, a call to a function no runtime declares. The exemption there is a plan rendering as a compile-time CONSTANT — one group, every segment text — and not merely a one-group plan, since `'a$k'` is a `+` chain the parser desugared
++a string concatenation whose segmentation does not match the file's own `maxLineLength` (read from its `hxformat.json`). Both directions, one decision: adjacent literals and expression operands MERGE into one interpolated literal (`"a" + "b"` → `"ab"`, `'a' + name` → `'a$name'`), and a literal operand that prints alike on every target merges as TEXT (`0 + ' ' + n` → `'0 $n'`, not `'${0} $n'`), and a literal whose line overflows SPLITS back out at its seams — a `${ … }` interpolation, or an embedded `\n` ESCAPE, which stays with the left fragment (`'one\ntwo'` → `'one\n' + 'two'`). The `\n` seam is what makes a lone over-long string TOKEN layout-fixable at all: the writer can wrap a `+` chain, nothing can wrap one literal. `Info`, `--fix` re-segments; the candidate is VERIFIED through the writer, so a plan is only applied when it actually narrows the construct. Each piece is measured on the line it lands on: where a long last argument hangs behind a broken one (`], body, 'long text'`), only its first piece is cut to the room left there, and the later ones take whole lines. A merge runs unconditionally; a split or a same-count re-cut needs the source lines to be genuinely over-long. Skips: reification and annotation arguments, `case` PATTERNS and parameter DEFAULTS (a concatenation is not legal there), enum-abstract VALUES (folding one costs the type its `case` patterns), a comment inside an OPERAND's own span (a comment BETWEEN operands is not a refusal — it locks that group boundary, and the gap's source is re-emitted verbatim, so a chain whose every line ends in a `//` still folds the adjacent pairs inside each line), and an operand holding a metadata expression (`'id ' + @await getId()`: the build macro that reads the metadata does not look inside a string literal, so the value would stay unread; the operands before it still fold, and so do the arguments of the annotated call, while the operand the metadata binds to stays out also when more operands follow it: `@await getId() + ' end'`), and an operand that cannot enter a `${ … }` block, or that carries the interpolation's OWN quote — `'a' + f('b')` stays a chain, because `'a${f('b')}'` compiles and is value-identical but puts a `'` two levels inside a `'`-delimited literal, and every highlighter that does not implement the `${ … }` re-entry loses the rest of the line. When a type in scope overloads `+` (an abstract with `@:op(A + B)`), a chain is fixed only if every operand is proven to be of another type, and is reported without a fix otherwise. A conditional operand (`c ? a : b`, `if (c) a else b`) is typed by its two branches, and by the type its position expects: under `final d: Dir = …` the compiler makes `(c ? 'b' : '')` a `Dir`. A chain inside an operand of an unfixed chain is judged and fixed on its own. A MACRO argument is reported but not fixed — a macro matching `EConst(CString)` breaks silently on a concatenation — unless the macro is named in `concatFoldingMacros` (`["pkg.Type.method"]`, the claim being that it folds an `OpAdd` chain of constants before it reads the string). An argument of a target INTRINSIC — a BARE callee spelled with `__` at both ends (`__lua__`, `__js__`, `__cpp__`, `__define_feature__`) — is likewise reported and never fixed, and `concatFoldingMacros` does NOT lift that one: such a name resolves to nothing anywhere, which is exactly why the two resolution refusals above cleared it, and on Haxe 4.3.7 `untyped __lua__("{x=" + "1}")` compiles with NO diagnostic and emits `__lua__(Std.string("{x=") .. Std.string("1}"))`, a call to a function no runtime declares. The exemption there is a plan rendering as a compile-time CONSTANT — one group, every segment text — and not merely a one-group plan, since `'a$k'` is a `+` chain the parser desugared
+ 
+ ## `join-string-append`
+ 
+diff --git a/src/anyparse/check/common/literals/FoldStringLiterals.hx b/src/anyparse/check/common/literals/FoldStringLiterals.hx
+index fe9b48725..c35caf955 100644
+--- a/src/anyparse/check/common/literals/FoldStringLiterals.hx
++++ b/src/anyparse/check/common/literals/FoldStringLiterals.hx
+@@ -167,13 +167,17 @@ private typedef Chain = {
+ 
+ };
+ 
+-/** A proposed partition and the budget it was filled against — what the writer verification re-fills from. */
+-private typedef Plan = { final groups: Array<Int>; final budget: Int; };
+-
+ /**
+- * One grouping rendered: the joined construct text and the width of its widest single group.
++ * The widest a piece may render, by the line it lands on: `head` for the first one, which stands where the construct
++ * starts and may share that line with what precedes it, `later` for each other one, laid at the continuation indent.
+  */
+-private typedef Rendered = { final text: String; final parts: Array<String>; final widest: Int; };
++private typedef Budget = { final head: Int; final later: Int; };
++
++/** A proposed partition and the budget it was filled against — what the writer verification re-fills from. */
++private typedef Plan = { final groups: Array<Int>; final budget: Budget; };
++
++/** One grouping rendered: the joined construct text and each group's own. */
++private typedef Rendered = { final text: String; final parts: Array<String>; };
+ 
+ /**
+  * The widest line a candidate's render ADDED, paired with the widest line it
+@@ -900,15 +904,15 @@ private enum abstract BoundaryClass(Int) {
+  * whose style differs. A greedy left-to-right fill proposes a partition, and the
+  * proposal is then VERIFIED through the writer: the candidate is spliced in, the
+  * spliced and the unchanged texts are both rendered, and the widest line among those
+- * that differ is the construct's TRUE width. An overflow shrinks the budget and
+- * re-plans, bounded to three passes.
++ * that differ is the construct's TRUE width. An overflow shrinks the budget of the
++ * pieces on the line that runs over (`narrowed`) and re-plans, bounded to three passes.
+  *
+  * The fill measures from the CONTINUATION column, which is optimistic on purpose (a
+  * construct the writer wraps onto its own line is laid out there). One case refutes
+  * that optimism without ever reaching the writer: the fill reproduces the source's own
+  * boundaries — so nothing changed and nothing is measured — while the source line is
+  * over-long anyway, which proves the writer did not move the construct. `unwrapped`
+- * re-fills such a construct at its OWN column, and whatever that proposes still goes
++ * re-fills its first piece at its OWN column, and whatever that proposes still goes
+  * through the same verification.
+  *
+  * Layout policy belongs to the writer and this rule only asks it questions. Every
+@@ -1349,7 +1353,8 @@ private enum abstract BoundaryClass(Int) {
+ 		if (found == null) return null;
+ 		final decomposition: Decomposition = found;
+ 		final current: Int = decomposition.current.length;
+-		final budget: Int = ctx.metrics.lineWidth - budgetBase(ctx, decomposition.editSpan) - GROUP_JOIN.length + 1;
++		final room: Int = ctx.metrics.lineWidth - budgetBase(ctx, decomposition.editSpan) - GROUP_JOIN.length + 1;
++		final budget: Budget = { head: room, later: room };
+ 		final first: Null<Array<Int>> = fill(ctx, decomposition, budget);
+ 		if (first == null) return null;
+ 		final planned: Null<Plan> = unwrapped(ctx, decomposition, first, budget);
+@@ -1419,25 +1424,30 @@ private enum abstract BoundaryClass(Int) {
+ 	 * column would shred it. But when the fill reproduces the source's own boundaries and
+ 	 * the source line is over-long anyway, that optimism has been REFUTED: the writer did
+ 	 * not move this construct, because there was nothing to move it away from. The retry
+-	 * prices it where it actually sits, and whatever it proposes still goes through the
+-	 * writer verification below.
++	 * prices the FIRST piece where it actually sits, since a later one lands on a line of
++	 * its own; only when that cuts nothing is every piece priced there, the line that runs
++	 * over then being a later one's. Null when neither moves a boundary of the source.
++	 * Whatever it proposes still goes through the writer verification below.
+ 	 *
+ 	 * Without it a construct that fits at the continuation column and overflows at its
+ 	 * own is never re-segmented and never even measured — `settle` only runs for a plan
+ 	 * that changes something, so the arithmetic's own optimism is what closes the case.
+ 	 */
+-	private static function unwrapped(ctx: PlanContext, decomposition: Decomposition, filled: Array<Int>, budget: Int): Null<Plan> {
++	private static function unwrapped(ctx: PlanContext, decomposition: Decomposition, filled: Array<Int>, budget: Budget): Null<Plan> {
+ 		final span: Span = decomposition.editSpan;
+ 		if (!SameItems.of(filled, decomposition.current) || !overLong(ctx, span)) return { groups: filled, budget: budget };
+ 		final own: Int = ctx.metrics.lineWidth - columnWidth(ctx, ctx.source.lineStart(span.from), span.from) - GROUP_JOIN.length + 1;
+-		if (own >= budget) return { groups: filled, budget: budget };
+-		final refilled: Null<Array<Int>> = fill(ctx, decomposition, own);
+-		return refilled == null ? null : { groups: refilled, budget: own };
++		for (later in [budget.later, own]) {
++			final hanging: Budget = { head: own, later: later };
++			final refilled: Null<Array<Int>> = fill(ctx, decomposition, hanging);
++			if (refilled != null && !SameItems.of(refilled, decomposition.current)) return { groups: refilled, budget: hanging };
++		}
++		return null;
+ 	}
+ 
+ 	/**
+ 	 * `filled` verified through the writer and, while it still overflows, re-filled
+-	 * against a narrower budget — bounded to `MAX_BACKOFF_PASSES` and abandoned as soon
++	 * against a narrower budget (`narrowed`) — bounded to `MAX_BACKOFF_PASSES` and abandoned as soon
+ 	 * as a narrower budget stops making the RESULT narrower, which means the overflowing
+ 	 * line is one the writer will not break and shrinking further only shreds the
+ 	 * construct.
+@@ -1448,18 +1458,18 @@ private enum abstract BoundaryClass(Int) {
+ 	 * line carries (a trailing comment, a following operand it will not break before) on
+ 	 * it, and an estimate that ignores those makes a real line far wider than it predicts.
+ 	 */
+-	private static function settle(ctx: PlanContext, decomposition: Decomposition, filled: Array<Int>, startBudget: Int): Null<Settled> {
++	private static function settle(ctx: PlanContext, decomposition: Decomposition, filled: Array<Int>, startBudget: Budget): Null<Settled> {
+ 		final first: Null<Rendered> = joinGroups(ctx, decomposition, filled);
+ 		if (first == null) return null;
+ 		final span: Span = decomposition.editSpan;
+-		var budget: Int = startBudget;
++		var budget: Budget = startBudget;
+ 		var groups: Array<Int> = filled;
+ 		var rendered: Rendered = first;
+ 		var width: Null<WidthPair> = renderedWidth(ctx, span, rendered.text);
+ 		var pass: Int = 0;
+ 		while (pass < MAX_BACKOFF_PASSES && width != null && width.written > ctx.metrics.lineWidth) {
+-			final reduced: Int = Std.int(Math.min(budget - (width.written - ctx.metrics.lineWidth), rendered.widest - 1));
+-			if (reduced <= 0) break;
++			final reduced: Budget = narrowed(ctx, budget, rendered, width);
++			if (reduced.later <= 0) break;
+ 			final next: Null<Array<Int>> = fill(ctx, decomposition, reduced);
+ 			if (next == null || SameItems.of(next, groups)) break;
+ 			final nextRendered: Null<Rendered> = joinGroups(ctx, decomposition, next);
+@@ -1480,6 +1490,35 @@ private enum abstract BoundaryClass(Int) {
+ 		};
+ 	}
+ 
++	/**
++	 * `budget` cut by what the writer's lines show: the first piece to the room its own line leaves it (none at all still
++	 * seats one segment there), the later pieces by what a line of theirs runs over. An over-wide line that holds no piece
++	 * cuts nothing, since no cut moves it.
++	 */
++	private static function narrowed(ctx: PlanContext, budget: Budget, rendered: Rendered, width: WidthPair): Budget {
++		final head: String = rendered.parts[0];
++		final later: Array<String> = rendered.parts.filter(part -> part != head);
++		final atHead: Int = overflow(ctx, width, line -> line.contains(head));
++		final atLater: Int = overflow(ctx, width, line -> later.exists(part -> line.contains(part)));
++		return {
++			head: head.length - atHead,
++			later: atLater > 0 ? Std.int(Math.min(budget.later - atLater, longest(later) - 1)) : budget.later
++		};
++	}
++
++	/** By how many columns the widest line the render added among those `holds` accepts runs over the line width, `0` when none does. */
++	private static function overflow(ctx: PlanContext, width: WidthPair, holds: (String) -> Bool): Int {
++		return width.added.fold((line, widest: Int) -> {
++			final over: Int = displayWidth(line, ctx.metrics.indentWidth) - ctx.metrics.lineWidth;
++			holds(line) ? Std.int(Math.max(over, widest)) : widest;
++		}, 0);
++	}
++
++	/** The length of the longest of `parts`. */
++	private static function longest(parts: Array<String>): Int {
++		return parts.fold((part, widest: Int) -> Std.int(Math.max(part.length, widest)), 0);
++	}
++
+ 	/** The flat segment list plus the SOURCE's own group boundaries, or null when `node` is not a candidate. */
+ 	private static function decompose(ctx: PlanContext, node: QueryNode): Null<Decomposition> {
+ 		final span: Null<Span> = node.span;
+@@ -1762,7 +1801,7 @@ private enum abstract BoundaryClass(Int) {
+ 	 * a `${ … }` block (see `ConcatSegment.SegExpr`) ends the group it would have joined, so it
+ 	 * lands in a group of its own and renders bare.
+ 	 */
+-	private static function fill(ctx: PlanContext, decomposition: Decomposition, budget: Int): Null<Array<Int>> {
++	private static function fill(ctx: PlanContext, decomposition: Decomposition, budget: Budget): Null<Array<Int>> {
+ 		final segments: Array<ConcatSegment> = decomposition.segments;
+ 		final locked: Array<Int> = decomposition.locked;
+ 		final count: Int = segments.length;
+@@ -1777,6 +1816,7 @@ private enum abstract BoundaryClass(Int) {
+ 		final minCount: Array<Int> = [ for (_ in 0...count + 1) 0 ];
+ 		var i: Int = count - 1;
+ 		while (i >= 0) {
++			final room: Int = i == 0 ? budget.head : budget.later;
+ 			var last: Int = i + 1;
+ 			var j: Int = i + 1;
+ 			// A locked boundary at `j` means segment `j` may not join what precedes it: taking
+@@ -1784,7 +1824,7 @@ private enum abstract BoundaryClass(Int) {
+ 			// same way: one literal there would hold bytes a C++ compiler rewrites.
+ 			while (j < count && !locked.contains(j) && !joinsTrigraph(segments, i, j)) {
+ 				final candidate: Null<String> = renderRange(ctx, segments, i, j + 1);
+-				if (candidate == null || candidate.length > budget) break;
++				if (candidate == null || candidate.length > room) break;
+ 				last = j + 1;
+ 				j++;
+ 			}
+@@ -1891,12 +1931,12 @@ private enum abstract BoundaryClass(Int) {
+ 	private static function joinGroups(ctx: PlanContext, decomposition: Decomposition, ends: Array<Int>): Null<Rendered> {
+ 		final segments: Array<ConcatSegment> = decomposition.segments;
+ 		final parts: Array<String> = [];
+-		var widest: Int = 0;
++
+ 		var from: Int = 0;
+ 		for (end in ends) {
+ 			final part: Null<String> = renderRange(ctx, segments, from, end);
+ 			if (part == null) return null;
+-			if (part.length > widest) widest = part.length;
++
+ 			parts.push(part);
+ 			from = end;
+ 		}
+@@ -1907,7 +1947,7 @@ private enum abstract BoundaryClass(Int) {
+ 			if (k > 0) text.add(decomposition.glue[ends[k - 1]] ?? GROUP_JOIN);
+ 			text.add(part);
+ 		}
+-		return { text: text.toString(), parts: parts, widest: widest };
++		return { text: text.toString(), parts: parts };
+ 	}
+ 
+ 	/**
+diff --git a/test/testkit/arms/anyparse.check.common.literals.json b/test/testkit/arms/anyparse.check.common.literals.json
+index 9b76ff7bd..f1a3cd1fe 100644
+--- a/test/testkit/arms/anyparse.check.common.literals.json
++++ b/test/testkit/arms/anyparse.check.common.literals.json
+@@ -358,6 +358,62 @@
+ 			"find": "if (literal) return;",
+ 			"replace": "if (literal && planned != null) return;",
+ 			"note": "a chain inside a `${ … }` block of a literal is folded, an interpolation inside an interpolation"
++		},
++		{
++			"name": "M-FOLD-HEAD-OVERFLOW-CUTS-ALL",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "narrowed",
++			"find": "later.exists(part -> line.contains(part))",
++			"replace": "true",
++			"note": "an overflow of the line the first piece hangs on narrows every piece, so a long last argument becomes a ladder of pieces as narrow as the head"
++		},
++		{
++			"name": "M-FOLD-LATER-OVERFLOW-CUTS-ALL",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "narrowed",
++			"find": "line.contains(head)",
++			"replace": "true",
++			"note": "an overflow of a later piece's line narrows the first piece too, which fits its own line"
++		},
++		{
++			"name": "M-FOLD-EQUAL-PIECE-READ-AS-LATER",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "narrowed",
++			"find": "part != head",
++			"replace": "part != null",
++			"note": "a later piece equal to the first one makes the hanging line read as a line of both, and every piece is narrowed"
++		},
++		{
++			"name": "M-FOLD-NO-ROOM-BEHIND-HEAD-GIVES-UP",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "settle",
++			"find": "reduced.later <= 0",
++			"replace": "reduced.head <= 0 || reduced.later <= 0",
++			"note": "a head past the line width ends the back-off, so the first piece stays a whole line wide behind it"
++		},
++		{
++			"name": "M-FOLD-HANGING-HEAD-PRICES-ALL",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "unwrapped",
++			"find": "[budget.later, own]",
++			"replace": "[own]",
++			"note": "every piece of a literal that overflows only behind the head is priced at the hanging column"
++		},
++		{
++			"name": "M-FOLD-SOURCE-LATER-LINE-IGNORED",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "unwrapped",
++			"find": "[budget.later, own]",
++			"replace": "[budget.later]",
++			"note": "a source whose later line is over-long reports nothing when the first piece has nothing to give"
++		},
++		{
++			"name": "M-FOLD-UNANSWERABLE-OVERFLOW-SHREDS",
++			"type": "anyparse.check.common.literals.FoldStringLiterals",
++			"method": "settle",
++			"find": "reduced.later <= 0",
++			"replace": "reduced.later < 0",
++			"note": "an overflow that leaves the later pieces no width at all still re-fills them, one segment to a piece"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/common/literals/FoldStringLiteralsCheckTestBase.hx b/test/unit/check/common/literals/FoldStringLiteralsCheckTestBase.hx
+index 958de1ad5..de4f50fea 100644
+--- a/test/unit/check/common/literals/FoldStringLiteralsCheckTestBase.hx
++++ b/test/unit/check/common/literals/FoldStringLiteralsCheckTestBase.hx
+@@ -1,5 +1,8 @@
+ package unit.check.common.literals;
+ 
++import anyparse.query.CanonicalEdit;
++import anyparse.query.FormatConfigDiscovery;
++
+ /**
+  * Fixture scaffolding shared by the `fold-adjacent-string-literals` test parts: the
+  * source builders, the width probes, the fold / fix drivers and the idempotence
+@@ -35,4 +38,18 @@ class FoldStringLiteralsCheckTestBase extends Test {
+ 		return edits.length > 0 ? edits[0].text : '';
+ 	}
+ 
++	/** `src` with the rule's fix applied and canonicalised through the writer, with the SAME `hxformat.json` the check measured against. */
++	private function fixedText(src: String): String {
++		final check: FoldStringLiterals = new FoldStringLiterals();
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		final edits: Array<{ span: Span, text: String }> = CheckFixture.edits(check, src, plugin);
++		switch CanonicalEdit.canonicalize(src, edits, true, plugin, FormatConfigDiscovery.discover('C.hx')) {
++			case Ok(text):
++				return text;
++			case Err(message):
++				Assert.fail('canonicalize Err: $message');
++				return '';
++		}
++	}
++
+ }
+diff --git a/test/unit/check/common/literals/FoldStringLiteralsHangingPieceTest.hx b/test/unit/check/common/literals/FoldStringLiteralsHangingPieceTest.hx
+new file mode 100644
+index 000000000..ffe5e5d42
+--- /dev/null
++++ b/test/unit/check/common/literals/FoldStringLiteralsHangingPieceTest.hx
+@@ -0,0 +1,110 @@
++package unit.check.common.literals;
++
++/**
++ * Where `fold-adjacent-string-literals` cuts a long literal that hangs behind other code on its line, as the last
++ * argument of a call does after a broken argument: only the first piece shares that line, so only it is priced by the
++ * room left there, and every later piece keeps the whole width of the line it is laid on.
++ */
++class FoldStringLiteralsHangingPieceTest extends FoldStringLiteralsCheckTestBase {
++
++	/** What stands before the hanging literal on its line, leaving it room for a few words. */
++	private static inline final HANGING_HEAD: String =
++		'], macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b), ';
++
++	/** The same head grown past the line width, so no piece has room behind it. */
++	private static inline final HEAD_PAST_THE_LIMIT: String =
++		'], macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b, someOtherNode, andYetAnotherNode, more), ';
++
++	/** A literal longer than a line folds to a piece that fits behind the head and one wide piece at the call's indent. */
++	@:pin('control')
++	@:killer('M-FOLD-HEAD-OVERFLOW-CUTS-ALL')
++	public function testALongLastArgumentKeepsItsLaterPiecesWide(): Void {
++		assertFold(hanging(HANGING_HEAD, words(100, 130)), '$HANGING_HEAD\'${words(100, 107)} \'\n\t\t+ \'${words(107, 130)}\');');
++	}
++
++	/** A literal that would fit a line of its own, and overflows only behind the head, is cut once, behind the head. */
++	@:pin('control')
++	@:killer('M-FOLD-HANGING-HEAD-PRICES-ALL')
++	public function testALiteralOverflowingOnlyBehindTheHeadIsCutOnce(): Void {
++		assertFold(hanging(HANGING_HEAD, words(100, 120)), '$HANGING_HEAD\'${words(100, 106)} \'\n\t\t+ \'${words(106, 120)}\');');
++	}
++
++	/** A head past the line width leaves one word behind it, and the later pieces stay wide. */
++	@:pin('control')
++	@:killer('M-FOLD-NO-ROOM-BEHIND-HEAD-GIVES-UP')
++	public function testAHeadPastTheLimitKeepsOneWord(): Void {
++		assertFold(
++			hanging(HEAD_PAST_THE_LIMIT, words(100, 130)),
++			'$HEAD_PAST_THE_LIMIT\'w100 \'\n\t\t+ \'${words(101, 125)} \'\n\t\t+ \'${words(125, 130)}\');'
++		);
++	}
++
++	/** A piece equal to the first one is not read as a later one: a text repeating one word keeps its later pieces wide. */
++	@:pin('control')
++	@:killer('M-FOLD-EQUAL-PIECE-READ-AS-LATER')
++	public function testARepeatedWordKeepsTheLaterPiecesWide(): Void {
++		assertFold(hanging(HANGING_HEAD, same(52)), '$HANGING_HEAD\'${same(7)} \'\n\t\t+ \'${same(24)} \'\n\t\t+ \'${same(21)}\');');
++	}
++
++	/** An overflow on a later piece's line, here by the comment that ends it, cuts the later pieces and not the first. */
++	@:pin('control')
++	@:killer('M-FOLD-LATER-OVERFLOW-CUTS-ALL')
++	public function testAnOverflowOfALaterLineKeepsTheFirstPiece(): Void {
++		assertFold(
++			inMethod('final message: String = \'${words(100, 168)}\'; // why this message is as long as it is here'),
++			'\t\tfinal message: String = \'${words(100, 121)} \'\n\t\t\t+ \'${words(121, 141)} \'\n\t\t\t+ \'${words(141, 161)} \'\n'
++			+ '\t\t\t+ \'${words(161, 168)}\'; // why this message is as long as it is here\n'
++		);
++	}
++
++	/** Where the first piece has nothing to give, an over-long later line of the source is still cut. */
++	@:pin('control')
++	@:killer('M-FOLD-SOURCE-LATER-LINE-IGNORED')
++	public function testAnOverLongLaterLineOfTheSourceIsCut(): Void {
++		assertFold(
++			inMethod('final message: String = f(\'b\')\n\t\t\t+ \'${words(100, 123)}\'; // why it is as long as it is here'),
++			'\t\t\t+ \'${words(100, 120)} \'\n\t\t\t+ \'${words(120, 123)}\'; // why it is as long as it is here\n'
++		);
++	}
++
++	/** An overflow as wide as a later piece may be, here by a long comment, ends the back-off: nothing is cut word by word. */
++	@:pin('control')
++	@:killer('M-FOLD-UNANSWERABLE-OVERFLOW-SHREDS')
++	public function testAnOverflowNoCutAnswersDoesNotCutWordByWord(): Void {
++		final comment: String = ''.rpad('x', 211);
++		assertFold(
++			inMethod('final message: String = f(\'b\')\n\t\t\t+ \'${words(100, 123)}\'; // $comment'),
++			'\t\t\t+ \'${words(100, 120)} \'\n\t\t\t+ \'${words(120, 123)}\'; // $comment\n'
++		);
++	}
++
++	/** `src` has one finding, its fix holds `expected`, and the fixed text has none. */
++	private function assertFold(src: String, expected: String): Void {
++		Assert.equals(1, violations(src).length);
++		final fixed: String = fixedText(src);
++		Assert.isTrue(fixed.contains(expected), fixed);
++		Assert.equals(0, violations(fixed).length);
++	}
++
++	/** A call whose broken array argument ends on a line opening with `head`, which its last argument `text` hangs behind. */
++	private function hanging(head: String, text: String): String {
++		return 'class C {\n\n\tprivate function f(): Field {\n\t\treturn predField(\'elseIsCall\', [\n\t\t\tbareArg(NODE, rule),\n'
++			+ '\t\t\t{ name: CAP, type: macro : Int },\n\t\t\t{ name: SUM_MODE, type: macro : Int }\n\t\t$head\'$text\');\n\t}\n\n}\n';
++	}
++
++	/** The distinct words `w<from>` up to but not including `w<to>`, a space between each two. */
++	private function words(from: Int, to: Int): String {
++		return [ for (i in from ... to) 'w$i' ].join(' ');
++	}
++
++	/** One word written `count` times, a space between each two. */
++	private function same(count: Int): String {
++		return [ for (_ in 0...count) 'word' ].join(' ');
++	}
++
++	/** `body` as the one statement of a method, at two tabs. */
++	private function inMethod(body: String): String {
++		return 'class C {\n\n\tfunction f(): Void {\n\t\t$body\n\t}\n\n}\n';
++	}
++
++}
+diff --git a/test/unit/check/common/literals/FoldStringLiteralsNoGainTest.hx b/test/unit/check/common/literals/FoldStringLiteralsNoGainTest.hx
+index 647f8ba69..2021aa151 100644
+--- a/test/unit/check/common/literals/FoldStringLiteralsNoGainTest.hx
++++ b/test/unit/check/common/literals/FoldStringLiteralsNoGainTest.hx
+@@ -1,8 +1,5 @@
+ package unit.check.common.literals;
+ 
+-import anyparse.query.CanonicalEdit;
+-import anyparse.query.FormatConfigDiscovery;
+-
+ /**
+  * A split of `fold-adjacent-string-literals` is worth making only when the writer lays the
+  * pieces on SEPARATE lines: a `'a' + 'b'` the writer keeps on one line adds an operator and
+@@ -61,16 +58,4 @@ class FoldStringLiteralsNoGainTest extends FoldStringLiteralsCheckTestBase {
+ 		return 'class C {\n\tfunction f() {\n\t\tg(\'${''.rpad('h', 100)}$${a.b()}${''.rpad('t', 60)}\');\n\t}\n}';
+ 	}
+ 
+-	private function fixedText(src: String): String {
+-		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+-		final edits: Array<{ span: Span, text: String }> = CheckFixture.edits(new FoldStringLiterals(), src, plugin);
+-		switch CanonicalEdit.canonicalize(src, edits, true, plugin, FormatConfigDiscovery.discover('C.hx')) {
+-			case Ok(text):
+-				return text;
+-			case Err(message):
+-				Assert.fail('canonicalize Err: $message');
+-				return '';
+-		}
+-	}
+-
+ }
+diff --git a/test/unit/check/common/literals/FoldStringLiteralsWidthCheckTest.hx b/test/unit/check/common/literals/FoldStringLiteralsWidthCheckTest.hx
+index 98e02e9ab..28d70d456 100644
+--- a/test/unit/check/common/literals/FoldStringLiteralsWidthCheckTest.hx
++++ b/test/unit/check/common/literals/FoldStringLiteralsWidthCheckTest.hx
+@@ -2,7 +2,6 @@ package unit.check.common.literals;
+ 
+ import anyparse.grammar.haxe.lit.HxStringEscape;
+ import anyparse.query.CanonicalEdit;
+-import anyparse.query.FormatConfigDiscovery;
+ 
+ /**
+  * The WIDTH side of `fold-adjacent-string-literals`: which segmentation the line
+@@ -685,20 +684,6 @@ class FoldStringLiteralsWidthCheckTest extends FoldStringLiteralsCheckTestBase {
+ 		return widestLine(fixedText(src));
+ 	}
+ 
+-	/** `src` with the rule's fix applied and canonicalised through the writer, with the SAME `hxformat.json` the check measured against. */
+-	private function fixedText(src: String): String {
+-		final check: FoldStringLiterals = new FoldStringLiterals();
+-		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+-		final edits: Array<{ span: Span, text: String }> = CheckFixture.edits(check, src, plugin);
+-		switch CanonicalEdit.canonicalize(src, edits, true, plugin, FormatConfigDiscovery.discover('C.hx')) {
+-			case Ok(text):
+-				return text;
+-			case Err(message):
+-				Assert.fail('canonicalize Err: $message');
+-				return '';
+-		}
+-	}
+-
+ 	/**
+ 	 * A `g('…' + b);` statement at two tabs whose MERGED literal is exactly
+ 	 * `mergedLen` characters. The chain starts at column `FIXTURE_INDENT +
+-- 
+2.43.0
+

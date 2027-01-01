@@ -1,0 +1,5 @@
+P=/home/user/.wt/anyparse/FOLD-ADJACENT-STRING-WORD-SPLIT-logs/review-probe; W=/home/user/.wt/anyparse/FOLD-ADJACENT-STRING-WORD-SPLIT; B=/tmp/anyparse-base-engine/10936ab9e6bcec0eeb44c12e524513a5e4f9ba0b/apq.js
+cd $W; mkdir -p $P/base $P/tip; rm -f $P/base/* $P/tip/*; cp $P/hxformat.json $P/base; cp $P/hxformat.json $P/tip
+for f in $P/src/*.txt; do n=$(basename $f .txt); for e in base tip; do node bin/apq.js new $P/$e/$n.hx --raw - --write < $f >/dev/null 2>$P/err || { echo "new fail $n"; head -3 $P/err; }; done; done
+for e in base tip; do E=$B; [ $e = tip ] && E=$W/bin/apq.js; for f in $P/$e/*.hx; do node $E lint $f --rule fold-adjacent-string-literals --fix --no-oracle > $f.log 2>&1; node $E lint $f --rule fold-adjacent-string-literals --no-oracle --all > $f.log2 2>&1; done; done
+for f in $P/base/*.hx; do n=$(basename $f); echo "##### $n  base: $(grep -o '[0-9]* edit(s).*' $f.log) left $(grep -c '(fold-adj' $f.log2) | tip: $(grep -o '[0-9]* edit(s).*' $P/tip/$n.log) left $(grep -c '(fold-adj' $P/tip/$n.log2)"; if cmp -s $f $P/tip/$n; then echo same; else diff $f $P/tip/$n | expand -t4 | awk '{print length($0)-2": "$0}'; fi; done

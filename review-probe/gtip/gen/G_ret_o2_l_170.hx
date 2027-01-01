@@ -1,0 +1,13 @@
+class G {
+
+	private static function a(): Field {
+		return predField(
+			'elseIsCall',
+			[valueArg('e', HX_EXPR), { name: 'nested', type: macro : Bool }],
+			macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b),
+			'True iff a ternary\'s else branch is a call or a construction, whose own flat form is too long for the line, so the head '
+			+ 'rides the line the call opens here; any other sha'
+		);
+	}
+
+}

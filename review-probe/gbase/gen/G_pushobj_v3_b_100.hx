@@ -1,0 +1,14 @@
+class G {
+
+	private static function a(): Field {
+		cases.push({
+			values: [v],
+			expr: predField(
+				'elseIsCall',
+				[valueArg('c', HX_EXPR), valueArg('a', HX_EXPR), valueArg('b', HX_EXPR)],
+				macro : Bool, body, 'True iff a ternary\'s else branch is a call or a construction, whose own flat form is too long for t'
+			)
+		});
+	}
+
+}

@@ -1,0 +1,22 @@
+class C {
+
+	function f(name: String, a: Int, b: Int, c: Int, cond: Bool): Void {
+		return predField('elseIsCall', [
+			bareArg(NODE, rule),
+			{ name: CAP, type: macro : Int },
+			{ name: SUM_MODE, type: macro : Int }
+		], macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b), 'xxx\nxxx/$name $c $c\n${foo(a, b)}'
+		+ ' xxx xxxxxxxxx/xxxxxxxxx/$c, $name'
+		+ ', xxxxxxx xxxxx xxxxx xxxxxxxxx, '
+		+ 'xxxxxxxxxxxxxx xx $name'
+		+ ' xxxxxxxxxxxxxx\n${foo(a, b)}\n'
+		+ 'xxxxx xxxxx xxx xxx/xxxxxxxxx $name'
+		+ ' xxxxx $name $c $c\nxxxxxxx '
+		+ 'xxx/xxxxxxxxxxxxxx/xxx xxxxxxxxx/');
+	}
+
+	function foo(x: Int, y: Int): Int return x + y;
+
+	function bar(x: String, y: Dynamic): String return x;
+
+}

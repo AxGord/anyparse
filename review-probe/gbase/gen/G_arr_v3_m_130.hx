@@ -1,0 +1,17 @@
+class G {
+
+	private static function a(): Field {
+		final fields: Array<Field> = [
+			x(),
+			predField(
+				'elseIsCall',
+				[valueArg('c', HX_EXPR), valueArg('a', HX_EXPR), valueArg('b', HX_EXPR)],
+				macro : Bool, macro HxTernaryBranchBlocks.isPlain(c),
+				'True iff a ternary\'s else branch is a call or a construction, whose own flat form is too long for the line, so the '
+				+ 'head rides the'
+			),
+			y()
+		];
+	}
+
+}

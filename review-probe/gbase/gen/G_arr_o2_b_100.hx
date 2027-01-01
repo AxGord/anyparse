@@ -1,0 +1,15 @@
+class G {
+
+	private static function a(): Field {
+		final fields: Array<Field> = [
+			x(),
+			predField(
+				'elseIsCall',
+				[valueArg('e', HX_EXPR), { name: 'nested', type: macro : Bool }],
+				macro : Bool, body, 'True iff a ternary\'s else branch is a call or a construction, whose own flat form is too long for t'
+			),
+			y()
+		];
+	}
+
+}

@@ -1,0 +1,13 @@
+class C {
+
+	function f(name: String, a: Int, b: Int, c: Int): Void {
+		return predField('elseIsCall', [
+			bareArg(NODE, rule),
+			{ name: CAP, type: macro : Int },
+			{ name: SUM_MODE, type: macro : Int }
+		], macro : Bool, macro anyparse.grammar.haxe.glue.HxTernaryBranchBlocks.isPlainHead(c, a, b), 'uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129');
+	}
+
+	function foo(x: Int, y: Int): Int return x + y;
+
+}
