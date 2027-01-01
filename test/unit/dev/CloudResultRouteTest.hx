@@ -505,6 +505,55 @@ private typedef CloudLine = {
 		}));
 	}
 
+	/** What a review learned reaches the slice's logs, where the land and the cleanup read it; what an earlier result left there goes. */
+	@:pin('guard')
+	public function testWhatTheReviewLearnedGoesToTheLogsAndReplacesTheEarlierOnes(): Void {
+		withLine(line -> {
+			final learned: Map<String, String> = [
+				'review-lessons.json' => '{"lessons":[]}',
+				'probe-additions.json' => '{"invocations":[]}',
+				'review-probe/fx/a b.hx' => 'class B {}\n'
+			];
+			for (name => text in learned) line.files[name] = text;
+			line.publish(BRANCH);
+			goes('look_route', line, 'cloud_result');
+			for (name => text in learned) {
+				final file: String = '${line.tree}-logs/$name';
+				utest.Assert.equals(text, FileSystem.exists(file) ? File.getContent(file) : null, name);
+				line.files.remove(name);
+			}
+			line.publish(BRANCH);
+			goes('look_route', line, 'cloud_result');
+			for (name => _ in learned) utest.Assert.isFalse(FileSystem.exists('${line.tree}-logs/$name'), '$name of the earlier result');
+		});
+	}
+
+	/** The branch is data of another machine: a link in it could lead a later reader of the logs anywhere. */
+	@:pin('guard')
+	public function testALinkAmongTheReturnedProbesIsPlainText(): Void {
+		withLine(line -> {
+			line.files['probe-additions.json'] = '{"invocations":[]}';
+			line.files['review-probe/A.hx'] = 'class A {}\n';
+			line.publish(BRANCH);
+			TempDir.with(scratch -> {
+				final copy: String = scratch.file('copy');
+				git(line.project, [
+					'clone',
+					'-q',
+					'-b',
+					BRANCH,
+					asked(line.project, ['remote', 'get-url', 'origin']),
+					copy
+				]);
+				Command.of(['ln', '-s', '../report.md', 'review-probe/link']).at(copy).check();
+				LiveGitTree.commit(copy, 'a link');
+				git(copy, ['push', '-q', 'origin', 'HEAD']);
+			});
+			goes('look_route', line, 'cloud_result');
+			utest.Assert.equals('../report.md', File.getContent('${line.tree}-logs/review-probe/link'));
+		});
+	}
+
 	/** Runs `state` for `line` and asserts the state it leads to and what it says on the way. */
 	private static function goes(expected: String, line: CloudLine, state: String, says: String = '', ?env: Map<String, String>): Void {
 		final ran: Result = line.run(state, env ?? []);
@@ -607,7 +656,11 @@ private typedef CloudLine = {
 				review: verdict -> CloudResultFixture.review(cloud, tip, verdict),
 				publish: name -> TempDir.with(result -> {
 					Command.of(['git', 'init', '-q', '-b', 'result', result.path]).check();
-					for (file => text in files) File.saveContent(result.file(file), text);
+					for (file => text in files) {
+						final target: String = result.file(file);
+						FileSystem.createDirectory(Path.directory(target));
+						File.saveContent(target, text);
+					}
 					LiveGitTree.commit(result.path, 'result');
 					git(result.path, ['push', '-q', '--force', origin, 'HEAD:refs/heads/$name']);
 				}),

@@ -416,6 +416,77 @@ using StringTools;
 		});
 	}
 
+	/**
+	 * A probe of a review is often a repository of its own, which `git add` takes for a submodule.
+	 */
+	@:pin('control')
+	@:killer('M-CLOUD-RESULT-LOSES-THE-PROBES')
+	@:killer('M-CLOUD-RESULT-SENDS-A-PROBE-REPOSITORY')
+	@:killer('M-CLOUD-RESULT-FOLLOWS-A-LINK')
+	public function testWhatTheReviewLearnedIsSentWithItsProbes(): Void {
+		CloudResultFixture.with(run -> {
+			merged(run);
+			final logs: String = '${run.tree}-logs';
+			final probes: String = '$logs/review-probe';
+			FileSystem.createDirectory('$probes/fx');
+			File.saveContent('$logs/review-lessons.json', '{"lessons":[]}');
+			File.saveContent('$logs/${CloudResult.PROBE_ROWS}', '{"invocations":[]}');
+			File.saveContent('$probes/fx/a b.hx', 'class B {}\n');
+			for (words in [['git', 'init', '-q', 'fx'], ['ln', '-s', '$logs/report.md', 'link.md']]) Command.of(words).at(probes).check();
+			LiveGitTree.commit('$probes/fx', 'a probe');
+			ends(run, 0);
+			Assert.equals('{"lessons":[]}', run.pushed('review-lessons.json'));
+			Assert.equals('{"invocations":[]}', run.pushed(CloudResult.PROBE_ROWS));
+			Assert.equals('class B {}\n', run.pushed('review-probe/fx/a b.hx'));
+			Assert.isNull(run.pushed('review-probe/link.md'), 'a link may lead out of the slice');
+			final taken: Result = run.taken();
+			Assert.isTrue(taken.ok, taken.out + taken.err);
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CLOUD-RESULT-PROBES-WITHOUT-ROWS')
+	public function testProbesWithoutRowsAreNotSent(): Void {
+		CloudResultFixture.with(run -> {
+			merged(run);
+			final probes: String = '${run.tree}-logs/review-probe';
+			FileSystem.createDirectory(probes);
+			File.saveContent('$probes/A.hx', 'class A {}\n');
+			ends(run, 0);
+			Assert.isNull(run.pushed('review-probe/A.hx'));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-CLOUD-RESULT-PROBES-OF-ANY-SIZE')
+	@:killer('M-CLOUD-RESULT-LOSES-THE-PROBE-ROWS')
+	public function testTooManyBytesOfProbesStayBehindAndTheAnswerSaysSo(): Void {
+		for (over in [false, true]) CloudResultFixture.with(run -> {
+			merged(run);
+			final logs: String = '${run.tree}-logs';
+			final probe: String = ''.rpad('x', CloudResult.PROBES_LIMIT + (over ? 1 : 0));
+			FileSystem.createDirectory('$logs/review-probe');
+			File.saveContent('$logs/${CloudResult.PROBE_ROWS}', '{"invocations":[]}');
+			File.saveContent('$logs/review-probe/big.txt', probe);
+			ends(run, 0, [], over ? ['review-probe is not sent'] : []);
+			Assert.equals('{"invocations":[]}', run.pushed(CloudResult.PROBE_ROWS));
+			Assert.equals(!over, run.pushed('review-probe/big.txt') == probe);
+		});
+	}
+
+	/** A row that holds its files itself needs no directory of probes. */
+	@:pin('control')
+	@:killer('auto:dev.CloudResult.collectProbes')
+	public function testRowsWithoutProbesAreSent(): Void {
+		CloudResultFixture.with(run -> {
+			merged(run);
+			File.saveContent('${run.tree}-logs/${CloudResult.PROBE_ROWS}', '{"invocations":[]}');
+			ends(run, 0);
+			Assert.equals(READY, run.pushed(CloudResult.RUN));
+			Assert.equals('{"invocations":[]}', run.pushed(CloudResult.PROBE_ROWS));
+		});
+	}
+
 	/** Files the MERGE of the gated commit. */
 	private static function merged(run: CloudRun): Void {
 		reviewed(run, run.tip, 'MERGE');

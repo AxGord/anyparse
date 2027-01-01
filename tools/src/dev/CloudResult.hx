@@ -48,18 +48,24 @@ typedef ResultAsk = {
 	public static inline final USAGE: String =
 		'usage: dev cloud-result <ID> [--wt <worktree>] [--notes <file>] [--stopped <why>] [--repo <tree>]';
 
+	/** More bytes of probes than this stay behind: the one push of a result must not fail over them. */
+	public static inline final PROBES_LIMIT: Int = 20000 * 1024;
+
 	/** The account of the run: line 1 says whether there is a result to land. */
 	public static final RUN: String = 'run.md';
 
 	public static final REVIEW: String = 'review.md';
 	public static final REPORT: String = 'report.md';
 
+	/** The probe rows a review adds, which the land folds into their kits. */
+	public static final PROBE_ROWS: String = 'probe-additions.json';
+
 	private static inline final EXIT_REFUSED: Int = 1;
 
 	/** The files a result takes from the slice's logs, each as what follows the worktree's path. */
 	private static final LOG_FILES: Array<String> = [GateReuse.FILE, GateReuse.SWEEP, SliceGate.TABLE_FILE]
 		.map(name -> '${GateReuse.LOGS_SUFFIX}/$name')
-		.concat([REPORT, REVIEW, 'recon.md'].concat(LessonsFile.FILES).map(name -> '-logs/$name'))
+		.concat([REPORT, REVIEW, PROBE_ROWS, 'recon.md'].concat(LessonsFile.FILES).map(name -> '-logs/$name'))
 		.concat(['${ProseRound.LOGS_SUFFIX}/${ProseRound.FILE}']);
 
 	/** What no land goes without, beside the record itself. */
@@ -76,6 +82,9 @@ typedef ResultAsk = {
 
 	/** The one co-author a commit of a session names: it may push no model's name. */
 	private static final CO_AUTHOR: String = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+
+	/** The directory of the review's probes, which holds the files a probe row names by path. */
+	private static final PROBES: String = 'review-probe';
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -171,6 +180,7 @@ typedef ResultAsk = {
 			final file: String = '$tree$suffix';
 			if (FileSystem.exists(file)) File.copy(file, Path.join([dir, Path.withoutDirectory(file)]));
 		}
+		collectProbes('$tree-logs', dir);
 		final slice: Null<String> = commitOf(tree, GateReuse.read(Path.join([dir, GateReuse.FILE])));
 		if (slice == null) return;
 		// made beside the result, so that a patch cut off halfway is never sent
@@ -250,6 +260,25 @@ typedef ResultAsk = {
 	private static function proseRefusal(dir: String, reviewed: String, tip: String): Null<String> {
 		final why: Null<String> = ProseRound.refusal(dir, reviewed, tip);
 		return why == null ? null : 'the gate is green, the review says $FIXES: $why';
+	}
+
+	/**
+	 * Copies the probes in `logs` beside the probe rows in `dir`; without rows nothing reads them. Links are left out, since one may lead
+	 * out of the slice, and so is the `.git` of a repository a probe made, which git would take for a submodule.
+	 */
+	private static function collectProbes(logs: String, dir: String): Void {
+		if (!FileSystem.exists(Path.join([dir, PROBE_ROWS])) || !FileSystem.exists(Path.join([logs, PROBES]))) return;
+		final files: Array<String> = cmd('find $PROBES -name .git -prune -o -type f -print').at(logs).lines();
+		final bytes: Int = files.fold((file, sum) -> sum + FileSystem.stat(Path.join([logs, file])).size, 0);
+		if (bytes > PROBES_LIMIT) {
+			Sys.println('$PROBES is not sent: it holds $bytes bytes, more than $PROBES_LIMIT');
+			return;
+		}
+		for (file in files) {
+			final copy: String = Path.join([dir, file]);
+			FileSystem.createDirectory(Path.directory(copy));
+			File.copy(Path.join([logs, file]), copy);
+		}
 	}
 
 }

@@ -107,8 +107,9 @@ states:
     station: false
     type: exec
     cwd: "{{project_root}}"
-    # A result is data from another machine: the named files are read as blobs of the fetched branch, never checked out or
-    # run. What they say of the commit is judged by `dev land --cloud`; here only that there is a reviewed result to land.
+    # A result is data from another machine: the named files are read as blobs of the fetched branch, which is never checked out,
+    # and nothing of it is run. What they say of the commit is judged by `dev land --cloud`; here only that there is a reviewed
+    # result to land.
     command: |-
       branch="cloud/$SLICE-result"; ref="refs/cloud-results/$SLICE"
       refuse() { printf '%s: %s\n' "$branch" "$1" | cut -c1-600; exit 1; }
@@ -160,8 +161,19 @@ states:
       fi
       # Where every later step reads a slice's records, whoever wrote them.
       mkdir -p "$WT-logs/slice-gate" && cp "$WT-cloud/report.md" "$WT-cloud/review.md" "$WT-logs/" && cp "$WT-cloud/printed-table.txt" "$WT-logs/slice-gate/" || exit 1
-      rm -f "$WT-logs/lessons.json"
-      if take lessons.json; then cp "$WT-cloud/lessons.json" "$WT-logs/" || exit 1; fi
+      # What the worker and the review learned may be absent; then nothing an earlier result left stands in its place.
+      rm -rf "$WT-logs/review-probe"
+      for f in lessons.json review-lessons.json probe-additions.json; do
+        rm -f "$WT-logs/$f"
+        if take "$f"; then cp "$WT-cloud/$f" "$WT-logs/" || exit 1; fi
+      done
+      # The files the probe rows may name: through an index of their own, a link as plain text, so none leads out of the directory.
+      if [ -f "$WT-logs/probe-additions.json" ] && git cat-file -e "$ref:review-probe" 2>/dev/null; then
+        index="$WT-cloud/review-probe.index"
+        GIT_INDEX_FILE="$index" git read-tree "$ref:review-probe" || exit 1
+        GIT_INDEX_FILE="$index" git -c core.symlinks=false -c core.autocrlf=false checkout-index --all --force --prefix="$WT-logs/review-probe/" || exit 1
+        rm -f "$index"
+      fi
       take round-counts.md
       count review-rounds; count tokens-worker; count tokens-review; printf '%s\n' "$verdict"
     env:
@@ -609,7 +621,9 @@ states:
         `apq owner|mentions|callers|show --select` (run plain apq in Codex; the launcher sets APQ_BIN).
         Deliver a JSON list, one object per line in the queue's task shape: `id` (new: capitals, digits, `-`), `difficulty`
         (1..10, by difficulty.md), `kind`, `touches` (paths on main; a file the line creates gets ` (new)`), `owner`, `after`,
-        `text` (the scope in one sentence, its split type, what keeps it green alone at its land). Search the queue's open
+        `text` (the scope in one sentence, its split type, what keeps it green alone at its land). `on_end_tell_parent` may be
+        set on the part whose end completes what the split line owed; without it `dev split-apply` gives the duty to the last
+        part no other part waits for. Search the queue's open
         lines (status pending, backlog or running) for one with the same owner or a touched path one inside the other: name
         each in the new line's `after:` when the order matters, else in its text. Copy every user quote («…») of the line's
         text verbatim into each new text. The engine refuses the whole list on any miss; a refusal it already gave, if any, is

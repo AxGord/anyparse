@@ -11005,6 +11005,55 @@
 			"find": "if (!asks || reading?.verdict != MutationAuto.KILLED) return reading;",
 			"replace": "if (!asks) return reading;",
 			"note": "a run that hung after a red fixture is asked for without the mutant and read as a plain kill"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-PROBE-ROWS",
+			"type": "dev.CloudResult",
+			"method": "LOG_FILES",
+			"kind": "FinalMember",
+			"find": "PROBE_ROWS, ",
+			"replace": "",
+			"note": "the probe rows a review adds stay on the machine of the session"
+		},
+		{
+			"name": "M-CLOUD-RESULT-LOSES-THE-PROBES",
+			"type": "dev.CloudResult",
+			"method": "collect",
+			"find": "collectProbes('$tree-logs', dir);",
+			"replace": "",
+			"note": "the files a probe row names stay on the machine of the session"
+		},
+		{
+			"name": "M-CLOUD-RESULT-SENDS-A-PROBE-REPOSITORY",
+			"type": "dev.CloudResult",
+			"method": "collectProbes",
+			"find": "-name .git -prune -o ",
+			"replace": "",
+			"note": "a repository a probe made keeps its .git, and git sends it as a submodule without its files"
+		},
+		{
+			"name": "M-CLOUD-RESULT-FOLLOWS-A-LINK",
+			"type": "dev.CloudResult",
+			"method": "collectProbes",
+			"find": "-type f",
+			"replace": "-not -type d",
+			"note": "what a link of a probe leads to is sent"
+		},
+		{
+			"name": "M-CLOUD-RESULT-PROBES-WITHOUT-ROWS",
+			"type": "dev.CloudResult",
+			"method": "collectProbes",
+			"find": "!FileSystem.exists(Path.join([dir, PROBE_ROWS]))",
+			"replace": "false",
+			"note": "probes no row can name are sent"
+		},
+		{
+			"name": "M-CLOUD-RESULT-PROBES-OF-ANY-SIZE",
+			"type": "dev.CloudResult",
+			"method": "collectProbes",
+			"find": "bytes > PROBES_LIMIT",
+			"replace": "false",
+			"note": "probes of any size go into the one push of the result"
 		}
 	]
 }
