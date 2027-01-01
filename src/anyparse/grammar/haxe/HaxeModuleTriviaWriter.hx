@@ -18,8 +18,8 @@ package anyparse.grammar.haxe;
  * `HxModule` — this marker is a sibling, not a replacement.
  *
  * `entries` adds one `write<Type>Node` per listed type (a member, a statement, an expression, a type, a
- * declaration, a member modifier, a heritage clause and an annotation): a node a grammar's `Constructs` built as a
- * typed node, written alone by the rules that write it in a file.
+ * declaration, a member modifier, a heritage clause, an annotation, a function body and a lambda parameter): a node a
+ * grammar's `Constructs` built as a typed node, written alone by the rules that write it in a file.
  */
 @:keep
 @:build(anyparse.macro.Build.buildWriter(anyparse.grammar.haxe.HxModule, anyparse.grammar.haxe.HxModuleWriteOptions, {
@@ -32,7 +32,9 @@ package anyparse.grammar.haxe;
 		anyparse.grammar.haxe.decl.HxDecl,
 		anyparse.grammar.haxe.meta.HxMemberModifier,
 		anyparse.grammar.haxe.decl.HxHeritageClause,
-		anyparse.grammar.haxe.meta.HxMetadata
+		anyparse.grammar.haxe.meta.HxMetadata,
+		anyparse.grammar.haxe.decl.HxFnBody,
+		anyparse.grammar.haxe.expr.HxLambdaParam
 	]
 }))
 @:nullSafety(Strict) final class HaxeModuleTriviaWriter {}

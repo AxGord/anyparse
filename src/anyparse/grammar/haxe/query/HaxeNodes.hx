@@ -1,5 +1,6 @@
 package anyparse.grammar.haxe.query;
 
+import anyparse.format.comment.CommentInventory;
 import anyparse.grammar.haxe.decl.HxAnonField;
 import anyparse.grammar.haxe.decl.HxClassMember;
 import anyparse.grammar.haxe.decl.HxDecl;
@@ -48,7 +49,8 @@ import haxe.Exception;
  * typed node rather than spelled as text". A node is built of the plain grammar types and lifted by the generated
  * `Converters.rawToPaired_*`, so every trivia slot holds its no-source default and the writer lays the node out by its
  * own policy alone. A part that arrives as text (a copied source fragment, a construct built as text) is read by the
- * generated parser's entry for the node it fills, as exactly that one node, and keeps its own trivia.
+ * generated parser's entry for the node it fills, as exactly that one node, and keeps its own trivia: one whose text
+ * holds a comment the grammar has no slot for is refused, since the node written out would drop it.
  */
 @:nullSafety(Strict) final class HaxeNodes {
 
@@ -87,7 +89,9 @@ import haxe.Exception;
 
 	/** The block whose interior is `text`, statements and the comments among them; null when `text` is no such interior. */
 	public static inline function runOf(text: String): Null<HxStatementT> {
-		return read(HaxeModuleTriviaParser.parseHxStatementBlockStmtInterior, text);
+		return read(
+			HaxeModuleTriviaParser.parseHxStatementBlockStmtInterior, node -> HaxeModuleTriviaWriter.writeHxStatementNode(node), text
+		);
 	}
 
 	/** `owner` with its member `name`. */
@@ -102,27 +106,27 @@ import haxe.Exception;
 
 	/** The one type `text` spells; null when it is not exactly one. */
 	public static inline function typeOf(text: String): Null<HxTypeT> {
-		return read(HaxeModuleTriviaParser.parseHxTypeNode, text);
+		return read(HaxeModuleTriviaParser.parseHxTypeNode, node -> HaxeModuleTriviaWriter.writeHxTypeNode(node), text);
 	}
 
 	/** `text` read as a whole file; null when it does not parse. */
 	public static inline function moduleOf(text: String): Null<HxModuleT> {
-		return read(HaxeModuleTriviaParser.parse, text);
+		return read(HaxeModuleTriviaParser.parse, node -> HaxeModuleTriviaWriter.write(node), text);
 	}
 
 	/** The one expression `text` spells; null when it is not exactly one. */
 	public static inline function valueOf(text: String): Null<HxExprT> {
-		return read(HaxeModuleTriviaParser.parseHxExprNode, text);
+		return read(HaxeModuleTriviaParser.parseHxExprNode, node -> HaxeModuleTriviaWriter.writeHxExprNode(node), text);
 	}
 
 	/** The one method body `text` spells; null when it is not exactly one. */
 	public static inline function bodyOf(text: String): Null<HxFnBodyT> {
-		return read(HaxeModuleTriviaParser.parseHxFnBodyNode, text);
+		return read(HaxeModuleTriviaParser.parseHxFnBodyNode, node -> HaxeModuleTriviaWriter.writeHxFnBodyNode(node), text);
 	}
 
 	/** A type member read from `text`, exactly one, with its own trivia. */
 	public static inline function memberOf(text: String): Null<HxMemberDeclT> {
-		return read(HaxeModuleTriviaParser.parseHxMemberDeclNode, text);
+		return read(HaxeModuleTriviaParser.parseHxMemberDeclNode, node -> HaxeModuleTriviaWriter.writeHxMemberDeclNode(node), text);
 	}
 
 	/** The string holding nothing but the value `name` spliced in bare. */
@@ -165,13 +169,17 @@ import haxe.Exception;
 	 * import declarations; null when `path` is none.
 	 */
 	public static function importOf(path: String): Null<HxDeclT> {
-		final wild: Null<HxWildPath> = read(HaxeModuleTriviaParser.parseHxWildPathNode, path);
+		final wild: Null<HxWildPath> = parsed(HaxeModuleTriviaParser.parseHxWildPathNode, path);
 		if (wild != null) return ImportWildDecl(wild);
-		final alias: Null<HxImportAlias> = read(HaxeModuleTriviaParser.parseHxImportAliasNode, path);
+		final alias: Null<HxImportAlias> = read(
+			HaxeModuleTriviaParser.parseHxImportAliasNode, node -> HaxeModuleTriviaWriter.writeHxDeclNode(ImportAliasDecl(node)), path
+		);
 		if (alias != null) return ImportAliasDecl(alias);
-		final aliasIn: Null<HxImportAliasIn> = read(HaxeModuleTriviaParser.parseHxImportAliasInNode, path);
+		final aliasIn: Null<HxImportAliasIn> = read(
+			HaxeModuleTriviaParser.parseHxImportAliasInNode, node -> HaxeModuleTriviaWriter.writeHxDeclNode(ImportAliasInDecl(node)), path
+		);
 		if (aliasIn != null) return ImportAliasInDecl(aliasIn);
-		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, path);
+		final name: Null<HxTypeName> = parsed(HaxeModuleTriviaParser.parseHxTypeNameNode, path);
 		return name == null ? null : ImportDecl(name);
 	}
 
@@ -287,9 +295,9 @@ import haxe.Exception;
 		};
 	}
 
-	/** The number of statements the block interior `text` holds; null when it is no block interior. */
+	/** The number of statements the block interior `text` holds, whatever its comments; null when it is no block interior. */
 	public static function countOf(text: String): Null<Int> {
-		return switch runOf(text) {
+		return switch parsed(HaxeModuleTriviaParser.parseHxStatementBlockStmtInterior, text) {
 			case BlockStmt(stmts, _, _, _, _, _): stmts.length;
 			case _: null;
 		};
@@ -365,8 +373,9 @@ import haxe.Exception;
 		};
 	}
 
-	/** `member` with its body taken off, when it is a method; null for any other member. */
-	public static function bodiless(member: HxMemberDeclT): Null<HxMemberDeclT> {
+	/** The method `text` spells without its body, and without the comments that go with it; null when `text` is no method. */
+	public static function signatureOf(text: String): Null<HxMemberDeclT> {
+		final member: HxMemberDeclT = parsed(HaxeModuleTriviaParser.parseHxMemberDeclNode, text) ?? return null;
 		switch member.member {
 			case FnMember(decl):
 				decl.body = noBody();
@@ -378,7 +387,7 @@ import haxe.Exception;
 
 	/** The package clause naming `path`; null when `path` is no dotted name. */
 	public static function packageOf(path: String): Null<HxDeclT> {
-		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, path);
+		final name: Null<HxTypeName> = parsed(HaxeModuleTriviaParser.parseHxTypeNameNode, path);
 		return name == null ? null : PackageDecl(name);
 	}
 
@@ -430,7 +439,7 @@ import haxe.Exception;
 	 * when `type` is no plain, possibly dotted, type name.
 	 */
 	public static function newExpr(type: String, params: Array<HxTypeT>, args: Array<HxExprT>): Null<HxExprT> {
-		final name: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, type);
+		final name: Null<HxTypeName> = parsed(HaxeModuleTriviaParser.parseHxTypeNameNode, type);
 		if (name == null) return null;
 		final created: HxExprT = Converters.rawToPaired_HxExpr(HxExpr.NewExpr({
 			type: (name: String),
@@ -508,10 +517,7 @@ import haxe.Exception;
 
 	/** The named type `name` taking `args` as its type arguments, in order; null when `name` is no type name. */
 	public static function namedTypeOf(name: String, args: Array<HxTypeT>): Null<HxTypeT> {
-		final parsed: Null<HxTypeName> = read(HaxeModuleTriviaParser.parseHxTypeNameNode, name);
-		if (parsed == null) return null;
-		// A narrowing fact does not reach a structure literal, so the name is bound non-null first.
-		final typeName: HxTypeName = parsed;
+		final typeName: HxTypeName = parsed(HaxeModuleTriviaParser.parseHxTypeNameNode, name) ?? return null;
 		final named: HxTypeT = Converters.rawToPaired_HxType(
 			HxType.Named({ name: typeName, params: [ for (_ in args) { type: HxType.DollarType('_') } ] })
 		);
@@ -526,7 +532,7 @@ import haxe.Exception;
 
 	/** The one lambda parameter `text` spells; null when it is not exactly one. */
 	private static inline function lambdaParamOf(text: String): Null<HxLambdaParamT> {
-		return read(HaxeModuleTriviaParser.parseHxLambdaParamNode, text);
+		return read(HaxeModuleTriviaParser.parseHxLambdaParamNode, node -> HaxeModuleTriviaWriter.writeHxLambdaParamNode(node), text);
 	}
 
 	private static function varDecl(name: String, type: Null<HxTypeT>, init: Null<HxExprT>): HxVarDeclT {
@@ -544,8 +550,19 @@ import haxe.Exception;
 		return decl;
 	}
 
-	/** The node `entry` reads from `text`; null when the generated parser refuses `text` as exactly one such node. */
-	private static function read<T>(entry: String -> T, text: String): Null<T> {
+	/**
+	 * The node `entry` reads from `text`, holding every comment of it; null when `text` is not exactly one such node, or when
+	 * the node, written out by `write`, lacks a comment of `text`. `CommentInventory.guardDeclined` declines the comment half.
+	 */
+	private static function read<T>(entry: String -> T, write: T -> String, text: String): Null<T> {
+		final node: Null<T> = parsed(entry, text);
+		if (node == null || CommentInventory.guardDeclined()) return node;
+		final commented: Bool = CommentInventory.collect(text, HaxeLexicalRegions.scanComments).length != 0;
+		return commented && CommentInventory.firstMissing(text, write(node), HaxeLexicalRegions.scanComments) != null ? null : node;
+	}
+
+	/** The node `entry` parses `text` to, whatever comments it lost; null when `text` is not exactly one such node. */
+	private static function parsed<T>(entry: String -> T, text: String): Null<T> {
 		return try entry(text) catch (exception: ParseError) null catch (exception: Exception) null;
 	}
 

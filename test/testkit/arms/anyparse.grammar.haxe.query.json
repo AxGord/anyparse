@@ -628,16 +628,17 @@
 		{
 			"name": "M-NODES-BODILESS-KEEPS-BODY",
 			"type": "anyparse.grammar.haxe.query.HaxeNodes",
-			"method": "bodiless",
-			"force": "member",
+			"method": "signatureOf",
+			"find": "decl.body = noBody();",
+			"replace": "",
 			"note": "the method keeps its body, so the signature an interface states carries the implementation"
 		},
 		{
 			"name": "M-CONSTRUCTS-SIGNATURE-PART-KIND",
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
 			"method": "signatureOf",
-			"find": "member.kind == Member ? HaxeNodes.memberOf(member.text) : null",
-			"replace": "HaxeNodes.memberOf(member.text)",
+			"find": "member.kind == Member ? HaxeNodes.signatureOf(member.text) : null",
+			"replace": "HaxeNodes.signatureOf(member.text)",
 			"note": "a part of any kind is read as a member, so a local function statement gets a signature"
 		},
 		{
@@ -830,6 +831,45 @@
 			"find": "if (args.length == 0) return Converters.rawToPaired_HxMetadata(HxMetadata.Meta(name));",
 			"replace": "",
 			"note": "an annotation given no argument is built with an empty argument list, so a marker annotation is written with parentheses it never had"
+		},
+		{
+			"name": "M-NODES-READ-COMMENT-DROPPED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "read",
+			"force": "parsed(entry, text)",
+			"note": "a part is read though its node lost a comment of the text, so an edit built of the node drops that comment from the source"
+		},
+		{
+			"name": "M-NODES-READ-ANY-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "read",
+			"find": "commented && CommentInventory.firstMissing(text, write(node), HaxeLexicalRegions.scanComments) != null",
+			"replace": "commented",
+			"note": "every commented part is refused, a comment the node keeps in a slot of its own included"
+		},
+		{
+			"name": "M-NODES-READ-DECLINE-IGNORED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "read",
+			"find": "node == null || CommentInventory.guardDeclined()",
+			"replace": "node == null",
+			"note": "a process that declined the comment guard still has its parts refused"
+		},
+		{
+			"name": "M-NODES-COUNT-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "countOf",
+			"find": "parsed(HaxeModuleTriviaParser.parseHxStatementBlockStmtInterior, text)",
+			"replace": "runOf(text)",
+			"note": "a run is counted only when its node keeps the comments, so a run glued as text is refused for nothing"
+		},
+		{
+			"name": "M-NODES-SIGNATURE-COMMENT-REFUSED",
+			"type": "anyparse.grammar.haxe.query.HaxeNodes",
+			"method": "signatureOf",
+			"find": "parsed(HaxeModuleTriviaParser.parseHxMemberDeclNode, text)",
+			"replace": "memberOf(text)",
+			"note": "a method whose body holds a comment with no slot has no signature, though the signature drops the body"
 		},
 		{
 			"name": "M-DECLNODES-FIELD-OPTIONAL",
@@ -1282,7 +1322,7 @@
 			"type": "anyparse.grammar.haxe.query.HaxeConstructs",
 			"method": "keepingComments",
 			"force": "built",
-			"note": "a switch is built though a comment of a body has no place in it"
+			"note": "a switch is built though it does not hold the comments of its bodies as they were, one of them spelled twice"
 		},
 		{
 			"name": "M-SWITCH-SPLICED-BODY-UNTERMINATED",

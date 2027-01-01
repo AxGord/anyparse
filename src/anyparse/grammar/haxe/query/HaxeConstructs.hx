@@ -380,8 +380,7 @@ using Lambda;
 	}
 
 	public function signatureOf(member: Built): Null<Built> {
-		final node: Null<HxMemberDeclT> = member.kind == Member ? HaxeNodes.memberOf(member.text) : null;
-		final bare: Null<HxMemberDeclT> = node == null ? null : HaxeNodes.bodiless(node);
+		final bare: Null<HxMemberDeclT> = member.kind == Member ? HaxeNodes.signatureOf(member.text) : null;
 		return bare == null
 			? null
 			: _parseBack.declared(HaxeModuleTriviaWriter.writeHxMemberDeclNode(bare), HaxeParseBackKinds.METHOD, bare.modifiers.length);

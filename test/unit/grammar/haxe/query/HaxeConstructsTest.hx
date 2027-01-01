@@ -8,7 +8,6 @@ import anyparse.query.ElementSpan;
 import anyparse.query.QueryNode;
 import unit.check.haxe.expressions.RefusingConstructsPlugin.RefusingConstructs;
 
-using StringTools;
 using anyparse.util.Arrays;
 
 /**
@@ -1426,6 +1425,7 @@ using anyparse.util.Arrays;
 		);
 		Assert.isNull(build.matching(x, [one], run(build, 'if (c) a // else')), 'nor in the wildcard');
 		Assert.isNull(matchingOne(build, run(build, 'if (c) a // why')), 'the grammar holds no comment there');
+		Assert.isNull(matchingOne(build, run(build, 'try a /* why */ catch (e:E) b;')), 'the writer spells a comment there twice');
 	}
 
 	/**
