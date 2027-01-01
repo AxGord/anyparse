@@ -1,0 +1,1281 @@
+From d73d90a47b6563a53981bce624b9b87c92560d71 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 08:31:59 +0000
+Subject: [PATCH] comment-width breaks a line comment inside a block comment
+ behind its own indent and marker
+
+A `//` line of a commented-out block was laid out as plain block text: its continuation started at the block's own
+indent with no marker, so it read badly and turned into code once the block was uncommented. In a starred block the
+gutter stayed and the marker went.
+
+SourceComments.commentLine now answers where the text of a comment line begins, what a line broken off it starts with,
+and which mark opens a line comment of its own there. Such a block line takes its indent, the gutter, the marker and
+the gap after it into the prefix, and the continuation repeats them; on the block's first line the marker follows the
+block's own continuation. The marker is asked of the grammar's lexer (LexicalRegions.lineCommentMark: the shortest text
+it reads as a line comment), so no spelling is held in the core. The refusals (code, table row, directive, hand-written
+indentation) are read behind the marker. Code with a trailing line comment inside a block stays untouched, and a line
+with no room at its indent is refused with the existing reason.
+
+A fenced code sample is read by the Markdown grammar (CommentWidth.fencedLines over MarkdownSpanParser) in place of a
+toggle over the lines that start with three backticks. The unit's text is parsed with the markers left in, so a fence
+behind `//` is body text of a sample around it; the text of the line comments outside those samples is then parsed by
+itself. Findings move with the reading: a line with a language after the backticks closes no open sample, a tilde fence,
+a longer one and one indented by up to three spaces are seen, and an inline code span at the start of a line opens none.
+CommentWidth joins the list of modules that may name a grammar (LexicalRegionsSeamTest): the text of a comment is
+Markdown whatever language holds it.
+
+comment-rewrite breaks the lines it widened through the same function and lost the marker the same way; it keeps it
+now. wrapCommentBody takes a CommentFrame (head, continuation, kind of unit, closer columns, lexer) in place of five
+loose parameters, and the arm that drops the closer columns moves to where the frame is built.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/docs.md                       |   6 +
+ .../check/common/docs/CommentWidth.hx         |  78 +++---
+ src/anyparse/query/CommentRewrite.hx          |  11 +-
+ src/anyparse/query/LexicalRegions.hx          |  22 ++
+ src/anyparse/query/SourceComments.hx          | 196 ++++++++++-----
+ .../arms/anyparse.check.common.docs.json      |  52 +++-
+ test/testkit/arms/anyparse.query.json         |  35 ++-
+ test/testkit/mutants/anyparse.query.json      |  96 ++++++++
+ .../common/docs/CommentWidthCheckTest.hx      |  23 ++
+ .../docs/CommentWidthNestedLineCommentTest.hx | 225 ++++++++++++++++++
+ test/unit/query/CommentRewriteSliceTest.hx    |  14 ++
+ test/unit/query/LexicalRegionsSeamTest.hx     |   3 +
+ test/unit/query/SourceCommentsLineTest.hx     | 121 ++++++++++
+ 13 files changed, 775 insertions(+), 107 deletions(-)
+ create mode 100644 test/unit/check/common/docs/CommentWidthNestedLineCommentTest.hx
+ create mode 100644 test/unit/query/SourceCommentsLineTest.hx
+
+diff --git a/docs/guide/lint/docs.md b/docs/guide/lint/docs.md
+index 3619b4e15..c6a25a777 100644
+--- a/docs/guide/lint/docs.md
++++ b/docs/guide/lint/docs.md
+@@ -17,6 +17,12 @@ alone, saying why in the finding, when wrapping could change meaning or has no r
+ directive, a table row, a heading or list item, hand-indented text, a fenced code block, a comment
+ trailing code, a raw `#if` region, or a line with no space inside the width (a long URL).
+ 
++A line of a block comment that is a line comment itself — code commented out with its comments in it —
++is broken as one: the continuation repeats the line's indent, the block's ` * ` where it has one, and
++the `//`, so the code still compiles once the block is uncommented. What stops a reflow is read behind
++that marker, but a fence there never closes a sample the block's own text opened. A code line of the
++block with a trailing `//` comment is left alone.
++
+ ```haxe
+ // A long explanation that runs well past the configured width of this project and keeps going
+ // --fix:
+diff --git a/src/anyparse/check/common/docs/CommentWidth.hx b/src/anyparse/check/common/docs/CommentWidth.hx
+index f1a61c426..b44584e69 100644
+--- a/src/anyparse/check/common/docs/CommentWidth.hx
++++ b/src/anyparse/check/common/docs/CommentWidth.hx
+@@ -3,6 +3,7 @@ package anyparse.check.common.docs;
+ import anyparse.check.Check.DefaultOff;
+ import anyparse.check.Check.VolatileMessage;
+ import anyparse.check.scan.CheckScan;
++import anyparse.grammar.markdown.MarkdownSpanParser;
+ import anyparse.query.CondRegionScan;
+ import anyparse.query.FormatConfigDiscovery;
+ import anyparse.query.ParseGate;
+@@ -63,7 +64,7 @@ private typedef WideLine = {
+  *    a bullet, a numbered item. One predicate shared with the reflow, so the rule can never
+  *    decline a line the reflow would have wrapped, or wrap one it declines.
+  *  - a FENCED code block. `reflowRefusal` is per-line and cannot see a ``` fence, whose interior
+- *    is flush prose to look at and a code sample to a reader. Tracked per unit here.
++ *    is flush prose to look at and a code sample to a reader. Read per unit by the Markdown grammar.
+  *  - a comment TRAILING after code. Its continuation would be a new own-line comment the writer
+  *    then relocates; `wrapCommentBody` refuses the same shape.
+  *  - a raw `#if` region (`CondRegionScan.opaqueCondRegions`). Nothing inside one projects, so
+@@ -87,9 +88,6 @@ private typedef WideLine = {
+ 	 */
+ 	private static final WIDTH_LEAD: String = 'comment line is ';
+ 
+-	/** The markdown fence marker whose interior is a code sample, whatever its first character looks like. */
+-	private static final FENCE: String = '```';
+-
+ 	/** Report-only: nothing inside a raw `#if` region projects, so no edit there can be corroborated. */
+ 	private static final OPAQUE: String = 'it sits in a conditional-compilation region the parser captured raw';
+ 
+@@ -163,11 +161,11 @@ private typedef WideLine = {
+ 			if (open.length != 0) {
+ 				final bodySpan: Span = SourceComments.commentBody(source, unit);
+ 				final body: String = source.substring(bodySpan.from, bodySpan.to);
+-				final continuation: String = SourceComments.commentContinuation(source, unit);
+-				final next: String = reflow(source, unit, body, open, metrics, unit.to - bodySpan.to);
++				final frame: CommentFrame = SourceComments.commentFrame(source, unit, plugin.lexicalRegions);
++				final next: String = reflow(body, open, frame, metrics);
+ 				if (next != body) {
+ 					final grown: Bool = body.indexOf('\n') < 0 && next.indexOf('\n') >= 0;
+-					{ span: bodySpan, text: grown ? SourceComments.openGrownDocBlock(next, continuation) : next };
++					{ span: bodySpan, text: grown ? SourceComments.openGrownDocBlock(next, frame.continuation) : next };
+ 				}
+ 			}
+ 		} ];
+@@ -200,9 +198,11 @@ private typedef WideLine = {
+ 		final units: Array<CommentTok> = SourceComments.collectCommentUnits(source, plugin.lexicalRegions(source));
+ 		final wide: Array<WideLine> = [];
+ 		final seen: Array<Int> = [];
+-		for (unit in units) collectUnit(source, unit, metrics, wide, seen);
++		for (unit in units)
++			collectUnit(source, unit, SourceComments.commentFrame(source, unit, plugin.lexicalRegions), metrics, wide, seen);
+ 		if (wide.length == 0) return wide;
+-		for (unit in ownersOf(wide)) probeReflow(source, unit, wide, metrics);
++		for (unit in ownersOf(wide))
++			probeReflow(source, unit, SourceComments.commentFrame(source, unit, plugin.lexicalRegions), wide, metrics);
+ 		final opaque: Null<Array<Span>> = opaqueRegionsOf(source, plugin);
+ 		// A line that already named its own shape keeps that reason: both answers are report-only, and
+ 		// the narrower one is the one a reader can act on.
+@@ -217,25 +217,21 @@ private typedef WideLine = {
+ 
+ 	/** Walk one unit's body lines, appending every over-width one with the shape gates already applied. */
+ 	private static function collectUnit(
+-		source: String, unit: CommentTok, metrics: LayoutMetrics, out: Array<WideLine>, seen: Array<Int>
++		source: String, unit: CommentTok, frame: CommentFrame, metrics: LayoutMetrics, out: Array<WideLine>, seen: Array<Int>
+ 	): Void {
+ 		final tab: Int = metrics.indentWidth;
+ 		final bodySpan: Span = SourceComments.commentBody(source, unit);
+-		final head: String = SourceComments.commentHead(source, unit);
+-		// `commentHead` runs from the line start THROUGH the opener, so anything past those two
++		// The frame's head runs from the line start THROUGH the opener, so anything past those two
+ 		// characters is code standing to the comment's left.
+-		final headHasCode: Bool = head.trim().length > 2;
++		final headHasCode: Bool = frame.head.trim().length > 2;
+ 		final lines: Array<String> = source.substring(bodySpan.from, bodySpan.to).split('\n');
++		// Only a unit with an over-wide line pays the reading, which lexes and parses its text.
++		var fenced: Null<Array<Bool>> = null;
+ 		var at: Int = bodySpan.from;
+-		var fenced: Bool = false;
+ 		for (i => raw in lines) {
+ 			final lineFrom: Int = i == 0 ? SourceText.lineStartOf(source, unit.from) : at;
+ 			at += raw.length + 1;
+ 			final line: String = raw.endsWith('\r') ? raw.substring(0, raw.length - 1) : raw;
+-			final text: String = line.substring(SourceComments.commentLineBodyAt(line, i == 0, head, unit.isLine));
+-			final marker: Bool = text.startsWith(FENCE);
+-			final inFence: Bool = fenced || marker;
+-			if (marker) fenced = !fenced;
+ 			final lineTo: Int = lineEnd(source, lineFrom);
+ 			final cols: Int = CheckScan.displayColumn(source, lineFrom, lineTo, tab);
+ 			if (cols <= metrics.lineWidth || seen.contains(lineFrom)) continue;
+@@ -246,6 +242,8 @@ private typedef WideLine = {
+ 			final code: String = lineWithoutComment(source, lineFrom, lineTo, unit);
+ 			if (CheckScan.displayColumn(code, 0, code.length, tab) > metrics.lineWidth) continue;
+ 			seen.push(lineFrom);
++			final text: String = SourceComments.commentLine(line, i == 0, frame).text;
++			final inFence: Bool = (fenced ??= fencedLines(lines, frame))[i];
+ 			var ink: Int = lineFrom;
+ 			while (ink < lineTo && SourceText.isSpace(source.fastCodeAt(ink))) ink++;
+ 			out.push({
+@@ -268,7 +266,9 @@ private typedef WideLine = {
+ 	 * rule's report while the fix went on using the original, and the two would drift silently.
+ 	 * A line the reflow hands back byte-identical is one it could not break.
+ 	 */
+-	private static function probeReflow(source: String, unit: CommentTok, wide: Array<WideLine>, metrics: LayoutMetrics): Void {
++	private static function probeReflow(
++		source: String, unit: CommentTok, frame: CommentFrame, wide: Array<WideLine>, metrics: LayoutMetrics
++	): Void {
+ 		final open: Array<WideLine> = [ for (w in wide) if (w.owner.from == unit.from && w.refusal == null) w ];
+ 		if (open.length == 0) return;
+ 		final bodySpan: Span = SourceComments.commentBody(source, unit);
+@@ -276,7 +276,7 @@ private typedef WideLine = {
+ 		// ONE line at a time, so the answer is about THAT line. Wrapping the whole open set at once and
+ 		// looking for each line's text in the result reads a surviving IDENTICAL twin — a prose line
+ 		// whose copy sits inside a fenced block, say — as evidence that this line could not be broken.
+-		for (w in open) if (reflow(source, unit, body, [w.body], metrics, unit.to - bodySpan.to) == body) w.refusal = NO_BREAK;
++		for (w in open) if (reflow(body, [w.body], frame, metrics) == body) w.refusal = NO_BREAK;
+ 	}
+ 
+ 	/**
+@@ -288,13 +288,8 @@ private typedef WideLine = {
+ 	 * for it. A line blanked out of the protection list is never over-width in it either, so the
+ 	 * reflow's own trigger fires exactly when an open line stands.
+ 	 */
+-	private static function reflow(
+-		source: String, unit: CommentTok, body: String, open: Array<Int>, metrics: LayoutMetrics, closerCols: Int
+-	): String {
+-		return SourceComments.wrapCommentBody(
+-			body, body, SourceComments.commentHead(source, unit), SourceComments.commentContinuation(source, unit), metrics, unit.isLine,
+-			closerCols, open
+-		);
++	private static function reflow(body: String, open: Array<Int>, frame: CommentFrame, metrics: LayoutMetrics): String {
++		return SourceComments.wrapCommentBody(body, body, frame, metrics, open);
+ 	}
+ 
+ 	/** Where the physical line starting at `from` ends, a trailing carriage return excluded — it is not ink. */
+@@ -327,4 +322,33 @@ private typedef WideLine = {
+ 		return tree == null ? null : CondRegionScan.opaqueCondRegions(tree, source, plugin.refShape()).map(region -> region.region);
+ 	}
+ 
++	/**
++	 * Which of a unit's body lines lie in a fenced code sample, its fences included. The unit's own text is read with the
++	 * markers of its line comments left in, so a fence behind one is body text of a sample around it; the text of the line
++	 * comments outside those samples is then read by itself, and its samples hold line comments alone.
++	 */
++	private static function fencedLines(lines: Array<String>, frame: CommentFrame): Array<Bool> {
++		final parts: Array<CommentLine> = [ for (i => line in lines) SourceComments.commentLine(line, i == 0, frame) ];
++		final own: Array<Bool> = inFences(parts.map(part -> part.mark + part.text));
++		final behind: Array<Bool> = inFences([ for (i => part in parts) own[i] ? '' : part.text ]);
++		return [ for (i => part in parts) own[i] || (part.mark != '' && behind[i]) ];
++	}
++
++	/** Which of the lines `texts` lie in a fenced block of the Markdown document they make. */
++	private static function inFences(texts: Array<String>): Array<Bool> {
++		final fences: Array<Span> = [
++			for (block in MarkdownSpanParser.parse(texts.join('\n')).blocks)
++				switch block {
++					case Fence(_, span), LongFence(_, span): span;
++					case _: continue;
++				}
++		];
++		var next: Int = 0;
++		return [ for (text in texts) {
++			final at: Int = next;
++			next += text.length + 1;
++			fences.exists(span -> span.from <= at && at < span.to);
++		} ];
++	}
++
+ }
+diff --git a/src/anyparse/query/CommentRewrite.hx b/src/anyparse/query/CommentRewrite.hx
+index 2da107cd4..4c176bb40 100644
+--- a/src/anyparse/query/CommentRewrite.hx
++++ b/src/anyparse/query/CommentRewrite.hx
+@@ -4,6 +4,7 @@ import anyparse.check.scan.CheckScan;
+ import anyparse.query.CanonicalEdit.EditResult;
+ import anyparse.query.GrammarPlugin.LayoutMetrics;
+ import anyparse.query.LexicalRegions.LexRegion;
++import anyparse.query.SourceComments.CommentFrame;
+ import anyparse.query.SourceComments.CommentTok;
+ import anyparse.runtime.Span;
+ import haxe.Exception;
+@@ -94,7 +95,8 @@ private typedef WideLine = { var text: String; var cols: Int; }
+ 				// replacement carrying a real newline would start a line with no continuation prefix
+ 				// — the corruption `doc-comment-continuation` exists to see. Give every new line the
+ 				// prefix THIS comment already uses instead.
+-				final continuation: String = SourceComments.commentContinuation(source, unit);
++				final frame: CommentFrame = SourceComments.commentFrame(source, unit, plugin.lexicalRegions);
++				final continuation: String = frame.continuation;
+ 				final raw: String = compiled != null
+ 					? compiled.map(body, m -> SourceComments.reflowIntoComment(expandGroups(replace, m), continuation))
+ 					: literalReplace(body, find, SourceComments.reflowIntoComment(replace, continuation), unit.isLine);
+@@ -112,12 +114,7 @@ private typedef WideLine = { var text: String; var cols: Int; }
+ 				// join, which is what the width gate refuses. Break the lines the edit made too wide back
+ 				// into the width instead; a unit that gained none is untouched.
+ 				var next: String = spliced;
+-				if (metrics != null) {
+-					final layout: LayoutMetrics = metrics;
+-					next = SourceComments.wrapCommentBody(
+-						spliced, body, SourceComments.commentHead(source, unit), continuation, layout, unit.isLine, unit.to - bodySpan.to
+-					);
+-				}
++				if (metrics != null) next = SourceComments.wrapCommentBody(spliced, body, frame, metrics);
+ 				// A ONE-LINE doc block that has just grown has to be re-opened, or its closer rides the
+ 				// last content line and the writer eats the space before that line's star (`\t* text */`).
+ 				final grown: Bool = next.indexOf('\n') >= 0 && isOneLineDocBlock(source, unit);
+diff --git a/src/anyparse/query/LexicalRegions.hx b/src/anyparse/query/LexicalRegions.hx
+index 648a2d97c..c351a4b8a 100644
+--- a/src/anyparse/query/LexicalRegions.hx
++++ b/src/anyparse/query/LexicalRegions.hx
+@@ -287,6 +287,23 @@ typedef LexWalk = (
+ 		};
+ 	}
+ 
++	/**
++	 * The line-comment mark `text` opens with — its indent, the marker and the one space after it — or '' when the grammar
++	 * reads no line comment there: the one answer to "is this text a line comment, and where do its words begin". The
++	 * marker is the shortest text the grammar's own lexer reads as one, so its spelling stays the grammar's; a longer run
++	 * of it (`///`) is the mark whole.
++	 */
++	public static function lineCommentMark(text: String, lexicalRegions: (source: String) -> Array<LexRegion>): String {
++		final ink: String = text.ltrim();
++		if (!opensLineComment(ink, lexicalRegions)) return '';
++		var end: Int = 1;
++		while (!opensLineComment(ink.substring(0, end), lexicalRegions)) end++;
++		final last: Int = ink.fastCodeAt(end - 1);
++		while (end < ink.length && ink.fastCodeAt(end) == last) end++;
++		if (end < ink.length && ink.fastCodeAt(end) == ' '.code) end++;
++		return text.substring(0, text.length - ink.length + end);
++	}
++
+ 	/** The entries waiting at `depth`, the level created on first use. */
+ 	private static function pending<T>(levels: Array<Array<T>>, depth: Int): Array<T> {
+ 		while (levels.length <= depth) levels.push([]);
+@@ -305,4 +322,9 @@ typedef LexWalk = (
+ 		for (d in depth ... levels.length) levels[d] = [];
+ 	}
+ 
++	/** Whether the grammar's lexer reads a line comment at the very start of `text`. */
++	private static function opensLineComment(text: String, lexicalRegions: (source: String) -> Array<LexRegion>): Bool {
++		return lexicalRegions(text).exists(region -> region.from == 0 && region.kind == LineComment);
++	}
++
+ }
+diff --git a/src/anyparse/query/SourceComments.hx b/src/anyparse/query/SourceComments.hx
+index 518545871..2cae07468 100644
+--- a/src/anyparse/query/SourceComments.hx
++++ b/src/anyparse/query/SourceComments.hx
+@@ -16,6 +16,38 @@ import anyparse.runtime.Span;
+  */
+ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 
++/** What laying a comment unit's lines out again reads beside its body; built by `SourceComments.commentFrame`. */
++typedef CommentFrame = {
++
++	/** What precedes the body on its own first line, the opener included (`SourceComments.commentHead`). */
++	final head: String;
++
++	/** The prefix every new line of the unit carries (`SourceComments.commentContinuation`). */
++	final continuation: String;
++
++	/** Whether the unit is a run of line comments rather than a block. */
++	final lineRun: Bool;
++
++	/** The columns the last body line owes the block's own closer, which the body span stops short of; 0 when there is none. */
++	final closerCols: Int;
++
++	/** The grammar's own lexer (`GrammarPlugin.lexicalRegions`), which says whether a line of a block is a line comment itself. */
++	final lexicalRegions: (source: String) -> Array<LexRegion>;
++
++};
++
++/**
++ * One line of a comment body split where its text begins: `prefix + text` is the line, `continuation` is the
++ * prefix a line broken off it carries, and `mark` is the end of `prefix` that opens a line comment of its own inside
++ * a block, '' when the line is none.
++ */
++typedef CommentLine = {
++	final prefix: String;
++	final text: String;
++	final continuation: String;
++	final mark: String;
++};
++
+ /**
+  * The COMMENT token model of one source: which lexical regions are comments, where a comment
+  * begins and ends, what its body is once the delimiters and the gutter come off, whether a
+@@ -381,8 +413,8 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 	}
+ 
+ 	/**
+-	 * `body` with the lines the edit made TOO WIDE broken back at spaces into lines carrying
+-	 * `continuation`, and every other line byte-identical. `was` is the body before the edit; a
++	 * `body` with the lines the edit made TOO WIDE broken back at spaces into lines carrying the
++	 * continuation `commentLine` gives each, and every other line byte-identical. `was` is the body before the edit; a
+ 	 * caller that already knows WHICH lines it wants broken passes their body-line indices as
+ 	 * `wrapAt` instead, and then neither `was` nor the trigger below is consulted.
+ 	 *
+@@ -396,15 +428,13 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 	 * the body comes back untouched. Without that test a SHORTENING edit inside an
+ 	 * inherited over-width comment line re-wraps the whole paragraph it sits in.
+ 	 *
+-	 * `head` is what precedes the body on its own line (`commentHead`), because the body's first
+-	 * line is the one line whose width the body does not carry. A line the edit left byte-identical
+-	 * is never wrapped either, so an inherited long line inside a block the edit DID break keeps its
+-	 * own style. A line with no space inside its budget is handed back over-width — the caller's
+-	 * width gate is then the only thing that can name it, and that is the one outcome a reflow
+-	 * cannot repair.
++	 * A line the edit left byte-identical is never wrapped either, so an inherited long line inside a
++	 * block the edit DID break keeps its own style. A line with no space inside its budget is handed
++	 * back over-width — the caller's width gate is then the only thing that can name it, and that is
++	 * the one outcome a reflow cannot repair.
+ 	 *
+ 	 * A blank continuation line's width IS its prefix, so it is kept by construction: a paragraph separator
+-	 * survives the reflow rather than being filled into its neighbours. `closerCols` is what the LAST body
++	 * survives the reflow rather than being filled into its neighbours. `frame.closerCols` is what the LAST body
+ 	 * line owes the block's own closer — the two columns of a `*\/` the body span stops short of, zero for
+ 	 * a `//` run or an unterminated block — added to that one line's measured width and taken off its wrap
+ 	 * budget, because a one-line doc block over the width by exactly those two columns used to read as
+@@ -422,9 +452,10 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 	 * repair caller, so the precise question got its own parameter instead.
+ 	 */
+ 	public static function wrapCommentBody(
+-		body: String, was: String, head: String, continuation: String, metrics: LayoutMetrics, lineRun: Bool, closerCols: Int,
+-		?wrapAt: Array<Int>
++		body: String, was: String, frame: CommentFrame, metrics: LayoutMetrics, ?wrapAt: Array<Int>
+ 	): String {
++		final head: String = frame.head;
++		final closerCols: Int = frame.closerCols;
+ 		final width: Int = metrics.lineWidth;
+ 		final tab: Int = metrics.indentWidth;
+ 		final lines: Array<String> = body.split('\n');
+@@ -438,7 +469,6 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 			if (got.length <= had.length && widestColumn(got) <= widestColumn(had)) return body;
+ 		}
+ 		final out: Array<String> = [];
+-		final contCols: Int = CheckScan.displayColumn(continuation, 0, continuation.length, tab);
+ 		final headHasCode: Bool = head.trim().length > 2;
+ 		// The block's own closer rides the LAST body line and the body span stops two characters short
+ 		// of it, so that one line is measured — and wrapped — with those columns added back.
+@@ -448,7 +478,6 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 			final line: String = cr ? raw.substring(0, raw.length - 1) : raw;
+ 			final lead: String = i == 0 ? head : '';
+ 			final leadCols: Int = CheckScan.displayColumn(lead, 0, lead.length, tab);
+-			final at: Int = commentLineBodyAt(line, i == 0, head, lineRun);
+ 			// TWO channels, because the safe direction differs. The repair caller can only ask by
+ 			// CONTENT — its `was` has different line boundaries from `body`, which is the whole point —
+ 			// and being over-generous there is safe: an untouched line stays as its author left it. A
+@@ -456,14 +485,18 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 			// would protect each other, so the line a finding named comes back unwrapped and the edit is
+ 			// silently dropped.
+ 			final untouched: Bool = wrapAt == null ? keep.contains(raw) : !wrapAt.contains(i);
+-			final wrappable: Bool = !untouched && !(i == 0 && headHasCode) && reflowRefusal(line.substring(at)) == null;
+ 			final tailCols: Int = i == last ? closerCols : 0;
+-			if (!wrappable || leadCols + CheckScan.displayColumn(line, 0, line.length, tab) + tailCols <= width) {
++			final wrappable: Bool = !untouched
++				&& !(i == 0 && headHasCode)
++				&& leadCols + CheckScan.displayColumn(line, 0, line.length, tab) + tailCols > width;
++			// Splitting a line lexes it, so only a line about to be broken is split.
++			final parts: Null<CommentLine> = wrappable ? commentLine(line, i == 0, frame) : null;
++			if (parts == null || reflowRefusal(parts.text) != null) {
+ 				out.push(raw);
+ 				continue;
+ 			}
+-			final prefix: String = line.substring(0, at);
+-			final firstCols: Int = leadCols + CheckScan.displayColumn(prefix, 0, prefix.length, tab);
++			final firstCols: Int = leadCols + CheckScan.displayColumn(parts.prefix, 0, parts.prefix.length, tab);
++			final contCols: Int = CheckScan.displayColumn(parts.continuation, 0, parts.continuation.length, tab);
+ 			// Every chunk of the closer's own line is wrapped at the narrowed width, not just the chunk
+ 			// that ends up carrying it. Two reasons, and the second is the load-bearing one: which chunk
+ 			// is last is not known until the fill has run, and the caller may MOVE the closer afterwards
+@@ -471,8 +504,8 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 			// own, after which no output line owes these columns at all. The reflow cannot know that
+ 			// from here, so it pays two columns it may not owe rather than emit a line it cannot take
+ 			// back.
+-			final chunks: Array<String> = wrapText(line.substring(at), firstCols, contCols, width - tailCols, tab);
+-			for (k => chunk in chunks) out.push((k == 0 ? prefix : continuation) + chunk + (cr ? '\r' : ''));
++			final chunks: Array<String> = wrapText(parts.text, firstCols, contCols, width - tailCols, tab);
++			for (k => chunk in chunks) out.push((k == 0 ? parts.prefix : parts.continuation) + chunk + (cr ? '\r' : ''));
+ 		}
+ 		return out.join('\n');
+ 	}
+@@ -529,43 +562,6 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 		return numbered ? 'a numbered list item' : null;
+ 	}
+ 
+-	/**
+-	 * Where one comment line's own TEXT begins — how many characters of it are prefix rather than
+-	 * prose. On the body's FIRST line (`first`) that is the doc block's second star plus the single
+-	 * space any opener puts before its prose; on every later line it is the indentation, the
+-	 * continuation marker, and the space after it — the `//` opener of a merged run when `lineRun`,
+-	 * the gutter star otherwise.
+-	 *
+-	 * ONE function rather than the two halves of the ternary that used to call it, because
+-	 * `comment-width` has to ask this of the same line the reflow does, and two private halves could
+-	 * only be shared by making both public — the shape that drifts. The trailing "skip one space" is
+-	 * literally shared: both halves already did it.
+-	 *
+-	 * `commentBody` starts two characters past `//` or `/*`, so line 0 arrives carrying the pieces
+-	 * every other line hands to the gutter reader. Reading it as text instead is what made
+-	 * `reflowRefusal` see the standard space after `//` as the author's own indentation and refuse
+-	 * every first line, and the doc opener's second star as a markdown bullet. A gutter-less block
+-	 * line carries only its indentation, and `ungutter` answers that by handing the line back
+-	 * unchanged — it owns the "exactly one space before the star" rule that keeps a `* item` bullet
+-	 * and a code sample's `* b;` reachable, so the prefix is read through it rather than by a second
+-	 * whitespace scan that would disagree.
+-	 */
+-	public static function commentLineBodyAt(line: String, first: Bool, head: String, lineRun: Bool): Int {
+-		if (!first && !lineRun) {
+-			final bare: String = ungutter(line);
+-			return bare.length == line.length ? line.length - line.ltrim().length : line.length - bare.length;
+-		}
+-		var i: Int = 0;
+-		if (first) {
+-			if (head.endsWith('/*') && line.length > 0 && line.fastCodeAt(0) == '*'.code) i++;
+-		} else {
+-			while (i < line.length && (line.fastCodeAt(i) == ' '.code || line.fastCodeAt(i) == '\t'.code)) i++;
+-			if (line.substr(i, LINE_OPEN.length) != LINE_OPEN) return i;
+-			i += LINE_OPEN.length;
+-		}
+-		return i < line.length && line.fastCodeAt(i) == ' '.code ? i + 1 : i;
+-	}
+-
+ 	/**
+ 	 * `body` with every line that holds nothing but its continuation prefix rtrimmed to the bare
+ 	 * prefix.
+@@ -768,6 +764,86 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 		return source.substring(body.from, body.to).trim();
+ 	}
+ 
++	/**
++	 * The `CommentFrame` of `tok`. `lexicalRegions` is the plugin's own method as a value, because what it is asked about is
++	 * a line of the comment and never `source`.
++	 */
++	public static function commentFrame(
++		source: String, tok: CommentTok, lexicalRegions: (source: String) -> Array<LexRegion>
++	): CommentFrame {
++		return {
++			head: commentHead(source, tok),
++			continuation: commentContinuation(source, tok),
++			lineRun: tok.isLine,
++			closerCols: tok.to - commentBody(source, tok).to,
++			lexicalRegions: lexicalRegions
++		};
++	}
++
++	/**
++	 * One line of the unit's body (`first`: the body's first) split into its prefix and its text: the one answer to "where
++	 * does the text of a comment line begin, and what does a line broken off it start with".
++	 *
++	 * A line of a BLOCK that is itself a line comment — code commented out with its comments in it — takes that comment's
++	 * marker and its own indent into the prefix, and its continuation repeats both: without the marker the rest of the
++	 * sentence turns into code the moment the block is uncommented.
++	 */
++	public static function commentLine(line: String, first: Bool, frame: CommentFrame): CommentLine {
++		final at: Int = commentLineBodyAt(line, first, frame.head, frame.lineRun);
++		final prefix: String = line.substring(0, at);
++		final text: String = line.substring(at);
++		final mark: String = frame.lineRun ? '' : LexicalRegions.lineCommentMark(text, frame.lexicalRegions);
++		// The block's first line stands behind its opener, so its own spacing is no indent a later line could repeat.
++		return mark == '' ? {
++			prefix: prefix,
++			text: text,
++			continuation: frame.continuation,
++			mark: ''
++		} : {
++			prefix: prefix + mark,
++			text: text.substring(mark.length),
++			continuation: first ? frame.continuation + mark.ltrim() : prefix + mark,
++			mark: mark
++		};
++	}
++
++	/**
++	 * Where one comment line's own TEXT begins — how many characters of it are prefix rather than
++	 * prose. On the body's FIRST line (`first`) that is the doc block's second star plus the single
++	 * space any opener puts before its prose; on every later line it is the indentation, the
++	 * continuation marker, and the space after it — the `//` opener of a merged run when `lineRun`,
++	 * the gutter star otherwise.
++	 *
++	 * ONE function rather than the two halves of the ternary that used to call it, because
++	 * `comment-width` has to ask this of the same line the reflow does, and two private halves could
++	 * only be shared by making both public — the shape that drifts. The trailing "skip one space" is
++	 * literally shared: both halves already did it.
++	 *
++	 * `commentBody` starts two characters past `//` or `/*`, so line 0 arrives carrying the pieces
++	 * every other line hands to the gutter reader. Reading it as text instead is what made
++	 * `reflowRefusal` see the standard space after `//` as the author's own indentation and refuse
++	 * every first line, and the doc opener's second star as a markdown bullet. A gutter-less block
++	 * line carries only its indentation, and `ungutter` answers that by handing the line back
++	 * unchanged — it owns the "exactly one space before the star" rule that keeps a `* item` bullet
++	 * and a code sample's `* b;` reachable, so the prefix is read through it rather than by a second
++	 * whitespace scan that would disagree.
++	 */
++	private static function commentLineBodyAt(line: String, first: Bool, head: String, lineRun: Bool): Int {
++		if (!first && !lineRun) {
++			final bare: String = ungutter(line);
++			return bare.length == line.length ? line.length - line.ltrim().length : line.length - bare.length;
++		}
++		var i: Int = 0;
++		if (first) {
++			if (head.endsWith('/*') && line.length > 0 && line.fastCodeAt(0) == '*'.code) i++;
++		} else {
++			while (i < line.length && (line.fastCodeAt(i) == ' '.code || line.fastCodeAt(i) == '\t'.code)) i++;
++			if (line.substr(i, LINE_OPEN.length) != LINE_OPEN) return i;
++			i += LINE_OPEN.length;
++		}
++		return i < line.length && line.fastCodeAt(i) == ' '.code ? i + 1 : i;
++	}
++
+ 	/**
+ 	 * The continuation prefix ONE interior line of a block comment already uses: its own
+ 	 * indentation, extended through the gutter star and the single space after it when the line
+@@ -987,18 +1063,16 @@ typedef CommentTok = { from: Int, to: Int, isLine: Bool };
+ 	 * only where the edit actually broke something, rather than restyling every block it touches.
+ 	 */
+ 	private static function overWidthColumns(lines: Array<String>, head: String, width: Int, tab: Int, closerCols: Int): Array<Int> {
+-		final out: Array<Int> = [];
+ 		final last: Int = lines.length - 1;
+-		for (i => raw in lines) {
++		return [ for (i => raw in lines) {
+ 			final line: String = raw.length > 0 && raw.fastCodeAt(raw.length - 1) == '\r'.code ? raw.substring(0, raw.length - 1) : raw;
+ 			final lead: String = i == 0 ? head : '';
+ 			final tailCols: Int = i == last ? closerCols : 0;
+ 			final cols: Int = CheckScan.displayColumn(lead, 0, lead.length, tab)
+ 				+ CheckScan.displayColumn(line, 0, line.length, tab)
+ 				+ tailCols;
+-			if (cols > width) out.push(cols);
+-		}
+-		return out;
++			if (cols > width) cols;
++		} ];
+ 	}
+ 
+ 	/** The largest of `columns`, 0 when there is none. */
+diff --git a/test/testkit/arms/anyparse.check.common.docs.json b/test/testkit/arms/anyparse.check.common.docs.json
+index ea438df2c..706fb58e7 100644
+--- a/test/testkit/arms/anyparse.check.common.docs.json
++++ b/test/testkit/arms/anyparse.check.common.docs.json
+@@ -31,10 +31,50 @@
+ 			"name": "M-COMMENT-WIDTH-FENCE-BLIND",
+ 			"type": "anyparse.check.common.docs.CommentWidth",
+ 			"method": "collectUnit",
+-			"find": "final inFence: Bool = fenced || marker;",
+-			"replace": "final inFence: Bool = false;",
++			"find": "inFence ? FENCED : ",
++			"replace": "",
+ 			"note": "the fence state is never consulted, so a line inside a ``` code sample reads as prose and the fix breaks the sample at spaces"
+ 		},
++		{
++			"name": "M-COMMENT-WIDTH-NESTED-FENCE-BLIND",
++			"type": "anyparse.check.common.docs.CommentWidth",
++			"method": "fencedLines",
++			"find": " || (part.mark != '' && behind[i])",
++			"replace": "",
++			"note": "a fence is looked for behind the block's own gutter only, so a code sample fenced inside line comments of a commented-out block reads as prose and the fix breaks it at spaces"
++		},
++		{
++			"name": "M-COMMENT-WIDTH-FENCE-KIND-BLIND",
++			"type": "anyparse.check.common.docs.CommentWidth",
++			"method": "fencedLines",
++			"find": "part.mark + part.text",
++			"replace": "part.text",
++			"note": "a fence behind a line-comment marker closes the sample the block's own text opened, so a sample showing such a fence reads as prose and the fix breaks it at spaces"
++		},
++		{
++			"name": "M-COMMENT-WIDTH-MARKED-FENCE-SPREADS",
++			"type": "anyparse.check.common.docs.CommentWidth",
++			"method": "fencedLines",
++			"find": "(part.mark != '' && behind[i])",
++			"replace": "behind[i]",
++			"note": "a fence the line comments of a block left open takes the block's own prose below it too, so every line after it is refused as a code sample"
++		},
++		{
++			"name": "M-COMMENT-WIDTH-LONG-FENCE-BLIND",
++			"type": "anyparse.check.common.docs.CommentWidth",
++			"method": "inFences",
++			"find": "case Fence(_, span), LongFence(_, span): span;",
++			"replace": "case Fence(_, span): span;",
++			"note": "a fence longer than the grammar types by marker is no sample, so a line inside it reads as prose and the fix breaks it at spaces"
++		},
++		{
++			"name": "M-COMMENT-WIDTH-NO-BREAK-SILENT",
++			"type": "anyparse.check.common.docs.CommentWidth",
++			"method": "probeReflow",
++			"find": "w.refusal = NO_BREAK;",
++			"replace": "w.refusal = null;",
++			"note": "a line the reflow hands back whole is reported as if the fix could break it, so the report promises an edit that never comes"
++		},
+ 		{
+ 			"name": "M-COMMENT-WIDTH-PROTECTION-OFF",
+ 			"type": "anyparse.check.common.docs.CommentWidth",
+@@ -43,14 +83,6 @@
+ 			"replace": "w.refusal == null",
+ 			"note": "the protection list goes, so a whole-body edit re-wraps every over-width line of the block including the ones no surviving finding asked for"
+ 		},
+-		{
+-			"name": "M-COMMENT-WIDTH-CLOSER-UNSEEN",
+-			"type": "anyparse.check.common.docs.CommentWidth",
+-			"method": "probeReflow",
+-			"find": "reflow(source, unit, body, [w.body], metrics, unit.to - bodySpan.to)",
+-			"replace": "reflow(source, unit, body, [w.body], metrics, 0)",
+-			"note": "the probe stops handing the reflow the block closer, so a one-line doc block over by exactly its `*/` comes back unwrapped and is blamed on having no break point instead of being fixed"
+-		},
+ 		{
+ 			"name": "M-COMMENT-WIDTH-OPAQUE-OPEN",
+ 			"type": "anyparse.check.common.docs.CommentWidth",
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..f8a8e83a3 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -816,7 +816,7 @@
+ 			"name": "M-COMMENT-REFLOW-TOUCHED-ONLY",
+ 			"type": "anyparse.query.SourceComments",
+ 			"method": "wrapCommentBody",
+-			"find": "!untouched && !(i == 0",
++			"find": "!untouched\n\t\t\t\t&& !(i == 0",
+ 			"replace": "!(i == 0",
+ 			"note": "the reflow stops asking which lines the edit produced, so an inherited over-width doc line the caller never mentioned is re-wrapped along with the one it did"
+ 		},
+@@ -838,7 +838,7 @@
+ 			"name": "M-COMMENT-REFLOW-TRAILING-WRAPPED",
+ 			"type": "anyparse.query.SourceComments",
+ 			"method": "wrapCommentBody",
+-			"find": "&& !(i == 0 && headHasCode) &&",
++			"find": "&& !(i == 0 && headHasCode)\n\t\t\t\t&&",
+ 			"replace": "&&",
+ 			"note": "a `//` trailing after code is wrapped like any other, so its continuation becomes a NEW own-line comment the writer relocates — and a trailing `// noqa: <rule>` broken after the colon widens to every rule"
+ 		},
+@@ -12349,6 +12349,37 @@
+ 			"replace": "if (i > start && c == ' '.code) cut = i;",
+ 			"note": "a space inside a backtick span becomes a break point, so an inline code sample is split across two lines"
+ 		},
++		{
++			"name": "M-COMMENT-WIDTH-CLOSER-UNSEEN",
++			"type": "anyparse.query.SourceComments",
++			"method": "commentFrame",
++			"find": "closerCols: tok.to - commentBody(source, tok).to",
++			"replace": "closerCols: 0",
++			"note": "the frame stops carrying the block closer, so a one-line doc block over by exactly its `*/` comes back unwrapped and is blamed on having no break point instead of being fixed"
++		},
++		{
++			"name": "M-COMMENT-NESTED-MARK-LOST",
++			"type": "anyparse.query.LexicalRegions",
++			"method": "lineCommentMark",
++			"force": "''",
++			"note": "a line comment inside a block is read as plain block text, so the continuation loses its marker and its indent and the rest of the sentence is code once the block is uncommented"
++		},
++		{
++			"name": "M-COMMENT-NESTED-INDENT-LOST",
++			"type": "anyparse.query.SourceComments",
++			"method": "commentLine",
++			"find": "continuation: first ? frame.continuation + mark.ltrim() : prefix + mark",
++			"replace": "continuation: frame.continuation + mark.ltrim()",
++			"note": "the continuation of a line comment inside a block keeps the marker and falls back to the block's own indent, so it no longer stands under the line it was cut from"
++		},
++		{
++			"name": "M-COMMENT-NESTED-MARK-ANYWHERE",
++			"type": "anyparse.query.LexicalRegions",
++			"method": "opensLineComment",
++			"find": "region.from == 0 && region.kind == LineComment",
++			"replace": "region.kind == LineComment",
++			"note": "a line comment trailing after code inside a block is taken for the line's own mark, so the code becomes a prefix the continuation repeats"
++		},
+ 		{
+ 			"name": "M-LITERAL-WRAPPER-SKIPPED",
+ 			"type": "anyparse.query.ElementSpan",
+diff --git a/test/testkit/mutants/anyparse.query.json b/test/testkit/mutants/anyparse.query.json
+index 26c5266b6..5dc020206 100644
+--- a/test/testkit/mutants/anyparse.query.json
++++ b/test/testkit/mutants/anyparse.query.json
+@@ -506,6 +506,102 @@
+ 			"site": "And:5",
+ 			"hash": "26ceb564543527e20d540c9ad71884f3",
+ 			"reason": "equivalent: a node always has a kind, so it never equals the field-access kind a grammar leaves out"
++		},
++		{
++			"type": "anyparse.query.LexicalRegions",
++			"member": "lineCommentMark",
++			"operator": "drop-left-operand",
++			"site": "And:0",
++			"hash": "aa4b7523e5779be8bb3bea77fd4bf5ab",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.LexicalRegions",
++			"member": "lineCommentMark",
++			"operator": "boundary-flip",
++			"site": "Lt:0",
++			"hash": "3d50b4ab4374c86f6a73487b29a11e28",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.LexicalRegions",
++			"member": "lineCommentMark",
++			"operator": "drop-left-operand",
++			"site": "And:1",
++			"hash": "0b4b823fbf8aaa9560ab6bb07e01ce5c",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.LexicalRegions",
++			"member": "lineCommentMark",
++			"operator": "boundary-flip",
++			"site": "Lt:1",
++			"hash": "3d50b4ab4374c86f6a73487b29a11e28",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "wrapCommentBody",
++			"operator": "drop-right-operand",
++			"site": "And:2",
++			"hash": "2760da24016d2cfe3ed1c93999192a52",
++			"reason": "a line inside the width is handed back by wrapText as one chunk behind its own prefix, which is the line itself; the test only spares it the split"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "wrapCommentBody",
++			"operator": "boundary-flip",
++			"site": "Gt:2",
++			"hash": "dc54f917bf4cada40c9439752f7a97e5",
++			"reason": "a line inside the width is handed back by wrapText as one chunk behind its own prefix, which is the line itself; the test only spares it the split"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "drop-right-operand",
++			"site": "And:2",
++			"hash": "a544723a69b49b79fb89a42d1ca8ed95",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "boundary-flip",
++			"site": "Gt:0",
++			"hash": "212404c018942c7cd1db161eb6d5e2e2",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "drop-left-operand",
++			"site": "And:3",
++			"hash": "17549b820ae43083aa3f79e2ab28646c",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "boundary-flip",
++			"site": "Lt:0",
++			"hash": "d4e987236073f3f08557a01079fb9174",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "drop-left-operand",
++			"site": "And:4",
++			"hash": "bb436f53a4e26030201fd31645b2a52b",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
++		},
++		{
++			"type": "anyparse.query.SourceComments",
++			"member": "commentLineBodyAt",
++			"operator": "boundary-flip",
++			"site": "Lt:1",
++			"hash": "d4e987236073f3f08557a01079fb9174",
++			"reason": "a read past the end of the text yields no character, so it equals neither a space, a tab, a star nor the last character of the marker; the bound keeps the read inside the text on targets where it is unchecked"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/common/docs/CommentWidthCheckTest.hx b/test/unit/check/common/docs/CommentWidthCheckTest.hx
+index e9a800361..10771e709 100644
+--- a/test/unit/check/common/docs/CommentWidthCheckTest.hx
++++ b/test/unit/check/common/docs/CommentWidthCheckTest.hx
+@@ -354,6 +354,29 @@ class CommentWidthCheckTest extends Test {
+ 		Assert.isTrue(text.contains(span), text);
+ 	}
+ 
++	/** Only a line that STARTS with the fence opens a sample: prose that names the fence leaves the lines below it fixable. */
++	public function testProseNamingAFenceOpensNoSample(): Void {
++		final vs: Array<Violation> = violations('class C {\n\t/**\n\t * A ``` mark.\n\t * $LONG\n\t */\n\tfunction f() {}\n}');
++		Assert.equals(1, vs.length);
++		Assert.isFalse(vs[0].message.contains('not reflowed'), vs[0].message);
++	}
++
++	/** Code before a block trails its FIRST line alone: a line below it is the block's own prose and is broken. */
++	public function testALaterLineOfABlockBehindCodeIsReflowed(): Void {
++		final src: String = 'class C {\n\tfunction f() {\n\t\tvar x = 1; /* words\n\t\t$LONG\n\t\t*/\n\t}\n}';
++		final vs: Array<Violation> = violations(src);
++		Assert.equals(1, vs.length);
++		Assert.isFalse(vs[0].message.contains('not reflowed'), vs[0].message);
++		Assert.equals(0, violations(fixed(src)).length);
++	}
++
++	/** A fence line itself belongs to the sample it opens, so an over-wide one is left whole. */
++	public function testAnOverWideFenceLineIsReportOnly(): Void {
++		final vs: Array<Violation> = violations(doc('```haxe $LONG'));
++		Assert.equals(1, vs.length);
++		Assert.isTrue(vs[0].message.contains('inside a fenced code block'), vs[0].message);
++	}
++
+ 	private function violations(src: String, file: String = 'C.hx'): Array<Violation> {
+ 		return CheckFixture.violationsIn(new CommentWidth(), [{ file: file, source: src }]);
+ 	}
+diff --git a/test/unit/check/common/docs/CommentWidthNestedLineCommentTest.hx b/test/unit/check/common/docs/CommentWidthNestedLineCommentTest.hx
+new file mode 100644
+index 000000000..e5a4b6cb8
+--- /dev/null
++++ b/test/unit/check/common/docs/CommentWidthNestedLineCommentTest.hx
+@@ -0,0 +1,225 @@
++package unit.check.common.docs;
++
++import anyparse.check.common.docs.CommentWidth;
++import anyparse.query.LexicalRegions;
++
++using StringTools;
++
++/**
++ * The `comment-width` fix on a line of a BLOCK comment that is a line comment of its own — code commented out with
++ * its comments still in it: the continuation repeats that line's indent, its gutter and its marker, so the block
++ * reads as it did and still compiles once the block is uncommented.
++ */
++class CommentWidthNestedLineCommentTest extends Test {
++
++	/** Prose past the configured width of 140 columns at any indent. */
++	private static final LONG: String = 'having been executed the receive callback tries to execute one more time although it has not to '
++		+ 'and crashes the program because the client becomes null here and there';
++
++	/** A second over-wide line, so two neighbours can be told apart. */
++	private static final LONG_TWO: String = 'another remark of the same author which stands right below the first one and is just as long '
++		+ 'so that both of them have to be broken by the same single run';
++
++	/** A plain block with no gutter: shallow, deep and space-padded indents, with and without the gap, and a longer mark. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-INDENT-LOST')
++	public function testAContinuationRepeatsTheIndentAndTheMarker(): Void {
++		for (prefix in [
++			'\t//',
++			'\t// ',
++			'\t\t\t\t\t//',
++			'\t\t\t\t\t// ',
++			'\t    //',
++			'//',
++			'\t\t///',
++			'\t\t/// '
++		]) {
++			assertWraps('\t/*\n\tfunction f() {', [prefix], '\t*/');
++			assertWraps('\t/**\n\tfunction f() {', [prefix], '\t**/');
++		}
++	}
++
++	/** A starred block keeps its gutter AND the marker, with the indent the line has behind the star. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testAStarredContinuationRepeatsTheGutterAndTheMarker(): Void {
++		for (prefix in ['\t * //', '\t * // ', '\t *     // ', '\t * \t//']) {
++			assertWraps('\t/*', [prefix], '\t */');
++			assertWraps('\t/**', [prefix], '\t */');
++		}
++	}
++
++	/** Two over-wide neighbours are broken apart from each other, each behind its own prefix. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testTwoConsecutiveLinesKeepTheirOwnPrefixes(): Void {
++		assertWraps('\t/*', ['\t\t\t//', '\t\t\t//'], '\t*/');
++		assertWraps('\t/*', ['\t\t\t\t// ', '\t\t//'], '\t*/');
++		assertWraps('\t/**', ['\t * // ', '\t * //'], '\t */');
++	}
++
++	/** A line comment standing right after the block's own opener carries its marker onto the block's continuation. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testTheFirstLineOfABlockKeepsTheMarker(): Void {
++		final plain: String = fixedToAFixedPoint('class C {\n\t/* //$LONG\n\t\tcall();\n\t*/\n\tvar x = 1;\n}');
++		Assert.isTrue(~/\n\t\t\/\/[a-z]/.match(plain), plain);
++		final doc: String = fixedToAFixedPoint('class C {\n\t/** // $LONG */\n\tvar x = 1;\n}');
++		Assert.isTrue(~/\n\t \* \/\/ having[^\n]*\n\t \* \/\/ [a-z][^\n]*\n\t \*\/\n/.match(doc), doc);
++	}
++
++	/** A line comment that holds code is refused as the same code is anywhere else. */
++	@:pin('control')
++	@:killer('M-COMMENT-REFLOW-CODE-SHAPED')
++	public function testALineCommentHoldingCodeIsReportOnly(): Void {
++		for (line in ['\t\t//trace("$LONG");', '\t\t// var x = 1; $LONG', '\t * //$LONG;']) assertRefused(line, 'code, not prose');
++	}
++
++	/** What stops a reflow is read behind the marker, so a directive and a table row keep their own reasons. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testAShapeBehindTheMarkerIsNamed(): Void {
++		assertRefused('\t\t// | $LONG |', 'a table row');
++		assertRefused('\t\t//  $LONG', 'indentation the author wrote');
++		assertRefused('\t\t// noqa: some-rule $LONG', 'a suppression directive');
++	}
++
++	/** Code with a trailing line comment is a code line of the block, never a line comment of its own. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-ANYWHERE')
++	public function testCodeWithATrailingLineCommentIsUntouched(): Void {
++		assertRefused('\t\tcall(); //$LONG', 'code, not prose');
++	}
++
++	/** An indent past the width leaves the continuation no room. */
++	@:pin('control')
++	@:killer('M-COMMENT-WIDTH-NO-BREAK-SILENT')
++	public function testAnIndentWithNoRoomIsRefused(): Void {
++		assertRefused(''.rpad('\t', 36) + '//$LONG', 'it holds no break point inside the width');
++	}
++
++	/** A code sample fenced inside line comments is a sample there too. */
++	@:pin('control')
++	@:killer('M-COMMENT-WIDTH-NESTED-FENCE-BLIND')
++	public function testAFenceInsideLineCommentsIsReportOnly(): Void {
++		assertRefused('\t\t// ```haxe $LONG', 'it is inside a fenced code block');
++		final src: String = 'class C {\n\t/*\n\t\t// ```\n\t\t// $LONG\n\t\t// ```\n\t*/\n\tvar x = 1;\n}';
++		final found: Array<Violation> = CheckFixture.violations(new CommentWidth(), src);
++		Assert.equals(1, found.length);
++		Assert.isTrue(found[0].message.contains('inside a fenced code block'), found[0].message);
++	}
++
++	/** The marker is what the grammar's lexer reads as a line comment, whatever its spelling: here a grammar opening one with `--`. */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testTheMarkerIsTheGrammarsOwn(): Void {
++		final dashes: (source: String) -> Array<LexRegion> = source ->
++			source.startsWith('--') ? [{ from: 0, to: source.length, kind: LineComment }] : [];
++		Assert.equals('\t-- ', LexicalRegions.lineCommentMark('\t-- words here', dashes));
++		Assert.equals('--', LexicalRegions.lineCommentMark('--words here', dashes));
++		Assert.equals('', LexicalRegions.lineCommentMark('\t// words here', dashes));
++		final mixed: (source: String) -> Array<LexRegion> = source ->
++			source.startsWith(';#') ? [{ from: 0, to: source.length, kind: LineComment }] : [];
++		Assert.equals('\t;# ', LexicalRegions.lineCommentMark('\t;# words here', mixed));
++		Assert.equals('', LexicalRegions.lineCommentMark('"quoted" words here', new HaxeQueryPlugin().lexicalRegions));
++	}
++
++	/** A fence behind a marker is text of the sample the block's own text has open, paired or alone, and never closes it. */
++	@:pin('control')
++	@:killer('M-COMMENT-WIDTH-FENCE-KIND-BLIND')
++	public function testAMarkedFenceDoesNotCloseTheSampleAroundIt(): Void {
++		final paired: String = starred(['A sample:', '```haxe', '// ```', '// $LONG', '// ```', 'f();', '```']);
++		final found: Array<Violation> = CheckFixture.violations(new CommentWidth(), paired);
++		Assert.equals(1, found.length);
++		Assert.isTrue(found[0].message.contains('inside a fenced code block'), found[0].message);
++		Assert.equals(paired, CheckFixture.fixedSource(new CommentWidth(), paired));
++		assertOnlyTheLastLineIsBroken(['```haxe', '// ```haxe opens it', LONG, '```', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['```haxe', '// ```', LONG, '```', '// $LONG_TWO']);
++	}
++
++	/**
++	 * A fence the line comments of a block leave open holds the line comments below it alone: the block's own prose stays prose.
++	 */
++	@:pin('control')
++	@:killer('M-COMMENT-WIDTH-MARKED-FENCE-SPREADS')
++	public function testAMarkedFenceLeftOpenHoldsLineCommentsAlone(): Void {
++		assertOnlyTheLastLineIsBroken(['// ```', '// $LONG', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['// ```', '// $LONG', '```haxe', 'f();', '```', LONG_TWO]);
++	}
++
++	/** A sample is what Markdown reads as one: a longer or a tilde fence, an indented one, and a language that closes none. */
++	@:pin('control')
++	@:killer('M-COMMENT-WIDTH-LONG-FENCE-BLIND')
++	public function testASampleIsReadAsMarkdown(): Void {
++		assertOnlyTheLastLineIsBroken(['```haxe', '```haxe', LONG, '```', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['~~~', LONG, '~~~', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['````', '```', LONG, '```', '````', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['`````', '````', LONG, '`````', LONG_TWO]);
++		assertOnlyTheLastLineIsBroken(['  ```', LONG, '  ```', LONG_TWO]);
++		final found: Array<Violation> = CheckFixture.violations(new CommentWidth(), starred(['```f()``` is a call', LONG]));
++		Assert.equals(1, found.length);
++		Assert.isFalse(found[0].message.contains('not reflowed'), found[0].message);
++	}
++
++	/** The one line `line` of a plain block is reported with `reason` and comes back as it was. */
++	private function assertRefused(line: String, reason: String): Void {
++		final src: String = 'class C {\n\t/*\n$line\n\t*/\n\tvar x = 1;\n}';
++		final found: Array<Violation> = CheckFixture.violations(new CommentWidth(), src);
++		Assert.equals(1, found.length, line);
++		Assert.isTrue(found[0].message.contains('not reflowed: $reason'), found[0].message);
++		Assert.equals(src, CheckFixture.fixedSource(new CommentWidth(), src));
++	}
++
++	/**
++	 * A block `open` … `close` holding one over-wide line per prefix comes back with every line behind the prefix of
++	 * the line it was cut from, inside the width, word for word. `open` may hold the block's first lines too: they set
++	 * the continuation of the block itself.
++	 */
++	private function assertWraps(open: String, prefixes: Array<String>, close: String): Void {
++		final texts: Array<String> = [LONG, LONG_TWO];
++		final wide: Array<String> = [ for (i => prefix in prefixes) prefix + texts[i] ];
++		final out: String = fixedToAFixedPoint('class C {\n$open\n${wide.join('\n')}\n$close\n\tvar x = 1;\n}');
++		final lines: Array<String> = out.split('\n');
++		var at: Int = open.split('\n').length + 1;
++		for (i => prefix in prefixes) {
++			final words: Array<String> = [];
++			while (words.join(' ').length < texts[i].length && at < lines.length) {
++				final line: String = lines[at++];
++				Assert.isTrue(line.startsWith(prefix), '"$prefix" is lost in $out');
++				words.push(line.substring(prefix.length));
++			}
++			Assert.isTrue(words.length > 1, out);
++			Assert.equals(texts[i], words.join(' '), out);
++		}
++		Assert.equals(close, lines[at], out);
++	}
++
++	/** `src` after the fix, asserted inside the width and unchanged by a second run. */
++	private function fixedToAFixedPoint(src: String): String {
++		final out: String = CheckFixture.fixedSource(new CommentWidth(), src);
++		for (line in out.split('\n')) Assert.isTrue(line.replace('\t', '    ').length <= 140, line);
++		Assert.equals(0, CheckFixture.violations(new CommentWidth(), out).length, out);
++		return out;
++	}
++
++	/** A starred block of `lines`, its over-wide last one prose and one more above it in a sample: the last alone is broken. */
++	private function assertOnlyTheLastLineIsBroken(lines: Array<String>): Void {
++		final src: String = starred(lines);
++		final found: Array<Violation> = CheckFixture.violations(new CommentWidth(), src);
++		Assert.equals(2, found.length);
++		Assert.isTrue(found[0].message.contains('inside a fenced code block'), found[0].message);
++		Assert.isFalse(found[1].message.contains('not reflowed'), found[1].message);
++		final out: String = CheckFixture.fixedSource(new CommentWidth(), src);
++		final kept: String = src.substring(0, src.indexOf(LONG_TWO));
++		Assert.isTrue(out.startsWith(kept), out);
++		Assert.isFalse(out.contains(LONG_TWO), out);
++		Assert.equals(1, CheckFixture.violations(new CommentWidth(), out).length, out);
++	}
++
++	/** A class holding one doc block whose lines stand behind a star. */
++	private function starred(lines: Array<String>): String {
++		final body: String = lines.map(line -> '\t * $line').join('\n');
++		return 'class C {\n\t/**\n$body\n\t */\n\tvar x = 1;\n}';
++	}
++
++}
+diff --git a/test/unit/query/CommentRewriteSliceTest.hx b/test/unit/query/CommentRewriteSliceTest.hx
+index 69d5d1c95..ac1b2896b 100644
+--- a/test/unit/query/CommentRewriteSliceTest.hx
++++ b/test/unit/query/CommentRewriteSliceTest.hx
+@@ -969,6 +969,20 @@ class CommentRewriteSliceTest extends Test {
+ 		Assert.isTrue(errText(cr(src, 'Banner text next', 'JOINED', false)).contains('blank comment line'));
+ 	}
+ 
++	/**
++	 * An edit that makes a line comment INSIDE a block too wide is broken back behind that line's own indent and marker,
++	 * as the `comment-width` fix breaks it: both ask `SourceComments.commentLine`.
++	 */
++	@:pin('control')
++	@:killer('M-COMMENT-NESTED-MARK-LOST')
++	public function testAWidenedLineCommentInsideABlockKeepsItsMarker(): Void {
++		final src: String = 'class C {\n\n\t/*\n\tfunction f() {\n\t\t\t\t// alpha beta gamma delta epsilon zeta eta theta PLACE here.\n'
++			+ '\t}\n\t */\n\tvar x = 1;\n\n}\n';
++		final text: String = okText(cr(src, 'PLACE', '$WIDENED and $WIDENED', false));
++		final wrapped: EReg = ~/\n\t\t\t\t\/\/ alpha [^\n]*\n\t\t\t\t\/\/ [^\n]* here\.\n\t}\n/;
++		Assert.isTrue(wrapped.match(text), text);
++	}
++
+ 	private inline function bullets(): String {
+ 		return '/**\n * Lead sentence.\n *\n * - M1 first item\n * - M2 second item\n * - M3 third item\n */\nclass C {}';
+ 	}
+diff --git a/test/unit/query/LexicalRegionsSeamTest.hx b/test/unit/query/LexicalRegionsSeamTest.hx
+index 9987b3866..da317558b 100644
+--- a/test/unit/query/LexicalRegionsSeamTest.hx
++++ b/test/unit/query/LexicalRegionsSeamTest.hx
+@@ -117,6 +117,8 @@ class LexicalRegionsSeamTest extends Test {
+ 	 *    IS a JSON document, so the config reader and the readers of keys whose shape it does not type (`compilerOracle`, `ownedTypes`, the
+ 	 *    declarative rule options, the `thread-safety` options) consume `anyparse.grammar.json.JValue` as their value type. A shipped
+ 	 *    grammar used as the serialization of the tool's own data, not as a language.
++	 *  - `check/common/docs/CommentWidth.hx` — the text of a comment is Markdown whatever language holds it, so the
++	 *    fences in it are read by the Markdown grammar, never by the grammar of the file.
+ 	 *  - `query/Cli.hx` — `pickPlugin` maps `--lang haxe` to `HaxeQueryPlugin`. Something has to
+ 	 *    know one concrete grammar for the CLI to have a default, and this is the one place that
+ 	 *    does; every other module receives the plugin it was handed.
+@@ -155,6 +157,7 @@ class LexicalRegionsSeamTest extends Test {
+ 			'src/anyparse/check/LintDocuments.hx',
+ 			'src/anyparse/check/common/design/RuleDeclaration.hx',
+ 			'src/anyparse/check/common/design/threads/ThreadSafetyOptions.hx',
++			'src/anyparse/check/common/docs/CommentWidth.hx',
+ 			'src/anyparse/check/config/ApqLintConfig.hx',
+ 			'src/anyparse/check/config/GenerateStepsReader.hx',
+ 			'src/anyparse/check/config/OracleDeclarationReader.hx',
+diff --git a/test/unit/query/SourceCommentsLineTest.hx b/test/unit/query/SourceCommentsLineTest.hx
+new file mode 100644
+index 000000000..34b9efd04
+--- /dev/null
++++ b/test/unit/query/SourceCommentsLineTest.hx
+@@ -0,0 +1,121 @@
++package unit.query;
++
++import anyparse.query.GrammarPlugin.LayoutMetrics;
++import anyparse.query.SourceComments;
++
++using StringTools;
++
++/**
++ * `SourceComments.commentLine` and the reflow that lays lines out by it, asked directly: where the text of one line of a
++ * block or of a run of line comments begins, what a line broken off it starts with, and which lines the reflow leaves.
++ */
++class SourceCommentsLineTest extends Test {
++
++	/** A plain block standing one tab in, its text at the block's own indent. */
++	private static final BLOCK: String = 'class C {\n\t/*\n\tfirst words\n\t*/\n}';
++
++	/** A run of two line comments one tab in. */
++	private static final RUN: String = 'class C {\n\t// one\n\t// two\n}';
++
++	/** A narrow width, so a fixture line is short enough to read. */
++	private static final NARROW: LayoutMetrics = { lineWidth: 40, indentWidth: 4 };
++
++	/** A line that fills the narrow width exactly. */
++	private static final FULL: String = '\tword word word word word word word w';
++
++	/** A later line of a run: its indent, in tabs or spaces, its opener and one space are prefix; no gap is no prefix. */
++	public function testALaterLineOfARunStartsPastItsOpener(): Void {
++		final run: CommentFrame = frameOf(RUN);
++		assertLine('\t// ', 'words here', '\t// ', SourceComments.commentLine('\t// words here', false, run));
++		assertLine('\t  // ', 'words here', '\t// ', SourceComments.commentLine('\t  // words here', false, run));
++		assertLine('\t//', 'words here', '\t// ', SourceComments.commentLine('\t//words here', false, run));
++	}
++
++	/** A line of a run with no opener is text from its indent on. */
++	public function testALineOfARunWithNoOpenerIsAllText(): Void {
++		assertLine('\t', 'words here', '\t// ', SourceComments.commentLine('\twords here', false, frameOf(RUN)));
++	}
++
++	/**
++	 * The first line of a run stands behind an opener the body does not carry: a star there is a bullet, no doc opener, and
++	 * a longer opener (`////`) is no second comment whose marker a new line would repeat.
++	 */
++	public function testTheFirstLineOfARunHoldsNoBlockOpener(): Void {
++		final run: CommentFrame = frameOf(RUN);
++		assertLine('', '* words here', '\t// ', SourceComments.commentLine('* words here', true, run));
++		assertLine('', '//words here', '\t// ', SourceComments.commentLine('//words here', true, run));
++	}
++
++	/** The first line of a block is prefix up to the doc opener's second star, when it has one, and one space. */
++	public function testTheFirstLineOfABlockStartsPastItsOpener(): Void {
++		final block: CommentFrame = frameOf(BLOCK);
++		assertLine(' ', 'words here', '\t', SourceComments.commentLine(' words here', true, block));
++		assertLine('', 'words here', '\t', SourceComments.commentLine('words here', true, block));
++		assertLine('* ', 'words here', '\t', SourceComments.commentLine('* words here', true, block));
++	}
++
++	/** A plain line of a block goes on at the BLOCK's continuation, however deep it stands; a line comment at its own. */
++	public function testOnlyALineCommentKeepsItsOwnIndent(): Void {
++		final block: CommentFrame = frameOf(BLOCK);
++		assertLine('\t\t\t', 'words here', '\t', SourceComments.commentLine('\t\t\twords here', false, block));
++		assertLine('\t\t\t// ', 'words here', '\t\t\t// ', SourceComments.commentLine('\t\t\t// words here', false, block), '// ');
++	}
++
++	/** The closer's columns are owed by the last line alone: a line above it that fills the width exactly is not broken. */
++	public function testOnlyTheLastLineOwesTheCloser(): Void {
++		Assert.equals(NARROW.lineWidth, FULL.replace('\t', '    ').length);
++		final body: String = '\n$FULL\n\tone two three four five six seven eight nine ';
++		final out: Array<String> = reflowed(body, BLOCK).split('\n');
++		Assert.equals(FULL, out[1]);
++		Assert.isTrue(out.length > 3, out.join('|'));
++	}
++
++	/** Code to the left of a block's opener holds its FIRST line alone; the lines below it are broken as ever. */
++	public function testCodeBeforeTheOpenerHoldsTheFirstLineOnly(): Void {
++		final trailing: String = 'class C {\n\tvar x = 1; /* first words\n\tmore words */\n}';
++		final first: String = ' one two three four five six seven eight nine';
++		final out: Array<String> = reflowed('$first\n\tone two three four five six seven eight nine ', trailing).split('\n');
++		Assert.equals(first, out[0]);
++		Assert.equals(3, out.length, out.join('|'));
++	}
++
++	/** A line broken in a source with carriage returns ends every piece with one. */
++	public function testACarriageReturnEndsEveryPiece(): Void {
++		final out: String = reflowed('\r\n\tone two three four five six seven eight nine\r\n\t', BLOCK);
++		final lines: Array<String> = out.split('\n');
++		Assert.equals(4, lines.length, out);
++		for (line in lines.slice(0, 3)) Assert.isTrue(line.endsWith('\r'), out);
++	}
++
++	/** An edit that fills a line to the width exactly has widened nothing, so a neighbour it only reworded stays too wide. */
++	public function testALineFilledToTheWidthIsNoGain(): Void {
++		final was: String = '\n\tone two three four five six seven eight nine\n\tshort\n\t';
++		final body: String = '\n\tone two three four five six seven eight NINE\n$FULL\n\t';
++		Assert.equals(body, SourceComments.wrapCommentBody(body, was, frameOf(BLOCK), NARROW));
++	}
++
++	/** `body` reflowed in the frame of `source`'s first comment, as an edit that wrote every line of it. */
++	private static function reflowed(body: String, source: String): String {
++		return SourceComments.wrapCommentBody(body, '', frameOf(source), NARROW);
++	}
++
++	/** The frame of the first comment unit of `source`. */
++	private static function frameOf(source: String): CommentFrame {
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		final units: Array<CommentTok> = SourceComments.collectCommentUnits(source, plugin.lexicalRegions(source));
++		return SourceComments.commentFrame(source, units[0], plugin.lexicalRegions);
++	}
++
++	/**
++	 * `line` is split into exactly `prefix` and `text`, goes on at `continuation`, and opens a line comment of its own with `mark`.
++	 */
++	private static function assertLine(prefix: String, text: String, continuation: String, line: CommentLine, mark: String = ''): Void {
++		Assert.same({
++			prefix: prefix,
++			text: text,
++			continuation: continuation,
++			mark: mark
++		}, line);
++	}
++
++}
+-- 
+2.43.0
+

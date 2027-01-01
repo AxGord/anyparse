@@ -1,0 +1,20 @@
+build          passed    104.9s
+arms           passed    206.1s  42 not run: killed at the last gate, untouched since; 1 tracks: 1 killed, 0 survived, 0 mismatch, 0 error (M-COMMENT-WIDTH-FENCE-KIND-BLIND); kill run held 1 thread
+suite          passed     17.1s  30 tests / 574 assertions / 0F / 0E, 1 shard(s); whole suite — a macro depends on the change: src/anyparse/macro/AstPredLowering.hx <- src/anyparse/m…  waited 659s
+lists          passed      3.1s  classes 2056 (+2) pins 10599 (+14) arms 10448 (+8) claims 280 dead 0 bases 6
+corpus         passed      0.8s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   3013.6s  total: 229 mutant(s), 120 killed (3 hung), 65 survived, 12 accepted, 0 equivalent, 32 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 3003s (plan 14s, reach 2075s, render 21s, build 263s, runs 629s), thread-seconds 4419 — resumed: 0 verdict(s)
+fmt            passed    177.8s  0 of 4703 file(s) would be rewritten
+lint           passed    548.4s  0 new on 2123 file(s), base lint reused  waited 110s
+jvm            passed     38.0s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.0s  none configured, declared
+artifacts      passed      0.1s  13 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     22.4s  15 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed    108.9s  7 kit(s), 1083 invocations
+typer probes   passed     46.5s  waited 39s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
