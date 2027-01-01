@@ -101,7 +101,7 @@ typedef AutoJob = {
 }
 
 /** The mutants of one run that go to the check: how each is placed, and the commit's checkout their cuts are rendered in. */
-private typedef AutoScope = {
+typedef AutoScope = {
 	final range: Array<Mutant>;
 	final mutants: Array<Mutant>;
 	final place: Mutant -> AutoPlace;
@@ -115,7 +115,8 @@ private typedef AutoScope = {
  * reach their member kill". The mutants of `MutantOperators.planOf` become arms with no `@:killer`, composed into one build
  * (`MutationSchemaBuild`) beside an identity copy of each mutated member; a mutant whose compiled copy is the identity
  * copy's is equivalent and dropped unrun; the rest run killer-first (`MutationCheck`) on the tests the reach map
- * (`MutationReach`) recorded for their member. A survivor fails the run unless the ledger (`MutantLedger`) accepts its site.
+ * (`MutationReach`) recorded for their member. A survivor fails the run unless the ledger (`MutantLedger`) accepts its site or
+ * the same mutation survives on the range's base too (`MutationBase`).
  */
 @:nullSafety(Strict) final class MutationAuto {
 
@@ -124,6 +125,9 @@ private typedef AutoScope = {
 
 	/** A survivor the ledger accepts. */
 	public static final ACCEPTED: String = 'ACCEPTED';
+
+	/** A survivor whose mutation no test of the base kills there either: a gap the range did not make. */
+	public static final OLD_SURVIVOR: String = 'OLD-SURVIVOR';
 
 	/** A mutant whose compiled copy is the unmutated member's: no test can tell it apart. */
 	public static final EQUIVALENT: String = 'EQUIVALENT';
@@ -372,6 +376,81 @@ private typedef AutoScope = {
 		return '${mutant.address.type}.${mutant.address.member}';
 	}
 
+	/**
+	 * The ends of the scope's mutants, rendered, built together and checked, the proofs of pins added to `proofs`; the reason when they
+	 * could not be rendered or built.
+	 */
+	public static function submitted(
+		job: AutoJob, scope: AutoScope, lease: MutationLease, proofs: Array<AutoOutcome>
+	): Either<String, Array<AutoOutcome>> {
+		final mutants: Array<Mutant> = scope.mutants;
+		final pins: Map<String, Array<String>> = scope.pins;
+		final gen: String = scope.gen;
+		// the private engine renders the cuts, through every `hxq` this run starts
+		Sys.putEnv('APQ_BIN', job.bins.apq);
+
+		final cores: Int = lease.unleased(Os.cpus().length);
+		final names: Array<String> = [ for (i in 0...mutants.length) '$TRACK_PREFIX${i + 1}' ];
+		final cuts: Map<String, ArmCut> = [ for (i => name in names) name => MutantOperators.cutOf(mutants[i]) ];
+		final arm: ArmJob = {
+			repo: job.repo,
+			registry: Path.join([job.repo, ArmRegistry.DIRECTORY]),
+			names: names,
+			apq: job.bins.apq,
+			test: job.bins.test,
+			jobs: job.jobs,
+			fast: true,
+			keep: job.keep,
+			checkApply: false,
+			applyOnly: false,
+			base: job.tip
+		};
+		final selectors: Map<String, String> = [ for (i => name in names) {
+			final mutant: Mutant = mutants[i];
+			if (pins.exists(memberOf(mutant))) name => AutoKillerReader.selectorOf(mutant.address.type, mutant.address.member);
+		} ];
+		final targets: Null<Map<String, ArmTarget>> = MutationArm.render(arm, cuts, gen, job.workroot, cores, selectors);
+		if (targets == null) return Left('the cuts did not render');
+		final rendered: Array<String> = MutationArm.splitRendered(names, cuts, targets).rendered;
+		final plan: SchemaPlan = MutationArm.schemaPlan(job.repo, rendered, targets, gen, job.workroot);
+		final rows: Map<String, Int> = [ for (i => name in plan.candidates) name => i + 1 ];
+		final identities: Map<String, Int> = addIdentities(plan, targets, gen, job.workroot);
+		final dir: String = Path.join([job.workroot, 'schema']);
+		MutationArm.savePlan(dir, plan);
+		final building: Float = Sys.time();
+		job.phases.push({ name: 'render', seconds: building - scope.started, held: (building - scope.started) * cores });
+		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip, lease.build);
+		final compiling: Float = Sys.time() - building;
+		job.phases.push({ name: 'build', seconds: compiling, held: compiling });
+		if (!built.ready) return Left('the composed build failed: see $dir');
+		final output: String = File.getContent(Path.join([dir, 'test.js']));
+		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
+		final tracks: Array<AutoTrack> = [ for (i => name in names) {
+			final mutant: Mutant = mutants[i];
+			final target: Null<ArmTarget> = targets[name];
+			final identity: Null<Int> = identities['${target?.file}\t${target?.selector}'];
+			final id: Null<Int> = ids[name];
+			{
+				name: name,
+				mutant: mutant,
+				copy: id,
+				range: scope.range.contains(mutant),
+				decided: unrun(mutant, target, copyIn(id, rows[name], identity, built.losses), identity, output),
+				proofs: []
+			};
+		} ];
+		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, scope.place, pins);
+		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks, lease);
+		return Right(outcomesOf(tracks, checked?.verdicts ?? [], proofs));
+	}
+
+	/** The job's tip checked out in its work directory, where its cuts are rendered, or why it is not. */
+	public static function checkout(job: AutoJob): Either<String, String> {
+		final tree: String = Path.join([job.workroot, 'gen']);
+		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $tree ${job.tip}').run();
+		return added.ok ? Right(tree) : Left('scratch worktree failed: ${MutationSlot.oneLine(added.err + added.failure)}');
+	}
+
 	/** The plan of the job's range, its reach map, then the run. */
 	private static function planned(job: AutoJob, started: Float): Int {
 		final listing: Result = cmd('node ${job.bins.test} --list-pins').at(job.repo).run();
@@ -418,9 +497,10 @@ private typedef AutoScope = {
 		recheck: Null<MutantRecheck>
 	): Int {
 		final started: Float = Sys.time();
-		final gen: String = Path.join([job.workroot, 'gen']);
-		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $gen ${job.tip}').run();
-		if (!added.ok) return refuse('scratch worktree failed: ${MutationSlot.oneLine(added.err + added.failure)}');
+		final gen: String = switch checkout(job) {
+			case Left(why): return refuse(why);
+			case Right(tree): tree;
+		};
 		final ledger: Array<MutantEntry> = MutantLedger.read(gen);
 		final registry: String = Path.join([gen, ArmRegistry.DIRECTORY]);
 		final armed: Map<String, Array<String>> = armsByMember(FileSystem.exists(registry) ? ArmRegistry.read(registry) : []);
@@ -430,17 +510,23 @@ private typedef AutoScope = {
 		if (recheck != null)
 			Sys.println('rechecked: ${mutants.length} mutant(s), ${standing.length} verdict(s) of ${recheck.record.tip} stand');
 		final proofs: Array<AutoOutcome> = [];
-		final ran: Null<Array<AutoOutcome>> = mutants.length == 0 ? [] : submitted(job, {
-			range: planned.mutants,
-			mutants: mutants,
-			place: place,
-			pins: pins,
-			gen: gen,
-			started: started
-		}, lease, proofs);
-		if (ran == null) return 2;
-		final ends: Array<AutoOutcome> = standing.concat(ran);
-		final report: AutoReport = report(ends.map(leftToArm.bind(_, armed)), ledger, job.phases, planned.controlMutants, pins, proofs);
+		final ran: Either<String, Array<AutoOutcome>> = mutants.length == 0
+			? Right([])
+			: submitted(job, {
+				range: planned.mutants,
+				mutants: mutants,
+				place: place,
+				pins: pins,
+				gen: gen,
+				started: started
+			}, lease, proofs);
+		// the record keeps the ends of the tip alone: a recheck asks the base again, whose verdicts the store holds
+		final ends: Array<AutoOutcome> = standing.concat( switch ran {
+			case Left(why): return refuse(why);
+			case Right(made): made;
+		});
+		final settled: Array<AutoOutcome> = MutationBase.settle(job, ends, ledger, planned.controlMutants, lease);
+		final report: AutoReport = report(settled.map(leftToArm.bind(_, armed)), ledger, job.phases, planned.controlMutants, pins, proofs);
 		for (line in report.lines) Sys.println(line);
 		MutationResume.saveSummary(job.resumeOptions?.result, report.summary);
 		final kept: Null<RecordOptions> = job.record;
@@ -453,76 +539,6 @@ private typedef AutoScope = {
 			open: report.open
 		});
 		return report.status;
-	}
-
-	/** The ends of the scope's mutants, rendered, built together and checked, the proofs of pins added to `proofs`; null on a refusal. */
-	private static function submitted(
-		job: AutoJob, scope: AutoScope, lease: MutationLease, proofs: Array<AutoOutcome>
-	): Null<Array<AutoOutcome>> {
-		final mutants: Array<Mutant> = scope.mutants;
-		final pins: Map<String, Array<String>> = scope.pins;
-		final gen: String = scope.gen;
-		// the private engine renders the cuts, through every `hxq` this run starts
-		Sys.putEnv('APQ_BIN', job.bins.apq);
-		Sys.putEnv('APQ_NO_CONFIG_WARN', '1');
-		final cores: Int = lease.unleased(Os.cpus().length);
-		final names: Array<String> = [ for (i in 0...mutants.length) '$TRACK_PREFIX${i + 1}' ];
-		final cuts: Map<String, ArmCut> = [ for (i => name in names) name => MutantOperators.cutOf(mutants[i]) ];
-		final arm: ArmJob = {
-			repo: job.repo,
-			registry: Path.join([job.repo, ArmRegistry.DIRECTORY]),
-			names: names,
-			apq: job.bins.apq,
-			test: job.bins.test,
-			jobs: job.jobs,
-			fast: true,
-			keep: job.keep,
-			checkApply: false,
-			applyOnly: false,
-			base: job.tip
-		};
-		final selectors: Map<String, String> = [ for (i => name in names) {
-			final mutant: Mutant = mutants[i];
-			if (pins.exists(memberOf(mutant))) name => AutoKillerReader.selectorOf(mutant.address.type, mutant.address.member);
-		} ];
-		final targets: Null<Map<String, ArmTarget>> = MutationArm.render(arm, cuts, gen, job.workroot, cores, selectors);
-		if (targets == null) return null;
-		final rendered: Array<String> = MutationArm.splitRendered(names, cuts, targets).rendered;
-		final plan: SchemaPlan = MutationArm.schemaPlan(job.repo, rendered, targets, gen, job.workroot);
-		final rows: Map<String, Int> = [ for (i => name in plan.candidates) name => i + 1 ];
-		final identities: Map<String, Int> = addIdentities(plan, targets, gen, job.workroot);
-		final dir: String = Path.join([job.workroot, 'schema']);
-		MutationArm.savePlan(dir, plan);
-		cmd('git -C ${job.repo} worktree remove --force $gen').run();
-		cmd('git -C ${job.repo} worktree prune').run();
-		final building: Float = Sys.time();
-		job.phases.push({ name: 'render', seconds: building - scope.started, held: (building - scope.started) * cores });
-		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip, lease.build);
-		final compiling: Float = Sys.time() - building;
-		job.phases.push({ name: 'build', seconds: compiling, held: compiling });
-		if (!built.ready) {
-			refuse('the composed build failed: see $dir'); // noqa: unused-return-value
-			return null;
-		}
-		final output: String = File.getContent(Path.join([dir, 'test.js']));
-		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
-		final tracks: Array<AutoTrack> = [ for (i => name in names) {
-			final mutant: Mutant = mutants[i];
-			final target: Null<ArmTarget> = targets[name];
-			final identity: Null<Int> = identities['${target?.file}\t${target?.selector}'];
-			final id: Null<Int> = ids[name];
-			{
-				name: name,
-				mutant: mutant,
-				copy: id,
-				range: scope.range.contains(mutant),
-				decided: unrun(mutant, target, copyIn(id, rows[name], identity, built.losses), identity, output),
-				proofs: []
-			};
-		} ];
-		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, scope.place, pins);
-		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks, lease);
-		return outcomesOf(tracks, checked?.verdicts ?? [], proofs);
 	}
 
 	private static function check(
@@ -603,6 +619,7 @@ private typedef AutoScope = {
 			MutationSlot.HUNG,
 			SURVIVED,
 			ACCEPTED,
+			OLD_SURVIVOR,
 			EQUIVALENT,
 			NOT_COMPILED,
 			BY_ARM,
@@ -611,18 +628,28 @@ private typedef AutoScope = {
 		var errors: Int = 0;
 		for (verdict => n in counts) if (!known.contains(verdict)) errors += n;
 		final hung: Int = counts[MutationSlot.HUNG] ?? 0;
-		return '${(counts[KILLED] ?? 0) + hung} killed ($hung hung), ${counts[SURVIVED] ?? 0} survived, '
-			+ '${counts[ACCEPTED] ?? 0} accepted, ${counts[EQUIVALENT] ?? 0} equivalent, ${counts[NOT_COMPILED] ?? 0} not compiled, '
-			+ '${counts[BY_ARM] ?? 0} left to an arm, ${counts[NOT_RUN] ?? 0} unchecked, $errors error';
+		final old: Int = counts[OLD_SURVIVOR] ?? 0;
+		final note: String = old == 0 ? '' : ', $old old survivor(s) the base has too';
+		return '${(counts[KILLED] ?? 0) + hung} killed ($hung hung), ${counts[SURVIVED] ?? 0} survived, ${counts[ACCEPTED] ?? 0}'
+			+ ' accepted, ${counts[EQUIVALENT] ?? 0} equivalent, ${counts[NOT_COMPILED] ?? 0} not compiled, ${counts[BY_ARM] ?? 0}'
+			+ ' left to an arm, ${counts[NOT_RUN] ?? 0} unchecked, $errors error$note';
 	}
 
 	private static function fails(verdict: String): Bool {
-		return ![KILLED, MutationSlot.HUNG, ACCEPTED, EQUIVALENT, NOT_COMPILED, BY_ARM].contains(verdict);
+		return ![
+			KILLED,
+			MutationSlot.HUNG,
+			ACCEPTED,
+			OLD_SURVIVOR,
+			EQUIVALENT,
+			NOT_COMPILED,
+			BY_ARM
+		].contains(verdict);
 	}
 
 	private static function release(job: AutoJob, dirs: TmpLifecycle, status: Int): Void {
-		for (tree in [Path.join([job.workroot, 'schema/tree']), Path.join([job.workroot, 'gen'])])
-			cmd('git -C ${job.repo} worktree remove --force $tree').run();
+		for (root in [job.workroot, MutationBase.workrootOf(job)]) for (tree in ['schema/tree', 'gen'])
+			cmd('git -C ${job.repo} worktree remove --force ${Path.join([root, tree])}').run();
 		cmd('git -C ${job.repo} worktree prune').run();
 		if (!job.keep && status == 0) {
 			final refused: Null<String> = dirs.discard(job.workroot, job.repo);

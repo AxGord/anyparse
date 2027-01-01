@@ -33,6 +33,20 @@ import haxe.io.Path;
 using Lambda;
 using StringTools;
 
+/** The code one mutant changes, free of its position: what stays the same where the rest of the member is laid out anew. */
+typedef MutantCode = {
+
+	/** The expression or statement the operator changes: a condition, a returned value, a junction, a deleted statement. */
+	final part: QueryNode;
+
+	/** What tells two mutants of one `part` apart: the value put in its place, the argument it is given to. */
+	final detail: String;
+
+	/** The nodes of the member around `part`, the nearest first. */
+	final around: Array<QueryNode>;
+
+}
+
 /** One generated mutant of a method: the node it changes, the operator that made it, and its `hxq patch` pair inside the method. */
 typedef Mutant = {
 
@@ -50,6 +64,9 @@ typedef Mutant = {
 
 	/** The fragment as the mutant has it. */
 	final replace: String;
+
+	/** The code the mutant changes, by which the same mutation is found in the member at another commit. */
+	final code: MutantCode;
 
 };
 
@@ -182,7 +199,7 @@ private typedef OperatorKinds = {
 			final source: Null<String> = after[file];
 			final tree: Null<QueryNode> = trees[file];
 			if (source == null || tree == null || !MutationArm.composable(file, built)) {
-				plan.unmapped.push('$type.$member\tno composable source at the tip');
+				plan.unmapped.push('$type.$member\tno composable source at the commit');
 				continue;
 			}
 			final whole: LintRange = [{ from: 1, to: new LineIndex(source).lineColAt(source.length).line }];
@@ -317,16 +334,23 @@ private typedef OperatorKinds = {
 			cut(node, DELETE_STATEMENT, node.span, EMPTY_BLOCK_TEXT, node.span);
 	}
 
-	/** The mutant of `site` that replaces `part` by `text`, when `part` is not already that. */
-	private function literal(site: QueryNode, mutator: String, part: QueryNode, text: Null<String>): Void {
-		if (text != null && textOf(part) != text) cut(site, mutator, part.span, text + _closer.after(site, _path, part.span), part.span);
+	/**
+	 * The mutant of `site` that replaces `part` by `text`, when `part` is not already that. `owner` is the node that says what `part` is
+	 * where its own text does not: the call an argument is handed to, the local an initializer belongs to.
+	 */
+	private function literal(site: QueryNode, mutator: String, part: QueryNode, text: Null<String>, ?owner: QueryNode): Void {
+		if (text == null || textOf(part) == text) return;
+		final detail: String = owner == null ? text : '${owner.children.indexOf(part)} $text';
+		cut(site, mutator, part.span, text + _closer.after(site, _path, part.span), part.span, owner ?? part, detail);
 	}
 
 	/**
 	 * The mutant of `site` that replaces the code `replaced` by `by`, made when the line `at` starts on is a changed one: its find is
 	 * the narrowest of `replaced`, `site` and the nodes around it that occurs in the method once.
 	 */
-	private function cut(site: QueryNode, mutator: String, replaced: Null<Span>, by: String, at: Null<Span>): Void {
+	private function cut(
+		site: QueryNode, mutator: String, replaced: Null<Span>, by: String, at: Null<Span>, ?part: QueryNode, detail: String = ''
+	): Void {
 		if (replaced == null || at == null) return;
 		final line: Int = _index.lineColAt(at.from).line;
 		if (!_lines.exists(w -> w.from <= line && line <= w.to)) return;
@@ -337,12 +361,16 @@ private typedef OperatorKinds = {
 		for (outer in outers) if (outer != null && outer.from <= replaced.from && replaced.to <= outer.to) {
 			final find: String = _source.substring(outer.from, outer.to);
 			if (once(whole, find)) {
+				final chain: Array<QueryNode> = _path.concat([site]);
+				chain.reverse();
+				final changed: QueryNode = part ?? site;
 				final made: Mutant = {
 					address: { type: _type, member: _method, site: '${site.kind}:$number' },
 					mutator: mutator,
 					line: line,
 					find: find,
-					replace: _source.substring(outer.from, replaced.from) + by + _source.substring(replaced.to, outer.to)
+					replace: _source.substring(outer.from, replaced.from) + by + _source.substring(replaced.to, outer.to),
+					code: { part: changed, detail: detail, around: chain.slice(chain.indexOf(changed) + 1) }
 				};
 				_out.push(made);
 				return;
@@ -422,7 +450,8 @@ private typedef OperatorKinds = {
 		final argument: Bool = parent.kind == _kinds.call && parent.children.indexOf(node) > 0;
 		final initializer: Bool = _kinds.locals.contains(parent.kind) && parent.children.length == 1;
 		if (!(argument || initializer) || !nullable(typing.binder.expectedTypeOf(node)?.text)) return;
-		if (argument || nullable(typing.typeOf(node))) literal(node, argument ? ARGUMENT_NULL : INITIALIZER_NULL, node, ABSENT_TEXT);
+		if (argument || nullable(typing.typeOf(node)))
+			literal(node, argument ? ARGUMENT_NULL : INITIALIZER_NULL, node, ABSENT_TEXT, parent);
 	}
 
 	/**

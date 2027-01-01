@@ -1,6 +1,7 @@
 package unit.dev;
 
 import anyparse.proc.PendingRuns;
+import anyparse.query.QueryNode;
 import dev.MutationAuto;
 import dev.MutationCheck.TrackRow;
 import dev.MutationCheck.TrackVerdict;
@@ -274,7 +275,8 @@ import unit.cli.CliFixture;
 				mutator: 'return-default',
 				line: 2,
 				find: 'return 2',
-				replace: 'return 0'
+				replace: 'return 0',
+				code: { part: new QueryNode('IntLit', '2', []), detail: '0', around: [] }
 			};
 			final patch: String = dir.file('score.patch');
 			File.saveContent(patch, 'score cut');

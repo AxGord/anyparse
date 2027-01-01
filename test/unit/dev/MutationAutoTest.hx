@@ -1,5 +1,6 @@
 package unit.dev;
 
+import anyparse.query.QueryNode;
 import anyparse.query.StdResolver;
 import dev.MutantLedger.MutantEntry;
 import dev.MutantOperators.Mutant;
@@ -602,7 +603,8 @@ using StringTools;
 			mutator: mutator,
 			line: line,
 			find: 'a',
-			replace: 'b'
+			replace: 'b',
+			code: { part: new QueryNode('IdentExpr', 'a', []), detail: '', around: [] }
 		};
 		return {
 			member: member,

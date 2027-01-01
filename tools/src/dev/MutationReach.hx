@@ -74,10 +74,17 @@ private typedef OwnedMethod = { final owner: QueryNode; final name: String; }
 
 /** What the suite of a recording came to: its reading for the map's header, whether every shard reported, whether all was green. */
 private typedef ReachSuite = {
+
 	final line: String;
+
+	/** Whether a suite ran at all: when none did, no test could call a switched method. */
+	final started: Bool;
+
 	final finished: Bool;
 	final clean: Bool;
+	final red: Array<String>;
 	final ran: Float;
+
 }
 
 /**
@@ -103,6 +110,15 @@ private typedef ReachSuite = {
 
 	/** The footer certifies that the recorder reached the end of a clean suite run. */
 	private static final FIXTURE_RECORD_COMPLETE: String = '# fixture reach recording complete';
+
+	/** The footer of a recording whose every shard reported but that was red, in the tests its `RED_ROW` lines name and nothing else. */
+	private static final RECORD_RED: String = '# reach recording ended, red in the tests named above';
+
+	/** The first cell of a line naming a red test; a comment to `readMap`, for it is no member. */
+	private static final RED_ROW: String = '# red';
+
+	/** The footer of a recording that ran no suite, since no test could reach the change: whole, and no certificate of a fixture. */
+	private static final RECORD_UNRUN: String = '# reach recording ended, no suite to run';
 
 	/**
 	 * Record the reach of `commit`'s changed members against `base` (its first parent when null) into `out` (a file under
@@ -138,10 +154,12 @@ private typedef ReachSuite = {
 	 * `compileTime` the ids a switch reported at compile time, and `reach` the recorder's `<id>\t<Class>.<method>` lines of
 	 * every suite process: `reach\t<member>\t<class>\t<methods>` per member and test class, `unreached\t<member>` for a
 	 * switched member no test called, `unmapped\t<member>\t<reason>` for the rest. A suite that did not `finish` recorded only
-	 * part of its tests, so a switched member with no row is unmapped as `UNFINISHED`, never reported unreached.
+	 * part of its tests, so a switched member with no row is unmapped as `UNFINISHED`, never reported unreached. One that did, and
+	 * was red in the tests `red`, names them for `redOf`.
 	 */
 	public static function record(
-		plan: ReachPlan, placements: String, compileTime: Array<Int>, reach: Array<String>, finished: Bool, clean: Bool = false
+		plan: ReachPlan, placements: String, compileTime: Array<Int>, reach: Array<String>, finished: Bool, clean: Bool = false,
+		?red: Array<String>
 	): Array<String> {
 		final placed: Map<Int, String> = MutationSchemaBuild.placedOf(placements);
 		final tests: Map<Int, Map<String, Array<String>>> = testsOf(reach);
@@ -172,8 +190,31 @@ private typedef ReachSuite = {
 			}
 		}
 		final result: Array<String> = rows.concat(unmapped).concat(plan.unmapped.map(u -> 'unmapped\t$u'));
-		if (finished && clean) result.push(FIXTURE_RECORD_COMPLETE);
+		final failing: Array<String> = red ?? [];
+		if (finished && clean) {
+			result.push(FIXTURE_RECORD_COMPLETE);
+		} else if (finished && failing.length > 0) {
+			for (test in failing) result.push('$RED_ROW\t$test');
+			result.push(RECORD_RED);
+		}
 		return result;
+	}
+
+	/**
+	 * The tests that were red in the recording a reach map's `text` holds, none for a green one or one that had no suite to run. A red test
+	 * may have stopped before it called a member, so the map says nothing of what it would have reached. Null when the recording was cut
+	 * or red beyond them.
+	 */
+	public static function redOf(text: String): Null<Array<String>> {
+		final lines: Array<String> = text.rtrim().split('\n');
+		return switch lines[lines.length - 1] {
+			case FIXTURE_RECORD_COMPLETE, RECORD_UNRUN: [];
+			case RECORD_RED: [ for (line in lines) {
+				final cells: Array<String> = line.split('\t');
+				if (cells[0] == RED_ROW) cells[1];
+			} ];
+			case _: null;
+		}
 	}
 
 	/** The module path of a source file under one of the project's roots: `src/a/B.hx` is `a.B`. */
@@ -279,7 +320,11 @@ private typedef ReachSuite = {
 			failing: failing,
 			wholeRed: whole,
 			only: only,
-			env: [MutationSchema.ACTIVE_VAR => '', MutationSchema.REACH_VAR => reachDir]
+			env: [
+				'APQ_BIN' => Path.join([tree, 'bin/apq.js']),
+				MutationSchema.ACTIVE_VAR => '',
+				MutationSchema.REACH_VAR => reachDir
+			]
 		};
 	}
 
@@ -473,8 +518,9 @@ private typedef ReachSuite = {
 			? [ for (line in File.getContent(macroLog).split('\n')) Std.parseInt(line.split('\t')[0]) ?? 0 ]
 			: [];
 		final lines: Array<String> = record(
-			plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, suite.finished, suite.clean
+			plan, readOr(Path.join([dir, MutationSchemaBuild.PLACEMENTS])), compileTime, rows, suite.finished, suite.clean, suite.red
 		);
+		if (!suite.started) lines.push(RECORD_UNRUN);
 		final header: Array<String> = [
 			headerOf(content, base),
 			'# recorded at $tip: $switched method(s) switched; suite ${suite.line}'
@@ -568,8 +614,11 @@ private typedef ReachSuite = {
 		return {
 			line: '$verdict in ${Math.round(Sys.time() - started)}s over $count shard(s), $ran'
 				+ (finished ? '' : ', cut before its report: the record is incomplete'),
+			started: true,
 			finished: finished,
 			clean: status == 0 && engine.ok,
+			// without an engine the tests that start one are red for that, and say nothing of the members they reach
+			red: engine.ok ? red : [],
 			ran: started - building + ShardPlan.secondsOf(readOr(timesOf(out)))
 		};
 	}
@@ -578,8 +627,10 @@ private typedef ReachSuite = {
 	private static function unrun(why: String, ran: Float = 0): ReachSuite {
 		return {
 			line: 'not run: $why',
+			started: false,
 			finished: true,
 			clean: false,
+			red: [],
 			ran: ran
 		};
 	}

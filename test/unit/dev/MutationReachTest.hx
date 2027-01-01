@@ -249,7 +249,7 @@ using StringTools;
 
 	/** The reach run records in every shard with no mutant active, and replays no probe compile, which would start no process to credit. */
 	@:pin('control')
-	@:killer('M-REACH-JOB-REPLAYS-FIXTURES', 'M-REACH-JOB-NO-RECORDER', 'M-REACH-JOB-EVERY-CLASS')
+	@:killer('M-REACH-JOB-REPLAYS-FIXTURES', 'M-REACH-JOB-NO-RECORDER', 'M-REACH-JOB-EVERY-CLASS', 'M-REACH-JOB-CALLERS-ENGINE')
 	public function testTheReachRunRecordsInEveryShardAndReplaysNoCompile(): Void {
 		final job: ShardJob = MutationReach.reachJob('/t', '/t/reach', 3, ['p.ATest'], [], _ -> {}, _ -> {});
 		Assert.isNull(job.fixtureCache);
@@ -259,6 +259,7 @@ using StringTools;
 		final env: Map<String, String> = job.env ?? [];
 		Assert.equals('/t/reach', env[MutationSchema.REACH_VAR]);
 		Assert.equals('', env[MutationSchema.ACTIVE_VAR]);
+		Assert.equals('/t/bin/apq.js', env['APQ_BIN'], 'a process a test starts is the recorded commit, not the caller');
 	}
 
 	@:pin('control')

@@ -439,9 +439,9 @@ using Lambda;
 					Assert.same(['ExprStmt:0 delete-statement'], sites(plan.controlMutants));
 					Assert.equals('foo(a);', plan.controlMutants[0].find.trim());
 					Assert.isTrue(plan.unmapped.exists(row -> row.startsWith('pkg.A.absent\tdeclared 0 times')));
-					Assert.isTrue(plan.unmapped.contains('pkg.Missing.f\tno composable source at the tip'));
-					Assert.isTrue(plan.unmapped.contains('pkg.Helper.f\tno composable source at the tip'));
-					Assert.isTrue(plan.unmapped.contains('pkg.Malformed.f\tno composable source at the tip'));
+					Assert.isTrue(plan.unmapped.contains('pkg.Missing.f\tno composable source at the commit'));
+					Assert.isTrue(plan.unmapped.contains('pkg.Helper.f\tno composable source at the commit'));
+					Assert.isTrue(plan.unmapped.contains('pkg.Malformed.f\tno composable source at the commit'));
 			}
 		);
 	}

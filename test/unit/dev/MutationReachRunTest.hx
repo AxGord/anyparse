@@ -55,9 +55,11 @@ using StringTools;
 			Assert.stringContains('failing: p.ProbeFixtureTest.testValue; see $log', said);
 			Assert.isTrue(FileSystem.exists(log) && File.getContent(log).contains('red: p.ProbeFixtureTest.testValue'));
 			assertUncertified(out);
+			Assert.same(['p.ProbeFixtureTest.testValue'], MutationReach.redOf(File.getContent(out)));
 			Sys.putEnv(RED, null);
 			Assert.equals(0, MutationReach.run(repo, 'HEAD', base, out, false));
 			Assert.isFalse(FileSystem.exists(log));
+			Assert.same([], MutationReach.redOf(File.getContent(out)));
 		});
 	}
 
@@ -71,12 +73,13 @@ using StringTools;
 			final said: String = CliFixture.captureStdout(() -> MutationReach.run(repo, 'HEAD', base, out, false));
 			Assert.stringContains('was killed by SIGKILL; see ${MutationReach.logOf(out)}', said);
 			Assert.isFalse(reachOf(out).match(Fixtures(_)));
+			Assert.isNull(MutationReach.redOf(File.getContent(out)), 'what the killed shard did not run has no name');
 		});
 	}
 
 	/** A recording beside an engine that does not build certifies no fixture: a child process of the suite may have run nothing. */
 	@:pin('control')
-	@:killer('M-REACH-FIXTURES-RECORD-IGNORES-ENGINE')
+	@:killer('M-REACH-FIXTURES-RECORD-IGNORES-ENGINE', 'M-REACH-RED-FOR-WANT-OF-ENGINE')
 	public function testARecordingBesideABrokenEngineCertifiesNoFixture(): Void {
 		withRepo((repo, base, out) -> {
 			write(repo, 'bin/apq-js.hxml', '-main p.NoEngine\n-js bin/apq.js\n');
@@ -85,6 +88,9 @@ using StringTools;
 			change(repo, 'src/p/Probe.hx', module('Probe', 2));
 			Assert.equals(0, MutationReach.run(repo, 'HEAD', broken, out, false));
 			assertUncertified(out);
+			Sys.putEnv(RED, '1');
+			Assert.equals(0, MutationReach.run(repo, 'HEAD', broken, out, false));
+			Assert.isNull(MutationReach.redOf(File.getContent(out)), 'red for want of an engine, whatever it names');
 		});
 	}
 
@@ -225,7 +231,8 @@ using StringTools;
 			LiveGitTree.commit(repo, 'add a recording fixture');
 			final base: String = cmd('git rev-parse HEAD').at(repo).check().out.trim();
 			final env: Map<String, Null<String>> = [
-				'APQ_BIN' => Path.join([root, 'bin/apq.js']),
+				// a mutation track has no engine in its own tree, only the one it was given
+				'APQ_BIN' => Sys.getEnv('APQ_BIN') ?? Path.join([root, 'bin/apq.js']),
 				'WF_THREADS' => '1',
 				'APQ_SUITE_NO_FIXTURE_CACHE' => '1',
 				ReachRecorder.TEST_VAR => null,

@@ -6353,8 +6353,8 @@
 			"name": "M-AUTO-HUNG-FAILS",
 			"type": "dev.MutationAuto",
 			"method": "fails",
-			"find": "[KILLED, MutationSlot.HUNG, ACCEPTED",
-			"replace": "[KILLED, ACCEPTED",
+			"find": "[\n\t\t\tKILLED,\n\t\t\tMutationSlot.HUNG,\n\t\t\tACCEPTED",
+			"replace": "[\n\t\t\tKILLED,\n\t\t\tACCEPTED",
 			"note": "a mutant that hangs a reached test, a kill by timeout, fails the run as a survivor would"
 		},
 		{
@@ -6671,8 +6671,8 @@
 			"name": "M-AUTO-COMPOSED-BUILD-REFUSAL",
 			"type": "dev.MutationAuto",
 			"method": "submitted",
-			"find": "refuse('the composed build failed: see $dir');",
-			"replace": "return [];",
+			"find": "return Left('the composed build failed: see $dir');",
+			"replace": "return Right([]);",
 			"note": "a failed composed build is treated as success"
 		},
 		{
@@ -9790,8 +9790,8 @@
 			"name": "M-AUTO-UNCHECKED-PASSES",
 			"type": "dev.MutationAuto",
 			"method": "fails",
-			"find": "NOT_COMPILED, BY_ARM]",
-			"replace": "NOT_COMPILED, BY_ARM, NOT_RUN]",
+			"find": "NOT_COMPILED,\n\t\t\tBY_ARM\n\t\t]",
+			"replace": "NOT_COMPILED,\n\t\t\tBY_ARM, NOT_RUN]",
 			"note": "a range whose mutants never ran, though their cuts may compile, passes"
 		},
 		{
@@ -11876,6 +11876,262 @@
 			"find": "if (!running(mark.pid, mark.since))",
 			"replace": "",
 			"note": "a landing that opens takes off the mark of a commit that still waits, so the next one goes before it"
+		},
+		{
+			"name": "M-BASE-GAP-STAYS-RED",
+			"type": "dev.MutationBase",
+			"method": "settled",
+			"find": "answer.match(Gap(_)) ? MutationAuto.OLD_SURVIVOR : end.verdict",
+			"replace": "end.verdict",
+			"note": "a survivor the base has too fails the run as a new one does"
+		},
+		{
+			"name": "M-BASE-RUNS-THE-TIP",
+			"type": "dev.MutationBase",
+			"method": "run",
+			"find": "tip: job.base,",
+			"replace": "tip: job.tip,",
+			"note": "the counterpart runs on the sources and tests of the tip, so a check the range removed reads as an old gap"
+		},
+		{
+			"name": "M-BASE-KEPT-REACH-UNREAD",
+			"type": "dev.MutationBase",
+			"method": "reachOf",
+			"find": "if (members.foreach(known.members.exists)) return known;",
+			"replace": "",
+			"note": "the base is recorded again although a kept recording names every member"
+		},
+		{
+			"name": "M-BASE-OPEN-UNSETTLED",
+			"type": "dev.MutationBase",
+			"method": "settle",
+			"find": "if (open.length == 0) return",
+			"replace": "if (true) return",
+			"note": "no survivor is ever looked up on the base"
+		},
+		{
+			"name": "M-BASE-ACCEPTED-ASKED",
+			"type": "dev.MutationBase",
+			"method": "settle",
+			"find": "!MutantLedger.accepts(ledger, o.mutant.address, o.mutant.mutator)",
+			"replace": "true",
+			"note": "a survivor the ledger accepts is run on the base again, at the cost of a build, for an answer nobody needs"
+		},
+		{
+			"name": "M-BASE-CONTROL-ASKED",
+			"type": "dev.MutationBase",
+			"method": "settle",
+			"find": "!controls.contains(o.mutant)",
+			"replace": "true",
+			"note": "a mutant only a pin asked for is run on the base for nothing"
+		},
+		{
+			"name": "M-BASE-VERDICTS-UNKEPT",
+			"type": "dev.MutationBase",
+			"method": "run",
+			"find": "{ store: kept, ",
+			"replace": "{ store: null, ",
+			"note": "each round of a gate runs the mutants of the base again"
+		},
+		{
+			"name": "M-BASE-REFUSAL-PASSES",
+			"type": "dev.MutationBase",
+			"method": "answersOf",
+			"find": "case Left(why): Silent('no verdict of the base: $why');",
+			"replace": "case Left(why): Gap(0);",
+			"note": "a base that does not build excuses every survivor that has a counterpart"
+		},
+		{
+			"name": "M-BASE-CHANGED-CODE-PAIRED",
+			"type": "dev.MutationBase",
+			"method": "counterparts",
+			"find": "MutantSite.hash(m.code.part) == code",
+			"replace": "true",
+			"note": "a changed condition is paired with the one that stood there before"
+		},
+		{
+			"name": "M-BASE-OPERATOR-IGNORED",
+			"type": "dev.MutationBase",
+			"method": "counterparts",
+			"find": "m.mutator == survivor.mutator",
+			"replace": "true",
+			"note": "another mutation of the same code answers for the survivor"
+		},
+		{
+			"name": "M-BASE-AROUND-UNREAD",
+			"type": "dev.MutationBase",
+			"method": "counterparts",
+			"find": "if (narrowed.length == 0) break;",
+			"replace": "if (true) break;",
+			"note": "copies of one code are never told apart by the nodes around them"
+		},
+		{
+			"name": "M-BASE-NEW-COPY-EXCUSED",
+			"type": "dev.MutationBase",
+			"method": "counterparts",
+			"find": "mine.length > theirs.length ? [] : theirs",
+			"replace": "theirs",
+			"note": "a copy the range added is excused by the one that was there"
+		},
+		{
+			"name": "M-BASE-KILL-READ-AS-GAP",
+			"type": "dev.MutationBase",
+			"method": "answerOf",
+			"find": "return Caught(end.detail);",
+			"replace": "continue;",
+			"note": "a mutant a test of the base kills counts as a gap of the base"
+		},
+		{
+			"name": "M-BASE-ONE-COPY-SPEAKS",
+			"type": "dev.MutationBase",
+			"method": "answerOf",
+			"find": "for (end in ends) {",
+			"replace": "for (end in [ends[0]]) {",
+			"note": "the first of several copies answers for all of them"
+		},
+		{
+			"name": "M-BASE-RED-ANYWAY-IGNORED",
+			"type": "dev.MutationBase",
+			"method": "answerOf",
+			"find": "if (red.length > 0)",
+			"replace": "if (false)",
+			"note": "a base run that was red without the mutant as well counts as a clean survival"
+		},
+		{
+			"name": "M-BASE-NO-VERDICT-GAP",
+			"type": "dev.MutationBase",
+			"method": "answerOf",
+			"find": "if (end.verdict != MutationAuto.SURVIVED)",
+			"replace": "if (false)",
+			"note": "a counterpart that did not compile, hung or did not run counts as a survivor of the base"
+		},
+		{
+			"name": "M-BASE-CUT-RECORDING-COUNTS",
+			"type": "dev.MutationReach",
+			"method": "redOf",
+			"find": "case _: null;",
+			"replace": "case _: [];",
+			"note": "a recording of the base that was cut short names the tests of a member, though one may be missing"
+		},
+		{
+			"name": "M-BASE-UNMAPPED-RUNS",
+			"type": "dev.MutationBase",
+			"method": "reachWith",
+			"find": "reach.unmapped.length == 0",
+			"replace": "true",
+			"note": "a member the recording of the base left out is run on the tests it happens to name"
+		},
+		{
+			"name": "M-MUTANT-CODE-ARGUMENT-ALONE",
+			"type": "dev.MutantOperators",
+			"method": "absent",
+			"find": "ABSENT_TEXT, parent)",
+			"replace": "ABSENT_TEXT)",
+			"note": "an absent argument is identified by its own text, so the same variable handed to another call is the same mutation"
+		},
+		{
+			"name": "M-AUTO-OLD-SURVIVOR-UNCOUNTED",
+			"type": "dev.MutationAuto",
+			"method": "tallyOf",
+			"find": "old == 0 ?",
+			"replace": "true ?",
+			"note": "the totals do not say how many survivors the base has too"
+		},
+		{
+			"name": "M-AUTO-OLD-SURVIVOR-FAILS",
+			"type": "dev.MutationAuto",
+			"method": "fails",
+			"find": "OLD_SURVIVOR,",
+			"replace": "",
+			"note": "a survivor the base has too fails the run"
+		},
+		{
+			"name": "M-BASE-RED-TESTS-FORGOTTEN",
+			"type": "dev.MutationBase",
+			"method": "reachWith",
+			"find": "if (outside.length == 0)",
+			"replace": "if (false)",
+			"note": "a test that was red in the recording of the base is not run there, though it may reach the member and kill the mutant"
+		},
+		{
+			"name": "M-BASE-LOAD-NARROWED",
+			"type": "dev.MutationBase",
+			"method": "reachWith",
+			"find": "outside.length > 0 ? outside : reach.classes.copy()",
+			"replace": "reach.classes.copy()",
+			"note": "a member that runs while a module loads is checked only by the classes that call it"
+		},
+		{
+			"name": "M-BASE-STORE-SHARED",
+			"type": "dev.MutationBase",
+			"method": "storeOf",
+			"find": "Path.join([store, FOLDER])",
+			"replace": "store",
+			"note": "the verdicts of the base stand among those of the tips"
+		},
+		{
+			"name": "M-REACH-RED-FOR-WANT-OF-ENGINE",
+			"type": "dev.MutationReach",
+			"method": "suiteOf",
+			"find": "red: engine.ok ? red : []",
+			"replace": "red: red",
+			"note": "a recording whose tests had no engine to start is read as red in those tests only"
+		},
+		{
+			"name": "M-BASE-UNSTEADY-READ-AS-BROKEN",
+			"type": "dev.MutationBase",
+			"method": "recordedReach",
+			"find": "(broken ?? red).filter(test -> red.contains(test))",
+			"replace": "broken ?? red",
+			"note": "a test one recording of the base found green counts as broken there, so a kill it makes now and then is never looked for"
+		},
+		{
+			"name": "M-BASE-BROKEN-TEST-VETOES",
+			"type": "dev.MutationBase",
+			"method": "answerOf",
+			"find": "!broken.contains(test)",
+			"replace": "true",
+			"note": "one test that is always red on the base leaves every survivor of the range red"
+		},
+		{
+			"name": "M-REACH-JOB-CALLERS-ENGINE",
+			"type": "dev.MutationReach",
+			"method": "reachJob",
+			"find": "'APQ_BIN' => Path.join([tree, 'bin/apq.js']),",
+			"replace": "",
+			"note": "a test of the base that starts the engine gets the tip's, and its red there reads as broken on the base"
+		},
+		{
+			"name": "M-BASE-REACH-SHOWS-NO-SIGN",
+			"type": "dev.MutationBase",
+			"method": "reachOf",
+			"find": "MutationResume.signOf(job.resumeOptions)",
+			"replace": "null",
+			"note": "the row shows no progress while the base is recorded, so its watcher takes it for hung"
+		},
+		{
+			"name": "M-BASE-UNRUN-RECORDING-UNBELIEVED",
+			"type": "dev.MutationReach",
+			"method": "redOf",
+			"find": "case FIXTURE_RECORD_COMPLETE, RECORD_UNRUN: [];",
+			"replace": "case FIXTURE_RECORD_COMPLETE: [];",
+			"note": "a member no test of the base can reach gets no reach there, so its old gap stays red"
+		},
+		{
+			"name": "M-AUTO-BASE-CHECKOUTS-LEFT",
+			"type": "dev.MutationAuto",
+			"method": "release",
+			"find": "[job.workroot, MutationBase.workrootOf(job)]",
+			"replace": "[job.workroot]",
+			"note": "a run stopped on the base leaves the base's checkouts registered in the repository"
+		},
+		{
+			"name": "M-AUTO-RECORDS-SETTLED",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "for (end in ends) if",
+			"replace": "for (end in settled) if",
+			"note": "the record of a run names an old survivor by what the base said, and a recheck runs every such mutant again as one it knows nothing of"
 		}
 	]
 }
