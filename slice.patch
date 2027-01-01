@@ -1,0 +1,1054 @@
+From da9ed76dff5503572e5003f0083cd39265e6b362 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 14:02:43 +0000
+Subject: [PATCH] join-declaration-assignment moves a bare declaration down to
+ its first assignment in the same statement list and joins the two there
+
+The rule joined only a declaration and the assignment right after it, and the guide gave evaluation order as the reason. That holds for moving the assignment up. A declaration with no initializer runs no code, so moving it down reorders nothing: the assignment keeps its place behind every guard and early exit.
+
+The declaration stays where it is when a statement on the way spells the name (a read, a write, a capture, a second binding, an interpolation, a string, a reification, a key of an object literal), when a statement between the two is or holds, at any depth, a `#if` region that is no balanced subtree, or when its line holds or follows a comment or another statement. A member access and a comment do not count as a mention. The name is never looked up in the outer scope, since no statement that could read it there is passed. A pair in two branches of a region, or directly under a `case` label, is silent as before, and so is a declaration typed by a bare anonymous structure, whose fields project as children of the declaration.
+
+The bare declaration and the line it may take along are NarrowLocalScope's answers, now public. Their tests for a second declarator and for the closing semicolon are gone: a second declarator is a child of the declaration, and the grammar reads no declaration in a statement list without its semicolon. The comment gate of the rebuilt region is CheckScan.regionHoldsComment in place of a private copy.
+
+Two adjacent pairs no longer join. An r-value that splices the name inside a reification (`x = macro f($x)`) reads the local, and the splice projects as a kind the self-read test did not know. A comment inside the declaration has no place in the built one: the fix silently lost it after the name (`var x /* c */:Int;`) and refused the whole file where it stands before the name or inside the type annotation.
+
+Two tests that held the old refusal (a statement and a guard between the two) are replaced by JoinDeclarationAssignmentApartTest. The lint-fix kit gains a program in which a region nested in a statement between closes the scope of the declaration.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/expressions.md                |  14 +-
+ docs/lint-rules.md                            |   2 +-
+ .../expressions/JoinDeclarationAssignment.hx  | 218 +++++++++---------
+ .../common/expressions/NarrowLocalScope.hx    |  83 +++----
+ .../common/expressions/PreferLocalFunction.hx |   4 +-
+ test/probes/lint-fix/kit.json                 |  42 ++++
+ .../anyparse.check.common.expressions.json    | 112 +++++++++
+ .../JoinDeclarationAssignmentApartTest.hx     | 192 +++++++++++++++
+ .../JoinDeclarationAssignmentCheckTest.hx     |  27 +--
+ .../expressions/NarrowLocalScopeCheckTest.hx  |  14 ++
+ 10 files changed, 530 insertions(+), 178 deletions(-)
+ create mode 100644 test/unit/check/common/expressions/JoinDeclarationAssignmentApartTest.hx
+
+diff --git a/docs/guide/lint/expressions.md b/docs/guide/lint/expressions.md
+index 778c9cae7..a5907bbf5 100644
+--- a/docs/guide/lint/expressions.md
++++ b/docs/guide/lint/expressions.md
+@@ -24,7 +24,15 @@ an assignment written INSIDE a data structure — an array or object literal bei
+ 
+ ## `join-declaration-assignment`
+ 
+-a bare local declaration immediately followed by its first plain `=` assignment, joinable into an initialized declaration — `var x; x = e;` → `var x = e;`; `Info`, `--fix` rewrites it (keyword and `:type` preserved; the `var`→`final` upgrade is `prefer-final`'s job, so a full `--fix` yields `final x = e;`). Also finishes `prefer-if-expression-assignment` (which leaves `var x; x = if (…) …`). Only the IMMEDIATELY following assignment to the declared identifier itself qualifies (not `x.f =` / `x[i] =`, not a compound op); a declaration that already has an initializer, a statement between the two (evaluation would reorder), an r-value referencing the declared name (`var x; x = x + 1;` — a self-reference), a multi-declarator `var a, b;`, and a comment in a dropped region are all safe misses
++a bare local declaration and its first plain `=` assignment in the same statement list, joinable into an initialized declaration — `var x; x = e;` → `var x = e;`, `var x; g(); x = e;` → `g(); var x = e;`; `Info`, `--fix` rewrites it (keyword and `:type` preserved; the `var`→`final` upgrade is `prefer-final`'s job, so a full `--fix` yields `final x = e;`). Also finishes `prefer-if-expression-assignment` (which leaves `var x; x = if (…) …`). Only an assignment to the declared identifier itself qualifies (not `x.f =` / `x[i] =`, not a compound op).
++
++With statements between the two, the DECLARATION moves down to the assignment. A declaration with no initializer runs no code, so nothing is reordered: the assignment keeps its place behind every guard and early exit. The declaration stays where it is when
++
++- a statement between spells the name: a read, a write, a closure or a local function that captures it, a second binding, an interpolation, a string, a reification, a key of an object literal. A member of another object (`o.x`) and a word in a comment do not count;
++- a statement between is or holds a `#if` region that is no balanced subtree (`#if js } #end`), since it can close the scope of the declaration;
++- a comment leads the declaration or closes its line, or the declaration shares its line.
++
++A declaration that already has an initializer, an r-value referencing the declared name (`var x; x = x + 1;`, a closure, `'$x'`, `macro $x`), a multi-declarator `var a, b;`, a declaration typed by a bare anonymous structure (`var x:{a:Int};`, while `Null<{a:Int}>` and a function type do join), two halves in different `#if` branches, a declaration directly under a `case` label, a pair inside a `macro` reification, and a comment in a dropped region are all safe misses
+ 
+ ## `join-override-chain`
+ 
+@@ -78,7 +86,7 @@ a bare `&&` group inside an `||` chain, on either side and at any depth of the c
+ 
+ ## `narrow-local-scope`
+ 
+-a bare local declaration whose every occurrence sits inside ONE nested block, sinkable into that block — `var midPoint:Int; while (u - l > 2) { midPoint = (l + u) >> 1; … }` → the declaration moves onto the line above `midPoint = …` inside the loop; `Info`, `--fix` rewrites it. It does ONE job, the move: `join-declaration-assignment` then pairs the declaration with the assignment it now precedes and `prefer-final` upgrades the keyword, so a full `--fix` converges on `final midPoint:Int = (l + u) >> 1;` inside the loop. The shape is what `dead-store` leaves behind — a placeholder initializer written only for a reader is dropped, and the bare declaration then sits a scope wider than anything reads it. Costs nothing at runtime: hxcpp transliterates a declaration 1:1 into the C++ scope it was written in, so a loop-body `int` is the same stack slot the hoisted form got, and heap traffic comes from the INITIALIZER, which ran inside the loop in both spellings. The load-bearing gate is the FIRST occurrence: it must be the l-value of a plain `name = rhs;` that is a DIRECT statement of the target block, which is what makes the sink sound when that block is a LOOP BODY — sinking gives every iteration its own binding, so a value carried ACROSS iterations would be lost, but a write that is a direct statement cannot be skipped by anything that lets a later occurrence run (the only way past it leaves the iteration entirely), so every read the new binding sees is written in its own iteration. It also rules out reading the name before it is written, which the compiler rejects outright once the declaration is inside. The host statement list and the target block must both be a real lexical scope (a kind in both `blockKinds` and `scopeKinds`), so a `CondBranch` of the branch-aware projection can host neither. REFUSED: an initialized declaration (its evaluation would move), a multi-declarator `var a, b;`, no occurrence at all (`unused-local`'s finding), occurrences straddling two siblings, a first occurrence that is a read / a compound assignment / a nested write / an `m = m + 1;` self-reference, a `Decl` occurrence — the block already binds the name, and a `for` iterator and a `catch` exception are `Decl`s too, so one test covers all three — a function of any kind between the list and the block OR holding an occurrence (a closure captures one binding today and a fresh per-iteration one after the sink), a conditional-compilation region on the same path (the declaration would exist only in the configurations that region compiles), a textual occurrence of the name between the declaration and the end of its scope outside the target block (`RefactorSupport.referencedInRange` is the completeness net for the channels `Refs` does not index — a macro-reification `$name` splice above all), a declaration that does not own its physical line or carries a comment, and a target statement that does not start its own line. Disjoint from `join-declaration-assignment` by construction (a join needs the assignment to be the declaration's IMMEDIATE sibling in the SAME list) and from `prefer-local-function` (which needs its assignment reached without crossing a `scopeKinds` node — the target block is one)
++a bare local declaration whose every occurrence sits inside ONE nested block, sinkable into that block — `var midPoint:Int; while (u - l > 2) { midPoint = (l + u) >> 1; … }` → the declaration moves onto the line above `midPoint = …` inside the loop; `Info`, `--fix` rewrites it. It does ONE job, the move: `join-declaration-assignment` then pairs the declaration with the assignment it now precedes and `prefer-final` upgrades the keyword, so a full `--fix` converges on `final midPoint:Int = (l + u) >> 1;` inside the loop. The shape is what `dead-store` leaves behind — a placeholder initializer written only for a reader is dropped, and the bare declaration then sits a scope wider than anything reads it. Costs nothing at runtime: hxcpp transliterates a declaration 1:1 into the C++ scope it was written in, so a loop-body `int` is the same stack slot the hoisted form got, and heap traffic comes from the INITIALIZER, which ran inside the loop in both spellings. The load-bearing gate is the FIRST occurrence: it must be the l-value of a plain `name = rhs;` that is a DIRECT statement of the target block, which is what makes the sink sound when that block is a LOOP BODY — sinking gives every iteration its own binding, so a value carried ACROSS iterations would be lost, but a write that is a direct statement cannot be skipped by anything that lets a later occurrence run (the only way past it leaves the iteration entirely), so every read the new binding sees is written in its own iteration. It also rules out reading the name before it is written, which the compiler rejects outright once the declaration is inside. The host statement list and the target block must both be a real lexical scope (a kind in both `blockKinds` and `scopeKinds`), so a `CondBranch` of the branch-aware projection can host neither. REFUSED: an initialized declaration (its evaluation would move), a multi-declarator `var a, b;`, no occurrence at all (`unused-local`'s finding), occurrences straddling two siblings, a first occurrence that is a read / a compound assignment / a nested write / an `m = m + 1;` self-reference, a `Decl` occurrence — the block already binds the name, and a `for` iterator and a `catch` exception are `Decl`s too, so one test covers all three — a function of any kind between the list and the block OR holding an occurrence (a closure captures one binding today and a fresh per-iteration one after the sink), a conditional-compilation region on the same path (the declaration would exist only in the configurations that region compiles), a textual occurrence of the name between the declaration and the end of its scope outside the target block (`RefactorSupport.referencedInRange` is the completeness net for the channels `Refs` does not index — a macro-reification `$name` splice above all), a declaration that does not own its physical line or carries a comment, and a target statement that does not start its own line. Disjoint from `join-declaration-assignment` by construction (a join needs the assignment to be a direct statement of the declaration's OWN list) and from `prefer-local-function` (which needs its assignment reached without crossing a `scopeKinds` node — the target block is one)
+ 
+ ## `prefer-array-contains`
+ 
+@@ -128,7 +136,7 @@ an ARROW lambda whose `{ … }` body holds exactly one statement — a value `re
+ 
+ ## `prefer-local-function`
+ 
+-a function literal BOUND to a local — an anonymous `function (…) { … }` or an arrow lambda — rewritten into a local function DECLARATION sitting where the literal already was — `var handler:MouseEvent->Void; o.addEventListener(E.DOWN, handler = function(event:MouseEvent):Void { … }, true, 0);` → `function handler(event:MouseEvent):Void { … }` + `o.addEventListener(E.DOWN, handler, true, 0);`; `Info`, `--fix` rewrites it. Two entry shapes, one emitter: an ASSIGNMENT `name = <literal>` reached from a statement without crossing a `branchKinds` / `scopeKinds` node (so the literal is built exactly once whenever that statement runs) paired with an earlier BARE declaration of `name` in the same statement list, and a DECLARATION whose initializer IS the literal (`var g = function(x:Int):Int return x;`). Disjoint from `prefer-arrow-callback` / `prefer-lambda-expression-body` by construction: those own a literal that is a DIRECT call argument, and an assignment / declaration node always sits between here — which is exactly why the shape went uncovered. The gates come from the two ways a local function is NOT a variable: it cannot be reassigned, and it is invisible ABOVE its own declaration. Over the statement list that owns the binding (the exact extent of a Haxe local's scope) the check requires `name` to occur NOWHERE before the point the declaration moves to — this is what refuses the mutually-recursive-closure idiom (`var a = cast null; a = function() { … b … };`), whose whole reason for the `var` is the forward reference a declaration cannot express — to be WRITTEN only by the flagged assignment, and to be DECLARED exactly once. The declaration must be BARE or hold only the definite-assignment placeholder (`null`, `cast null`); a multi-declarator `var a, b;` never qualifies. EVERY parameter of the literal must carry a type: the expected type the declaration's annotation supplied is gone after the hoist, and an unannotated parameter whose body dereferences it no longer types (the RETURN needs no gate for a `function` literal — one with no explicit `return` is `Void` in both forms; a rest parameter is refused outright). A LAMBDA whose body is a BLOCK needs one more proof: `->` takes an expression and a block IS one, so its value is the block's last expression (`() -> { 5; }` returns `5`) while a declaration's block body has no implicit result at all (`function f() { 5; }` returns `Void`) — the hoist is allowed only where the declaration's written type names a `Void` result, and an unannotated binding proves nothing. A lambda's EXPRESSION body needs no proof: the emitted `return` carries the value over. The declaration's own annotation must be one the literal's signature REPRODUCES — absent, or a written FUNCTION type (a top-level `->`, so `Array<Int->Void>` / `Null<Void->Void>` do not count). A NOMINAL one is dropped silently and compilably: a listener library's `var l:Listener1<Int> = null; l = function(n:Int):Void { … }` binds an abstract whose `@:from` wraps the literal ONCE, at the assignment, and hoisted, `l` is the raw function that every use site wraps again — so an `add(l)` / `remove(l)` pair that shared one wrapper stops doing so. When the assignment IS the whole statement the declaration REPLACES it (rewriting only the assignment would leave a `name;` no-op); a body that does not close on a brace regains the `;` its statement carried, and a lambda's expression body regains the `return` its arrow implied. A comment in a dropped span (the declaration statement, the `name = ` head, the initializer's `;`) blocks the rewrite, while one INSIDE the literal's body rides along with it; `opaqueKinds` subtrees are skipped whole. Composes with `join-declaration-assignment`, which claims the adjacent `var f; f = function(){};` pair first — this rule's edits are then deferred one fixed-point pass and land on the joined form
++a function literal BOUND to a local — an anonymous `function (…) { … }` or an arrow lambda — rewritten into a local function DECLARATION sitting where the literal already was — `var handler:MouseEvent->Void; o.addEventListener(E.DOWN, handler = function(event:MouseEvent):Void { … }, true, 0);` → `function handler(event:MouseEvent):Void { … }` + `o.addEventListener(E.DOWN, handler, true, 0);`; `Info`, `--fix` rewrites it. Two entry shapes, one emitter: an ASSIGNMENT `name = <literal>` reached from a statement without crossing a `branchKinds` / `scopeKinds` node (so the literal is built exactly once whenever that statement runs) paired with an earlier BARE declaration of `name` in the same statement list, and a DECLARATION whose initializer IS the literal (`var g = function(x:Int):Int return x;`). Disjoint from `prefer-arrow-callback` / `prefer-lambda-expression-body` by construction: those own a literal that is a DIRECT call argument, and an assignment / declaration node always sits between here — which is exactly why the shape went uncovered. The gates come from the two ways a local function is NOT a variable: it cannot be reassigned, and it is invisible ABOVE its own declaration. Over the statement list that owns the binding (the exact extent of a Haxe local's scope) the check requires `name` to occur NOWHERE before the point the declaration moves to — this is what refuses the mutually-recursive-closure idiom (`var a = cast null; a = function() { … b … };`), whose whole reason for the `var` is the forward reference a declaration cannot express — to be WRITTEN only by the flagged assignment, and to be DECLARED exactly once. The declaration must be BARE or hold only the definite-assignment placeholder (`null`, `cast null`); a multi-declarator `var a, b;` never qualifies. EVERY parameter of the literal must carry a type: the expected type the declaration's annotation supplied is gone after the hoist, and an unannotated parameter whose body dereferences it no longer types (the RETURN needs no gate for a `function` literal — one with no explicit `return` is `Void` in both forms; a rest parameter is refused outright). A LAMBDA whose body is a BLOCK needs one more proof: `->` takes an expression and a block IS one, so its value is the block's last expression (`() -> { 5; }` returns `5`) while a declaration's block body has no implicit result at all (`function f() { 5; }` returns `Void`) — the hoist is allowed only where the declaration's written type names a `Void` result, and an unannotated binding proves nothing. A lambda's EXPRESSION body needs no proof: the emitted `return` carries the value over. The declaration's own annotation must be one the literal's signature REPRODUCES — absent, or a written FUNCTION type (a top-level `->`, so `Array<Int->Void>` / `Null<Void->Void>` do not count). A NOMINAL one is dropped silently and compilably: a listener library's `var l:Listener1<Int> = null; l = function(n:Int):Void { … }` binds an abstract whose `@:from` wraps the literal ONCE, at the assignment, and hoisted, `l` is the raw function that every use site wraps again — so an `add(l)` / `remove(l)` pair that shared one wrapper stops doing so. When the assignment IS the whole statement the declaration REPLACES it (rewriting only the assignment would leave a `name;` no-op); a body that does not close on a brace regains the `;` its statement carried, and a lambda's expression body regains the `return` its arrow implied. A comment in a dropped span (the declaration statement, the `name = ` head, the initializer's `;`) blocks the rewrite, while one INSIDE the literal's body rides along with it; `opaqueKinds` subtrees are skipped whole. Composes with `join-declaration-assignment`, which claims a `var f; … f = function(){};` pair first — this rule's edits are then deferred one fixed-point pass and land on the joined form
+ 
+ ## `prefer-split-part`
+ 
+diff --git a/docs/lint-rules.md b/docs/lint-rules.md
+index 92fb61801..d816d6539 100644
+--- a/docs/lint-rules.md
++++ b/docs/lint-rules.md
+@@ -297,7 +297,7 @@ locals, statement syntax, lambdas, the shape of a call.
+ | [`empty-block`](guide/lint/expressions.md#empty-block) | any | on | an empty control-flow block ({} with no statements) for an if / else / loop / try / catch |
+ | [`empty-statement`](guide/lint/expressions.md#empty-statement) | any | on | a stray empty statement (a lone ;) |
+ | [`hoist-embedded-assignment`](guide/lint/expressions.md#hoist-embedded-assignment) | any | off | an assignment buried inside an array / object literal — hoist it in front of the statement |
+-| [`join-declaration-assignment`](guide/lint/expressions.md#join-declaration-assignment) | any | on | a bare local declaration immediately followed by its first assignment, joinable to an initialized declaration |
++| [`join-declaration-assignment`](guide/lint/expressions.md#join-declaration-assignment) | any | on | a bare local declaration and its first assignment in the same statement list, joinable to an initialized declaration |
+ | [`join-override-chain`](guide/lint/expressions.md#join-override-chain) | any | off | a local declaration followed by a chain of conditional overwrites of it, collapsible to one nested switch-expression assignment |
+ | [`join-return`](guide/lint/expressions.md#join-return) | any | on | a local declaration whose value is immediately returned, joinable to a single return |
+ | [`join-single-use-local`](guide/lint/expressions.md#join-single-use-local) | any | on | a single-use local capturing a trivial read, inlinable into its one read |
+diff --git a/src/anyparse/check/common/expressions/JoinDeclarationAssignment.hx b/src/anyparse/check/common/expressions/JoinDeclarationAssignment.hx
+index 6def32a60..1b34a7000 100644
+--- a/src/anyparse/check/common/expressions/JoinDeclarationAssignment.hx
++++ b/src/anyparse/check/common/expressions/JoinDeclarationAssignment.hx
+@@ -2,17 +2,19 @@ package anyparse.check.common.expressions;
+ 
+ import anyparse.check.scan.CheckScan;
+ import anyparse.query.CanonicalEdit;
++import anyparse.query.CondRegionScan;
+ import anyparse.query.Constructs;
++import anyparse.query.ElementSpan;
++import anyparse.query.LexicalRegions.LexRegion;
+ import anyparse.query.NodeShape;
+-import anyparse.query.NodeTokens;
++import anyparse.query.OccurrenceScan;
+ import anyparse.query.SourceComments;
+-import anyparse.query.SourceText;
+ import anyparse.query.SymbolIndex;
+ 
+ /** The kinds `JoinDeclarationAssignment` reads. */
+ private typedef Seams = {
++	var shape: RefShape;
+ 	var localDeclKinds: Array<String>;
+-	var localDeclContinuationKinds: Array<String>;
+ 	var mutableLocalDeclKinds: Array<String>;
+ 	var exprStmtKind: String;
+ 	var assignKind: String;
+@@ -21,83 +23,83 @@ private typedef Seams = {
+ 	var blockKinds: Array<String>;
+ }
+ 
++/** One file as the walk reads it. */
++private typedef Scan = { final source: String; final regions: Array<LexRegion>; final seams: Seams; }
++
+ /** A joinable pair: the declaration span (finding key), the replaced span, the declared local and the r-value's span. */
+ private typedef Match = {
++
+ 	var declSpan: Span;
+ 	var editSpan: Span;
++
++	/** The line the declaration leaves when it moves down to an assignment further on; null when the two are adjacent. */
++	var leftLine: Null<Span>;
++
+ 	var name: String;
+ 	var kind: MemberKind;
+ 	var typeSpan: Null<Span>;
+ 	var rhsSpan: Span;
++
+ }
+ 
+ /**
+- * Flags a bare local declaration immediately followed by its first assignment, joining the
+- * pair into an initialized declaration:
++ * Flags a bare local declaration whose first mention is a later plain assignment of the same statement list, joining the
++ * pair into an initialized declaration where the assignment stands:
+  *
+  * ```haxe
+  * var defaults;
++ * prepare();
+  * defaults = value;
+  * // ->
++ * prepare();
+  * var defaults = value;
+  * ```
+  *
+- * `Info` -- the code is correct, this is a readability simplification. The `var`/`final`
+- * keyword and any `:type` are preserved; the `var`->`final` upgrade is left to
+- * `prefer-final` (this rule does one job -- joining), so on a full `--fix` the two compose
+- * to `final defaults = value;`. It also finishes what `prefer-if-expression-assignment`
+- * starts: that rule leaves `var x; x = if (…) …`, which this joins to `var x = if (…) …`.
++ * `Info` -- the code is correct, this is a readability simplification. The keyword and any `:type` are preserved;
++ * `prefer-final` then upgrades the `var`, and `prefer-if-expression-assignment` leaves the `var x; x = if (…) …` this joins.
+  *
+- * ## What is flagged
++ * A declaration with no initializer runs no code, so moving it DOWN to its assignment reorders nothing: the assignment
++ * stays behind every guard and early exit it had. Only the scope of the name gets shorter.
+  *
+- * Two CONSECUTIVE statements of one statement list (`ControlFlowSupport.blockKinds`) where:
++ * ## What is flagged
+  *
+- * - the first is a local declaration (`localDeclKinds`) with NO initializer (`children`
+- *   empty) declaring exactly ONE variable -- a multi-declarator `var a, b;` (which projects
+- *   as a single decl whose span still spells `, b`) is skipped, detected by a top-level
+- *   comma in the declaration text (a comma inside a `<…>` / `(…)` type is not one);
+- * - the second is `name = rhs;` -- a PLAIN `=` (`assignKind`) whose l-value is exactly the
+- *   declared identifier (`identKind`, same name), not `name.f = …` / `name[i] = …`;
+- * - `rhs` does NOT reference `name` -- `var x; x = x + 1;` reads an uninitialized `x`, and
+- *   `var x = x + 1;` is a self-reference the compiler rejects;
+- * - no comment sits in a region the join drops (between the declaration and the r-value).
++ * - a declaration of ONE local with no initializer (`NarrowLocalScope.bareSingleDeclaration`) and the first later statement
++ *   of its list that is a plain `name = rhs;`, whose `rhs` does not read `name`;
++ * - no comment stands in what the join rewrites, outside the r-value.
+  *
+- * Adjacency is required: a statement between the declaration and the assignment would have
+- * its evaluation reordered by the join, so only the IMMEDIATELY following assignment
+- * qualifies. That is also what makes this rule immune to the reachability hazard its
+- * constructor-arm siblings carry -- nothing at all can sit between the two, so the join can
+- * never hop a guard or an early exit (`var x:Int; if (c) return; x = f();` is not a
+- * candidate). The reported span is the declaration.
++ * When other statements stand between the two, also:
+  *
+- * ## Autofix
++ * - none of them spells `name` outside a comment and a member access. The scan reads the text, so a closure, a string, a
++ *   reification and a second binding count: what the name means there without the declaration is never asked;
++ * - none of them is or holds a `#if` region that is no balanced subtree, which can close the scope the declaration stands in;
++ * - the declaration owns its line, with no comment on it or leading it (`NarrowLocalScope.deletableLine`).
+  *
+- * `fix` replaces both statements with the local declaration the grammar builds of the
+- * declared name, its keyword and its type, initialised to the r-value copied from its span. Needs
+- * `localDeclKinds`, `exprStatementKind`, `assignKind` and `controlFlowSupport` (any unset
+- * makes the check a no-op).
++ * A statement inside a `#if` region or under a `case` label is no member of the list around it, so no pair is found
++ * across one, and a pair inside a reification is reported by no check (`ReificationScan.withoutQuoted`). The
++ * reported span is the declaration. Needs `localDeclKinds`, `mutableLocalDeclKinds`, `exprStatementKind`,
++ * `assignKind` and `controlFlowSupport` (any unset makes the check a no-op).
+  */
+ @:nullSafety(Strict) final class JoinDeclarationAssignment extends RuleBase {
+ 
+ 	public function new() {
+ 		super(
+ 			'join-declaration-assignment',
+-			'a bare local declaration immediately followed by its first assignment, joinable to an initialized declaration',
++			'a bare local declaration and its first assignment in the same statement list, joinable to an initialized declaration',
+ 			RuleCategory.Expressions
+ 		);
+ 	}
+ 
+ 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
+ 		return RunScan.collectWith(files, plugin, readSeams(plugin), (entry, tree, seams, violations) -> {
+-			final comments: Array<{ from: Int, to: Int, isLine: Bool }> =
+-				SourceComments.collectCommentTokens(plugin.lexicalRegions(entry.source));
+-			final matches: Array<Match> = [];
+-			collectMatches(tree, entry.source, comments, seams, matches);
+-			for (m in matches) violations.push({
++			final scan: Scan = { source: entry.source, regions: plugin.lexicalRegions(entry.source), seams: seams };
++			for (m in matchesOf(tree, scan)) violations.push({
+ 				file: entry.file,
+ 				span: m.declSpan,
+ 				rule: 'join-declaration-assignment',
+ 				severity: Severity.Info,
+-				message: 'this declaration and its next-line assignment can be joined into an initialized declaration'
++				message: m.leftLine == null
++					? 'this declaration and its next-line assignment can be joined into an initialized declaration'
++					: 'this declaration can move down to its first assignment and be joined with it into an initialized declaration'
+ 			});
+ 		});
+ 	}
+@@ -105,16 +107,21 @@ private typedef Match = {
+ 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+ 		final build: Null<Constructs> = plugin.constructs();
+ 		return build == null ? [] : RunScan.editsWith(plugin, source, readSeams(plugin), (tree, seams) -> {
+-			final comments: Array<{ from: Int, to: Int, isLine: Bool }> =
+-				SourceComments.collectCommentTokens(plugin.lexicalRegions(source));
+-			final matches: Array<Match> = [];
+-			collectMatches(tree, source, comments, seams, matches);
+-			final byKey: Map<String, Match> = [ for (m in matches) '${m.declSpan.from}:${m.declSpan.to}' => m ];
+-
+-			return CanonicalEdit.dropContainedEdits(CheckScan.collectSpanEdits(violations, byKey, (m, _) -> {
++			final scan: Scan = { source: source, regions: plugin.lexicalRegions(source), seams: seams };
++			final byKey: Map<String, Match> = [ for (m in matchesOf(tree, scan)) '${m.declSpan.from}:${m.declSpan.to}' => m ];
++			final edits: Array<FixEdit> = [];
++			RunScan.eachMatched(violations, byKey, (m, _) -> {
+ 				final joined: Null<Built> = joinedOf(build, source, m);
+-				return joined == null ? null : { span: m.editSpan, text: joined.text };
+-			}));
++				if (joined == null) return;
++				final leftLine: Null<Span> = m.leftLine;
++				if (leftLine != null) {
++					// Re-bind to a non-null local: narrowing does not reach the struct literal below.
++					final left: Span = leftLine;
++					edits.push({ span: left, text: '' });
++				}
++				edits.push({ span: m.editSpan, text: joined.text });
++			});
++			return CanonicalEdit.dropContainedEdits(edits);
+ 		});
+ 	}
+ 
+@@ -131,8 +138,8 @@ private typedef Match = {
+ 		if (assignKind == null) return null;
+ 		final support: Null<ControlFlowSupport> = plugin.controlFlowSupport();
+ 		return support == null ? null : {
++			shape: shape,
+ 			localDeclKinds: localDeclKinds,
+-			localDeclContinuationKinds: shape.localDeclContinuationKinds ?? [],
+ 			mutableLocalDeclKinds: mutableKinds,
+ 			exprStmtKind: exprStmtKind,
+ 			assignKind: assignKind,
+@@ -142,60 +149,80 @@ private typedef Match = {
+ 		};
+ 	}
+ 
++	/** Every joinable (declaration, assignment) pair of `tree`. */
++	private static function matchesOf(tree: QueryNode, scan: Scan): Array<Match> {
++		final out: Array<Match> = [];
++		collectMatches(tree, scan, out);
++		return out;
++	}
++
+ 	/** Collect every joinable (declaration, assignment) pair reachable under `node`. */
+-	private static function collectMatches(
+-		node: QueryNode, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: Seams, out: Array<Match>
+-	): Void {
+-		if (s.blockKinds.contains(node.kind)) {
+-			final kids: Array<QueryNode> = node.children;
+-			for (i in 0...kids.length - 1) {
+-				final m: Null<Match> = matchPair(kids[i], kids[i + 1], source, comments, s);
+-				if (m != null) out.push(m);
+-			}
++	private static function collectMatches(node: QueryNode, scan: Scan, out: Array<Match>): Void {
++		if (scan.seams.blockKinds.contains(node.kind)) for (i in 0...node.children.length) {
++			final m: Null<Match> = matchPair(node.children, i, scan);
++			if (m != null) out.push(m);
+ 		}
+-		for (c in node.children) collectMatches(c, source, comments, s, out);
++		for (c in node.children) collectMatches(c, scan, out);
+ 	}
+ 
+ 	/**
+-	 * The join match for a `decl` immediately followed by `assign`, or null when they are
+-	 * not a single-var bare declaration and its own first plain assignment (see the class
+-	 * doc for every gate).
++	 * The join match for the declaration `kids[at]` and its first assignment among the later statements
++	 * of the same list, or null when a gate of the class doc closes on them.
+ 	 */
+-	private static function matchPair(
+-		decl: QueryNode, assign: QueryNode, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: Seams
+-	): Null<Match> {
+-		if (!s.localDeclKinds.contains(decl.kind) || decl.children.length != 0) return null;
++	private static function matchPair(kids: Array<QueryNode>, at: Int, scan: Scan): Null<Match> {
++		final s: Seams = scan.seams;
++		final decl: QueryNode = kids[at];
+ 		final name: Null<String> = decl.name;
+-		final declSpan: Null<Span> = decl.span;
++		final declSpan: Null<Span> = NarrowLocalScope.bareSingleDeclaration(decl, s.localDeclKinds);
+ 		if (name == null || declSpan == null) return null;
+-		// A bare single-var decl ends in its own `;` token.
+-		if (!NodeTokens.endsWithOwn(decl, source, ';')) return null;
+ 
+-		if (SourceText.isMultiDeclarator(decl, s.localDeclContinuationKinds)) return null; // never joined
++		final target: Null<Int> = firstAssignment(kids, at, name, s);
++		if (target == null) return null;
++		final adjacent: Bool = target == at + 1;
+ 
+-		final binary: Null<QueryNode> = NodeShape.assignmentOf(assign, s.exprStmtKind, s.assignKind);
+-		if (binary == null) return null;
+-		final lhs: QueryNode = binary.children[0];
+-		if (lhs.kind != s.identKind || lhs.name != name) return null;
+-		final rhs: QueryNode = binary.children[1];
++		final rhs: Null<QueryNode> = NodeShape.assignmentOf(kids[target], s.exprStmtKind, s.assignKind)?.children[1];
++		final assignSpan: Null<Span> = kids[target].span;
++		final rhsSpan: Null<Span> = rhs?.span;
++		if (rhs == null || assignSpan == null || rhsSpan == null) return null;
+ 		if (referencesName(rhs, name, s)) return null; // self-reference in the initializer
+-
+-		final assignSpan: Null<Span> = assign.span;
+-		final rhsSpan: Null<Span> = rhs.span;
+-		if (assignSpan == null || rhsSpan == null) return null;
++		final leftLine: Null<Span> = adjacent ? null : leftLineOf(declSpan, name, kids.slice(at + 1, target), assignSpan.from, scan);
++		if (!adjacent && leftLine == null) return null;
+ 		// Re-bind to non-null locals: narrowing does not reach the struct literal below.
+ 		final keySpan: Span = declSpan;
+ 		final local: String = name;
+ 		final valueSpan: Span = rhsSpan;
+-		final m: Match = {
++		final editSpan: Span = new Span(adjacent ? keySpan.from : assignSpan.from, assignSpan.to);
++		return CheckScan.regionHoldsComment(() -> scan.regions, editSpan, [valueSpan]) ? null : {
+ 			declSpan: keySpan,
+-			editSpan: new Span(keySpan.from, assignSpan.to),
++			editSpan: editSpan,
++			leftLine: leftLine,
+ 			name: local,
+ 			kind: s.mutableLocalDeclKinds.contains(decl.kind) ? Variable : Constant,
+ 			typeSpan: decl.type?.span,
+ 			rhsSpan: valueSpan
+ 		};
+-		return droppedComment(keySpan, valueSpan, assignSpan.to, comments) ? null : m;
++	}
++
++	/** The index of the first statement after `kids[at]` that is a plain `name = …`, null when the list holds none. */
++	private static function firstAssignment(kids: Array<QueryNode>, at: Int, name: String, s: Seams): Null<Int> {
++		for (i in at + 1...kids.length) {
++			final lhs: Null<QueryNode> = NodeShape.assignmentOf(kids[i], s.exprStmtKind, s.assignKind)?.children[0];
++			if (lhs != null && lhs.kind == s.identKind && lhs.name == name) return i;
++		}
++		return null;
++	}
++
++	/**
++	 * The line the declaration at `declSpan` leaves when it moves down past `between` to `to`, or null when it may not move:
++	 * `name` stands somewhere on the way, a `#if` region there is no balanced subtree (one end of it can lie on each side of
++	 * the declaration, so the two places need not share a scope), or the line is not the declaration's to take along.
++	 */
++	private static function leftLineOf(declSpan: Span, name: String, between: Array<QueryNode>, to: Int, scan: Scan): Null<Span> {
++		final comments: Array<Span> = SourceComments.collectCommentRegions(scan.regions);
++		if (between.exists(stmt -> CondRegionScan.opaqueCondRegions(stmt, scan.source, scan.seams.shape).length > 0)) return null;
++		if (OccurrenceScan.referencedUnqualifiedInRange(scan.source, name, declSpan.to, to, comments, comments)) return null;
++		final line: Null<Span> = NarrowLocalScope.deletableLine(scan.source, declSpan, SourceComments.collectCommentTokens(scan.regions));
++		return line == null ? null : ElementSpan.blankExtendedSpan(scan.source, line);
+ 	}
+ 
+ 	/**
+@@ -211,30 +238,13 @@ private typedef Match = {
+ 
+ 
+ 	/**
+-	 * Whether any descendant of `node` is an occurrence of the local `name` -- either a plain
+-	 * `identKind` reference or a `stringInterpKind` one (a braceless `$name` inside a
+-	 * single-quoted string, which projects as a distinct kind, not `identKind`).
++	 * Whether any descendant of `node` is an occurrence of the local `name` -- a plain `identKind`
++	 * reference, a `stringInterpKind` one (a braceless `$name` inside a single-quoted string) or a
++	 * `spliceKinds` one (`$name` inside a reification), which project as distinct kinds, not `identKind`.
+ 	 */
+ 	private static function referencesName(node: QueryNode, name: String, s: Seams): Bool {
+-		return ((node.kind == s.identKind || node.kind == s.stringInterpKind) && node.name == name)
+-			|| node.children.exists(c -> referencesName(c, name, s));
+-	}
+-
+-	/**
+-	 * Whether a comment sits inside the joined region `[declSpan.from, assignTo)` but outside
+-	 * the two verbatim-kept spans -- the declaration minus its `;` (`[declSpan.from,
+-	 * declSpan.to - 1)`) and the r-value. Such a comment (on the dropped `;`, the assignment's
+-	 * `name =`, or between the statements) would be lost by the rebuild, so the pair is skipped.
+-	 */
+-	private static function droppedComment(
+-		declSpan: Span, rhsSpan: Span, assignTo: Int, comments: Array<{ from: Int, to: Int, isLine: Bool }>
+-	): Bool {
+-		for (tok in comments) if (tok.from >= declSpan.from && tok.to <= assignTo) {
+-			final inDecl: Bool = tok.from >= declSpan.from && tok.to <= declSpan.to - 1;
+-			final inRhs: Bool = tok.from >= rhsSpan.from && tok.to <= rhsSpan.to;
+-			if (!inDecl && !inRhs) return true;
+-		}
+-		return false;
++		final reads: Bool = node.kind == s.identKind || node.kind == s.stringInterpKind || (s.shape.spliceKinds ?? []).contains(node.kind);
++		return (reads && node.name == name) || node.children.exists(c -> referencesName(c, name, s));
+ 	}
+ 
+ }
+diff --git a/src/anyparse/check/common/expressions/NarrowLocalScope.hx b/src/anyparse/check/common/expressions/NarrowLocalScope.hx
+index e2efde865..67aff4fda 100644
+--- a/src/anyparse/check/common/expressions/NarrowLocalScope.hx
++++ b/src/anyparse/check/common/expressions/NarrowLocalScope.hx
+@@ -6,7 +6,6 @@ import anyparse.query.Constructs;
+ import anyparse.query.ElementSpan;
+ import anyparse.query.LexicalRegions.LexRegion;
+ import anyparse.query.NodeShape;
+-import anyparse.query.NodeTokens;
+ import anyparse.query.OccurrenceScan;
+ import anyparse.query.Refs;
+ import anyparse.query.SourceComments;
+@@ -19,7 +18,6 @@ using anyparse.util.Strings;
+ private typedef Seams = {
+ 	var shape: RefShape;
+ 	var localDeclKinds: Array<String>;
+-	var localDeclContinuationKinds: Array<String>;
+ 	var exprStmtKind: String;
+ 	var assignKind: String;
+ 	var identKind: String;
+@@ -119,8 +117,8 @@ private typedef Match = {
+  *
+  * ## No overlap with the siblings
+  *
+- * `join-declaration-assignment` needs the assignment to be the declaration's IMMEDIATE sibling in
+- * the SAME statement list, which this rule's "every occurrence is inside a nested block" gate
++ * `join-declaration-assignment` needs the assignment to be a direct statement of the
++ * declaration's OWN list, which this rule's "every occurrence is inside a nested block" gate
+  * refuses by construction; the two are disjoint and compose across fixed-point passes.
+  * `prefer-local-function` claims the other bare-declaration shape (`var f; f = function …`) but
+  * only when the assignment is reached without crossing a `scopeKinds` node -- `B` is one, so a
+@@ -175,6 +173,38 @@ private typedef Match = {
+ 		});
+ 	}
+ 
++	/**
++	 * `decl`'s span when it is a BARE single-variable local declaration, else null.
++	 *
++	 * An initializer would have its evaluation moved by the sink, which is a different rewrite, and a
++	 * multi-declarator `var a, b;` must never be moved as a whole. Both project as a CHILD of the declaration, and so
++	 * do the fields of an anonymous structure type: `var x:{a:Int};` is refused with them.
++	 */
++	public static function bareSingleDeclaration(decl: QueryNode, localDeclKinds: Array<String>): Null<Span> {
++		return localDeclKinds.contains(decl.kind) && decl.children.length == 0 ? decl.span : null;
++	}
++
++	/**
++	 * The whole physical line the fix deletes, or null when the declaration does not own one.
++	 *
++	 * The move takes the declaration's line out entirely, so a statement sharing that line would go
++	 * with it, a comment on it would be lost, and a leading comment block would be left behind
++	 * documenting whatever follows.
++	 */
++	public static function deletableLine(
++		source: String, declSpan: Span, comments: Array<{ from: Int, to: Int, isLine: Bool }>
++	): Null<Span> {
++		final line: Null<Span> = ElementSpan.ownedLinesSpan(source, declSpan);
++		return if (line == null)
++			null
++		else if (SourceComments.leadingCommentBlockStart(source, comments, declSpan.from) != line.from)
++			null
++		else if (comments.exists(t -> OccurrenceScan.offsetWithinAny(t.from, [line])))
++			null
++		else
++			line;
++	}
++
+ 	/** Bundle the required `RefShape` / control-flow kinds, or null when a required one is unset (the check is then a no-op). */
+ 	private static function readSeams(plugin: GrammarPlugin): Null<Seams> {
+ 		final shape: RefShape = plugin.refShape();
+@@ -189,7 +219,6 @@ private typedef Match = {
+ 		return {
+ 			shape: shape,
+ 			localDeclKinds: localDeclKinds,
+-			localDeclContinuationKinds: shape.localDeclContinuationKinds ?? [],
+ 			exprStmtKind: exprStmtKind,
+ 			assignKind: assignKind,
+ 			identKind: shape.identKind,
+@@ -238,7 +267,7 @@ private typedef Match = {
+ 		comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: Seams, hitsByName: Map<String, Array<RefHit>>
+ 	): Null<Match> {
+ 		final decl: QueryNode = kids[i];
+-		final declSpan: Null<Span> = bareSingleDeclaration(decl, source, s);
++		final declSpan: Null<Span> = bareSingleDeclaration(decl, s.localDeclKinds);
+ 		final name: Null<String> = decl.name;
+ 		final hostSpan: Null<Span> = host.span;
+ 		if (declSpan == null || name == null || hostSpan == null) return null;
+@@ -350,7 +379,6 @@ private typedef Match = {
+ 		return spans.foreach(sp -> sp.from >= span.from && sp.to <= span.to);
+ 	}
+ 
+-
+ 	/**
+ 	 * Whether any span in `spans` sits inside a function nested under `node`.
+ 	 *
+@@ -369,45 +397,4 @@ private typedef Match = {
+ 		return false;
+ 	}
+ 
+-
+-	/**
+-	 * `decl`'s span when it is a BARE single-variable local declaration, else null.
+-	 *
+-	 * An initializer would have its evaluation moved by the sink, which is a different rewrite; a
+-	 * multi-declarator `var a, b;` projects as one node and must never be moved as a whole. The
+-	 * trailing-`;` test is what the fix's `declText` slice relies on.
+-	 */
+-	private static function bareSingleDeclaration(decl: QueryNode, source: String, s: Seams): Null<Span> {
+-		if (!s.localDeclKinds.contains(decl.kind) || decl.children.length != 0 || decl.name == null) return null;
+-		final span: Null<Span> = decl.span;
+-		return if (span == null || !NodeTokens.endsWithOwn(decl, source, ';'))
+-			null
+-		else if (SourceText.isMultiDeclarator(decl, s.localDeclContinuationKinds))
+-			null
+-		else
+-			span;
+-	}
+-
+-
+-	/**
+-	 * The whole physical line the fix deletes, or null when the declaration does not own one.
+-	 *
+-	 * The move takes the declaration's line out entirely, so a statement sharing that line would go
+-	 * with it, a comment on it would be lost, and a leading comment block would be left behind
+-	 * documenting whatever follows.
+-	 */
+-	private static function deletableLine(
+-		source: String, declSpan: Span, comments: Array<{ from: Int, to: Int, isLine: Bool }>
+-	): Null<Span> {
+-		final line: Span = ElementSpan.lineExtendedSpan(source, declSpan);
+-		return if (line.from == declSpan.from && line.to == declSpan.to)
+-			null
+-		else if (SourceComments.leadingCommentBlockStart(source, comments, declSpan.from) != line.from)
+-			null
+-		else if (comments.exists(t -> t.from < line.to && t.to > line.from))
+-			null
+-		else
+-			line;
+-	}
+-
+ }
+diff --git a/src/anyparse/check/common/expressions/PreferLocalFunction.hx b/src/anyparse/check/common/expressions/PreferLocalFunction.hx
+index 6c82136bb..c17366031 100644
+--- a/src/anyparse/check/common/expressions/PreferLocalFunction.hx
++++ b/src/anyparse/check/common/expressions/PreferLocalFunction.hx
+@@ -159,8 +159,8 @@ private typedef Refs = { var declarations: Int; var ok: Bool; }
+  * statement carried, and a lambda's expression body regains the `return` its arrow implied. The
+  * emitted text is re-formatted by the canonical writer, so it carries no indentation of its own.
+  *
+- * Runs after `join-declaration-assignment`, which claims the adjacent `var f; f = function(){};`
+- * pair first; this rule's overlapping edits are then deferred one fixed-point pass and land on the
++ * Runs after `join-declaration-assignment`, which claims a `var f; … f = function(){};` pair
++ * first; this rule's overlapping edits are then deferred one fixed-point pass and land on the
+  * joined `var f = function(){};` form.
+  */
+ @:nullSafety(Strict) @:lintAfter(JoinDeclarationAssignment) final class PreferLocalFunction extends RuleBase {
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e771..f8850fcb7 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -6047,6 +6047,48 @@
+ 					true
+ 				]
+ 			}
++		},
++		{
++			"name": "JDA1",
++			"note": "join-declaration-assignment past a statement that holds an unbalanced `#if js } #end` region: under js that region closes the scope of the declaration, so the move would make the assignment write the field; the file stays as it is",
++			"argv": [
++				"apq",
++				"lint",
++				"--lang-default",
++				"haxe",
++				"Nest.hx",
++				"--rule",
++				"join-declaration-assignment",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"Nest.hx": "class Nest {\n\tstatic var x:String = 'field';\n\n\tstatic function g():Void {}\n\n\tstatic function main():Void {\n\t\tfinal c:Bool = true;\n\t\tfinal d:Bool = true;\n\t\t#if js\n\t\tif (c) {\n\t\t#end\n\t\tg();\n\t\tvar x:String;\n\t\tif (d) {\n\t\t\tg();\n\t\t\t#if js\n\t\t\t}\n\t\t\t#end\n\t\t}\n\t\tx = 'set';\n\t\ttrace(Nest.x);\n\t}\n}\n",
++				"apq.json": "{}\n"
++			},
++			"compile": {
++				"args": [
++					"-cp",
++					".",
++					"-main",
++					"Nest",
++					"-js",
++					"out.js",
++					"--no-output"
++				],
++				"defines": [
++					[]
++				]
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "5678d39b7d2354fe",
++				"files": "e3b0c44298fc1c14",
++				"compiles": [
++					true
++				]
++			}
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.common.expressions.json b/test/testkit/arms/anyparse.check.common.expressions.json
+index a4a05c68c..429ef7367 100644
+--- a/test/testkit/arms/anyparse.check.common.expressions.json
++++ b/test/testkit/arms/anyparse.check.common.expressions.json
+@@ -822,6 +822,118 @@
+ 			"find": "if (!shielded && IfExpressionChain.holdsElseLessConditional(value, source, s.shield.shape)) return null;",
+ 			"replace": "",
+ 			"note": "the value of a lambda body loses the braces that kept the following else away"
++		},
++		{
++			"name": "M-JDA-ADJACENT-ONLY",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "firstAssignment",
++			"find": "for (i in at + 1...kids.length) {",
++			"replace": "for (i in at + 1...kids.length) if (i == at + 1) {",
++			"note": "only the next statement is read, so an assignment further down the list joins nothing"
++		},
++		{
++			"name": "M-JDA-DECLARATION-LEFT",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "fix",
++			"find": "edits.push({ span: left, text: '' });",
++			"replace": "",
++			"note": "a declaration that moved down stays on its old line too"
++		},
++		{
++			"name": "M-JDA-BLANK-LEFT",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "line == null ? null : ElementSpan.blankExtendedSpan(scan.source, line)",
++			"replace": "line",
++			"note": "the blank line under a declaration that opened its block stays behind at the top of the block"
++		},
++		{
++			"name": "M-JDA-MENTION-IGNORED",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "if (OccurrenceScan.referencedUnqualifiedInRange(scan.source, name, declSpan.to, to, comments, comments)) return null;",
++			"replace": "",
++			"note": "a declaration moves past a statement that reads, writes, captures or rebinds its name"
++		},
++		{
++			"name": "M-JDA-MEMBER-COUNTS",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "OccurrenceScan.referencedUnqualifiedInRange(scan.source, name, declSpan.to, to, comments, comments)",
++			"replace": "OccurrenceScan.referencedInRange(scan.source, name, declSpan.to, to, comments)",
++			"note": "a member of another object with the same name keeps the declaration where it is"
++		},
++		{
++			"name": "M-JDA-COMMENT-COUNTS",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "declSpan.to, to, comments, comments)",
++			"replace": "declSpan.to, to, [], comments)",
++			"note": "a comment that says the name keeps the declaration where it is"
++		},
++		{
++			"name": "M-JDA-SELF-READ",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "matchPair",
++			"find": "if (referencesName(rhs, name, s)) return null;",
++			"replace": "",
++			"note": "a value that reads the local becomes its own initializer"
++		},
++		{
++			"name": "M-JDA-SPLICE-READ",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "referencesName",
++			"find": " || (s.shape.spliceKinds ?? []).contains(node.kind)",
++			"replace": "",
++			"note": "a reification on the right side that splices the local becomes its own initializer"
++		},
++		{
++			"name": "M-JDA-EVERY-LIST",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "collectMatches",
++			"find": "if (scan.seams.blockKinds.contains(node.kind)) for",
++			"replace": "for",
++			"note": "the children of a conditional region are read as one list, so a pair is found across its branches"
++		},
++		{
++			"name": "M-JDA-UNBALANCED-REGION",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "if (between.exists(stmt -> CondRegionScan.opaqueCondRegions(stmt, scan.source, scan.seams.shape).length > 0)) return null;",
++			"replace": "",
++			"note": "a declaration moves past a region that closes the block it stands in"
++		},
++		{
++			"name": "M-JDA-NESTED-REGION",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "CondRegionScan.opaqueCondRegions(stmt, scan.source, scan.seams.shape).length > 0",
++			"replace": "CondRegionScan.isOpaqueCondRegionKind(stmt.kind, scan.seams.shape)",
++			"note": "a region inside a statement on the way closes the block the declaration stands in, and the declaration moves past it"
++		},
++		{
++			"name": "M-JDA-LINE-NOT-OWN",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "leftLineOf",
++			"find": "NarrowLocalScope.deletableLine(scan.source, declSpan, SourceComments.collectCommentTokens(scan.regions))",
++			"replace": "declSpan",
++			"note": "a declaration moves away from the comment that documents it"
++		},
++		{
++			"name": "M-JDA-MEMBER-READ",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "referencesName",
++			"find": "return (reads && node.name == name)",
++			"replace": "return node.name == name",
++			"note": "a member of another object with the same name on the right side counts as a read of the local"
++		},
++		{
++			"name": "M-JDA-COMMENT-DROPPED",
++			"type": "anyparse.check.common.expressions.JoinDeclarationAssignment",
++			"method": "matchPair",
++			"find": "CheckScan.regionHoldsComment(() -> scan.regions, editSpan, [valueSpan])",
++			"replace": "false",
++			"note": "a comment inside the assignment is lost with the statement the declaration replaces"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/common/expressions/JoinDeclarationAssignmentApartTest.hx b/test/unit/check/common/expressions/JoinDeclarationAssignmentApartTest.hx
+new file mode 100644
+index 000000000..40c6ced5c
+--- /dev/null
++++ b/test/unit/check/common/expressions/JoinDeclarationAssignmentApartTest.hx
+@@ -0,0 +1,192 @@
++package unit.check.common.expressions;
++
++import anyparse.check.common.expressions.JoinDeclarationAssignment;
++import anyparse.check.common.expressions.PreferFinal;
++import haxe.PosInfos;
++
++/**
++ * `join-declaration-assignment` over statements that stand between the declaration and its first assignment: the
++ * declaration moves down and is joined there, unless a statement on the way spells the name,
++ * an unbalanced region hides what stands between, or a comment belongs to the declaration.
++ */
++class JoinDeclarationAssignmentApartTest extends Test {
++
++	/** The assignment keeps its place behind the guard; the keyword and the type ride along. */
++	@:pin('control')
++	@:killer('M-JDA-ADJACENT-ONLY')
++	public function testMovesDownToTheAssignment(): Void {
++		assertFixed('var x:Int;\n\t\tif (c) return;\n\t\tx = f();\n\t\ttrace(x);', 'if (c) return;\n\t\tvar x:Int = f();\n\t\ttrace(x);');
++		assertFixed('final x:Int;\n\t\tg();\n\t\tx = 1;', 'g();\n\t\tfinal x:Int = 1;');
++	}
++
++	/** The joined `var` of a local written once is what `prefer-final` upgrades. */
++	@:pin('guard')
++	public function testPreferFinalFinishesTheJoin(): Void {
++		final joined: String = CheckFixture.fixedSource(
++			new JoinDeclarationAssignment(), wrap('var x:Int;\n\t\tg();\n\t\tx = 1;\n\t\tg(x);')
++		);
++		Assert.equals(wrap('g();\n\t\tfinal x:Int = 1;\n\t\tg(x);'), CheckFixture.fixedSource(new PreferFinal(), joined));
++	}
++
++	/** The finding stands on the declaration and says that it moves. */
++	@:pin('control')
++	@:killer('M-JDA-ADJACENT-ONLY')
++	public function testFindingStandsOnTheDeclaration(): Void {
++		final source: String = wrap('var x:Int;\n\t\tg();\n\t\tx = 1;');
++		final found: Array<Violation> = CheckFixture.violations(new JoinDeclarationAssignment(), source);
++		Assert.same([source.indexOf('var x')], found.map(v -> v.span?.from));
++		Assert.same([
++			'this declaration can move down to its first assignment and be joined with it into an initialized declaration'
++		], found.map(v -> v.message));
++	}
++
++	/** Two declarations move in one run, past each other and past their assignments. */
++	@:pin('control')
++	@:killer('M-JDA-DECLARATION-LEFT')
++	public function testTwoDeclarationsMoveInOneRun(): Void {
++		assertFixed('var a:Int;\n\t\tvar b:Int;\n\t\tg();\n\t\tb = 1;\n\t\ta = 2;', 'g();\n\t\tvar b:Int = 1;\n\t\tvar a:Int = 2;');
++	}
++
++	/** The blank line under a declaration that opens its block goes with it. */
++	@:pin('control')
++	@:killer('M-JDA-BLANK-LEFT')
++	public function testBlankLineGoesWithTheDeclaration(): Void {
++		assertFixed('var x:Int;\n\n\t\tg();\n\t\tx = 1;', 'g();\n\t\tvar x:Int = 1;');
++	}
++
++	/** A read, a write in a branch, a closure, an interpolation, a string, a reification and a second binding each keep the declaration. */
++	@:pin('control')
++	@:killer('M-JDA-MENTION-IGNORED')
++	public function testMentionBetweenKeepsTheDeclaration(): Void {
++		for (between in [
++			'g(x);',
++			'if (c) x = 2;',
++			'final h:() -> Void = () -> x = 2;',
++			'function h() return x;',
++			"g('v $x');",
++			"g('v ${x + 1}');",
++			"code('x = 2');",
++			"final e:Expr = macro $x;",
++			'for (x in xs) g(x);',
++			'{ var x:Int = 3; g(x); }',
++			'x += 1;',
++			'g({ x: 2 });'
++		]) assertSilent('var x:Int;\n\t\t$between\n\t\tx = 1;');
++	}
++
++	/** A member of another object and a word in a comment are not the local. */
++	@:pin('control')
++	@:killer('M-JDA-MEMBER-COUNTS')
++	public function testMemberOfTheSameNameIsNoMention(): Void {
++		assertFixed('var x:Int;\n\t\to.x = 2;\n\t\tx = 1;', 'o.x = 2;\n\t\tvar x:Int = 1;');
++	}
++
++	@:pin('control')
++	@:killer('M-JDA-COMMENT-COUNTS')
++	public function testCommentNamingTheLocalIsNoMention(): Void {
++		assertFixed('var x:Int;\n\t\tg();\n\t\t// x is the sum\n\t\tx = 1;', 'g();\n\t\t// x is the sum\n\t\tvar x:Int = 1;');
++	}
++
++	/** The r-value is read with its closures, interpolations and splices. */
++	@:pin('control')
++	@:killer('M-JDA-SELF-READ')
++	public function testRightSideReadingTheNameKeepsTheDeclaration(): Void {
++		for (value in ['x + 1', '() -> x()', "'v $x'", "macro f($x)"]) assertSilent('var x:Dynamic;\n\t\tg();\n\t\tx = $value;');
++	}
++
++	/** A splice projects as a kind of its own, in the adjacent pair too. */
++	@:pin('control')
++	@:killer('M-JDA-SPLICE-READ')
++	public function testSpliceOnTheRightSideKeepsTheDeclaration(): Void {
++		assertSilent("var x:Expr;\n\t\tx = macro f($x);");
++	}
++
++	/** The two halves of a pair never stand in different branches of a `#if` region, nor under a `case` label. */
++	@:pin('control')
++	@:killer('M-JDA-EVERY-LIST')
++	public function testBranchesAndLabelsHoldNoPair(): Void {
++		assertSilent('#if js\n\t\tvar x:Int;\n\t\tg();\n\t\t#else\n\t\tx = 1;\n\t\t#end');
++		assertSilent('switch c {\n\t\t\tcase 1:\n\t\t\t\tvar x:Int;\n\t\t\t\tg();\n\t\t\t\tx = 1;\n\t\t}');
++	}
++
++	/** A `#if` region that holds only one half is a statement of its own. */
++	@:pin('guard')
++	public function testRegionAroundOneHalfHoldsNoPair(): Void {
++		assertSilent('#if js\n\t\tvar x:Int;\n\t\t#end\n\t\tg();\n\t\tx = 1;');
++		assertSilent('var x:Int;\n\t\tg();\n\t\t#if js\n\t\tx = 1;\n\t\t#end');
++	}
++
++	/** A region that closes a block opened in another region can end the scope of the declaration. */
++	@:pin('control')
++	@:killer('M-JDA-UNBALANCED-REGION')
++	public function testUnbalancedRegionBetweenKeepsTheDeclaration(): Void {
++		assertSilent('#if js if (c) { #end\n\t\tg();\n\t\tvar x:Int;\n\t\tg();\n\t\t#if js } #end\n\t\tg();\n\t\tx = 1;');
++	}
++
++	/** Such a region inside a statement on the way closes the scope just as well. */
++	@:pin('control')
++	@:killer('M-JDA-NESTED-REGION')
++	public function testUnbalancedRegionInsideAStatementBetweenKeepsTheDeclaration(): Void {
++		assertSilent('#if js if (c) { #end\n\t\tg();\n\t\tvar x:Int;\n\t\tif (d) {\n\t\t\tg();\n\t\t\t#if js } #end\n\t\t}\n\t\tx = 1;');
++	}
++
++	/** A balanced region with no mention of the name is a statement like any other. */
++	@:pin('control')
++	@:killer('M-JDA-ADJACENT-ONLY')
++	public function testBalancedRegionBetweenIsPassed(): Void {
++		assertFixed('var x:Int;\n\t\t#if js\n\t\tg();\n\t\t#end\n\t\tx = 1;', '#if js\n\t\tg();\n\t\t#end\n\t\tvar x:Int = 1;');
++	}
++
++	/** A splice between the two can hold code that names the local; no check reports inside a reification. */
++	@:pin('guard')
++	public function testReifiedPairStaysApart(): Void {
++		assertSilent("final e:Expr = macro {\n\t\t\tvar x:Int;\n\t\t\t$body;\n\t\t\tx = 1;\n\t\t};");
++	}
++
++	/** A comment above the declaration, one that closes its line, and a neighbour on the line keep it where it is. */
++	@:pin('control')
++	@:killer('M-JDA-LINE-NOT-OWN')
++	public function testCommentOfTheDeclarationKeepsIt(): Void {
++		assertSilent('// the sum\n\t\tvar x:Int;\n\t\tg();\n\t\tx = 1;');
++		assertSilent('var x:Int; // the sum\n\t\tg();\n\t\tx = 1;');
++		assertSilent('g(); var x:Int;\n\t\tg();\n\t\tx = 1;');
++		assertSilent('var x /* the sum */:Int;\n\t\tg();\n\t\tx = 1;');
++	}
++
++	/** A comment further up, and one that opens the line under the declaration, belong to other statements. */
++	@:pin('control')
++	@:killer('M-JDA-ADJACENT-ONLY')
++	public function testCommentOfAnotherStatementLetsItMove(): Void {
++		assertFixed(
++			'// first\n\t\tg();\n\t\tvar x:Int;\n// next\n\t\tg();\n\t\tx = 1;', '// first\n\t\tg();\n// next\n\t\tg();\n\t\tvar x:Int = 1;'
++		);
++	}
++
++	/** A member of another object on the right side is no read of the local. */
++	@:pin('control')
++	@:killer('M-JDA-MEMBER-READ')
++	public function testMemberOfTheSameNameOnTheRightSideJoins(): Void {
++		assertFixed('var x:Int;\n\t\tg();\n\t\tx = o.x;', 'g();\n\t\tvar x:Int = o.x;');
++	}
++
++	/** A comment inside the assignment, outside its value, has no place in the built declaration. */
++	@:pin('control')
++	@:killer('M-JDA-COMMENT-DROPPED')
++	public function testCommentInTheAssignmentKeepsThePair(): Void {
++		assertSilent('var x:Int;\n\t\tg();\n\t\tx /* the sum */ = 1;');
++	}
++
++	private function assertFixed(before: String, after: String, ?pos: PosInfos): Void {
++		Assert.equals(wrap(after), CheckFixture.fixedSource(new JoinDeclarationAssignment(), wrap(before)), pos);
++	}
++
++	private function assertSilent(body: String, ?pos: PosInfos): Void {
++		Assert.same([], CheckFixture.violations(new JoinDeclarationAssignment(), wrap(body)).map(v -> v.message), body, pos);
++	}
++
++	/** A statement body in a minimal class. */
++	private function wrap(body: String): String {
++		return 'class C {\n\tfunction m() {\n\t\t$body\n\t}\n}';
++	}
++
++}
+diff --git a/test/unit/check/common/expressions/JoinDeclarationAssignmentCheckTest.hx b/test/unit/check/common/expressions/JoinDeclarationAssignmentCheckTest.hx
+index 0c7e37ca0..dbd41e0fc 100644
+--- a/test/unit/check/common/expressions/JoinDeclarationAssignmentCheckTest.hx
++++ b/test/unit/check/common/expressions/JoinDeclarationAssignmentCheckTest.hx
+@@ -10,10 +10,10 @@ import unit.check.haxe.expressions.RefusingConstructsPlugin;
+  * The `join-declaration-assignment` check: a bare local declaration immediately followed by
+  * its first plain `=` assignment is flagged `Info`, and `fix` joins them into
+  * `<decl> = <rhs>;` -- keyword and `:type` preserved (the `var`->`final` upgrade is
+- * `prefer-final`'s job). A declaration with an initializer, a non-adjacent assignment, an
+- * assignment to a member / index / different name, a compound operator, an r-value that
+- * references the declared name, a multi-declarator, and a comment in a dropped region are
+- * all safe misses.
++ * `prefer-final`'s job). A declaration with an initializer, an assignment
++ * to a member / index / different name, a compound operator, an r-value that
++ * references the declared name, a multi-declarator, and a comment in a dropped region are all
++ * safe misses. An assignment further down the list is `JoinDeclarationAssignmentApartTest`'s.
+  */
+ class JoinDeclarationAssignmentCheckTest extends Test {
+ 
+@@ -29,6 +29,7 @@ class JoinDeclarationAssignmentCheckTest extends Test {
+ 		final es: Array<{ span: Span, text: String }> = edits(wrap('var x;\n\t\tx = 1 + 2;'));
+ 		Assert.equals(1, es.length);
+ 		Assert.equals('var x = 1 + 2;', es[0].text);
++		Assert.equals(wrap('var x = 1 + 2;'), CheckFixture.fixedSource(new JoinDeclarationAssignment(), wrap('var x;\n\t\tx = 1 + 2;')));
+ 	}
+ 
+ 	/** The `final` keyword is preserved (a definite-assignment `final`). */
+@@ -49,11 +50,6 @@ class JoinDeclarationAssignmentCheckTest extends Test {
+ 		Assert.equals(0, violations(wrap('var x = 0;\n\t\tx = 1;')).length);
+ 	}
+ 
+-	/** A statement between the declaration and the assignment blocks the join (evaluation would reorder). */
+-	public function testNonAdjacentNotFlagged(): Void {
+-		Assert.equals(0, violations(wrap('var x;\n\t\tg();\n\t\tx = 1;')).length);
+-	}
+-
+ 	public function testAssignToFieldNotFlagged(): Void {
+ 		Assert.equals(0, violations(wrap('var x;\n\t\tx.f = 1;')).length);
+ 	}
+@@ -99,9 +95,10 @@ class JoinDeclarationAssignmentCheckTest extends Test {
+ 		Assert.equals('var m:Map<Int->Int, String> = null;', es[0].text);
+ 	}
+ 
+-	/** A comment between the declaration and the assignment would be dropped by the join. */
++	/** A comment between the declaration and the assignment, or inside the declaration, would be dropped by the join. */
+ 	public function testCommentInDroppedRegionNotFlagged(): Void {
+ 		Assert.equals(0, violations(wrap('var x;\n\t\t// note\n\t\tx = 1;')).length);
++		Assert.equals(0, violations(wrap('var x /* note */:Int;\n\t\tx = 1;')).length);
+ 	}
+ 
+ 	/** End-to-end through the canonical writer: the emitted file holds the joined declaration. */
+@@ -119,16 +116,6 @@ class JoinDeclarationAssignmentCheckTest extends Test {
+ 		CheckFixture.assertRegistered('join-declaration-assignment');
+ 	}
+ 
+-	/**
+-	 * SIBLING-ARM PIN. This rule is immune BY CONSTRUCTION to the reachability hazard its
+-	 * constructor-arm siblings carry: it requires the assignment to IMMEDIATELY follow the
+-	 * declaration, so a guard can never sit between them to be hopped. The identical pair
+-	 * with nothing in between joins (`testBasicFlagged`).
+-	 */
+-	public function testGuardBetweenDeclarationAndAssignmentNotJoined(): Void {
+-		Assert.equals(0, violations(wrap('var x:Int;\n\t\tif (c) return;\n\t\tx = f();\n\t\ttrace(x);')).length);
+-	}
+-
+ 	/**
+ 	 * A grammar that names no mutable declaration kind leaves the rule inert: the joined declaration is built by its kind,
+ 	 * and without the seam a `var` would come back a constant that a later assignment can no longer write.
+diff --git a/test/unit/check/common/expressions/NarrowLocalScopeCheckTest.hx b/test/unit/check/common/expressions/NarrowLocalScopeCheckTest.hx
+index 427ea6f9a..1cbd72164 100644
+--- a/test/unit/check/common/expressions/NarrowLocalScopeCheckTest.hx
++++ b/test/unit/check/common/expressions/NarrowLocalScopeCheckTest.hx
+@@ -3,6 +3,9 @@ package unit.check.common.expressions;
+ import anyparse.check.Severity;
+ import anyparse.check.common.expressions.NarrowLocalScope;
+ import anyparse.query.CanonicalEdit;
++import anyparse.query.Engine;
++import anyparse.query.QueryNode;
++import anyparse.query.Selector;
+ 
+ /**
+  * The `narrow-local-scope` check: a bare local declaration whose every occurrence sits inside one
+@@ -153,6 +156,17 @@ class NarrowLocalScopeCheckTest extends Test {
+ 		Assert.isTrue(out.indexOf('while (i > 0) {\n\t\t\tvar m:Int;\n\t\t\tm = i;\n\t\t\tvar n:Int;\n\t\t\tn = m;') != -1);
+ 	}
+ 
++	/** Only a local declaration with no initializer, no second declarator and no bare structure type can be moved whole. */
++	public function testBareSingleDeclaration(): Void {
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		final kinds: Array<String> = plugin.refShape().localDeclKinds ?? [];
++		final tree: QueryNode = plugin.parseFile(wrap('var a:Int; var b = 1; var c, d; var e:{a:Int}; var f:Null<{a:Int}>; ;'));
++		final body: QueryNode = Engine.select(tree, Selector.parse('BlockBody'))[0];
++		Assert.same(
++			[true, false, false, false, true, false], body.children.map(stmt -> NarrowLocalScope.bareSingleDeclaration(stmt, kinds) != null)
++		);
++	}
++
+ 	public function testSkipParseNoCrash(): Void {
+ 		Assert.equals(0, violations('class Bad { function f() { ').length);
+ 	}
+-- 
+2.43.0
+
