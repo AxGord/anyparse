@@ -17,11 +17,12 @@ import anyparse.query.TypeNameBinding.Tier;
 	 * initializer of a local written with no type, which expects nothing; `Unknown` where the engine reads no expectation.
 	 */
 	public static function tierUnder(binder: OperandBinder, operand: QueryNode, operators: Array<String>): Tier {
-		final found: Null<Lineage> = ExpectedTypes.lineageOf(binder._tree, operand);
+		final found: Null<Lineage> = ExpectedTypes.lineageOf(binder._entry.tree, operand);
 		if (found == null) return Unknown;
 		final level: Int = binder._expectation.levelAroundOperators(found, operators);
-		final expected: Null<Located> =
-			binder._expectation.expectedAt(found.nodes, found.indices, level, OperandBinder.EXPECTATION, binder);
+		final expected: Null<Located> = binder.settledElse(b ->
+			binder._expectation.expectedAt(found.nodes, found.indices, level, OperandBinder.EXPECTATION, b)
+		);
 		return if (expected != null)
 			binder.locatedTier(expected)
 		// a local written with a type has answered above

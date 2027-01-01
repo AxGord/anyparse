@@ -21,18 +21,6 @@ class PreferArrayLiteralCheckTest extends Test {
 		assertGateRefuses('class C { function f():Void { var xs = new Array<Int>(); } }');
 	}
 
-	/** An argument-position `new Array()` is pinned by the callee, not the typed local — no edit. */
-	public inline function testGateRefusesArgPosition(): Void {
-		assertGateRefuses(
-			'class C { function f():Void { var xs:Array<Int> = take(new Array()); } function take(a:Array<Int>):Array<Int> { return a; } }'
-		);
-	}
-
-	/** A return-position `new Array()` is not a declaration initializer — no edit. */
-	public inline function testGateRefusesReturnPosition(): Void {
-		assertGateRefuses('class C { function f():Array<Int> { return new Array(); } }');
-	}
-
 	/** An assignment whose lvalue does not resolve to any known binding is NOT pinned — reported, no edit. */
 	public inline function testGateRefusesUnresolvedAssignment(): Void {
 		assertGateRefuses('class C { function f():Void { unknownVar = new Array(); } }');
@@ -98,6 +86,22 @@ class PreferArrayLiteralCheckTest extends Test {
 	/** A `this.<field>` assignment resolves the field type through the report index every fix path hands the rule — rewritten to `[]`. */
 	public function testFixThisFieldAssignment(): Void {
 		Assert.equals('[]', fixText('class C { var xs:Array<Int>; function f():Void { this.xs = new Array(); } }'));
+	}
+
+	/** An argument takes the written type of the parameter it binds — rewritten to `[]`. */
+	public function testFixArgPosition(): Void {
+		Assert.equals(
+			'[]',
+			fixText(
+				'class C { function f():Void { var xs:Array<Int> = take(new Array()); } function take(a:Array<Int>):Array<Int> {'
+				+ ' return a; } }'
+			)
+		);
+	}
+
+	/** A returned value takes the function's written result — rewritten to `[]`. */
+	public function testFixReturnPosition(): Void {
+		Assert.equals('[]', fixText('class C { function f():Array<Int> { return new Array(); } }'));
 	}
 
 	private function wrap(expr: String): String {

@@ -131,7 +131,6 @@ private typedef FileScope = {
 	private static inline final GET_ARG_COUNT: Int = 1;
 	private static inline final SET_ARG_COUNT: Int = 2;
 	private static final GET_METHOD: String = 'get';
-	private static final SET_METHOD: String = 'set';
 	private static final GET_MESSAGE: String = 'read a map value with map[key] instead of map.get(key)';
 	private static final SET_MESSAGE: String = 'set a map value with map[key] = value instead of map.set(key, value)';
 
@@ -398,7 +397,7 @@ private typedef FileScope = {
 
 		final isSet: Bool = if (method == GET_METHOD && call.children.length == GET_ARG_COUNT + 1)
 			false;
-		else if (method == SET_METHOD && call.children.length == SET_ARG_COUNT + 1)
+		else if (method == IndexWriteLiteral.SET_METHOD && call.children.length == SET_ARG_COUNT + 1)
 			true;
 		else
 			return null;

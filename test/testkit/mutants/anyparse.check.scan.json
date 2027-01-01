@@ -170,6 +170,46 @@
 			"site": "Ternary:0",
 			"hash": "c508321eb59eca7f18e3454955309351",
 			"reason": "defensive: only an arm or a block with no statement has no last value, and no declaration is initialised by one"
+		},
+		{
+			"type": "anyparse.check.scan.MemberSources",
+			"member": "ofOwnBranch",
+			"operator": "boundary-flip",
+			"site": "LtEq:0",
+			"hash": "c5bb3c34541f949018a679c510142fde",
+			"reason": "equivalent: the target is an expression inside a function body, so it never starts where the declaration holding it does"
+		},
+		{
+			"type": "anyparse.check.scan.MemberSources",
+			"member": "ofOwnBranch",
+			"operator": "boundary-flip",
+			"site": "LtEq:1",
+			"hash": "cdf3ad1c184aaa35cfc07ef7b4a959b9",
+			"reason": "equivalent: the target is an expression inside a function body, and the declaration holding it ends with a closing brace after it"
+		},
+		{
+			"type": "anyparse.check.scan.OperandBinder",
+			"member": "memberAt",
+			"operator": "condition-false",
+			"site": "Ternary:0",
+			"hash": "d870682be585bd038d7af52a81241a15",
+			"reason": "equivalent: no member is declared at no offset, so the search finds none for a function without a span either"
+		},
+		{
+			"type": "anyparse.check.scan.OperandCallees",
+			"member": "iterableBinding",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "5da969822c82955b24eae7b03526ebf3",
+			"reason": "defensive: a std collection written with fewer type arguments than it declares does not compile, so the index is always inside the list"
+		},
+		{
+			"type": "anyparse.check.scan.OperandCallees",
+			"member": "iterableBinding",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "418aae2fe485f4de85e0de2584fb1bd9",
+			"reason": "defensive: a std collection written with fewer type arguments than it declares does not compile, so the index never equals the count"
 		}
 	]
 }

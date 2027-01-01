@@ -5,12 +5,12 @@ import anyparse.check.scan.OperandBinder.Located;
 import anyparse.query.CallGraphNames;
 import anyparse.query.CallSelection;
 import anyparse.query.CallSignature;
+import anyparse.query.EnumCtorRefs;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes;
 import anyparse.query.Refs.RefHit;
 import anyparse.query.ShapeVocab;
 import anyparse.query.SymbolIndex;
-import anyparse.query.TypeResolver;
 import anyparse.query.TypeSyntax;
 
 /**
@@ -27,7 +27,8 @@ import anyparse.query.TypeSyntax;
 	 * The parameter list the call or construction `call` selects, where it is declared, with the type parameters the call
 	 * binds there — for a callee of ONE signature (no `@:overload`, no macro, no `#if` twin): a bare call to a member of this
 	 * file, to a local function, or to a member the enclosing type inherits; `recv.m(…)` on a receiver of one declaration —
-	 * a static off a type name, an instance member off a value, a static extension the file's `using`s supply —; `new T(…)`.
+	 * a static or an enum constructor off a type name, an instance member off a value, a static extension the file's `using`s
+	 * supply —; a bare enum constructor (`constructorParams`); `new T(…)`.
 	 * Null for every other callee.
 	 */
 	public static function calleeParams(binder: OperandBinder, call: QueryNode): Null<CalleeParams> {
@@ -45,6 +46,19 @@ import anyparse.query.TypeSyntax;
 		return a.file.file == b.file.file && a.type.name == b.type.name && a.type.span.from == b.type.span.from;
 	}
 
+	/** Whether `m` is a constructor of an enum, reached off the type name though it is written with no `static`. */
+	private static inline function isConstructor(binder: OperandBinder, m: MemberInfo): Bool {
+		return (binder._shape.execution?.enumConstructorKinds ?? []).contains(m.kind);
+	}
+
+	/**
+	 * Whether the parameters the declaration `m` writes are the ones a call binds in every build; a member that is no function
+	 * writes none.
+	 */
+	private static inline function readsAlone(m: MemberInfo): Bool {
+		return !(m.isMacro || m.isOverload || m.guarded);
+	}
+
 	/**
 	 * Whether a call to `m`, a member of this file, selects a signature its declaration writes: the one declaration of the
 	 * name in its type (a `#if` twin is another build's signature) — its own, or one of its `@:overload` annotations', which
@@ -52,7 +66,7 @@ import anyparse.query.TypeSyntax;
 	 * types a lambda by construction.
 	 */
 	private static function selectsItsSignature(binder: OperandBinder, m: MemberInfo): Bool {
-		final owner: Null<TypeDeclInfo> = binder._index.fileInfo(binder._file)?.types.find(t -> t.members.contains(m));
+		final owner: Null<TypeDeclInfo> = binder._index.fileInfo(binder._entry.file)?.types.find(t -> t.members.contains(m));
 		return owner != null && owner.members.filter(o -> o.name == m.name).length == 1;
 	}
 
@@ -74,16 +88,13 @@ import anyparse.query.TypeSyntax;
 		final name: Null<String> = ident.name;
 		final span: Null<Span> = ident.span;
 		if (name == null || span == null) return null;
-		final at: Span = span;
-		if (OperandBinder.bindsHere(TypeResolver.resolveBindingHit(name, at, binder._tree, binder._shape))) return null;
-		final owner: Null<ResolvedType> = binder.capturedBetween(name, at, null) ? null : binder.enclosingDeclaration(at);
-		final declared: Null<HostedMembers> = owner == null ? null : binder.declarationOf(owner, name);
-		return declared == null || declared.members.exists(m -> m.isStatic) ? null : memberParams(binder, declared, [], 0, [], args);
+		final inherited: Null<HostedMembers> = MemberSources.inherited(binder, name, span);
+		return inherited != null ? memberParams(binder, inherited, [], 0, [], args) : constructorParams(binder, name, span, args);
 	}
 
 	/** The parameters a bare call passing `args` selects of `m`, a member this file's type declares (`memberParams`). */
 	private static function ownMemberParams(binder: OperandBinder, m: MemberInfo, args: Array<QueryNode>): Null<CalleeParams> {
-		final fi: Null<FileInfo> = binder._index.fileInfo(binder._file);
+		final fi: Null<FileInfo> = binder._index.fileInfo(binder._entry.file);
 		final owner: Null<TypeDeclInfo> = fi?.types.find(t -> t.members.contains(m));
 		if (fi == null || owner == null) return null;
 		// re-bound: a struct literal's field takes its declared type, not the narrowed one
@@ -125,7 +136,7 @@ import anyparse.query.TypeSyntax;
 		if (binder._index.typing.members.declarationLacksMember(owner, name))
 			return onType ? null : extensionParams(binder, owner, receiver, name, call.children.slice(1));
 		final declared: Null<HostedMembers> = binder.declarationOf(owner, name);
-		if (declared == null || declared.members.exists(m -> m.isStatic != onType)) return null;
+		if (declared == null || declared.members.exists(m -> (m.isStatic || isConstructor(binder, m)) != onType)) return null;
 		final args: Array<QueryNode> = call.children.slice(1);
 		return onType
 			? memberParams(binder, declared, [], 0, methodBindings(binder, declared, args), args)
@@ -150,7 +161,7 @@ import anyparse.query.TypeSyntax;
 		if (declared == null || declared.members.exists(m -> m.isStatic)) return null;
 		final args: Array<String> = [ for (i in 0...node.typeArgCount) {
 			final span: Null<Span> = node.children[i].span;
-			span == null ? '' : binder._source.substring(span.from, span.to);
+			span == null ? '' : binder._entry.source.substring(span.from, span.to);
 		} ];
 		final bindings: Map<String, Located> = sameDeclaration(owner, declared.host)
 			? bindAll(owner.type.typeParamNames, args, at.from) : [];
@@ -175,7 +186,7 @@ import anyparse.query.TypeSyntax;
 		)
 			return null;
 		final m: MemberInfo = declared.members[0];
-		if (m.isMacro || m.isOverload || m.guarded || !binder._fnKinds.contains(m.kind)) return null;
+		if (!readsAlone(m)) return null;
 		final signature: Null<CallSignature> = m.hasOverloadMeta ? selectedSignature(binder, declared, args, shift) : null;
 		if (m.hasOverloadMeta && signature == null) return null;
 		final written: Null<CallSignature> = signature == m.signatures[0] ? null : signature;
@@ -187,7 +198,7 @@ import anyparse.query.TypeSyntax;
 				? { params: m.paramTypeSources, skippableFrom: m.paramSkippableFrom, rest: m.paramRest }
 				: declaredParamsOf(written),
 			at: written == null ? m.declFrom : written.at,
-			host: host.file.file == binder._file ? null : { file: host.file, params: host.type.typeParamNames.concat(typeParams) },
+			host: host.file.file == binder._entry.file ? null : { file: host.file, params: host.type.typeParamNames.concat(typeParams) },
 			shift: shift,
 			bindings: kept
 		};
@@ -245,7 +256,7 @@ import anyparse.query.TypeSyntax;
 	private static function extensionParams(
 		binder: OperandBinder, owner: ResolvedType, receiver: QueryNode, name: String, args: Array<QueryNode>
 	): Null<CalleeParams> {
-		final fi: Null<FileInfo> = binder._index.fileInfo(binder._file);
+		final fi: Null<FileInfo> = binder._index.fileInfo(binder._entry.file);
 		final declared: Null<HostedMembers> = fi == null ? null : binder._index.typing.extensions.binding(fi, owner, name);
 		if (declared == null) return null;
 		final host: ResolvedType = declared.host;
@@ -305,7 +316,7 @@ import anyparse.query.TypeSyntax;
 		final args: Null<Array<String>> = arg?.argumentTexts();
 		final path: Null<String> = arg == null ? null : NominalTypes.outerPathOf(peeled, [], binder._index.typeSyntax);
 		if (element == null || args == null || path == null) return null;
-		for (name => i in elements) if (i < args.length && stdNamed(binder, path, binder._file, name)) {
+		for (name => i in elements) if (i < args.length && stdNamed(binder, path, binder._entry.file, name)) {
 			final bound: Located = { text: args[i], at: given.at };
 			return [element => bound];
 		}
@@ -331,6 +342,25 @@ import anyparse.query.TypeSyntax;
 			out[names[i]] = bound;
 		}
 		return out;
+	}
+
+	/**
+	 * The parameters of the enum constructor the bare callee `name` at `at` builds: the one constructor the index holds of the
+	 * name, where nothing outranks it (`EnumCtorRefs.readsConstructor`) and every import's values are listed. An enum expected
+	 * there outranks an imported one, so a second host of the name leaves it open.
+	 */
+	private static function constructorParams(binder: OperandBinder, name: String, at: Span, args: Array<QueryNode>): Null<CalleeParams> {
+		final index: SymbolIndex = binder._index;
+		final fi: Null<FileInfo> = index.fileInfo(binder._entry.file);
+		if (fi == null || index.values.unlistedValueImportOf(fi) != null || binder.capturedBetween(name, at, null)) return null;
+		final only: Null<ResolvedType> = switch index.values.hostsOfValue(name) {
+			case [host]: index.refs.onlyDeclaration(host);
+			case _: null;
+		}
+		if (only == null || !EnumCtorRefs.readsConstructor(binder._entry, name, at, index, binder._shape)) return null;
+		final host: ResolvedType = only;
+		final declared: HostedMembers = { members: host.type.members.filter(m -> m.name == name), host: host };
+		return memberParams(binder, declared, [], 0, [], args);
 	}
 
 }

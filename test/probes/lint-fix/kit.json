@@ -5877,7 +5877,7 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "ab0f3939ad39bbd3",
+				"err": "d71fd4ba2cf68ea7",
 				"files": "e93fb25fc90c57df",
 				"compiles": [
 					true
@@ -6038,8 +6038,213 @@
 			"expect": {
 				"exit": 0,
 				"out": "e3b0c44298fc1c14",
-				"err": "fd19412955fe721f",
+				"err": "e06f3c725dfe116a",
 				"files": "6f71bfaaefd93403",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "NL2",
+			"note": "a construction in every position a written type may pin: [] only where that type is the collection, a generic, Dynamic, set or unread position keeps it; the fixed program compiles and prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"Lib.hx",
+				"Main.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--rule",
+				"prefer-array-literal",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Lib.hx": "class Lib {\n\n\tpublic static var cache:Map<String, Int> = new Map();\n\n\tpublic var held:Map<String, Int> = null;\n\tpublic var prop(default, set):Map<String, Int>;\n\n\tpublic function new() {}\n\n\tpublic function pick(?a:Map<String, Int>, ?b:Array<Int>):String {\n\t\treturn 'a=${a != null} b=${b != null}';\n\t}\n\n\tfunction set_prop(v:Map<String, Int>):Map<String, Int> {\n\t\treturn prop = v;\n\t}\n\n}\n\nenum Opt<T> {\n\tSom(v:T);\n\tNon;\n}\n\ntypedef Rec = {m:Map<String, Int>, ?o:Map<String, Int>, l:Array<Map<String, Int>>}\n\nclass Ext {\n\n\tpublic static function into(s:String, m:Map<String, Int>):String {\n\t\treturn s + Std.string(m);\n\t}\n\n}\n\nclass Fluid {\n\n\tpublic static function rest(...ms:Map<String, Int>):String {\n\t\treturn [for (m in ms) Main.kind(m)].join(',');\n\t}\n\n\tpublic static function two<K, V>(a:Map<K, V>, b:Map<K, V>):String {\n\t\treturn Main.kind(a) + Main.kind(b);\n\t}\n\n}\n",
+				"Main.hx": "import Lib;\n\nusing Lib.Ext;\n\nclass Main {\n\n\tstatic var mapsArr:Array<Map<String, Int>> = [];\n\tstatic var nested:Map<String, Map<String, Int>> = [];\n\tstatic var arrays:Map<String, Array<Int>> = [];\n\n\tpublic static function kind(v:Dynamic):String {\n\t\treturn Std.isOfType(v, Array) ? 'ARRAY' : v == null ? 'null' : 'map';\n\t}\n\n\tstatic function p(l:String, v:Dynamic):Void {\n\t\tSys.println('$l ${kind(v)}');\n\t}\n\n\tstatic function opt(?x:Map<String, Int>, ?n:Int):Dynamic {\n\t\treturn x;\n\t}\n\n\tstatic function coal(m:Null<Map<String, Int>>):Map<String, Int> {\n\t\treturn m ?? new Map<String, Int>();\n\t}\n\n\tstatic function gen<T>(a:T):T {\n\t\treturn a;\n\t}\n\n\tstatic function lam(f:() -> Map<String, Int>):Dynamic {\n\t\treturn f();\n\t}\n\n\tstatic function sw(i:Int):Map<String, Int> {\n\t\treturn switch i {\n\t\t\tcase 0: new Map();\n\t\t\tcase _: if (i > 1) new Map<String, Int>() else new Map();\n\t\t}\n\t}\n\n\tstatic function tr():Map<String, Int> {\n\t\treturn try new Map() catch (e:haxe.Exception) new Map();\n\t}\n\n\tstatic function ucast():Map<String, Int> {\n\t\treturn cast new Map<String, Int>();\n\t}\n\n\tstatic function chk():Map<String, Int> {\n\t\treturn (new Map<String, Int>() : Map<String, Int>);\n\t}\n\n\tstatic function main():Void {\n\t\tfinal lib:Lib = new Lib();\n\t\tfinal m:Map<String, Int> = ['q' => 1];\n\t\tfinal c:Bool = m.exists('q');\n\t\tp('opt', opt(new Map<String, Int>()));\n\t\tp('coal', coal(null));\n\t\tp('gen', gen(new Map<String, Int>()));\n\t\tp('lam', lam(() -> new Map<String, Int>()));\n\t\tp('lamb', lam(() -> {\n\t\t\treturn new Map<String, Int>();\n\t\t}));\n\t\tp('lamv', lam(() -> {\n\t\t\tnew Map<String, Int>();\n\t\t}));\n\t\tp('sw0', sw(0));\n\t\tp('sw1', sw(1));\n\t\tp('sw2', sw(2));\n\t\tp('tr', tr());\n\t\tp('ucast', ucast());\n\t\tp('chk', chk());\n\t\tSys.println(lib.pick(new Map<String, Int>()));\n\t\tLib.cache = new Map();\n\t\tp('cache', Lib.cache);\n\t\tlib.held = new Map<String, Int>();\n\t\tp('held', lib.held);\n\t\tlib.prop = new Map();\n\t\tp('prop', lib.prop);\n\t\tmapsArr.push(new Map<String, Int>());\n\t\tp('push', mapsArr[0]);\n\t\tmapsArr[0] = c ? new Map<String, Int>() : m;\n\t\tp('arridx', mapsArr[0]);\n\t\tnested['a'] = c ? new Map<String, Int>() : m;\n\t\tp('mapidx', nested['a']);\n\t\tarrays['a'] = c ? new Array<Int>() : [1];\n\t\tp('mapidxarr', arrays['a']);\n\t\tarrays.set('b', new Array<Int>());\n\t\tp('setarr', arrays['b']);\n\t\tnested.set('b', new Map<String, Int>());\n\t\tp('setmap', nested['b']);\n\t\tfinal lit:Map<String, Map<String, Int>> = ['a' => new Map<String, Int>()];\n\t\tp('lit', lit['a']);\n\t\tfinal comp:Map<String, Map<String, Int>> = [for (k in ['a']) k => new Map<String, Int>()];\n\t\tp('comp', comp['a']);\n\t\tfinal rec:Rec = {m: new Map(), o: new Map<String, Int>(), l: [new Map<String, Int>()]};\n\t\tp('recm', rec.m);\n\t\tp('reco', rec.o);\n\t\tp('recl', rec.l[0]);\n\t\tswitch Som(new Map<String, Int>()) {\n\t\t\tcase Som(v): p('som', v);\n\t\t\tcase _:\n\t\t}\n\t\tswitch Som(new Array<Int>()) {\n\t\t\tcase Som(v): p('soma', v);\n\t\t\tcase _:\n\t\t}\n\t\tSys.println('x'.into(new Map<String, Int>()));\n\t\tSys.println(Fluid.rest(new Map<String, Int>(), new Map<String, Int>()));\n\t\tSys.println(Fluid.two(m, new Map<String, Int>()));\n\t\tSys.println(Fluid.two(new Map(), m));\n\t\tvar n:Null<Map<String, Int>> = null;\n\t\tn ??= new Map<String, Int>();\n\t\tp('coalassign', n);\n\t\tn = m.exists('zz') ? null : new Map<String, Int>();\n\t\tp('tern', n);\n\t\tfinal held:Array<Int> = [];\n\t\tlib.held = new Map();\n\t\tp('held2', lib.held);\n\t\tp('safe', lib.held);\n\t\tfinal sm:haxe.ds.StringMap<Map<String, Int>> = new haxe.ds.StringMap();\n\t\tsm.set('k', new Map<String, Int>());\n\t\tp('sm', sm.get('k'));\n\t\tvar x:Array<Int>;\n\t\tx = new Array<Int>();\n\t\tfinal y:Array<Int> = x = new Array<Int>();\n\t\tp('y', y);\n\t\ttrace(new Array());\n\t}\n\n}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "fccf6ae5a876895c",
+				"files": "b801ae445d67fb82",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "NL3",
+			"note": "a field declared under #if gives [] its type where every branch writes one type, and keeps the construction where two differ; an overloaded extern takes only the signature selected",
+			"argv": [
+				"apq",
+				"lint",
+				"Ov.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--rule",
+				"prefer-array-literal",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Ov.hx": "extern class Ov {\n\n\t@:overload(function(a:Array<Int>):String {})\n\t@:overload(function(a:Dynamic):Bool {})\n\tpublic static function go(m:Map<String, Int>):Int;\n\n\t@:overload(function(a:Array<Int>, n:Int):String {})\n\tpublic static function by(m:Map<String, Int>):Int;\n\n\t@:overload(function(?a:Array<Int>, m:Map<String, Int>):String {})\n\tpublic static function sk(m:Map<String, Int>):Int;\n\n}\n\nclass User {\n\n\t#if js\n\tvar twin:Map<String, Int>;\n\t#else\n\tvar twin:Array<Int>;\n\t#end\n\t#if js\n\tvar same:Array<Int>;\n\t#else\n\tvar same:Array<Int>;\n\t#end\n\t#if js\n\tvar only:Array<Int>;\n\t#end\n\t#if js\n\tvar mono:Map<String, Int>;\n\t#else\n\tvar mono:Map<String, Float>;\n\t#end\n\n\tstatic function main():Void {\n\t\t$type(Ov.go(new Map<String, Int>()));\n\t\t$type(Ov.by(new Map<String, Int>()));\n\t\t$type(Ov.sk(new Map<String, Int>()));\n\t\t$type(Ov.go([]));\n\t\t$type(Ov.by([]));\n\t\t$type(Ov.sk([]));\n\t}\n\n\tfunction tw():Void {\n\t\t#if js\n\t\tthis.twin = new Map<String, Int>();\n\t\t#else\n\t\tthis.twin = new Array<Int>();\n\t\t#end\n\t\tthis.same = new Array<Int>();\n\t\t#if js\n\t\tthis.only = new Array<Int>();\n\t\t#end\n\t\tthis.mono = new Map();\n\t}\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"--no-output",
+					"Ov"
+				],
+				"defines": [
+					[],
+					[
+						"-js",
+						"ov.js"
+					]
+				],
+				"run": false
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "66990287c4822e75",
+				"files": "af6abdac2eb210e3",
+				"compiles": [
+					true,
+					true
+				]
+			}
+		},
+		{
+			"name": "NL4",
+			"note": "twin classes with different superclasses, a class whose header names one per branch and a captured name an enum constructor bears keep the construction; a field a twin declares itself takes []; the program prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"Three.hx",
+				"far/Low.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--rule",
+				"prefer-array-literal",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Three.hx": "class PMap {\n\n\tpublic var x:Map<String, Int>;\n\tpublic var y:Map<String, Int>;\n\n\tpublic function new() {}\n\n\tfunction take(m:Map<String, Int>):Void {}\n\n}\n\nclass PDyn {\n\n\tpublic var x:Dynamic;\n\tpublic var y:Dynamic;\n\tpublic var seen:Dynamic;\n\n\tpublic function new() {}\n\n\tfunction take(m:Dynamic):Void {\n\t\tseen = m;\n\t}\n\n}\n\n#if js\nclass Hdr extends PMap {\n\n\tpublic function f():Void {\n\t\tx = new Map<String, Int>();\n\t\tthis.y = new Map<String, Int>();\n\t\ttake(new Map<String, Int>());\n\t}\n\n}\n#else\nclass Hdr extends PDyn {\n\n\tpublic function f():Void {\n\t\tx = new Map<String, Int>();\n\t\tthis.y = new Map<String, Int>();\n\t\ttake(new Map<String, Int>());\n\t}\n\n}\n#end\n\nclass Cl extends #if js PMap #else PDyn #end {\n\n\tpublic function f():Void {\n\t\tx = new Map<String, Int>();\n\t\tthis.y = new Map<String, Int>();\n\t\ttake(new Map<String, Int>());\n\t}\n\n}\n\n#if js\nclass Gen<T> {\n\n\tvar ts:Array<T>;\n\n\tpublic function new() {\n\t\tthis.ts = new Array<T>();\n\t}\n\n}\n#else\nclass Gen<T> {\n\n\tvar ts:Array<T>;\n\n\tpublic function new() {\n\t\tthis.ts = new Array<T>();\n\t}\n\n}\n#end\n\nclass Codes {\n\n\tpublic static inline final later:Int = 1;\n\n}\n\nclass Three {\n\n\tstatic function cap(f:(Dynamic) -> String):String {\n\t\treturn switch f {\n\t\t\tcase later: later(new Map<String, Int>());\n\t\t}\n\t}\n\n\tstatic function kind(v:Dynamic):String {\n\t\treturn Std.isOfType(v, Array) ? 'ARRAY' : 'map';\n\t}\n\n\tstatic function main():Void {\n\t\tfinal h:Hdr = new Hdr();\n\t\th.f();\n\t\tSys.println('hdr ' + kind(h.x) + ' ' + kind(h.y) + ' ' + kind(h.seen));\n\t\tfinal c:Cl = new Cl();\n\t\tc.f();\n\t\tSys.println('cl ' + kind(c.x) + ' ' + kind(c.y) + ' ' + kind(c.seen));\n\t\tSys.println('cap ' + cap(kind));\n\t\tnew Gen<Int>();\n\t}\n\n}\n",
+				"far/Low.hx": "package far;\n\nenum Low {\n\tlater(m:Map<String, Int>);\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"Three",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "a86ac0c4d3479697",
+				"files": "a492f7389c6f375b",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "NL5",
+			"note": "an operand read past twin classes of different superclasses folds, in the twin, in a subclass and in a lambda argument, as the twin the index keeps declares it; the program prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"Seven.hx",
+				"--rule",
+				"fold-adjacent-string-literals",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Seven.hx": "abstract Path(String) from String to String {\n\n\t@:op(A + B)\n\tstatic function join(a:Path, b:String):Path {\n\t\treturn '$a/$b';\n\t}\n\n}\n\nclass PA {\n\n\tpublic var label:String = 'l';\n\n\tpublic function new() {}\n\n\tpublic function each(f:(String) -> String):String {\n\t\treturn f(label);\n\t}\n\n}\n\nclass PB {\n\n\tpublic var label:String = 'l';\n\n\tpublic function new() {}\n\n\tpublic function each(f:(String) -> String):String {\n\t\treturn f(label);\n\t}\n\n}\n\n#if js\nclass Tw extends PB {\n\n\tpublic function f():String {\n\t\tfinal a:String = label + 'x' + 'y';\n\t\tfinal b:String = this.label + 'x' + 'y';\n\t\tfinal c:String = each(i -> i + 'x' + 'y');\n\t\tfinal d:String = this.each(i -> i + 'x' + 'y');\n\t\treturn a + b + c + d;\n\t}\n\n}\n#else\nclass Tw extends PA {\n\n\tpublic function f():String {\n\t\tfinal a:String = label + 'x' + 'y';\n\t\tfinal b:String = this.label + 'x' + 'y';\n\t\tfinal c:String = each(i -> i + 'x' + 'y');\n\t\tfinal d:String = this.each(i -> i + 'x' + 'y');\n\t\treturn a + b + c + d;\n\t}\n\n}\n#end\n\nclass Sub extends Tw {\n\n\tpublic function g():String {\n\t\tfinal a:String = label + 'x' + 'y';\n\t\tfinal c:String = each(i -> i + 'x' + 'y');\n\t\treturn a + c;\n\t}\n\n}\n\nclass Seven {\n\n\tstatic function main():Void {\n\t\tfinal t:Tw = new Tw();\n\t\tfinal s:Sub = new Sub();\n\t\tfinal a:String = t.label + 'x' + 'y';\n\t\tfinal c:String = t.each(i -> i + 'x' + 'y');\n\t\tfinal d:String = s.each(i -> i + 'x' + 'y');\n\t\ttrace(t.f(), s.g(), a, c, d);\n\t}\n\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"Seven",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "c57a81e5e24f57b0",
+				"files": "22520cd55c9b961f",
+				"compiles": [
+					true
+				],
+				"sameRun": [
+					true
+				]
+			}
+		},
+		{
+			"name": "NL6",
+			"note": "a callee on a member inherited past twin classes whose superclasses type that member differently keeps the construction; the program prints the same",
+			"argv": [
+				"apq",
+				"lint",
+				"Recv.hx",
+				"--rule",
+				"prefer-map-literal",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Recv.hx": "class StrictDep {\n\tpublic function new() {}\n\n\tpublic function take(m:Map<String, Int>):Void\n\t\ttrace(Std.isOfType(m, haxe.Constraints.IMap));\n}\n\nclass LooseDep {\n\tpublic function new() {}\n\n\tpublic function take(m:Dynamic):Void\n\t\ttrace(Std.isOfType(m, haxe.Constraints.IMap));\n}\n\nclass PA {\n\tpublic var dep:StrictDep = new StrictDep();\n\n\tpublic function new() {}\n}\n\nclass PB {\n\tpublic var dep:LooseDep = new LooseDep();\n\n\tpublic function new() {}\n}\n\n#if !interp\nclass Tw extends PA {}\n#else\nclass Tw extends PB {}\n#end\n\nclass Sub extends Tw {\n\tpublic function g():Void {\n\t\tdep.take(new Map<String, Int>());\n\t\tthis.dep.take(new Map<String, Int>());\n\t}\n}\n\nclass Recv {\n\tstatic function main():Void {\n\t\tfinal s:Sub = new Sub();\n\t\ts.g();\n\t\ts.dep.take(new Map<String, Int>());\n\t}\n}\n"
+			},
+			"compile": {
+				"args": [
+					"-cp",
+					".",
+					"-main",
+					"Recv",
+					"--interp"
+				],
+				"defines": [
+					[]
+				],
+				"run": true
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "5678d39b7d2354fe",
+				"files": "e3b0c44298fc1c14",
 				"compiles": [
 					true
 				],

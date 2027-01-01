@@ -23,14 +23,14 @@ import anyparse.query.TypeNameBinding.Tier;
 	 * it is written. Null for every other iterable, `Unknown` for a std container whose binder type is not known.
 	 */
 	public static function binderTier(from: Int, binder: OperandBinder): Null<Tier> {
-		final binding: Null<LoopBinding> = LoopBinders.bindingAt(binder._tree, from, binder._shape);
+		final binding: Null<LoopBinding> = LoopBinders.bindingAt(binder._entry.tree, from, binder._shape);
 		if (binding == null) return null;
 		final iterable: QueryNode = binding.iterable;
 		if (iterable.kind == binder._shape.intervalKind) return intervalTier(iterable, from, binder);
 		final container: Null<Located> = binder.annotationOf(binder.hitOf(iterable)?.bindingSpan?.from) ?? memberTypeOf(iterable, binder);
 		final path: Null<String> = container == null ? null : NominalTypes.outerPathOf(container.text, [], binder._index.typeSyntax);
 		if (container == null || path == null) return null;
-		if (!binder._index.denotesStdType(path, container.host?.file.file ?? binder._file)) return null;
+		if (!binder._index.denotesStdType(path, container.host?.file.file ?? binder._entry.file)) return null;
 		final written: Null<String> = LoopBinders.typeSource(container.text, binding.isKey, binder._shape, binder._index.typeSyntax);
 		return written == null ? Unknown : binder.locatedTier(OperandBinder.EXPECTATION.part(container, written, binder));
 	}
@@ -64,7 +64,7 @@ import anyparse.query.TypeNameBinding.Tier;
 		if (owners.length != 1) return null;
 		final owner: ResolvedType = owners[0];
 		final resolver: Null<MemberInfo> = binder._index.typing.members.declarationLacksMember(owner, name)
-			? FieldResolver.of(owner, name, binder._file, binder._shape, binder._index) : null;
+			? FieldResolver.of(owner, name, binder._entry.file, binder._shape, binder._index) : null;
 		final found: Null<HostedMembers> = resolver == null ? binder.declarationOf(owner, name) : { members: [resolver], host: owner };
 		if (found == null || found.members.length != 1) return null;
 		final member: MemberInfo = found.members[0];

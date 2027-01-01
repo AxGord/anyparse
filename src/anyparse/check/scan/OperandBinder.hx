@@ -7,6 +7,7 @@ import anyparse.query.ExpectedTypes;
 import anyparse.query.MemberLookup.HostedMembers;
 import anyparse.query.NominalTypes;
 import anyparse.query.Refs.RefHit;
+import anyparse.query.ScopeFiles.ParsedFile;
 import anyparse.query.SourceText;
 import anyparse.query.SymbolIndex;
 import anyparse.query.TypeInfoProvider;
@@ -101,13 +102,13 @@ typedef CalleeParams = {
 	/**
 	 * The binder's answers to the expected-type engine (`ExpectedTypes`): each a type with where it is written — this file
 	 * or the one declaring a callee, at an offset, so it binds with the type parameters in scope there, a type parameter the
-	 * call binds read as what binds it (`locatedTier`). A declaration's annotation, an assigned binding's, a function's
-	 * written result, the parameter of a callee the call selects (`argumentType`), an anonymous structure's field. No
+	 * call binds read as what binds it (`locatedTier`). A declaration's annotation, an assigned binding's or member's
+	 * (`MemberSources`), a function's written result, the parameter of a callee the call selects (`argumentType`), a structure's field. No
 	 * container element: the binder holds no proof that a written `Array` is the standard one whose element it would read.
 	 */
 	private static final EXPECTATION: ExpectationHost<Located, OperandBinder> = {
 		declared: (holder, b) -> b.annotationOf(holder.span?.from),
-		assigned: (target, b) -> b.annotationOf(b.hitOf(target)?.bindingSpan?.from),
+		assigned: (target, b) -> b.annotationOf(b.hitOf(target)?.bindingSpan?.from) ?? MemberSources.ofTarget(b, target),
 		returned: (fn, b) -> b.returnOf(fn),
 		argument: (call, at, _, b) -> b.argumentType(call, at),
 		element: (_, _) -> null,
@@ -124,9 +125,9 @@ typedef CalleeParams = {
 	/** The binding offsets whose unannotated type the walk is reading right now (`TypingHost.reading`). */
 	private final _reading: Array<Int> = [];
 
-	private final _file: String;
-	private final _source: String;
-	private final _tree: QueryNode;
+	/** The file the binder reads. */
+	private final _entry: ParsedFile;
+
 	private final _shape: RefShape;
 	private final _index: SymbolIndex;
 	private final _declared: DeclaredNullity;
@@ -144,22 +145,27 @@ typedef CalleeParams = {
 	/** This file's written return types by declaration offset (`CallGraphNames.returnSourcesOf`). */
 	private final _returns: Map<Int, String>;
 
+	/**
+	 * The binder of every build over the same file, made on first use (`settledElse`); null for that binder itself, whose
+	 * members answer only where every build reaches the same one (`declarationOf`).
+	 */
+	private final _settled: Null<() -> OperandBinder>;
+
 	private function new(
-		file: String, source: String, tree: QueryNode, shape: RefShape, index: SymbolIndex, provider: TypeInfoProvider,
-		returns: Map<Int, String>
+		entry: ParsedFile, shape: RefShape, index: SymbolIndex, provider: TypeInfoProvider, returns: Map<Int, String>, everyBuild: Bool
 	) {
-		_file = file;
-		_source = source;
-		_tree = tree;
+		_entry = entry;
+		var settled: Null<OperandBinder> = null;
+		_settled = everyBuild ? null : () -> settled ?? (settled = new OperandBinder(entry, shape, index, provider, returns, true));
 		_shape = shape;
 		_index = index;
-		_declared = DeclaredNullity.of(file, tree, source, shape, provider, index.typeSyntax, () -> index);
+		_declared = DeclaredNullity.of(entry.file, entry.tree, entry.source, shape, provider, index.typeSyntax, () -> index);
 		_builtins = builtinNamesOf(shape);
 		_wrappers = shape.memberTransparentWrapperTypeNames ?? [];
 		_identKinds = [ for (kind in [shape.identKind, shape.stringInterpIdentKind]) if (kind != null) kind ];
 		_fnKinds = (shape.functionKinds ?? []).concat(shape.inlineFunctionKinds ?? []);
 		_expectation = index.typing.expectations;
-		_annotations = provider.declaredTypeSources(source);
+		_annotations = provider.declaredTypeSources(entry.source);
 		_returns = returns;
 	}
 
@@ -172,7 +178,7 @@ typedef CalleeParams = {
 	 * The expression initialising the unannotated local `use` reads: the local holds ITS type (`NominalTypes.localInitializer`).
 	 */
 	public inline function initializerOf(use: QueryNode): Null<QueryNode> {
-		return NominalTypes.localInitializer(use, _tree, _shape, _annotations);
+		return NominalTypes.localInitializer(use, _entry.tree, _shape, _annotations);
 	}
 
 	/**
@@ -180,7 +186,7 @@ typedef CalleeParams = {
 	 * at the file's top level, tier by tier; `Unknown` when the file is not indexed.
 	 */
 	public function typeNameTier(name: String, ?at: Int): Tier {
-		final fi: Null<FileInfo> = _index.fileInfo(_file);
+		final fi: Null<FileInfo> = _index.fileInfo(_entry.file);
 		return fi == null ? Unknown : _index.refs.names.tierOf(name, fi, at);
 	}
 
@@ -205,7 +211,7 @@ typedef CalleeParams = {
 		}
 		final name: Null<String> = receiver.name;
 		final hit: Null<RefHit> = hitOf(receiver);
-		final fi: Null<FileInfo> = _index.fileInfo(_file);
+		final fi: Null<FileInfo> = _index.fileInfo(_entry.file);
 		if (name == null || fi == null || !_identKinds.contains(receiver.kind) || !SourceText.isUpperInitial(name)) return null;
 		if (bindsHere(hit)) return null;
 		return switch _index.refs.names.tierOf(name, fi, receiver.span?.from) {
@@ -214,9 +220,11 @@ typedef CalleeParams = {
 		};
 	}
 
-	/** The declaration of the type of this file holding `at`, or null outside every type. */
+	/**
+	 * The declaration of the type of this file holding `at`, or null outside every type.
+	 */
 	public function enclosingDeclaration(at: Span): Null<ResolvedType> {
-		final fi: Null<FileInfo> = _index.fileInfo(_file);
+		final fi: Null<FileInfo> = _index.fileInfo(_entry.file);
 		final found: Null<TypeDeclInfo> = fi?.types.find(t -> t.span.from <= at.from && at.to <= t.span.to);
 		return fi == null || found == null ? null : { type: found, file: fi };
 	}
@@ -224,21 +232,23 @@ typedef CalleeParams = {
 	/**
 	 * Where `owner` declares `name`: its own members, else the nearest link of its closure that does — asked only of a
 	 * closure that resolves link by link and brings no extensions (`MemberLookup.declarationFreeOfExtensionTypes`), since a
-	 * covariant override on a link the index cannot read would be the declaration the compiler types the access by.
+	 * covariant override on a link the index cannot read would be the declaration the compiler types the access by. A binder
+	 * of every build (`forFile`) answers null where another build may reach another member (`MemberSources.inEveryBuild`).
 	 */
 	public function declarationOf(owner: ResolvedType, name: String): Null<HostedMembers> {
 		final own: Array<MemberInfo> = owner.type.members.filter(m -> m.name == name);
-		return if (own.length > 0)
+		final declared: Null<HostedMembers> = if (own.length > 0)
 			{ members: own, host: owner }
 		else if (_index.typing.members.declarationFreeOfExtensionTypes(owner))
 			_index.typing.members.declaringMember(owner, name)
 		else
 			null;
+		return declared != null && _settled == null ? MemberSources.inEveryBuild(this, owner, declared, name) : declared;
 	}
 
 	/** The callee resolver of this file, over this binder's receiver typing. */
 	public function callees(): CalleeResolver {
-		return new CalleeResolver(this, _file, _tree, _shape, _index);
+		return new CalleeResolver(this, _entry.file, _entry.tree, _shape, _index);
 	}
 
 	/**
@@ -256,8 +266,9 @@ typedef CalleeParams = {
 	 * where that type is written. Null where nothing written fixes it: the value is typed alone.
 	 */
 	public function expectedTypeOf(node: QueryNode): Null<Located> {
-		final found: Null<Lineage> = ExpectedTypes.lineageOf(_tree, node);
-		return found == null ? null : _expectation.expectedAt(found.nodes, found.indices, found.nodes.length - 1, EXPECTATION, this);
+		final found: Null<Lineage> = ExpectedTypes.lineageOf(_entry.tree, node);
+		return found == null
+			? null : settledElse(b -> _expectation.expectedAt(found.nodes, found.indices, found.nodes.length - 1, EXPECTATION, b));
 	}
 
 	/** `recv.m` read: the member as the receiver's declarations declare it. */
@@ -304,7 +315,7 @@ typedef CalleeParams = {
 		final name: Null<String> = ident.name;
 		final span: Null<Span> = ident.span;
 		if (name == null || span == null || !_identKinds.contains(ident.kind)) return null;
-		final hit: Null<RefHit> = TypeResolver.resolveBindingHit(name, span, _tree, _shape);
+		final hit: Null<RefHit> = TypeResolver.resolveBindingHit(name, span, _entry.tree, _shape);
 		return hit == null || capturedBetween(name, span, hit.bindingSpan?.from) ? null : hit;
 	}
 
@@ -326,7 +337,7 @@ typedef CalleeParams = {
 			return (node.kind == branchKind && !inside && CasePatterns.scan(node, _shape, []).idents.exists(ident -> ident.name == name))
 				|| node.children.exists(walk);
 		}
-		return walk(_tree);
+		return walk(_entry.tree);
 	}
 
 	/**
@@ -351,7 +362,7 @@ typedef CalleeParams = {
 	/** The member of this file whose declaration is the node `fn`, or null for a function no type of the file declares as one. */
 	private function memberAt(fn: QueryNode): Null<MemberInfo> {
 		final from: Null<Int> = fn.span?.from;
-		return from == null ? null : _index.fileInfo(_file)?.types.flatMap(t -> t.members).find(m -> m.declFrom == from);
+		return from == null ? null : _index.fileInfo(_entry.file)?.types.flatMap(t -> t.members).find(m -> m.declFrom == from);
 	}
 
 	/**
@@ -362,13 +373,13 @@ typedef CalleeParams = {
 	private function lambdaParamTier(use: QueryNode): Null<Tier> {
 		final param: Null<QueryNode> = hitOf(use)?.bindingNode;
 		if (param == null || !(_shape.paramKinds ?? []).contains(param.kind)) return null;
-		final found: Null<Lineage> = ExpectedTypes.lineageOf(_tree, param);
+		final found: Null<Lineage> = ExpectedTypes.lineageOf(_entry.tree, param);
 		final depth: Int = found == null ? 0 : found.nodes.length;
 		if (found == null || depth == 0 || !_expectation.isLambda(found.nodes[depth - 1])) return null;
 		final lambda: QueryNode = found.nodes[depth - 1];
-		final types: Null<Array<Located>> = _expectation.lambdaParamTypes(
-			lambda, found.nodes.slice(0, depth - 1), found.indices.slice(0, depth - 1), EXPECTATION, this
-		);
+		final nodes: Array<QueryNode> = found.nodes.slice(0, depth - 1);
+		final indices: Array<Int> = found.indices.slice(0, depth - 1);
+		final types: Null<Array<Located>> = settledElse(b -> _expectation.lambdaParamTypes(lambda, nodes, indices, EXPECTATION, b));
 		final at: Int = lambda.children.filter(c -> (_shape.paramKinds ?? []).contains(c.kind)).indexOf(param);
 		final written: Null<Located> = types == null || at < 0 ? null : types[at];
 		return written == null ? null : locatedTier(written);
@@ -378,17 +389,21 @@ typedef CalleeParams = {
 	 * The parameter the argument `at` of the call or construction `call` binds: its written type where the callee declares it,
 	 * the type parameters the call binds there (`calleeParams`) — every argument from a rest parameter's position on binding
 	 * that parameter. Null where that parameter, or one before it, may be skipped (optional, or carrying a default value:
-	 * 4.3.7 tries the lambda against it first), and for a callee `calleeParams` does not read.
+	 * 4.3.7 tries the lambda against it first) — the first such parameter answers a construction, whose asker compares the
+	 * types —, and for a callee `calleeParams` does not read.
 	 */
 	private function argumentType(call: QueryNode, at: Int): Null<Located> {
 		final callee: Null<CalleeParams> = OperandCallees.calleeParams(this, call);
 		if (callee == null) return null;
+		final args: Array<QueryNode> = call.children.slice(call.kind == _shape.newExprKind ? call.typeArgCount : 1);
 		final params: DeclaredParams = callee.params;
 		final index: Int = at + callee.shift;
 		// a rest parameter takes every argument from its position on
 		final bound: Int = params.rest ? Std.int(Math.min(index, params.params.length - 1)) : index;
 		final written: Null<String> = bound < params.params.length ? params.params[bound] : null;
-		return written == null || bound >= params.skippableFrom ? null : {
+		// a construction has its type by itself: the first parameter that may be skipped takes it exactly where the two types agree
+		final alone: Bool = args[at].kind == _shape.newExprKind;
+		return written == null || bound >= (alone ? params.skippableFrom + 1 : params.skippableFrom) ? null : {
 			text: written,
 			at: callee.at,
 			host: callee.host,
@@ -409,16 +424,16 @@ typedef CalleeParams = {
 		return from == null || written == null ? null : { text: written, at: from };
 	}
 
-	/** The field `name` of `outer` when that is an anonymous structure (a `Null<…>` peeled), where `outer` is written. */
+	/**
+	 * The field `name` of `outer` (a `Null<…>` peeled) when that is a structure, written out or named by a typedef
+	 * (`MemberSources.ofStructure`), where the structure is written.
+	 */
 	private function anonField(outer: Located, name: String): Null<Located> {
-		final peeled: String = NominalTypes.unwrapNullable(outer.text.trim(), _wrappers, _index.typeSyntax);
+		final bound: Located = WrittenTypeIdentity.boundOf(outer);
+		final peeled: String = NominalTypes.unwrapNullable(bound.text.trim(), _wrappers, _index.typeSyntax);
+		final type: Located = WrittenTypeIdentity.partOf(bound, peeled);
 		final written: Null<String> = CallGraphNames.anonFieldTypeSource(_index.typeSyntax(peeled), name);
-		return written == null ? null : {
-			text: written,
-			at: outer.at,
-			host: outer.host,
-			bindings: outer.bindings
-		};
+		return written == null ? MemberSources.ofStructure(this, type, name) : WrittenTypeIdentity.partOf(type, written);
 	}
 
 	/**
@@ -474,19 +489,14 @@ typedef CalleeParams = {
 	}
 
 	/**
-	 * An identifier no declaration of this file binds, read (or, with `call`, called): a member the enclosing type
-	 * INHERITS, through an implicit `this` — 4.3.7 resolves a bare name to a field of the class before an import or a
-	 * module-level value — bound where it is declared (`declarationOf`). `Unknown` for a name a `case` capture may bind,
-	 * one the reference walk binds but this binder declines, and a supertype's static, which is not in scope bare.
+	 * The type of an inherited member an identifier no declaration of this file binds reads (or, with `call`, calls), `Unknown`
+	 * where `MemberSources.inherited` names none.
 	 */
 	private function inheritedTier(ident: QueryNode, call: Bool): Tier {
 		final name: Null<String> = ident.name;
 		final span: Null<Span> = ident.span;
-		if (name == null || span == null || !_identKinds.contains(ident.kind)) return Unknown;
-		if (bindsHere(TypeResolver.resolveBindingHit(name, span, _tree, _shape)) || capturedBetween(name, span, null)) return Unknown;
-		final owner: Null<ResolvedType> = enclosingDeclaration(span);
-		final declared: Null<HostedMembers> = owner == null ? null : declarationOf(owner, name);
-		return declared == null || declared.members.exists(m -> m.isStatic) ? Unknown : boundMembers(declared.members, declared.host, call);
+		final declared: Null<HostedMembers> = name == null || span == null ? null : MemberSources.inherited(this, name, span);
+		return declared == null ? Unknown : boundMembers(declared.members, declared.host, call);
 	}
 
 	/**
@@ -496,7 +506,7 @@ typedef CalleeParams = {
 	 * written return bound where it is declared. `Unknown` wherever the service proves no binding.
 	 */
 	private function extensionTier(owner: ResolvedType, method: String): Tier {
-		final fi: Null<FileInfo> = _index.fileInfo(_file);
+		final fi: Null<FileInfo> = _index.fileInfo(_entry.file);
 		final declared: Null<HostedMembers> = fi == null ? null : _index.typing.extensions.binding(fi, owner, method);
 		return declared == null || declared.host.type.typeParamArity != declared.host.type.typeParamNames.length
 			? Unknown : boundMembers(declared.members, declared.host, true);
@@ -507,7 +517,7 @@ typedef CalleeParams = {
 	 * return of the resolver the read calls (`FieldResolver`), bound where it is declared.
 	 */
 	private function resolveTier(owner: ResolvedType, name: String): Tier {
-		final resolver: Null<MemberInfo> = FieldResolver.of(owner, name, _file, _shape, _index);
+		final resolver: Null<MemberInfo> = FieldResolver.of(owner, name, _entry.file, _shape, _index);
 		return resolver == null ? Unknown : boundMembers([resolver], owner, true);
 	}
 
@@ -521,6 +531,15 @@ typedef CalleeParams = {
 			: DeclaredNullity.headTierIn(written.text, host.file, written.at, _index, host.params, _wrappers, _builtins);
 	}
 
+	/**
+	 * What `ask` reads of the expectations for this binder, else for the binder of every build: a type a member assigned to or
+	 * a named structure writes (`MemberSources`) is read by that one alone, so no rule takes it from one build.
+	 */
+	private function settledElse<T>(ask: (OperandBinder) -> Null<T>): Null<T> {
+		final settled: Null<() -> OperandBinder> = _settled;
+		return ask(this) ?? (settled == null ? null : ask(settled()));
+	}
+
 	/** Whether the reference walk's `hit` binds its name to a declaration of this file — a hit may name nothing. */
 	public static inline function bindsHere(hit: Null<RefHit>): Bool {
 		return hit != null && (hit.bindingSpan != null || hit.bindingNode != null);
@@ -529,15 +548,20 @@ typedef CalleeParams = {
 	/**
 	 * THE way a rule obtains the binder of one file — the operator-overload gate (`OperatorSelection.typingFor`),
 	 * `redundant-tostring` and `prefer-bind` alike: over `index`, the grammar's type information and its built-in type
-	 * names. Null when the grammar carries no type information.
+	 * names. Null when the grammar carries no type information. `everyBuild` is for a reader whose wrong answer compiles and
+	 * changes a value: no member is read where the builds may reach different ones; any other reader takes the one the index
+	 * keeps.
 	 */
 	public static function forFile(
-		plugin: GrammarPlugin, file: String, source: String, tree: QueryNode, index: SymbolIndex
+		plugin: GrammarPlugin, file: String, source: String, tree: QueryNode, index: SymbolIndex, everyBuild: Bool = false
 	): Null<OperandBinder> {
 		final provider: Null<TypeInfoProvider> = RunScan.typeInfoOf(plugin);
 		return provider == null
 			? null
-			: new OperandBinder(file, source, tree, plugin.refShape(), index, provider, CallGraphNames.returnSourcesOf(plugin, source));
+			: new OperandBinder(
+				{ file: file, source: source, tree: tree },
+				plugin.refShape(), index, provider, CallGraphNames.returnSourcesOf(plugin, source), everyBuild
+			);
 	}
 
 	/** The type names the grammar declares built in — a literal's type or a basic value type — each once. */

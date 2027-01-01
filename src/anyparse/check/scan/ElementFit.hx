@@ -106,7 +106,7 @@ private enum ElementExpectation {
 	/** The argument of the standard `Array` that `written` is, where `written` is; null for any other type. */
 	private function arrayElementOf(written: Located): Null<Located> {
 		final index: SymbolIndex = _binder._index;
-		final writer: String = written.host?.file.file ?? _binder._file;
+		final writer: String = written.host?.file.file ?? _binder._entry.file;
 		final element: Null<TypeSyntax> = NominalTypes.arrayElementOf(written.text, _binder._shape, index, index.typeSyntax, writer);
 		return element == null ? null : WrittenTypeIdentity.partOf(written, element.text);
 	}
@@ -128,7 +128,7 @@ private enum ElementExpectation {
 				arrayElementOf({
 					text: from.trim(),
 					at: decl.type.span.from,
-					host: decl.file.file == _binder._file ? null : { file: decl.file, params: params },
+					host: decl.file.file == _binder._entry.file ? null : { file: decl.file, params: params },
 					bindings: bindings
 				})
 		];

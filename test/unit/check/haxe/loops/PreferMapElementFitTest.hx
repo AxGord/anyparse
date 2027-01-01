@@ -158,6 +158,19 @@ class PreferMapElementFitTest extends Test {
 		assertMapped('final ys: Array<Int> = all([for (n in ns) local(n)]);', 'final ys: Array<Int> = all(ns.map(n -> local(n)));');
 	}
 
+	/** A structure written in a lambda has the fields it writes, so it is not the expected one of an optional field more. */
+	@:pin('control')
+	@:killer('M-CALLEES-CONSTRUCTOR-CUT')
+	@:killer('M-MEMBER-SOURCE-STRUCTURE-CUT')
+	public function testStructureExpectedThroughAConstructorOrAFieldIsKept(): Void {
+		final head: String = 'typedef Item = { name: String, ?size: Int }\ntypedef Held = { items: Array<Item> }\nenum Wrap { All(items: '
+			+ 'Array<Item>); }\n\nclass C {\n\tstatic function f(xs: Array<String>): Void {\n\t\t';
+		final tail: String = '\n\t}\n}';
+		Assert.equals(0, violations('${head}final w: Wrap = All([for (x in xs) { name: x }]);$tail').length);
+		Assert.equals(0, violations('${head}final h: Held = { items: [for (x in xs) { name: x }] };$tail').length);
+		Assert.equals(1, violations('${head}final free = [for (x in xs) { name: x }];$tail').length);
+	}
+
 	private function assertMapped(statement: String, rewritten: String): Void {
 		final src: String = module(statement);
 		Assert.equals(1, violations(src).length, statement);

@@ -29,6 +29,9 @@ private typedef Slot = { final held: String; final typesValue: Bool; };
  */
 @:nullSafety(Strict) final class IndexWriteLiteral {
 
+	/** The method of a map an index write stands for. */
+	public static final SET_METHOD: String = 'set';
+
 	private final _shape: RefShape;
 	private final _typeSyntax: TypeSyntaxReader;
 	private final _symbols: () -> Null<SymbolIndex>;
@@ -40,8 +43,8 @@ private typedef Slot = { final held: String; final typesValue: Bool; };
 	}
 
 	/**
-	 * What an empty literal assigned to the index access `target` is, where a `typeName` is wanted. `typeOf` is the written
-	 * type an expression has.
+	 * What an empty literal assigned to the index access `target` is, where a `typeName` is wanted — or, for a `target` that
+	 * is the `set` access of a map, what it is once that call is an index write. `typeOf` is the written type an expression has.
 	 */
 	public function empty(target: QueryNode, typeName: String, typeOf: (QueryNode) -> Null<String>): EmptyLiteral {
 		final slot: Null<Slot> = slotAt(target, typeOf);

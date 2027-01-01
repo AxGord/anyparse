@@ -1745,14 +1745,6 @@
 			"note": "a set of a collection literal is rewritten to an index write that gives the literal no type"
 		},
 		{
-			"name": "M-NEW-LITERAL-INDEX-TARGET-UNREAD",
-			"type": "anyparse.check.common.loops.NewLiteral",
-			"method": "targetLiteral",
-			"find": "if (target.kind == s.shape.indexAccessKind) return s.indexWrites.empty(target, s.typeName, s.typeOf);",
-			"replace": "",
-			"note": "an index target is not asked of its container, so every construction assigned to one stays without the container's reason"
-		},
-		{
 			"name": "M-NEW-LITERAL-NO-REASON",
 			"type": "anyparse.check.common.loops.NewLiteral",
 			"method": "declineOf",
@@ -1766,6 +1758,14 @@
 			"find": " || IfExpressionChain.elseRebinds(ifNode, ctx.source, s.dangling)",
 			"replace": "",
 			"note": "a break some configuration runs under an inner condition becomes the loop condition"
+		},
+		{
+			"name": "M-NEW-LITERAL-ERASED-HINT",
+			"type": "anyparse.check.common.loops.NewLiteral",
+			"method": "declineOf",
+			"find": "!hinted || erases",
+			"replace": "!hinted",
+			"note": "a declaration annotated with a dynamic type pins the literal, which is then an array"
 		}
 	]
 }

@@ -343,7 +343,7 @@
 			"type": "anyparse.check.scan.OperandBinder",
 			"method": "boundMembers",
 			"find": "DeclaredNullity.headTierIn(written, host.file, m.declFrom, _index,",
-			"replace": "DeclaredNullity.headTierIn(written, _index.fileInfo(_file) ?? host.file, m.declFrom, _index,",
+			"replace": "DeclaredNullity.headTierIn(written, _index.fileInfo(_entry.file) ?? host.file, m.declFrom, _index,",
 			"note": "a member's written type is bound in the READING file instead of the declaring one"
 		},
 		{
@@ -615,7 +615,7 @@
 			"name": "M-BINDER-INITIALIZER-CUT",
 			"type": "anyparse.check.scan.OperandBinder",
 			"method": "initializerOf",
-			"find": "return NominalTypes.localInitializer(use, _tree, _shape, _annotations);",
+			"find": "return NominalTypes.localInitializer(use, _entry.tree, _shape, _annotations);",
 			"replace": "return null;",
 			"note": "an unannotated local is no longer typed by its initializer, so an operand it holds goes unproven"
 		},
@@ -649,10 +649,10 @@
 		},
 		{
 			"name": "M-BINDER-INHERITED-STATIC",
-			"type": "anyparse.check.scan.OperandBinder",
-			"method": "inheritedTier",
-			"find": "declared == null || declared.members.exists(m -> m.isStatic)",
-			"replace": "declared == null",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "inherited",
+			"find": " || declared.members.exists(m -> m.isStatic)",
+			"replace": "",
 			"note": "a supertype's static, which is not in scope bare, types the bare name an import binds"
 		},
 		{
@@ -750,7 +750,7 @@
 			"name": "M-BINDER-ARGUMENT-SKIPPABLE",
 			"type": "anyparse.check.scan.OperandBinder",
 			"method": "argumentType",
-			"find": "written == null || bound >= params.skippableFrom",
+			"find": "written == null || bound >= (alone ? params.skippableFrom + 1 : params.skippableFrom)",
 			"replace": "written == null",
 			"note": "a lambda after an optional or defaulted parameter is typed by the parameter at its position, which the call may have skipped"
 		},
@@ -846,8 +846,8 @@
 			"name": "M-BINDER-CALLEE-INHERITED-OFF",
 			"type": "anyparse.check.scan.OperandCallees",
 			"method": "bareCallParams",
-			"find": "? null : memberParams(binder, declared, [], 0, [], args);",
-			"replace": "? null : null;",
+			"find": "inherited != null ? memberParams(binder, inherited, [], 0, [], args) : ",
+			"replace": "",
 			"note": "a bare call to an inherited member selects no parameter list"
 		},
 		{
@@ -891,6 +891,14 @@
 			"note": "the `@:overload` signature a call selects is read as the member's own, so `three(1, c -> …)` types `c` by the own `(cb:(c:FlagOn) -> Void)`"
 		},
 		{
+			"name": "M-CALLEES-READING-FILE-HOST",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "memberParams",
+			"find": "host.file.file == binder._entry.file ? null : {",
+			"replace": "{",
+			"note": "a callee of the reading file is hosted like one of another file, so a type parameter of its class is no longer the one the call writes"
+		},
+		{
 			"name": "M-BINDER-ITERABLE-OFF",
 			"type": "anyparse.check.scan.OperandCallees",
 			"method": "iterableBinding",
@@ -902,7 +910,7 @@
 			"name": "M-BINDER-ITERABLE-ANY-TYPE",
 			"type": "anyparse.check.scan.OperandCallees",
 			"method": "iterableBinding",
-			"find": "if (i < args.length && stdNamed(binder, path, binder._file, name))",
+			"find": "if (i < args.length && stdNamed(binder, path, binder._entry.file, name))",
 			"replace": "if (i < args.length)",
 			"note": "any generic type binds an Iterable's element, a haxe.ds.Vector included"
 		},
@@ -927,7 +935,7 @@
 			"type": "anyparse.check.scan.OperandBinder",
 			"method": "returnOf",
 			"find": "final written: Null<String> = CallGraphNames.returnSourceOf(fn, _returns);",
-			"replace": "final written: Null<String> = [for (c in fn.children) if ((_shape.typeAnnotationKinds ?? []).contains(c.kind)) _source.substring(c.span?.from ?? 0, c.span?.to ?? 0)].pop();",
+			"replace": "final written: Null<String> = [for (c in fn.children) if ((_shape.typeAnnotationKinds ?? []).contains(c.kind)) _entry.source.substring(c.span?.from ?? 0, c.span?.to ?? 0)].pop();",
 			"note": "a function's result is its last annotation child, so a type parameter's bound beside no return type types the lambda it returns"
 		},
 		{
@@ -935,7 +943,7 @@
 			"type": "anyparse.check.scan.OperandBinder",
 			"method": "localCallTier",
 			"find": "_declared.headTier(CallGraphNames.returnSourceOf(fn, _returns), from, _wrappers, _builtins)",
-			"replace": "_declared.headTier([for (c in fn.children) if ((_shape.typeAnnotationKinds ?? []).contains(c.kind)) _source.substring(c.span?.from ?? 0, c.span?.to ?? 0)].pop(), from, _wrappers, _builtins)",
+			"replace": "_declared.headTier([for (c in fn.children) if ((_shape.typeAnnotationKinds ?? []).contains(c.kind)) _entry.source.substring(c.span?.from ?? 0, c.span?.to ?? 0)].pop(), from, _wrappers, _builtins)",
 			"note": "a local function's result is its last annotation child, so a call of one written with no return type is its type parameter's bound"
 		},
 		{
@@ -2102,7 +2110,7 @@
 			"name": "M-LOOP-ANY-CONTAINER",
 			"type": "anyparse.check.scan.OperandLoops",
 			"method": "binderTier",
-			"find": "if (!binder._index.denotesStdType(path, container.host?.file.file ?? binder._file)) return null;",
+			"find": "if (!binder._index.denotesStdType(path, container.host?.file.file ?? binder._entry.file)) return null;",
 			"replace": "",
 			"note": "a project type bearing a std container name iterates as the std one does"
 		},
@@ -2976,7 +2984,7 @@
 			"name": "M-EF-ABSTRACT-HOST",
 			"type": "anyparse.check.scan.ElementFit",
 			"method": "abstractElementOf",
-			"find": "decl.file.file == _binder._file ? null : { file: decl.file, params: params }",
+			"find": "decl.file.file == _binder._entry.file ? null : { file: decl.file, params: params }",
 			"replace": "null",
 			"note": "the element an abstract of another file writes is resolved in the comprehension's file"
 		},
@@ -3096,8 +3104,8 @@
 			"name": "M-EF-ARRAY-WRITER-IS-THE-READER",
 			"type": "anyparse.check.scan.ElementFit",
 			"method": "arrayElementOf",
-			"find": "written.host?.file.file ?? _binder._file",
-			"replace": "_binder._file",
+			"find": "written.host?.file.file ?? _binder._entry.file",
+			"replace": "_binder._entry.file",
 			"note": "the array an abstract is declared over is asked about from the file using the abstract, so a namesake its own module sees is missed"
 		},
 		{
@@ -3194,6 +3202,295 @@
 			"find": "\n\t\t\t&& BranchChain.hasElse(link)",
 			"replace": "",
 			"note": "the last rung of a chain, which has no else, is refused"
+		},
+		{
+			"name": "M-CP-NOTHING-GIVES",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "expected",
+			"force": "Silent",
+			"note": "the type expected where a construction stands is never read, so only a declaration pins the literal"
+		},
+		{
+			"name": "M-CP-HEAD-UNCOMPARED",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "expected",
+			"find": "path == typeName && isStandard(path, type) && ",
+			"replace": "",
+			"note": "a construction that writes no type arguments becomes [] whatever type its position expects, a dynamic one too"
+		},
+		{
+			"name": "M-CP-ERASED-ELEMENT-LOST",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "expected",
+			"find": "node.typeArgCount == 0 && ",
+			"replace": "",
+			"note": "an array written with its element becomes [] where nothing else says the element"
+		},
+		{
+			"name": "M-CP-BARE-ARRAY-KEPT",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "expected",
+			"find": "node.typeArgCount == 0 && ",
+			"replace": "false && ",
+			"note": "an untyped array handed to a dynamic value stays, though [] is the same array"
+		},
+		{
+			"name": "M-CP-ARGUMENTS-UNCOMPARED",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "takesArguments",
+			"force": "true",
+			"note": "the type arguments a construction writes are not compared with the expected ones"
+		},
+		{
+			"name": "M-CP-BARE-TAKES-NOTHING",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "takesArguments",
+			"find": "\treturn true;",
+			"replace": "\treturn node.typeArgCount > 0;",
+			"note": "a construction writing no type arguments no longer takes the expected ones"
+		},
+		{
+			"name": "M-CP-NAMESAKE",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "isStandard",
+			"force": "true",
+			"note": "a project type of the collection's name is taken for the standard one"
+		},
+		{
+			"name": "M-CP-SET-CALL",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "of",
+			"find": "return set && ",
+			"replace": "return false && ",
+			"note": "the value of a map's set becomes [], which its index write then gives no type"
+		},
+		{
+			"name": "M-NEW-LITERAL-INDEX-TARGET-UNREAD",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "of",
+			"find": "container.kind == _binder._shape.indexAccessKind",
+			"replace": "false",
+			"note": "an index target is not asked of its container, so every construction assigned to one stays without the container's reason"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-TARGET-CUT",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofTarget",
+			"force": "null",
+			"note": "an assigned member expects no type"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-INHERITED-CUT",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofTarget",
+			"find": "above == null ? null : writtenBy(binder, above, [])",
+			"replace": "null",
+			"note": "an inherited member assigned by its bare name expects no type"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-TYPES-DIFFER",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "writtenBy",
+			"find": "case [written] if",
+			"replace": "case [written] | [written, _] if",
+			"note": "a member two #if branches declare with different types is read as the first of them"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-HOST",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "writtenBy",
+			"find": "host: file.file == binder._entry.file ? null : { file: file, params: declared.host.type.typeParamNames },",
+			"replace": "host: null,",
+			"note": "the type a member of another file writes is resolved in the file that reads it"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-STRUCTURE-CUT",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofStructure",
+			"force": "null",
+			"note": "a field of an object literal expects nothing where a typedef names the structure"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-STRUCTURE-ARGUMENTS",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofStructure",
+			"find": "WrittenTypeIdentity.partOf(outer, arg)",
+			"replace": "WrittenTypeIdentity.partOf(outer, params[i])",
+			"note": "the type parameter of a structure is read as a type of its own, not as the argument written"
+		},
+		{
+			"name": "M-BINDER-ARGUMENT-CONSTRUCTION",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "argumentType",
+			"find": "args[at].kind == _shape.newExprKind",
+			"replace": "false",
+			"note": "a construction handed to the first parameter that may be skipped expects no type"
+		},
+		{
+			"name": "M-CALLEES-CONSTRUCTOR-CUT",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "constructorParams",
+			"force": "null",
+			"note": "the arguments of a bare enum constructor expect no type"
+		},
+		{
+			"name": "M-CALLEES-CONSTRUCTOR-STATIC",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "memberCallParams",
+			"find": "(m.isStatic || isConstructor(binder, m)) != onType",
+			"replace": "m.isStatic != onType",
+			"note": "a constructor read off its enum is refused as an instance member"
+		},
+		{
+			"name": "M-CALLEES-CONSTRUCTOR-RIVAL",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "constructorParams",
+			"find": "case [host]:",
+			"replace": "case [host, _] | [host]:",
+			"note": "a bare name two enums construct is taken for the first of them"
+		},
+		{
+			"name": "M-CALLEES-CONSTRUCTOR-UNLISTED",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "constructorParams",
+			"find": " || index.values.unlistedValueImportOf(fi) != null",
+			"replace": "",
+			"note": "an import the index cannot list no longer leaves a bare constructor open"
+		},
+		{
+			"name": "M-CALLEES-CONSTRUCTOR-OUTRANKED",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "constructorParams",
+			"find": "EnumCtorRefs.readsConstructor(binder._entry, name, at, index, binder._shape)",
+			"replace": "true",
+			"note": "a bare name an imported static takes is read as the constructor"
+		},
+		{
+			"name": "M-CP-NEW-UNTYPED",
+			"type": "anyparse.check.scan.CollectionPosition",
+			"method": "new",
+			"find": "_typeOf = typeOf;",
+			"replace": "_typeOf = _ -> null;",
+			"note": "the container of an index write or of a set is asked with no types, so neither is told from a plain call"
+		},
+		{
+			"name": "M-CALLEES-READS-ALONE",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "readsAlone",
+			"find": "!(m.isMacro || m.isOverload || m.guarded)",
+			"replace": "true",
+			"note": "a macro, an overload and a declaration of one #if branch type the arguments of a call"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-OWN-BRANCH",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofOwnBranch",
+			"force": "null",
+			"note": "a field of the #if twin the index does not keep has no type"
+		},
+		{
+			"name": "M-BINDER-INHERITED-SHADOWED",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "inherited",
+			"find": "if (OperandBinder.bindsHere(hit) || binder.capturedBetween(name, span, null)) return null;",
+			"replace": "",
+			"note": "a local or a case capture is read as the inherited member it shadows"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-OWN-ABSTRACT",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofOwnBranch",
+			"find": "if ((binder._shape.underlyingThisTypeKinds ?? []).contains(branch.kind)) return null;",
+			"replace": "",
+			"note": "`this` in an abstract twin reads the abstract's own property, not the underlying value's"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-OWN-SELF",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofTarget",
+			"find": " || receiver.name != binder._shape.selfReferenceText",
+			"replace": "",
+			"note": "a field of an unresolved receiver is read as the field of that name this class declares"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-BRANCH-LACKS",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "inEveryBuild",
+			"find": "? varies(owner)",
+			"replace": "? false",
+			"note": "a member one #if twin declares is read as that one in the build whose twin does not declare it"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-TWIN-ABOVE",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "inEveryBuild",
+			"find": "SupertypeWalk.closureAny(binder._index.refs, [owner], true, varies)",
+			"replace": "false",
+			"note": "a member inherited past a class the builds give different superclasses is read off the first of them"
+		},
+		{
+			"name": "M-CALLEES-CAPTURED-NAME",
+			"type": "anyparse.check.scan.OperandCallees",
+			"method": "constructorParams",
+			"find": " || binder.capturedBetween(name, at, null)",
+			"replace": "",
+			"note": "a name a case may capture is read as the enum constructor of that name"
+		},
+		{
+			"name": "M-BINDER-EVERY-BUILD-OFF",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "declarationOf",
+			"find": "declared != null && _settled == null ? MemberSources.inEveryBuild(this, owner, declared, name) : declared",
+			"replace": "declared",
+			"note": "the binder of every build reads a receiver or a callee off the one superclass the index keeps"
+		},
+		{
+			"name": "M-BINDER-EVERY-BUILD-ALWAYS",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "declarationOf",
+			"find": "declared != null && _settled == null",
+			"replace": "declared != null",
+			"note": "every rule loses the operands past a class written as #if twins"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-TARGET-ONE-BUILD",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofTarget",
+			"find": " || binder._settled != null",
+			"replace": "",
+			"note": "a lambda assigned to a member is typed as one build declares the member"
+		},
+		{
+			"name": "M-MEMBER-SOURCE-STRUCTURE-ONE-BUILD",
+			"type": "anyparse.check.scan.MemberSources",
+			"method": "ofStructure",
+			"find": "binder._settled != null",
+			"replace": "false",
+			"note": "a field of an object literal is typed by the structure a callee of one build takes"
+		},
+		{
+			"name": "M-BINDER-SETTLED-ELSE-CUT",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "settledElse",
+			"find": "settled == null ? null : ask(settled())",
+			"replace": "null",
+			"note": "a rule that reads operands reads no assigned member and no structure a typedef names"
+		},
+		{
+			"name": "M-BINDER-NEW-EVERY-BUILD",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "new",
+			"find": "_settled = everyBuild ? null : () -> settled ?? (settled = new OperandBinder(entry, shape, index, provider, returns, true));",
+			"replace": "_settled = null;",
+			"note": "every binder is the one of every build, so every rule loses the operands past a class written as #if twins"
+		},
+		{
+			"name": "M-BINDER-OWN-MEMBER-CUT",
+			"type": "anyparse.check.scan.OperandBinder",
+			"method": "declarationOf",
+			"find": "if (own.length > 0)",
+			"replace": "if (false)",
+			"note": "a member a class declares itself is not read where a supertype of the class is not"
 		}
 	]
 }
