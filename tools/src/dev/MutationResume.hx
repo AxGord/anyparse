@@ -17,10 +17,23 @@ import sys.io.File;
 @:build(anyparse.macro.Build.buildWriter(dev.MutationCheck.TrackVerdict, anyparse.format.WriteOptions))
 @:nullSafety(Strict) private class ResumeWriter {}
 
-/**
- * The structured record of verdicts reused by an automatic mutation run.
- */
-@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ResumeResult = { final resumed: Int; }
+/** What the gate's table says of an automatic run: its lines as the run prints them. */
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef RunSummary = {
+
+	/** What a run that found no mutant says in place of a total. */
+	final ?plan: String;
+
+	final ?total: String;
+	final ?wall: String;
+	final ?equivalent: String;
+
+	/** The first control pin no mutant proved. */
+	final ?unproved: String;
+
+}
+
+/** The structured record of an automatic mutation run: the verdicts it reused, and its summary once it has ended. */
+@:peg @:schema(anyparse.grammar.json.JsonFormat) @:ws typedef ResumeResult = { final resumed: Int; final ?summary: RunSummary; }
 
 @:build(anyparse.macro.Build.buildParser(dev.MutationResume.ResumeResult))
 @:nullSafety(Strict) private class ResumeResultParser {}
@@ -192,6 +205,13 @@ typedef ResumeTracks = {
 	public static function signOf(options: Null<ResumeOptions>): Null<BranchSign> {
 		final progress: Null<String> = options?.progress;
 		return progress == null ? null : new BranchSign(progress, SliceGate.AUTO_ROW);
+	}
+
+	/** Leave the summary of an ended run beside the reused count `path` holds already. */
+	public static function saveSummary(path: Null<String>, summary: RunSummary): Void {
+		if (path == null) return;
+		final result: ResumeResult = { resumed: readResult(path)?.resumed ?? 0, summary: summary };
+		File.saveContent(path, ResumeResultWriter.write(result, JsonFormat.instance.defaultWriteOptions));
 	}
 
 	private static function reusable(verdict: String): Bool {

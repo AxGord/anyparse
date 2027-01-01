@@ -72,7 +72,7 @@ typedef GateDemand = {
 @:nullSafety(Strict) final class SliceGate {
 
 	public static inline final USAGE: String = 'usage: dev slice-gate <worktree> [--baseline [--frozen <dir>]... [--infra-tree <dir>]...] '
-		+ '[--arm <NAME>]... [--allow-arm <NAME>]... [--no-arms] [--allow <gate>]... [--logs <dir>]';
+		+ '[--arm <NAME>]... [--allow-arm <NAME>]... [--no-arms] [--allow <gate>]... [--logs <dir>] | <worktree> --mutants [--logs <dir>]';
 
 	/** The most threads the arms phase takes. */
 	public static inline final ARMS_THREADS: Int = 3;
@@ -737,6 +737,7 @@ typedef GateDemand = {
 		for (name in options.allow) args.push('--allow=$name');
 		for (arm in options.allowArms) args.push('--allow-arm=$arm');
 		if (options.noArms) args.push('--no-arms');
+		if (options.mutantsFirst == true) args.push(MutantsFirst.FLAG);
 		if (threads != null) args.push('--threads=$threads');
 		return args;
 	}
@@ -745,6 +746,7 @@ typedef GateDemand = {
 		final args: Args = new Args(argv);
 		final baseline: Bool = args.flag('--baseline');
 		final noArms: Bool = args.flag('--no-arms');
+		final mutantsFirst: Bool = args.flag(MutantsFirst.FLAG);
 		final frozen: Array<String> = args.options('--frozen');
 		final infra: Array<String> = args.options('--infra-tree');
 		final arms: Array<String> = args.options('--arm');
@@ -771,13 +773,19 @@ typedef GateDemand = {
 			allow: allow,
 			allowArms: allowArms,
 			noArms: noArms,
+			mutantsFirst: mutantsFirst,
 			threads: threads != null && threads > 0 ? threads : null,
 			run: run
 		}, leaseModeOf(rows));
 		if (rows != null) return gate.runBranch(rows.split(','), threadsOption == null);
 		if (baseline) return gate.recordBaseline();
 		CpuMeter.begin(Path.join([logs, 'cpu']));
-		final code: Int = gate.check();
+		final code: Int = mutantsFirst
+			? MutantsFirst.run(gate._gate, () -> {
+				final self: String = gate.keepSelf();
+				if (gate.build()) gate.fanOut(self, [[AUTO_ROW]], [AUTO_ROW]);
+			})
+			: gate.check();
 		CpuMeter.end();
 		return code;
 	}

@@ -3,6 +3,7 @@ package unit.dev;
 import anyparse.query.StdResolver;
 import dev.MutantLedger.MutantEntry;
 import dev.MutantOperators.Mutant;
+import dev.MutantRecheck;
 import dev.MutationArm;
 import dev.MutationAuto;
 import dev.MutationCheck;
@@ -353,9 +354,11 @@ using StringTools;
 
 				Sys.putEnv('APQ_AUTO_FIXTURE_LOOSE', null);
 				Sys.putEnv('APQ_AUTO_FIXTURE_HANG', '1');
+				final record: RecordOptions = { file: dir.file('mutants-run.json'), recheck: false };
 				final proven: String = CliFixture.captureStdout(() ->
-					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+					Assert.equals(0, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot, null, record))
 				);
+				Assert.equals(0, MutantRecheck.read(record.file)?.mutants.length, 'a mutant that only proves a pin is not of the range');
 				Assert.isTrue(proven.contains('total: 1 mutant(s), 1 killed (0 hung), 0 survived'), proven);
 				Assert.isFalse(proven.contains(', reach '), proven);
 				Assert.isFalse(proven.contains('resumed:'), proven);
@@ -411,9 +414,14 @@ using StringTools;
 				Assert.isTrue(equivalent.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.zero'), equivalent);
 
 				cmd('haxe test-js-common.hxml -D fixture_idle -js $listing').at(repo).check();
+				final answer: String = dir.file('empty-result.json');
+				final asked: ResumeOptions = { store: null, progress: null, result: answer };
 				final empty: String = CliFixture.captureStdout(() ->
-					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot))
+					Assert.equals(1, MutationAuto.run(repo, 'HEAD..HEAD', '1', false, slot, asked))
 				);
+				final said: Null<RunSummary> = MutationResume.readResult(answer)?.summary;
+				Assert.stringContains(said?.plan ?? 'no plan line', empty);
+				Assert.stringContains('auto control $fixture:', said?.unproved ?? '');
 				Assert.isTrue(empty.contains('0 mutant(s)'), empty);
 				Assert.isFalse(empty.contains('total:'), empty);
 				Assert.isTrue(empty.contains('auto control $fixture: auto:autoexample.Score.SecondaryScore.idle'), empty);
@@ -550,7 +558,8 @@ using StringTools;
 			final candidates: String = dir.file('candidates');
 			File.saveContent(map, 'auto.1 17\n');
 			File.saveContent(candidates, 'auto.1\n');
-			final lines: Array<String> = MutationAuto.placeTracks(work, work, tracks, reached, asked);
+			final place: Mutant -> AutoPlace = mutant -> MutationAuto.placeOf(reached[MutationAuto.memberOf(mutant)]);
+			final lines: Array<String> = MutationAuto.placeTracks(work, work, tracks, place, asked);
 			final patch: String = Path.join([work, 'auto.1.patch']);
 			Assert.same([
 				MutationAuto.manifestLine('auto.1.proof.0', patch, 'test-exact:$first', ''),
@@ -580,7 +589,7 @@ using StringTools;
 			Assert.equals('the reach map does not name its member', outcomes[3].detail);
 			Assert.same([], MutationAuto.unprovedPins(asked, proofs));
 
-			Assert.same([], MutationAuto.placeTracks(work, work, [], [], []));
+			Assert.same([], MutationAuto.placeTracks(work, work, [], place, []));
 			Assert.equals(copies, File.getContent(map));
 			Assert.equals(names, File.getContent(candidates));
 		});

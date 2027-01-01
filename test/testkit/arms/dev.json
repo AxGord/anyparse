@@ -6337,8 +6337,8 @@
 			"name": "M-AUTO-SURVIVOR-PASSES",
 			"type": "dev.MutationAuto",
 			"method": "report",
-			"find": "if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) failing++;",
-			"replace": "if (false && !(controlMutants ?? []).contains(o.mutant)) failing++;",
+			"find": "if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) open.push(row);",
+			"replace": "if (false && !(controlMutants ?? []).contains(o.mutant)) open.push(row);",
 			"note": "a survivor no test kills and no ledger record accepts leaves the run green"
 		},
 		{
@@ -6441,7 +6441,7 @@
 			"name": "M-ARM-AUTO-DISPATCH",
 			"type": "dev.MutationArm",
 			"method": "main",
-			"find": "return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions());",
+			"find": "return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions(), kept);",
 			"replace": "return 0;",
 			"note": "--auto no longer hands its range to MutationAuto.run, so a range of no two commits is not refused"
 		},
@@ -6670,9 +6670,9 @@
 		{
 			"name": "M-AUTO-COMPOSED-BUILD-REFUSAL",
 			"type": "dev.MutationAuto",
-			"method": "execute",
-			"find": "if (!built.ready) return refuse('the composed build failed: see $dir');",
-			"replace": "if (!built.ready) return 0;",
+			"method": "submitted",
+			"find": "refuse('the composed build failed: see $dir');",
+			"replace": "return [];",
 			"note": "a failed composed build is treated as success"
 		},
 		{
@@ -6759,8 +6759,8 @@
 			"name": "M-AUTO-PIN-EMPTY-PASSES",
 			"type": "dev.MutationAuto",
 			"method": "report",
-			"find": "failing + missing.length > 0",
-			"replace": "failing > 0",
+			"find": "open.length + missing.length > 0",
+			"replace": "open.length > 0",
 			"note": "A control pin with zero runnable mutants leaves a passing report."
 		},
 		{
@@ -6895,7 +6895,7 @@
 			"name": "M-GATE-AUTO-OMIT-RESUMED",
 			"type": "dev.GateArms",
 			"method": "autoOutcome",
-			"find": "MutationResume.readResult(result)?.resumed",
+			"find": "'resumed: ${made.resumed} verdict(s)'",
 			"replace": "null",
 			"note": "The row must show how many generated track verdicts were reused."
 		},
@@ -9876,7 +9876,7 @@
 		{
 			"name": "M-MUTLEASE-AUTO-BUILD-UNLEASED",
 			"type": "dev.MutationAuto",
-			"method": "execute",
+			"method": "submitted",
 			"find": "job.tip, lease.build)",
 			"replace": "job.tip)",
 			"note": "the composed build of a run that holds no lease runs beside the pool"
@@ -11134,6 +11134,134 @@
 			"find": "_lines = lines;",
 			"replace": "_lines = [];",
 			"note": "the land stops at a stray file and the parent is not told which"
+		},
+		{
+			"name": "M-RECHECK-KEEPS-SURVIVOR",
+			"type": "dev.MutantRecheck",
+			"method": "stands",
+			"find": "accepted || _changed.length == 0",
+			"replace": "true",
+			"note": "a survivor keeps its verdict though a test class that may kill it changed"
+		},
+		{
+			"name": "M-RECHECK-KEEPS-KILL",
+			"type": "dev.MutantRecheck",
+			"method": "stands",
+			"find": "prior.fixtures.exists(fixture -> !_changed.contains(KillerOrder.classOf(fixture)))",
+			"replace": "true",
+			"note": "a kill by a class that changed since stands unread"
+		},
+		{
+			"name": "M-RECHECK-IGNORES-PINS",
+			"type": "dev.MutantRecheck",
+			"method": "standing",
+			"find": "prior != null && !pinned(member)",
+			"replace": "prior != null",
+			"note": "a mutant of a pinned member stands, so the pin has no proof in the run"
+		},
+		{
+			"name": "M-RECHECK-IGNORES-LEDGER",
+			"type": "dev.MutantRecheck",
+			"method": "standing",
+			"find": "MutantLedger.accepts(ledger, mutant.address, mutant.mutator)",
+			"replace": "false",
+			"note": "an accepted survivor asks for a build and a run"
+		},
+		{
+			"name": "M-RECHECK-SURVIVOR-RUNS-ALL",
+			"type": "dev.MutantRecheck",
+			"method": "placeOf",
+			"find": "prior.verdict == MutationAuto.SURVIVED && _changed.length > 0",
+			"replace": "false",
+			"note": "a survivor runs again under every class it outlived"
+		},
+		{
+			"name": "M-RECHECK-TAKES-ANY-CHANGE",
+			"type": "dev.MutantRecheck",
+			"method": "changedClasses",
+			"find": "!SuiteImpact.isTestClass(path) || gone.contains(path)",
+			"replace": "gone.contains(path)",
+			"note": "a change of the code is taken for a change of a test class"
+		},
+		{
+			"name": "M-RECHECK-TAKES-A-GONE-CLASS",
+			"type": "dev.MutantRecheck",
+			"method": "changedClasses",
+			"find": "!SuiteImpact.isTestClass(path) || gone.contains(path)",
+			"replace": "!SuiteImpact.isTestClass(path)",
+			"note": "a deleted test class is asked to kill again"
+		},
+		{
+			"name": "M-AUTO-RECHECK-NEVER",
+			"type": "dev.MutationAuto",
+			"method": "planned",
+			"find": "MutantRecheck.since(job.repo, job.base, job.tip, kept.file, plan.mutants)",
+			"replace": "null",
+			"note": "every run of the step is a whole one"
+		},
+		{
+			"name": "M-AUTO-RECORD-FORGETS-ITS-COMMIT",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "lastTip: job.tip",
+			"replace": "lastTip: ''",
+			"note": "the record does not say which commit its open rows are of"
+		},
+		{
+			"name": "M-AUTO-RECHECK-RUNS-ALL",
+			"type": "dev.MutationAuto",
+			"method": "execute",
+			"find": "recheck == null ? [] : recheck.standing(planned.mutants, ledger, pins.exists)",
+			"replace": "[]",
+			"note": "no verdict of the whole run stands in a recheck"
+		},
+		{
+			"name": "M-MUTANTS-FIRST-STALE-RECORD",
+			"type": "dev.MutantsFirst",
+			"method": "openOf",
+			"find": "record?.lastTip == head",
+			"replace": "true",
+			"note": "a run that crashed lists the open mutants of an earlier commit"
+		},
+		{
+			"name": "M-MUTANTS-FIRST-BUILDS-FOR-NONE",
+			"type": "dev.MutantsFirst",
+			"method": "run",
+			"find": "plan.mutants.length == 0",
+			"replace": "false",
+			"note": "a slice with no mutant pays for the build and the row"
+		},
+		{
+			"name": "M-GATE-MUTANTS-ON-A-RED-BUILD",
+			"type": "dev.SliceGate",
+			"method": "main",
+			"find": "if (gate.build()) gate.fanOut",
+			"replace": "gate.build(); gate.fanOut",
+			"note": "the mutants run on the binaries of an earlier commit when the build is red"
+		},
+		{
+			"name": "M-GATE-MUTANTS-FLAG-DROPPED",
+			"type": "dev.SliceGate",
+			"method": "branchArgs",
+			"find": "options.mutantsFirst == true",
+			"replace": "false",
+			"note": "the branch runs the row whole and into the gate log"
+		},
+		{
+			"name": "M-GATE-AUTO-RECHECKS-IN-THE-GATE",
+			"type": "dev.GateArms",
+			"method": "autoOutcome",
+			"find": "first ? ['--recheck'] : []",
+			"replace": "['--recheck']",
+			"note": "the verdict of the gate stands on verdicts of an earlier tree"
+		},
+		{
+			"name": "M-RECHECK-ANY-BASE",
+			"type": "dev.MutantRecheck",
+			"method": "since",
+			"find": "record.base != base",
+			"replace": "false",
+			"note": "a rebased slice stands on verdicts read over another base"
 		}
 	]
 }

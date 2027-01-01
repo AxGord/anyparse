@@ -39,6 +39,9 @@ typedef GateOptions = {
 
 	var noArms: Bool;
 
+	/** A run of the slice's own mutants ahead of its gate (`MutantsFirst`), which may stand on the last one's verdicts. */
+	var ?mutantsFirst: Bool;
+
 	/** The threads a heavy row (the suite's shards, the arms' jobs) may take, or null for each tool's own default. */
 	var threads: Null<Int>;
 

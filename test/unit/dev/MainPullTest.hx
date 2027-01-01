@@ -5,6 +5,7 @@ import anyparse.grammar.json.JValueTools;
 import dev.Binaries;
 import dev.MainPull;
 import dev.MainPush;
+import dev.MutantRecheck;
 import dev.PrivateDeclaration;
 import devkit.Args;
 import devkit.Command;
@@ -180,7 +181,7 @@ private typedef SyncedSlice = {
 		for (point => next in ['sync_start' => 'baseline_kept', 'sync_gate' => 'gate_baseline']) withSlice(slice -> {
 			edited(slice, SETTLED);
 			landElsewhere(slice.world, [SETTLED => THEIRS, 'theirs.txt' => THEIRS]);
-			Assert.same([point, '${point}_probe', '${point}_run', next], walked(slice, point), slice.out);
+			Assert.same(throughARebase(point, next), walked(slice, point), slice.out);
 			Assert.equals(slice.world.onOrigin('main'), CloudResultFixture.git(slice.tree, ['rev-parse', 'HEAD^']));
 			Assert.equals('by the driver\n', File.getContent('${slice.tree}/$SETTLED'));
 			Assert.equals('pull\ntools\ndriver $SETTLED\n', calls(slice));
@@ -197,7 +198,7 @@ private typedef SyncedSlice = {
 			slice.context['sync_from'] = point == 'sync_gate' ? 'start' : 'gate';
 			for (file in [SETTLED, LEFT]) edited(slice, file);
 			landElsewhere(slice.world, [SETTLED => THEIRS, LEFT => THEIRS]);
-			Assert.same([point, '${point}_probe', '${point}_run', 'sync_conflict'], walked(slice, point), slice.out);
+			Assert.same(throughARebase(point, 'sync_conflict'), walked(slice, point), slice.out);
 			Assert.stringContains(PULLED, slice.out);
 			Assert.stringContains('conflict: $LEFT', slice.out);
 			Assert.isFalse(slice.out.contains('conflict: $SETTLED'), slice.out);
@@ -275,6 +276,42 @@ private typedef SyncedSlice = {
 				said = exception.message;
 			Assert.equals('unknown option --tool', said);
 			Assert.equals(at, world.head());
+		});
+	}
+
+	/** A rebase would make every mutant run again, so a main that moved waits while tests alone close the open ones. */
+	@:pin('guard')
+	public function testAMainThatMovedWaitsWhileTestsCloseTheOpenMutants(): Void {
+		withSlice(slice -> {
+			function head(): String return CloudResultFixture.git(slice.tree, ['rev-parse', 'HEAD']);
+			final base: String = CloudResultFixture.git(slice.tree, ['rev-parse', 'HEAD^']);
+			final logs: String = '${slice.tree}-logs/slice-gate';
+			final tip: String = head();
+			function record(from: String, open: Array<String>): Void MutantRecheck.save('$logs/${MutantRecheck.FILE}', {
+				base: from,
+				tip: tip,
+				mutants: [],
+				lastTip: tip,
+				open: open
+			});
+			FileSystem.createDirectory(logs);
+			landElsewhere(slice.world, ['theirs.txt' => THEIRS]);
+			record(base, ['SURVIVED a row']);
+			Assert.same(['sync_gate', 'sync_gate_probe', 'sync_gate_hold', 'gate_baseline'], walked(slice, 'sync_gate'), slice.out);
+			Assert.equals(tip, head(), 'the slice stands on its base');
+			Assert.equals('sync_gate_hold', stepped(slice, WORKER, 'sync_gate_probe'));
+			for (ready in [() -> record(base, []), () -> record(tip, ['SURVIVED a row'])]) {
+				ready();
+				Assert.equals('sync_gate_run', stepped(slice, WORKER, 'sync_gate_hold'));
+			}
+			record(base, ['SURVIVED a row']);
+			FileSystem.createDirectory('${slice.tree}/src');
+			File.saveContent('${slice.tree}/src/code.txt', 'code\n');
+			CloudResultFixture.tell(slice.tree, ['add', 'src/code.txt']);
+			CloudResultFixture.tell(slice.tree, ['commit', '--quiet', '--amend', '--no-edit']);
+			Assert.same(
+				throughARebase('sync_gate', 'gate_baseline'), walked(slice, 'sync_gate'), 'the code changed: every mutant runs anyway'
+			);
 		});
 	}
 
@@ -394,6 +431,12 @@ private typedef SyncedSlice = {
 			case _:
 		}
 		return JValueTools.stringAt(reply, 'target') ?? '';
+	}
+
+	/** The states of a sync that rebases from `point`: the one before a gate first asks whether the open mutants hold it. */
+	private static function throughARebase(point: String, next: String): Array<String> {
+		final hold: Array<String> = point == 'sync_gate' ? ['sync_gate_hold'] : [];
+		return [point, '${point}_probe'].concat(hold).concat(['${point}_run', next]);
 	}
 
 }

@@ -2,7 +2,7 @@ name: slice-worker
 description: >-
   One anyparse slice in its own worktree (the session cwd: <root>/<ID> made by
   slice-pipeline, default <parent of the main checkout>/.wt/anyparse/<ID>; or /tmp/hxqb-<ID> made by
-  the older slice-campaign): orient → baseline [exec] → implement → gate [exec
+  the older slice-campaign): orient → baseline [exec] → implement → the slice's own mutants [exec] → gate [exec
   dev slice-gate] → fix ×3 → report. The engine runs every heavy command; the
   agent writes code and transitions.
 initial: orient
@@ -166,8 +166,26 @@ states:
       sync_report: "{{stdout}}"
     cases:
       "0": gate_baseline
-      "10": sync_gate_run
+      "10": sync_gate_hold
     default: sync_failed
+
+  sync_gate_hold:
+    station: false
+    type: exec
+    # A main that moved waits while the worker closes the open mutants by tests alone: a rebase changes the base, and then every
+    # mutant runs again instead of the open ones. The gate judges the slice over its base, and the land rebases it in any case.
+    command: |-
+      f="$(pwd -P)-logs/slice-gate/mutants-run.json"; [ -f "$f" ] || exit 0
+      read -r base tip open <<END
+      $(node -e 'try{const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(r.base,r.tip,r.open.length)}catch(e){console.log("- - 0")}' "$f")
+      END
+      [ "$open" -gt 0 ] && [ "$base" = "$(git merge-base HEAD main)" ] && git diff --quiet "$tip" HEAD -- src tools/src 2>/dev/null || exit 0
+      echo "main moved; the rebase waits until the slice's open mutants are closed"; exit 20
+    timeout: 30000
+    cases:
+      "0": sync_gate_run
+      "20": gate_baseline
+    default: sync_gate_run
 
   sync_gate_run:
     station: false
@@ -243,7 +261,7 @@ states:
       echo "baseline was on ${have:-?}, the branch is now on $(git rev-parse --short "$want") — retaking"; exit 10
     timeout: 30000
     cases:
-      "0": gate
+      "0": mutants_first
       "10": rebaseline
     default: rebaseline
 
@@ -333,7 +351,7 @@ states:
     timeout: 3600000
     # No step lease, as in `isolate` and `gate`: slice-gate leases each branch itself, a baseline the cache holds asks no threads, and a branch's wait counts in this timeout.
     cases:
-      "0": gate
+      "0": mutants_first
     default: isolate_failed
 
   rebaseline_start:
@@ -635,6 +653,54 @@ states:
     max_output: 12288
     on_success: implement
     on_error: implement
+
+  mutants_first:
+    type: exec
+    # The slice's own generated mutants before the gate, alone. The commit stands and is synced, so the gate's `mutation-auto` row
+    # finds the verdicts and the reach of a whole run of it in the store. The gate stays the verdict: whatever this step cannot
+    # answer (a refusal, a red build, a timeout) goes on to it.
+    command: |-
+      tree=$(pwd -P); logs="$tree-logs/slice-gate"; mkdir -p "$logs"
+      [ -z "$(find tools/src -name '*.hx' -newer bin/dev.js -print -quit)" ] || haxe tools/dev.hxml > "$logs/dev-rebuild.log" 2>&1 || { echo "bin/dev.js is stale and its rebuild failed — $logs/dev-rebuild.log"; exit 2; }
+      export APQ_BIN="$tree/bin/apq.js"
+      node bin/dev.js slice-gate "$tree" --mutants > "$logs/mutants-first.txt" 2>&1; rc=$?
+      cat "$logs/mutants-first.txt"
+      exit $rc
+    # No step lease, as in `gate`: each build, reach shard and kill slot takes its own.
+    timeout: 5400000
+    max_output: 24576
+    on_timeout: gate
+    cases:
+      "0": gate
+      "1": mutants_open
+    default: gate
+
+  mutants_open:
+    max_visits: 5
+    on_exhausted: gate
+    full_on_revisit: true
+    prompt: |-
+      The gate has not run. Your slice's own generated mutants ran first, and these are still open (round {{visits.mutants_open}} of 5,
+      then the gate runs whatever is left; the whole list is in {{context.cwd}}-logs/slice-gate/mutants-first.txt):
+      {{stdout}}
+
+      A row is the verdict, the operator, the line and the site `<Type>#<member>@<Kind>:<index>`.
+      `SURVIVED`: add a test of the behavior it exposes. When the mutation is equivalent or defensive, use
+      `node bin/dev.js mutant-accept '<Type>#<member>@<Kind>:<index>' --operator <name> --reason '<why>'`, with the equivalent
+      behavior or the unreachable input in the reason. A test whose only purpose is killing the mutation is not a behavior test.
+      `NOT-RUN`: no test can answer it; a declared arm that cuts the member does. `auto control …`: the named fixture does not
+      kill its own pin's mutant. Any other verdict is an error of the run: read its row in
+      {{context.cwd}}-logs/slice-gate/mutants-first.log.
+
+      Close the WHOLE list, then transition `check` with `set: {test_filter: …, check_build: test}` when you added or edited a test
+      (it returns to `implement`, whose `gate` commits), else `gate`; the commit step amends the slice commit. While you change only
+      `*Test.hx` classes, arms and acceptances, the next run takes the open mutants and those killed only by a class you changed; an
+      edit of the code, a fixture or a shared test helper runs them all again. This is not a fix round of the gate.
+    transitions:
+      gate: commit
+      check: check
+      rescore: rescore_wip
+      blocked: blocked
 
   gate:
     type: exec

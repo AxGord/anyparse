@@ -7,6 +7,7 @@ import dev.ArmRegistry.ArmRecord;
 import dev.MutantLedger.MutantEntry;
 import dev.MutantOperators.Mutant;
 import dev.MutantOperators.MutantPlan;
+import dev.MutantRecheck.RecordOptions;
 import dev.MutantSite.MutantAddress;
 import dev.MutationArm.ArmBinaries;
 import dev.MutationArm.ArmCut;
@@ -17,6 +18,7 @@ import dev.MutationCheck.CheckOutcome;
 import dev.MutationCheck.TrackVerdict;
 import dev.MutationReach.MemberReach;
 import dev.MutationReach.ReachMap;
+import dev.MutationResume.RunSummary;
 import dev.MutationSchemaBuild.ComposedBuild;
 import dev.MutationSchemaBuild.CopyLoss;
 import devkit.AutoKiller;
@@ -57,8 +59,13 @@ typedef AutoOutcome = {
 	final ?failedFixtures: Array<String>;
 }
 
-/** A run's report: its lines and the status it answers. */
-typedef AutoReport = { final lines: Array<String>; final status: Int; }
+/** A run's report: its lines, those its gate's table shows, what fails it (a row per open mutant or pin) and the status it answers. */
+typedef AutoReport = {
+	final lines: Array<String>;
+	final summary: RunSummary;
+	final open: Array<String>;
+	final status: Int;
+}
 
 /** One phase of a run: its name, its wall in seconds and the thread-seconds it held. */
 typedef AutoPhase = { final name: String; final seconds: Float; final held: Float; }
@@ -75,6 +82,7 @@ typedef AutoTrack = {
 
 /** One `--auto` run: the repository, the two commits, the work directory and what the run was asked. */
 typedef AutoJob = {
+
 	final repo: String;
 	final range: String;
 	final base: String;
@@ -86,6 +94,20 @@ typedef AutoJob = {
 	final slotExecutable: Null<String>;
 	final resumeOptions: Null<MutationResume.ResumeOptions>;
 	final phases: Array<AutoPhase>;
+
+	/** Where the run keeps its verdicts, when its caller wants them kept. */
+	final ?record: RecordOptions;
+
+}
+
+/** The mutants of one run that go to the check: how each is placed, and the commit's checkout their cuts are rendered in. */
+private typedef AutoScope = {
+	final range: Array<Mutant>;
+	final mutants: Array<Mutant>;
+	final place: Mutant -> AutoPlace;
+	final pins: Map<String, Array<String>>;
+	final gen: String;
+	final started: Float;
 }
 
 /**
@@ -128,7 +150,8 @@ typedef AutoJob = {
 
 	/** Run the generated mutants of `range` and print the report; answers 0, 1 when a survivor or an error stands, 2 on a refusal. */
 	public static function run(
-		repo: String, range: String, jobs: Null<String>, keep: Bool, ?slotExecutable: String, ?resumeOptions: MutationResume.ResumeOptions
+		repo: String, range: String, jobs: Null<String>, keep: Bool, ?slotExecutable: String, ?resumeOptions: MutationResume.ResumeOptions,
+		?record: RecordOptions
 	): Int {
 		MutationResume.saveResult(resumeOptions?.result, 0);
 		switch MutationCheck.jobsFor(jobs, PoolLease.threads(), Os.cpus().length, Os.totalmem()) {
@@ -158,7 +181,8 @@ typedef AutoJob = {
 			keep: keep,
 			slotExecutable: slotExecutable,
 			resumeOptions: resumeOptions,
-			phases: []
+			phases: [],
+			record: record
 		};
 		final status: Int = try {
 			planned(job, started);
@@ -202,7 +226,7 @@ typedef AutoJob = {
 		final members: Array<String> = [];
 		for (o in outcomes) members.pushUnique(o.member);
 		final totals: Map<String, Int> = [];
-		var failing: Int = 0;
+		final open: Array<String> = [];
 		for (member in members) {
 			final own: Array<AutoOutcome> = outcomes.filter(o -> o.member == member);
 			final counts: Map<String, Int> = [];
@@ -212,13 +236,11 @@ typedef AutoJob = {
 					? ACCEPTED : o.verdict;
 				counts[verdict] = (counts[verdict] ?? 0) + 1;
 				totals[verdict] = (totals[verdict] ?? 0) + 1;
-				if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) failing++;
-				if (verdict != KILLED && verdict != EQUIVALENT)
-					rows.push(
-						'  ${verdict.rpad(' ', VERDICT_WIDTH)} ${o.mutant.mutator.rpad(' ', OPERATOR_WIDTH)} line ${o.mutant.line}  '
-						+ MutantSite.spell(o.mutant.address)
-						+ (o.detail == '' ? '' : '  ${o.detail}')
-					);
+				final row: String = '${verdict.rpad(' ', VERDICT_WIDTH)} ${o.mutant.mutator.rpad(' ', OPERATOR_WIDTH)} line ${o.mutant.line}  '
+					+ MutantSite.spell(o.mutant.address)
+					+ (o.detail == '' ? '' : '  ${o.detail}');
+				if (fails(verdict) && !(controlMutants ?? []).contains(o.mutant)) open.push(row);
+				if (verdict != KILLED && verdict != EQUIVALENT) rows.push('  $row');
 			}
 			lines.push('member $member: ${own.length} mutant(s), ${tallyOf(counts)}');
 			for (row in rows) lines.push(row);
@@ -230,21 +252,29 @@ typedef AutoJob = {
 			final made: Array<AutoOutcome> = outcomes.filter(o -> o.mutant.mutator == op);
 			'$op ${made.count(o -> o.verdict == EQUIVALENT)}/${made.length}';
 		});
-		lines.push('equivalent, dropped unrun: ${shares.join(', ')}');
-		lines.push('total: ${outcomes.length} mutant(s), ${tallyOf(totals)}${uncheckedNote(outcomes, controlMutants)}');
+		final equivalent: String = 'equivalent, dropped unrun: ${shares.join(', ')}';
+		final total: String = 'total: ${outcomes.length} mutant(s), ${tallyOf(totals)}${uncheckedNote(outcomes, controlMutants)}';
 		var wall: Float = 0;
 		var held: Float = 0;
 		for (phase in phases) {
 			wall += phase.seconds;
 			held += phase.held;
 		}
-		lines.push(
-			'wall ${Math.round(wall)}s ('
+		final took: String = 'wall ${Math.round(wall)}s ('
 			+ phases.map(p -> '${p.name} ${Math.round(p.seconds)}s').join(', ')
-			+ '), thread-seconds ${Math.round(held)}'
-		);
+			+ '), thread-seconds ${Math.round(held)}';
 		final missing: Array<String> = pins == null ? [] : unprovedPins(pins, proofs ?? outcomes);
-		return { lines: lines.concat(missing), status: failing + missing.length > 0 ? 1 : 0 };
+		return {
+			lines: lines.concat([equivalent, total, took]).concat(missing),
+			summary: {
+				total: total,
+				wall: took,
+				equivalent: equivalent,
+				unproved: missing[0]
+			},
+			open: open.concat(missing),
+			status: open.length + missing.length > 0 ? 1 : 0
+		};
 	}
 
 	/**
@@ -338,6 +368,10 @@ typedef AutoJob = {
 		return map.text;
 	}
 
+	public static function memberOf(mutant: Mutant): String {
+		return '${mutant.address.type}.${mutant.address.member}';
+	}
+
 	/** The plan of the job's range, its reach map, then the run. */
 	private static function planned(job: AutoJob, started: Float): Int {
 		final listing: Result = cmd('node ${job.bins.test} --list-pins').at(job.repo).run();
@@ -358,30 +392,76 @@ typedef AutoJob = {
 		final planning: Float = Sys.time() - started;
 		job.phases.push({ name: 'plan', seconds: planning, held: planning });
 		final count: Int = plan.mutants.length + plan.controlMutants.length;
-		Sys.println('auto-mutants of ${job.range}: $count mutant(s), ${plan.unmapped.length} member(s) unmapped');
+		final found: String = 'auto-mutants of ${job.range}: $count mutant(s), ${plan.unmapped.length} member(s) unmapped';
+		Sys.println(found);
 		if (count == 0) {
 			final missing: Array<String> = unprovedPins(pins, []);
 			for (line in missing) Sys.println(line);
+			MutationResume.saveSummary(job.resumeOptions?.result, { plan: found, unproved: missing[0] });
 			return missing.length == 0 ? 0 : 1;
 		}
 		final lease: MutationLease = MutationLease.ofEnvironment(job.repo);
+		final kept: Null<RecordOptions> = job.record;
+		final recheck: Null<MutantRecheck> = kept == null || !kept.recheck
+			? null : MutantRecheck.since(job.repo, job.base, job.tip, kept.file, plan.mutants);
 		final reach: Map<String, MemberReach> = [];
-		if (plan.mutants.length > 0) {
+		if (recheck == null && plan.mutants.length > 0) {
 			final map: Null<String> = reachMap(job, lease);
 			if (map == null) return refuse('no reach map of ${job.tip} against ${job.base}');
 			for (member => reached in MutationReach.readMap(map)) reach[member] = reached;
 		}
-		return execute(job, plan, reach, pins, lease);
+		return execute(job, plan, recheck?.placeOf ?? (mutant -> placeOf(reach[memberOf(mutant)])), pins, lease, recheck);
 	}
 
 	private static function execute(
-		job: AutoJob, planned: MutantPlan, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>, lease: MutationLease
+		job: AutoJob, planned: MutantPlan, place: Mutant -> AutoPlace, pins: Map<String, Array<String>>, lease: MutationLease,
+		recheck: Null<MutantRecheck>
 	): Int {
-		final mutants: Array<Mutant> = planned.mutants.concat(planned.controlMutants);
-		final rendering: Float = Sys.time();
+		final started: Float = Sys.time();
 		final gen: String = Path.join([job.workroot, 'gen']);
 		final added: Result = cmd('git -C ${job.repo} worktree add --detach --quiet $gen ${job.tip}').run();
 		if (!added.ok) return refuse('scratch worktree failed: ${MutationSlot.oneLine(added.err + added.failure)}');
+		final ledger: Array<MutantEntry> = MutantLedger.read(gen);
+		final registry: String = Path.join([gen, ArmRegistry.DIRECTORY]);
+		final armed: Map<String, Array<String>> = armsByMember(FileSystem.exists(registry) ? ArmRegistry.read(registry) : []);
+		final standing: Array<AutoOutcome> = recheck == null ? [] : recheck.standing(planned.mutants, ledger, pins.exists);
+		final stood: Array<Mutant> = standing.map(end -> end.mutant);
+		final mutants: Array<Mutant> = planned.mutants.concat(planned.controlMutants).filter(mutant -> !stood.contains(mutant));
+		if (recheck != null)
+			Sys.println('rechecked: ${mutants.length} mutant(s), ${standing.length} verdict(s) of ${recheck.record.tip} stand');
+		final proofs: Array<AutoOutcome> = [];
+		final ran: Null<Array<AutoOutcome>> = mutants.length == 0 ? [] : submitted(job, {
+			range: planned.mutants,
+			mutants: mutants,
+			place: place,
+			pins: pins,
+			gen: gen,
+			started: started
+		}, lease, proofs);
+		if (ran == null) return 2;
+		final ends: Array<AutoOutcome> = standing.concat(ran);
+		final report: AutoReport = report(ends.map(leftToArm.bind(_, armed)), ledger, job.phases, planned.controlMutants, pins, proofs);
+		for (line in report.lines) Sys.println(line);
+		MutationResume.saveSummary(job.resumeOptions?.result, report.summary);
+		final kept: Null<RecordOptions> = job.record;
+		if (kept != null) MutantRecheck.save(kept.file, {
+			base: job.base,
+			tip: recheck?.record.tip ?? job.tip,
+			mutants: recheck?.record.mutants
+			?? [ for (end in ends) if (planned.mutants.contains(end.mutant)) MutantRecheck.recorded(end, place(end.mutant)) ],
+			lastTip: job.tip,
+			open: report.open
+		});
+		return report.status;
+	}
+
+	/** The ends of the scope's mutants, rendered, built together and checked, the proofs of pins added to `proofs`; null on a refusal. */
+	private static function submitted(
+		job: AutoJob, scope: AutoScope, lease: MutationLease, proofs: Array<AutoOutcome>
+	): Null<Array<AutoOutcome>> {
+		final mutants: Array<Mutant> = scope.mutants;
+		final pins: Map<String, Array<String>> = scope.pins;
+		final gen: String = scope.gen;
 		// the private engine renders the cuts, through every `hxq` this run starts
 		Sys.putEnv('APQ_BIN', job.bins.apq);
 		Sys.putEnv('APQ_NO_CONFIG_WARN', '1');
@@ -406,11 +486,8 @@ typedef AutoJob = {
 			if (pins.exists(memberOf(mutant))) name => AutoKillerReader.selectorOf(mutant.address.type, mutant.address.member);
 		} ];
 		final targets: Null<Map<String, ArmTarget>> = MutationArm.render(arm, cuts, gen, job.workroot, cores, selectors);
-		if (targets == null) return 2;
+		if (targets == null) return null;
 		final rendered: Array<String> = MutationArm.splitRendered(names, cuts, targets).rendered;
-		final ledger: Array<MutantEntry> = MutantLedger.read(gen);
-		final registry: String = Path.join([gen, ArmRegistry.DIRECTORY]);
-		final armed: Map<String, Array<String>> = armsByMember(FileSystem.exists(registry) ? ArmRegistry.read(registry) : []);
 		final plan: SchemaPlan = MutationArm.schemaPlan(job.repo, rendered, targets, gen, job.workroot);
 		final rows: Map<String, Int> = [ for (i => name in plan.candidates) name => i + 1 ];
 		final identities: Map<String, Int> = addIdentities(plan, targets, gen, job.workroot);
@@ -419,11 +496,14 @@ typedef AutoJob = {
 		cmd('git -C ${job.repo} worktree remove --force $gen').run();
 		cmd('git -C ${job.repo} worktree prune').run();
 		final building: Float = Sys.time();
-		job.phases.push({ name: 'render', seconds: building - rendering, held: (building - rendering) * cores });
+		job.phases.push({ name: 'render', seconds: building - scope.started, held: (building - scope.started) * cores });
 		final built: ComposedBuild = MutationSchemaBuild.build(job.repo, dir, job.tip, lease.build);
 		final compiling: Float = Sys.time() - building;
 		job.phases.push({ name: 'build', seconds: compiling, held: compiling });
-		if (!built.ready) return refuse('the composed build failed: see $dir');
+		if (!built.ready) {
+			refuse('the composed build failed: see $dir'); // noqa: unused-return-value
+			return null;
+		}
 		final output: String = File.getContent(Path.join([dir, 'test.js']));
 		final ids: Map<String, Int> = MutationSchemaBuild.copiesOf(File.getContent(Path.join([dir, 'map'])));
 		final tracks: Array<AutoTrack> = [ for (i => name in names) {
@@ -435,18 +515,14 @@ typedef AutoJob = {
 				name: name,
 				mutant: mutant,
 				copy: id,
-				range: i < planned.mutants.length,
+				range: scope.range.contains(mutant),
 				decided: unrun(mutant, target, copyIn(id, rows[name], identity, built.losses), identity, output),
 				proofs: []
 			};
 		} ];
-		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, reach, pins);
+		final lines: Array<String> = placeTracks(job.workroot, dir, tracks, scope.place, pins);
 		final checked: Null<CheckOutcome> = lines.length == 0 ? null : check(job, dir, lines, tracks, lease);
-		final proofs: Array<AutoOutcome> = [];
-		final outcomes: Array<AutoOutcome> = outcomesOf(tracks, checked?.verdicts ?? [], proofs).map(leftToArm.bind(_, armed));
-		final report: AutoReport = report(outcomes, ledger, job.phases, planned.controlMutants, pins, proofs);
-		for (line in report.lines) Sys.println(line);
-		return report.status;
+		return outcomesOf(tracks, checked?.verdicts ?? [], proofs);
 	}
 
 	private static function check(
@@ -521,10 +597,6 @@ typedef AutoJob = {
 		};
 	}
 
-	private static function memberOf(mutant: Mutant): String {
-		return '${mutant.address.type}.${mutant.address.member}';
-	}
-
 	private static function tallyOf(counts: Map<String, Int>): String {
 		final known: Array<String> = [
 			KILLED,
@@ -567,7 +639,7 @@ typedef AutoJob = {
 	}
 
 	private static function placeTracks(
-		workroot: String, dir: String, tracks: Array<AutoTrack>, reach: Map<String, MemberReach>, pins: Map<String, Array<String>>
+		workroot: String, dir: String, tracks: Array<AutoTrack>, place: Mutant -> AutoPlace, pins: Map<String, Array<String>>
 	): Array<String> {
 		final lines: Array<String> = [];
 		final proofCopies: Array<String> = [];
@@ -586,7 +658,7 @@ typedef AutoJob = {
 				track.proofs.push({ name: name, fixture: fixture });
 			}
 			if (!track.range) continue;
-			switch placeOf(reach[member]) {
+			switch place(track.mutant) {
 				case Track(filter, killers):
 					lines.push(manifestLine(track.name, patch, filter, killers));
 				case Unreached:

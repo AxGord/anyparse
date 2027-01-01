@@ -8,6 +8,7 @@ import anyparse.proc.ProcessSpawn;
 import anyparse.query.ArmTypePath;
 import anyparse.query.LexicalRegions;
 import anyparse.util.Compare;
+import dev.MutantRecheck.RecordOptions;
 import devkit.Args;
 import devkit.AutoKiller.AutoKillerReader;
 import devkit.Cmd.cmd;
@@ -104,7 +105,7 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 
 	public static inline final USAGE: String = 'usage: dev mutation-arm <ARM>... | --all | --list [--jobs N] [--fast] [--keep] [--check-apply] '
 		+ '[--apply-only] [--working-tree] [--repo <tree>] | --reach <commit> [--base <rev>] [--out <file>] [--keep] | --auto-list <base>..<tip> '
-		+ '| --auto <base>..<tip> [--jobs N] [--keep]';
+		+ '| --auto <base>..<tip> [--jobs N] [--keep] [--record <file> [--recheck]]';
 
 	/** The verdict word of a row for an arm whose cut did not render: it is not a track, so no tally counts it. */
 	public static inline final APPLY_FAIL: String = 'APPLY-FAIL';
@@ -162,8 +163,11 @@ typedef RunState = { var schema: Null<SchemaRun>; }
 		if (auto != null) {
 			final autoJobs: Null<String> = args.option('--jobs');
 			final autoKeep: Bool = args.flag(KEEP_FLAG);
+			final record: Null<String> = args.option('--record');
+			final recheck: Bool = args.flag('--recheck');
 			args.done();
-			return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions());
+			final kept: Null<RecordOptions> = record == null ? null : { file: record, recheck: recheck };
+			return MutationAuto.run(repo, auto, autoJobs, autoKeep, null, MutationResume.takeOptions(), kept);
 		}
 		final reach: Null<String> = args.option('--reach');
 		if (reach != null) {

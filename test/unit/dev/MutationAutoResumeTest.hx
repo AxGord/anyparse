@@ -100,7 +100,13 @@ import unit.cli.CliFixture;
 					Assert.equals(1, MutationAuto.run(repo, range, '1', false, wrapper, options))
 				);
 				Assert.stringContains('resumed: 1 verdict(s)', second);
-				Assert.equals(1, MutationResume.readResult(result)?.resumed);
+				final told: Null<ResumeResult> = MutationResume.readResult(result);
+				Assert.equals(1, told?.resumed, 'the summary of the ended run keeps the count');
+				for (line in [told?.summary?.total, told?.summary?.wall, told?.summary?.equivalent])
+					Assert.stringContains(line ?? 'no such line', second);
+				Assert.isNull(told?.summary?.unproved);
+				for (phase in ['plan ', 'render ', 'build ', 'runs '])
+					Assert.stringContains(phase, told?.summary?.wall ?? '', 'the wall names every phase');
 				Assert.stringContains('1 killed (1 hung)', second);
 				Assert.stringContains('1 survived', second);
 				final both: Array<String> = File.getContent(calls).split('\n').slice(0, -1);
