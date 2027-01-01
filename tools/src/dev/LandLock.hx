@@ -10,11 +10,14 @@ import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+/** The `anyparse-land` lock was not free within the wait: whoever holds it is at work, and nothing ran here. */
+@:nullSafety(Strict) final class LandLockBusy extends Exception {}
+
 /**
- * The one answer to "how does a process that is not `dev land` hold the land's lock around its own work": `dev land` runs
- * under the workflow's `anyparse-land` pool lock for the whole landing, so main moves only under it; a commit on main made
- * inside `hold` waits for a landing in flight and never moves main between a landing's `open` and `advance`. The lock is
- * the pool's own (`wf-run --lock`), never a second one.
+ * The one answer to "how does a process hold the land's lock around its own work": main moves only under the pool lock
+ * `anyparse-land`. A landing holds it around its steps (`dev land --lock-wait`, or a workflow exec that leases it for the whole
+ * command), and a commit on main made inside `hold` waits for a landing in flight and never moves main between a landing's
+ * `open` and `advance`. The lock is the pool's own (`wf-run --lock`), never a second one: the release holds the same.
  */
 @:nullSafety(Strict) final class LandLock {
 
@@ -27,8 +30,8 @@ import sys.io.File;
 	/** The pool lock every landing runs under. */
 	public static final NAME: String = 'anyparse-land';
 
-	/** The seconds the holder may outlive the wait: the work that runs under the lock is short. */
-	private static inline final GRACE: Int = 300;
+	/** What the work under the lock may take, in seconds, when the caller names no bound of its own: a commit is short. */
+	private static inline final SHORT_WORK: Int = 300;
 
 	private static inline final POLL_MS: Int = 100;
 
@@ -46,10 +49,13 @@ import sys.io.File;
 	/**
 	 * `work`, run while this process holds the `anyparse-land` lock through the `wf-run` at `wfRun`. Waits at most
 	 * `waitSeconds` for a landing to release it and says so through `say` once the wait shows; throws when the lock is not
-	 * granted, and has released it whatever `work` does. The holder is tethered to this process, so a process killed
-	 * outright releases the lock too.
+	 * granted (`LandLockBusy` when the wait ran out), and has released it whatever `work` does. The holder is tethered to this
+	 * process, so a process killed outright releases the lock too; it is ended `workSeconds` past the longest wait, so a caller
+	 * whose work is long names its bound, and a lock that ended before the work did is said.
 	 */
-	public static function hold<T>(wfRun: String, waitSeconds: Int, label: String, say: String -> Void, work: () -> T): T {
+	public static function hold<T>(
+		wfRun: String, waitSeconds: Int, label: String, say: String -> Void, work: () -> T, workSeconds: Int = SHORT_WORK
+	): T {
 		return TempDir.with(dir -> {
 			final granted: String = dir.file('granted');
 			final release: String = dir.file('release');
@@ -69,7 +75,7 @@ import sys.io.File;
 				granted,
 				release
 			])
-				.timeout((waitSeconds + GRACE) * MS_PER_SECOND)
+				.timeout((waitSeconds + workSeconds) * MS_PER_SECOND)
 				.tethered();
 			final batch: PendingRuns = holder.background();
 			final began: Float = Date.now().getTime();
@@ -77,11 +83,9 @@ import sys.io.File;
 			while (!FileSystem.exists(granted)) {
 				if (!batch.running()) {
 					final ended: Result = holder.answer(batch);
-					throw new Exception(
-						ended.status == BUSY
-							? 'a landing holds the $NAME lock for more than $waitSeconds s'
-							: 'the $NAME lock was not granted: ${ended.firstError()}'
-					);
+					throw ended.status == BUSY
+						? new LandLockBusy('a landing holds the $NAME lock for more than $waitSeconds s')
+						: new Exception('the $NAME lock was not granted: ${ended.firstError()}');
 				}
 				if (!told && Date.now().getTime() - began > SAY_AFTER_MS) {
 					say('waiting for the $NAME lock (up to $waitSeconds s): a landing holds it');
@@ -97,7 +101,8 @@ import sys.io.File;
 			catch (exception: Exception)
 				failure = exception;
 			File.saveContent(release, '');
-			holder.answer(batch);
+			final ended: Result = holder.answer(batch);
+			if (!ended.ok) say('the $NAME lock ended before the work under it did: ${ended.firstError()}');
 			if (failure != null) throw failure;
 			return box[0];
 		});
@@ -142,6 +147,11 @@ import sys.io.File;
 			if (left != right) return left > right;
 		}
 		return false;
+	}
+
+	/** The `wf-run` of this process: `locate` over its environment. */
+	public static function installed(): Null<String> {
+		return locate(Sys.getEnv('WF_PLUGIN_ROOT'), Sys.getEnv('HOME'));
 	}
 
 	private static function children(dir: String): Array<String> {

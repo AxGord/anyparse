@@ -3,7 +3,7 @@ description: >-
   One anyparse slice, a child session of slice-dispatch driven by the dispatcher
   agent itself: claim → cloud_route [a result a cloud session returned goes
   straight to the land, a fix round of one to fixes] → prepare [exec worktree] → work (slice-worker agent) →
-  review (slice-review) → land [exec dev land under the anyparse-land lock] →
+  review (slice-review) → land [exec dev land, which takes the anyparse-land lock itself] →
   bookkeeping → cleanup [exec] → drop_logs [detached exec] → done. The worker's and
   reviewer's sessions are started here. Claude agents are linked to their sessions, so
   a resume names who to wake.
@@ -1705,15 +1705,16 @@ states:
   land:
     type: exec
     cwd: "{{project_root}}"
-    # One land at a time machine-wide: the merge into main and its battery never interleave with another slice's.
+    # One land at a time machine-wide: the merge into main and its battery never interleave with another slice's. `dev land`
+    # takes the pool lock `anyparse-land` itself (--lock-wait, seconds), so its wait is a row of its own table and ledger; the
+    # engine must not hold that lock for this exec, or the land waits for its own caller. The pool wait of the session stretches
+    # `timeout` up to four times, which the longest wait and a whole land stay under.
+    # Exit 77: under the lock the land found files nothing tracks in the main checkout, a stray write (an agent whose cd failed
+    # wrote there). It names them, the parent finds whose they are; nothing is moved or deleted.
     command: |-
       case "$SLICE" in ''|*[!A-Za-z0-9-]*) echo "refused slice id: '$SLICE'"; exit 2;; esac
       # What an earlier land left to do goes before anything here can fail: land_red_owner and cloud_round read only this land's.
       logs="${TMPDIR:-/tmp}/anyparse-land/batch-hxqb-$SLICE"; rm -f "$logs/red-owner-fixes.txt" "$logs/round-brief.md"
-      # A file nothing tracks in the main checkout is a stray write (an agent whose cd failed wrote there): the land
-      # stops and names it, the parent finds whose it is; nothing is moved or deleted here.
-      stray=$(git -C "$WF_PROJECT_ROOT" status --porcelain --untracked-files=normal | sed -n 's/^?? //p')
-      if [ -n "$stray" ]; then echo "land refused: untracked files in the main checkout $WF_PROJECT_ROOT:"; echo "$stray"; exit 77; fi
       # The battery rows the slice's own gate sanctioned (`--allow <row>` in gate_flags); a gate-only row
       # (lists, infra4, scrub) is not a battery row and is dropped, never passed. A commit gated in a cloud session has its
       # infra4 row run by the land itself, so there the parent's `--allow infra4` counts; scrub is never waived.
@@ -1745,7 +1746,7 @@ states:
       fi
       # The review's probe rows run on the engine this land installs (dev land's probe-fold step).
       [ -f "$WT-logs/probe-additions.json" ] && set -- "$@" --probe-additions "$WT-logs/probe-additions.json"
-      node bin/dev.js land "batch/hxqb-$SLICE" --allow-blast --snapshot $allow $metrics "$@"
+      node bin/dev.js land "batch/hxqb-$SLICE" --lock-wait 14400 --allow-blast --snapshot $allow $metrics "$@"
     env:
       WT: "{{context.wt}}"
       LAND_RESOLVE: "{{context.land_resolve}}"
@@ -1756,13 +1757,16 @@ states:
       TOKENS_WORKER: "{{context.tokens_worker}}"
       TOKENS_REVIEW: "{{context.tokens_review}}"
     timeout: 5400000
-    resource: { priority: 50, locks: ["anyparse-land"] }
+    # The priority reaches the lock `dev land` asks for and the leases of its battery (WF_PRIORITY); a resource needs a lock or
+    # threads to carry one, so this lock is the slice's own.
+    resource: { priority: 50, locks: ["anyparse-land-{{context.slice}}"] }
     max_output: 16384
     context_set:
       land_table: "{{stdout}}"
     on_timeout: land_timeout
     cases:
       "0": main_push
+      "75": land_timeout
       "77": land_stray
     default: land_red_owner
 
@@ -1858,7 +1862,7 @@ states:
   land_stray:
     prompt: |-
       A slice driver: reply NEEDS-PARENT and take NO transition — the parent picks it.
-      `land` refused before merging anything: files nothing tracks sit in the main checkout:
+      `land` refused before merging anything: files nothing tracks sit in the main checkout (the `stray <path>` lines):
       {{stdout}}
       Reply `NEEDS-PARENT slice={{context.slice}} session={{session_id}} reason=untracked files in main: <the list>`.
       The parent finds whose they are (a stray write is removed or moved by the parent or the user, never by you), then
@@ -1871,8 +1875,8 @@ states:
     max_visits: 2
     on_exhausted: stopped
     prompt: |-
-      `dev land batch/hxqb-{{context.slice}}` was killed by its timeout (124, try {{visits.land_timeout}} of 2) —
-      a loaded machine, not a defect of the branch: never a fix round.
+      `dev land batch/hxqb-{{context.slice}}` (exit {{exit_code}}, try {{visits.land_timeout}} of 2) was killed by its timeout (124)
+      or did not get the land lock within its wait (75, nothing ran) — a loaded machine, not a defect of the branch: never a fix round.
       Before `retry`, read main: `git -C {{project_root}} log --oneline -3` and `status --porcelain`.
       - main is as before the land (no `Merge batch/hxqb-{{context.slice}}` on top, clean) → `retry`.
       - the merge is on main (the kill came after it) or the tree is dirty → `stop` and report main's exact state.

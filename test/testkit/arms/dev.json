@@ -4560,14 +4560,6 @@
 			"note": "--since and --lands together are taken instead of refused"
 		},
 		{
-			"name": "M-CURATOR-LANDS-COUNT",
-			"type": "dev.CuratorReport",
-			"method": "count",
-			"find": "parsed < 0 || '$parsed' != value",
-			"replace": "parsed < 0",
-			"note": "a count with trailing letters such as 2x is read as its leading number"
-		},
-		{
 			"name": "M-PRIVATE-DECLARED-NEVER",
 			"type": "dev.PrivateDeclaration",
 			"method": "declared",
@@ -11070,6 +11062,78 @@
 			"find": "LintHeap.spawn(hxq(['oracle', 'src'])).run()",
 			"replace": "hxq(['oracle', 'src']).run()",
 			"note": "the oracle row compiles on every thread of its branch where memory is bounded, so a cloud machine holds more compiles at once than it has memory for"
+		},
+		{
+			"name": "M-LAND-HOLD-SKIPPED",
+			"type": "dev.LandHold",
+			"method": "during",
+			"find": "taker(_print, () -> {",
+			"replace": "((say, run) -> run())(_print, () -> {",
+			"note": "the landing runs its steps without the lock it was told to take, so two landings overlap"
+		},
+		{
+			"name": "M-LAND-HOLD-WAIT-UNREAD",
+			"type": "dev.LandHold",
+			"method": "during",
+			"find": "_summary.add(STEP, Passed, Date.now().getTime() - asked);",
+			"replace": "_summary.add(STEP, Passed);",
+			"note": "the wait for the land lock is in no row of the ledger"
+		},
+		{
+			"name": "M-LAND-HOLD-BUSY-IS-A-FAILURE",
+			"type": "dev.LandHold",
+			"method": "during",
+			"find": "busy = exception is LandLockBusy;",
+			"replace": "busy = false;",
+			"note": "a land that only waited too long reads as a failed one and goes to triage"
+		},
+		{
+			"name": "M-LAND-LOCK-WORK-BOUND-IGNORED",
+			"type": "dev.LandLock",
+			"method": "hold",
+			"find": ".timeout((waitSeconds + workSeconds) * MS_PER_SECOND)",
+			"replace": ".timeout((waitSeconds + 1) * MS_PER_SECOND)",
+			"note": "the holder is ended while a long landing still runs, and another takes main"
+		},
+		{
+			"name": "M-LAND-LOCK-LOSS-SILENT",
+			"type": "dev.LandLock",
+			"method": "hold",
+			"find": "if (!ended.ok) say(",
+			"replace": "if (false) say(",
+			"note": "a lock lost under the work is not said"
+		},
+		{
+			"name": "M-LAND-ARGS-LOCK-WAIT-UNREAD",
+			"type": "dev.LandArgs",
+			"method": "new",
+			"find": "args.count(LandHold.OPTION)",
+			"replace": "args.count(LandHold.OPTION) == null ? null : null",
+			"note": "--lock-wait is accepted and no lock is taken"
+		},
+		{
+			"name": "M-LAND-HOLD-TAKER-DROPPED",
+			"type": "dev.LandHold",
+			"method": "new",
+			"find": "_taker = taker;",
+			"replace": "_taker = null;",
+			"note": "the lock a landing was told to take is never asked for, so two landings overlap"
+		},
+		{
+			"name": "M-LAND-STRAYS-UNREAD",
+			"type": "dev.LandStrays",
+			"method": "check",
+			"find": "if (strays.length == 0) return Passed;",
+			"replace": "if (strays.length >= 0) return Passed;",
+			"note": "a file an agent wrote in the main checkout by mistake is passed over and nobody is asked whose it is"
+		},
+		{
+			"name": "M-LAND-STRAYS-UNNAMED",
+			"type": "dev.LandStrays",
+			"method": "new",
+			"find": "_lines = lines;",
+			"replace": "_lines = [];",
+			"note": "the land stops at a stray file and the parent is not told which"
 		}
 	]
 }

@@ -193,9 +193,9 @@ typedef CuratorSummary = {
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
 		final since: Null<String> = args.option('--since');
-		final landsArg: Null<String> = args.option('--lands');
+		final landsArg: Null<Int> = args.count('--lands');
 		final until: Null<String> = args.option('--until');
-		final slotsArg: Null<String> = args.option('--slots');
+		final slots: Int = args.count('--slots') ?? 0;
 		final asJson: Bool = args.flag('--json');
 		final tree: String = Repo.resolve(args.option('--repo'));
 		final project: String = args.option('--project') ?? mainTree(tree);
@@ -206,8 +206,7 @@ typedef CuratorSummary = {
 		args.done();
 		if (since != null && landsArg != null) throw new UsageError('--since and --lands name a window each; give one');
 		if (!FileSystem.exists(ledger)) throw new UsageError('no ledger $ledger');
-		final lands: Int = count(landsArg, '--lands') ?? DEFAULT_LANDS;
-		final slots: Int = count(slotsArg, '--slots') ?? 0;
+		final lands: Int = landsArg ?? DEFAULT_LANDS;
 		final finished: Array<LedgerSession> = readLedger(File.getContent(ledger));
 		final to: Float = until == null ? Date.now().getTime() : boundary(finished, project, until);
 		final from: Float = since == null ? landsFrom(finished, project, lands, to) : boundary(finished, project, since);
@@ -864,13 +863,6 @@ typedef CuratorSummary = {
 		final out: Array<T> = [];
 		out.pushAllUnique(values);
 		return out;
-	}
-
-	private static function count(value: Null<String>, flag: String): Null<Int> {
-		if (value == null) return null;
-		final parsed: Null<Int> = Std.parseInt(value);
-		if (parsed == null || parsed < 0 || '$parsed' != value) throw new UsageError('$flag takes a count, not $value');
-		return parsed;
 	}
 
 	private static function moveName(move: TableMove): String {

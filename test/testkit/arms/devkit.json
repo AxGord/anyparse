@@ -697,6 +697,14 @@
 			"find": "run.signal ?? (ended == null ? null : SIGNALS[ended - SIGNALLED])",
 			"replace": "run.signal",
 			"note": "a leased command a signal ended gives the status its wrapper passed on, and its row names no signal"
+		},
+		{
+			"name": "M-ARGS-COUNT-TAIL",
+			"type": "devkit.Args",
+			"method": "count",
+			"find": "parsed < 0 || '$parsed' != value",
+			"replace": "parsed < 0",
+			"note": "a number with a tail is read as its leading digits: 2x lands are two, and a wait of 4h is four seconds"
 		}
 	]
 }

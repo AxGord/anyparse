@@ -73,6 +73,18 @@ class UsageError extends Exception {}
 		if (all.length > 0) throw new UsageError('unexpected ${all.join(' ')}');
 	}
 
+	/**
+	 * The option `name` (its last occurrence) as a whole number from 0 up, or null when it is not given. Any other value, a
+	 * number with a tail too, throws `UsageError`.
+	 */
+	public function count(name: String): Null<Int> {
+		final value: Null<String> = option(name);
+		if (value == null) return null;
+		final parsed: Null<Int> = Std.parseInt(value);
+		if (parsed == null || parsed < 0 || '$parsed' != value) throw new UsageError('$name takes a whole number, not $value');
+		return parsed;
+	}
+
 	/** What is left of the command line, refusing an option nobody took. */
 	private function left(): Array<String> {
 		for (arg in _rest) if (arg.startsWith('-') && arg != '-') throw new UsageError('unknown option $arg');

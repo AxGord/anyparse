@@ -43,4 +43,15 @@ import devkit.Args;
 		Assert.same(['-', '--weird'], new Args(['-', '--', '--weird']).positionals(['<a>', '<b>']));
 	}
 
+	@:pin('control')
+	@:killer('M-ARGS-COUNT-TAIL')
+	public function testACountIsAWholeNumberFromZeroUpOrARefusalThatNamesIt(): Void {
+		Assert.equals(20, new Args(['--wait', '20']).count('--wait'));
+		Assert.equals(0, new Args(['--wait=0']).count('--wait'));
+		Assert.isNull(new Args(['a']).count('--wait'));
+		for (wrong in ['4h', '-1', '1.5', '', 'soon']) Assert.raises(() -> new Args(['--wait', wrong]).count('--wait'), UsageError, wrong);
+		final said: String = try '${new Args(['--wait', '4h']).count('--wait')}' catch (exception: UsageError) exception.message;
+		Assert.equals('--wait takes a whole number, not 4h', said);
+	}
+
 }

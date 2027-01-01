@@ -31,7 +31,7 @@ using StringTools;
 			final landed: String = candidate.made();
 			// the land holds the lock: it advances main first, then the waiter gets the lock
 			final order: String = Path.join([dir.path, 'order']);
-			final wfRun: String = fakeWfRun(dir, [
+			final wfRun: String = LockRunner.at(dir, [
 				'sleep 1',
 				'git -C \'$repo\' merge --ff-only --quiet ${candidate.commit} && echo advanced > \'$order\' || echo refused > \'$order\''
 			]);
@@ -62,7 +62,7 @@ using StringTools;
 	public function testALockNotGrantedWritesAndCommitsNothing(): Void {
 		TempDir.with(dir -> {
 			final repo: String = fixture(dir);
-			final wfRun: String = fakeWfRun(dir, ['exit ${LandLock.BUSY}']);
+			final wfRun: String = LockRunner.at(dir, ['exit ${LandLock.BUSY}']);
 			final failure: Null<Exception> = refusal(() -> Decision.main([
 				'--slice',
 				'T-1',
@@ -89,7 +89,7 @@ using StringTools;
 			final repo: String = fixture(dir);
 			File.saveContent(Path.join([repo, 'a.txt']), 'a');
 			File.saveContent(Path.join([repo, Decision.LEDGER]), 'head\n---\nedited by hand\n');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			final failure: Null<Exception> = refusal(() -> MainCommit.main(['-m', 'a', '--wf-run', wfRun, '--repo', repo, 'a.txt']));
 			Assert.stringContains('outside a.txt', failure?.message ?? '');
 			Assert.same(['base'], subjects(repo));
@@ -105,7 +105,7 @@ using StringTools;
 			FileSystem.createDirectory(Path.join([repo, 'notes']));
 			File.saveContent(Path.join([repo, 'notes', 'one.md']), '1');
 			File.saveContent(Path.join([repo, 'other.txt']), 'untracked and unnamed');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			final status: Int = MainCommit.main([
 				'-m',
 				'journal: a reading',
@@ -136,7 +136,7 @@ using StringTools;
 			git(repo, ['add', '.']);
 			git(repo, ['commit', '--quiet', '-m', 'a landing', '-m', 'Slice: FMT-1']);
 			File.saveContent(Path.join([repo, 'x.txt']), 'y');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			final failure: Null<Exception> = refusal(() -> MainCommit.main(['--amend', '--wf-run', wfRun, '--repo', repo, 'x.txt']));
 			Assert.stringContains('is a landing', failure?.message ?? '');
 			Assert.same(['a landing', 'base'], subjects(repo));
@@ -153,7 +153,7 @@ using StringTools;
 			git(repo, ['remote', 'add', 'origin', remote]);
 			git(repo, ['push', '--quiet', 'origin', 'main']);
 			File.saveContent(Path.join([repo, Decision.LEDGER]), 'head\n---\nmore\n');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			final failure: Null<Exception> = refusal(
 				() -> MainCommit.main(['--amend', '-m', 'rewritten', '--wf-run', wfRun, '--repo', repo, Decision.LEDGER])
 			);
@@ -169,7 +169,7 @@ using StringTools;
 			git(repo, ['add', '.']);
 			git(repo, ['commit', '--quiet', '-m', 'docs: first']);
 			File.saveContent(Path.join([repo, 'x.txt']), 'xy');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			Assert.equals(0, MainCommit.main(['--amend', '-m', 'docs: second', '--wf-run', wfRun, '--repo', repo, 'x.txt']));
 			Assert.same(['docs: second', 'base'], subjects(repo));
 			Assert.equals('xy', cmd('git -C $repo show HEAD:x.txt').run().out);
@@ -182,7 +182,7 @@ using StringTools;
 		TempDir.with(dir -> {
 			final repo: String = fixture(dir);
 			File.saveContent(Path.join([repo, 'a.txt']), 'a');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			Assert.equals(0, MainCommit.main(['-m', 'x', '--unlocked', '--wf-run', wfRun, '--repo', repo, 'a.txt']));
 			Assert.same(['x', 'base'], subjects(repo));
 			Assert.isFalse(FileSystem.exists(Path.join([dir.path, 'args'])));
@@ -196,7 +196,7 @@ using StringTools;
 			final repo: String = fixture(dir);
 			git(repo, ['checkout', '--quiet', '--detach']);
 			File.saveContent(Path.join([repo, 'a.txt']), 'a');
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			final failure: Null<Exception> = refusal(() -> MainCommit.main(['-m', 'x', '--wf-run', wfRun, '--repo', repo, 'a.txt']));
 			Assert.stringContains('HEAD is detached', failure?.message ?? '');
 			Assert.same(['base'], subjects(repo));
@@ -209,7 +209,7 @@ using StringTools;
 	public function testAPathOutsideTheTreeRefusesTheCommit(): Void {
 		TempDir.with(dir -> {
 			final repo: String = fixture(dir);
-			final wfRun: String = fakeWfRun(dir, []);
+			final wfRun: String = LockRunner.at(dir, []);
 			for (path in ['../x', Path.join([dir.path, 'x']), '']) {
 				final failure: Null<Exception> = refusal(() -> MainCommit.main(['-m', 'x', '--wf-run', wfRun, '--repo', repo, path]));
 				Assert.stringContains('is not a path inside the tree', failure?.message ?? '');
@@ -245,26 +245,6 @@ using StringTools;
 		git(repo, ['add', '.']);
 		git(repo, ['commit', '--quiet', '-m', 'base']);
 		return repo;
-	}
-
-	/**
-	 * A `wf-run` that records its arguments, runs `held` while it holds the lock (a landing's work), then runs the command and
-	 * notes the release.
-	 */
-	private static function fakeWfRun(dir: TempDir, held: Array<String>): String {
-		final file: String = Path.join([dir.path, 'wf-run']);
-		File.saveContent(file, ['#!/bin/sh', 'echo "$@" > \'${dir.path}/args\'']
-			.concat(held)
-			.concat([
-				'while [ "$1" != "--" ]; do shift; done',
-				'shift',
-				'"$@"',
-				'echo released > \'${dir.path}/released\''
-			])
-			.join('\n')
-		+ '\n');
-		cmd('chmod +x $file').run().check();
-		return file;
 	}
 
 	/** An installed workflow plugin of `version` under a scratch plugin cache; answers its `wf-run`. */

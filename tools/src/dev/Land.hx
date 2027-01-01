@@ -7,6 +7,7 @@ import dev.BaselineWarm.WarmRecipe;
 import dev.BaselineWarm.WarmStart;
 import dev.LandCloud.CloudAsk;
 import dev.LandFormat.FormatTools;
+import dev.LandHold.LockTaker;
 import dev.LandProbeFold.FoldStep;
 import dev.LandRedOwner.RedOwnership;
 import dev.LandSweep.ReapplyTools;
@@ -131,6 +132,10 @@ typedef LandOptions = {
 	@:optional
 	var cloud: Null<CloudAsk>;
 
+	/** Takes the land lock around the steps; absent takes none, as under a caller that holds it already. */
+	@:optional
+	var lock: Null<LockTaker>;
+
 	/** Whether the cpu of the landing's processes goes unread: read, every one of them is started under time(1). */
 	@:optional
 	var unmetered: Bool;
@@ -158,14 +163,15 @@ typedef LandOptions = {
  * A branch that does not carry exactly one commit over the checked-out one is refused; a conflict, a failed build or fmt, a
  * red battery, or a step that threw leaves the checked-out branch, index and files as they were, and the verdict names the
  * candidate commit; a place the merge driver left gets a `MergeBrief` with the `--resolve` choices that re-land it
- * (docs/testing.md § "Landing a slice"). The candidate tree is removed whatever the outcome.
+ * (docs/testing.md § "Landing a slice"). The candidate tree is removed whatever the outcome. Every step runs under the land
+ * lock, which the landing takes itself when it is asked to (`LandHold`) and its caller holds otherwise.
  */
 @:nullSafety(Strict) final class Land {
 
 	public static inline final USAGE: String = 'usage: dev land <branch> [-m <message>] [--no-battery] [--full] [--allow-blast] '
 		+ '[--allow <row>]... [--snapshot] [--rounds <n>] [--tokens <n>] [--resolve <path>#<key>=<ours|theirs|both>]... '
 		+ '[--queue <file>] [--warm-frozen <dir>]... [--warm-infra <dir>]... [--logs <dir>] [--probe-additions <file>] '
-		+ '[--cloud <dir>] [--repo <tree>]';
+		+ '[--cloud <dir>] [--repo <tree>] [--lock-wait <seconds>]';
 
 	/** Every this-many-th landing runs the battery in full, whatever it touched. */
 	public static inline final FULL_EVERY: Int = 10;
@@ -302,15 +308,19 @@ typedef LandOptions = {
 		for (file in [batteryRows, baseRows, fixes]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
 		// the gate of another machine this landing stands on, or null when the slice was gated here
 		final cloud: Null<LandCloud> = LandCloud.of(options, _summary);
-		final steps: Array<LandStep> = [
-			{ name: 'post-red', step: () -> PostLand.unsettled(cache, _postLand, _repo, _summary.detail) },
-			{ name: 'clean', step: clean }
-		].concat(LandCloud.admission(cloud)).concat([
-			{ name: 'branch', step: shape },
-			{ name: 'base', step: ensureBase.bind(battery, baseRows) },
-			{ name: 'pick', step: pick.bind(reapply, options.cloud) },
-			{ name: 'build', step: build }
-		]);
+		final strays: LandStrays = new LandStrays(_repo, _verdicts);
+		final steps: Array<LandStep> = strays.admission(options.lock != null)
+			.concat([
+				{ name: 'post-red', step: () -> PostLand.unsettled(cache, _postLand, _repo, _summary.detail) },
+				{ name: 'clean', step: clean }
+			])
+			.concat(LandCloud.admission(cloud))
+			.concat([
+				{ name: 'branch', step: shape },
+				{ name: 'base', step: ensureBase.bind(battery, baseRows) },
+				{ name: 'pick', step: pick.bind(reapply, options.cloud) },
+				{ name: 'build', step: build }
+			]);
 		// the first build read the tree before the footprint was taken back and rewritten, so a passed re-apply builds again
 		if (reapply != null) {
 			final again: LandSweep = reapply;
@@ -347,13 +357,17 @@ typedef LandOptions = {
 		for (step in rest) steps.push(step);
 		final ledger: Null<ExecLedger> = cache == null ? null : ExecLedger.under(cache);
 
-		CpuMeter.during(
-			Path.join([_logs, CPU_DIR]), options.unmetered != true, () -> for (s in steps) {
-				if (!_summary.passed()) break;
-				_summary.time(s.name, s.step);
-			}
-		);
-		final left: Null<String> = _candidate.drop();
+		var left: Null<String> = null;
+		final hold: LandHold = new LandHold(options.lock, _summary, _print);
+		hold.during(() -> {
+			CpuMeter.during(
+				Path.join([_logs, CPU_DIR]), options.unmetered != true, () -> for (s in steps) {
+					if (!_summary.passed()) break;
+					_summary.time(s.name, s.step);
+				}
+			);
+			left = _candidate.drop();
+		});
 		_print(_summary.table());
 
 		final inner: Array<LedgerRow> = FileSystem.exists(batteryRows) ? new ExecLedger(batteryRows).rows() : [];
@@ -370,8 +384,10 @@ typedef LandOptions = {
 			0
 		else if (reapply?.residue == true)
 			ExitCode.EXIT_RESIDUE
+		else if (hold.busy)
+			LandLock.BUSY
 		else
-			1;
+			strays.exit();
 	}
 
 	private function clean(): Outcome {
@@ -677,6 +693,7 @@ typedef LandOptions = {
 		final mode: LeaseMode = Lease.ofEnvironment();
 		final queued: String = Path.join([repo, LandSweep.QUEUE]);
 		final probed: Null<String> = args.probeAdditions;
+		final lockWait: Null<Int> = args.lockWait;
 
 		return land({
 			repo: repo,
@@ -696,6 +713,7 @@ typedef LandOptions = {
 			warm: warming ? (tree, sha) -> BaselineWarm.start(tree, sha, request.cache, recipe) : null,
 			sweep: noBattery ? null : (tree, sha) -> ArmSweep.start(tree, sha, request.cache),
 			cloud: args.cloud,
+			lock: lockWait == null ? null : LandHold.ofPool('land ${sliceId(branch)}', lockWait),
 			probeFold: probed == null
 				? null
 				: (tree, slice, note) ->

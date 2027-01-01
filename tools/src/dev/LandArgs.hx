@@ -26,6 +26,9 @@ import devkit.Args;
 	public final probeAdditions: Null<String>;
 	public final recipe: WarmRecipe;
 
+	/** The seconds to wait for the land lock this process takes itself (`--lock-wait`), or null when it takes none. */
+	public final lockWait: Null<Int>;
+
 	/** What a cloud session returned and the rows this machine runs need (`--cloud`), or null for a slice gated here. */
 	public final cloud: Null<CloudAsk>;
 
@@ -44,6 +47,7 @@ import devkit.Args;
 		queue = args.option('--queue');
 		probeAdditions = args.option('--probe-additions');
 		recipe = { frozen: args.options('--warm-frozen'), infra: args.options('--warm-infra') };
+		lockWait = args.count(LandHold.OPTION);
 		final returned: Null<String> = args.option('--cloud');
 		cloud = returned == null ? null : { dir: returned, infra: recipe.infra, allow: allow };
 		branch = args.positionals(['<branch>'])[0];

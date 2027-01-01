@@ -7,7 +7,9 @@ import dev.CuratorReport;
 import dev.ModelTable;
 import dev.TokenTranscript;
 import devkit.Args.UsageError;
+import devkit.Cmd.cmd;
 import sys.io.File;
+import unit.cli.CliFixture;
 
 using Lambda;
 
@@ -205,9 +207,9 @@ using Lambda;
 	}
 
 	@:pin('control')
-	@:killer('M-CURATOR-LANDS-COUNT')
-	public function testALandsCountWithATrailingLetterIsRefused(): Void {
-		Assert.equals('--lands takes a count, not 2x', refusal(['--lands', '2x']));
+	@:killer('M-ARGS-COUNT-TAIL')
+	public function testACountWithATrailingLetterIsRefused(): Void {
+		for (option in ['--lands', '--slots']) Assert.equals('$option takes a whole number, not 2x', refusal([option, '2x']));
 	}
 
 	@:pin('control')
@@ -288,6 +290,10 @@ using Lambda;
 		final document: JValue = JValueParser.parse(CuratorReport.json(summary(window(), BASE + HOUR, 0)));
 		Assert.equals('2', JValueTools.text(JValueTools.field(document, 'lands')));
 		for (key in ['idle', 'cells', 'moves', 'coverage', 'flags']) Assert.notNull(JValueTools.field(document, key), key);
+	}
+
+	public function testTheWindowIsTheCountOfLandsAskedFor(): Void {
+		Assert.stringContains('last 3 lands', CliFixture.captureStdout(() -> Assert.isNull(refusal(['--lands', '3']))));
 	}
 
 	/** Lands L0 (before the window), L1, L2, a non-landing N1, a landed engine task E1 of the same tree, X1 of another tree. */
@@ -409,6 +415,10 @@ using Lambda;
 		return TempDir.with(dir -> {
 			final queue: String = dir.file('queue.yaml');
 			final ledger: String = dir.file('ledger.jsonl');
+			cmd('git init --quiet ${dir.path}').run().check();
+			cmd(
+				'git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -C ${dir.path} commit --quiet --allow-empty -m base'
+			).run().check();
 			File.saveContent(queue, '');
 			File.saveContent(ledger, '');
 			var message: Null<String> = null;

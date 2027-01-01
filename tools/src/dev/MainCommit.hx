@@ -66,9 +66,7 @@ typedef MainCommitLock = {
 
 	/** The lock options of `args`: `--wf-run`, `--wait` and `--unlocked`. */
 	public static function lockOf(args: Args): MainCommitLock {
-		final seconds: Int = Std.parseInt(args.option('--wait') ?? '${LandLock.DEFAULT_WAIT}') ?? -1;
-		if (seconds < 0) throw new UsageError('--wait takes a number of seconds');
-		return { wfRun: args.option('--wf-run'), wait: seconds, unlocked: args.flag('--unlocked') };
+		return { wfRun: args.option('--wf-run'), wait: args.count('--wait') ?? LandLock.DEFAULT_WAIT, unlocked: args.flag('--unlocked') };
 	}
 
 	/**
@@ -80,7 +78,7 @@ typedef MainCommitLock = {
 			Sys.println('main-commit: NO LOCK — a landing in flight fails at its advance');
 			return commitHeld(repo, plan, prelude);
 		}
-		final wfRun: Null<String> = lock.wfRun ?? LandLock.locate(Sys.getEnv('WF_PLUGIN_ROOT'), Sys.getEnv('HOME'));
+		final wfRun: Null<String> = lock.wfRun ?? LandLock.installed();
 		if (wfRun == null) throw new UsageError('no wf-run found to take the lock through — pass --wf-run <path>, or --unlocked');
 		return LandLock.hold(
 			wfRun, lock.wait, 'main-commit', text -> Sys.println('main-commit: $text'), commitHeld.bind(repo, plan, prelude)
