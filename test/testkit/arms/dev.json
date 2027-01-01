@@ -4302,6 +4302,30 @@
 			"note": "a machine with no workflow engine passes the row unjudged, so a file nobody could load reads as loaded"
 		},
 		{
+			"name": "M-WORKFLOWS-ROW-ROUTES-NOT-ASKED",
+			"type": "dev.WorkflowsRow",
+			"method": "outcome",
+			"find": "FOLDER, '--routes']",
+			"replace": "FOLDER]",
+			"note": "the loader is not asked for the failure routes, so a state that reads a key set only on success passes the gate and the land"
+		},
+		{
+			"name": "M-WORKFLOWS-ROW-ALLOWANCES-DROPPED",
+			"type": "dev.WorkflowsRow",
+			"method": "allowances",
+			"find": "entries.map(entry -> entry.key)",
+			"replace": "[]",
+			"note": "the tracked allowances never reach the loader, so every route judged harmless fails the row"
+		},
+		{
+			"name": "M-WORKFLOWS-ROW-UNREADABLE-ALLOWANCES-PASS",
+			"type": "dev.WorkflowsRow",
+			"method": "allowances",
+			"find": "throw new Exception('not an object of route id to reason')",
+			"replace": "[]",
+			"note": "a document of another shape reads as no allowances, so the row blames the routes and never the document"
+		},
+		{
 			"name": "M-SWEEP-STATUS-DEAD-READS-RUNNING",
 			"type": "dev.ArmSweep",
 			"method": "statusLines",

@@ -1,6 +1,5 @@
 package unit.dev;
 
-import anyparse.ds.Set;
 import dev.LandRedOwner;
 import dev.MergeBrief;
 import devkit.Command;
@@ -15,45 +14,11 @@ using StringTools;
 /**
  * The routes of the tracked `.claude/workflows/*.yaml` held as data (read by `WorkflowRoutes`).
  *
- * The engine applies an exec state's `context_set` only when the step exits 0, so a key it writes does not exist on a route
- * the state leaves by another case, `default`, `on_error` or `on_timeout`. `testNoFailureRouteReadsAKeyItsStateSetsOnSuccess`
- * walks every state reachable from such an exit and reports the first whose text mentions `context.<key>` before another
- * state writes the key; a route that comes back to the state itself ends there. It cannot see a key set by an agent's own
- * `transition set:` or `context_set` call, a key preloaded at `start`, a read through `{{stdout}}`, a key an earlier
- * successful visit left, or whether a path is taken at all (every transition of an ask state counts).
- *
- * The two scenario tests follow the chain a session takes, applying `context_set` on exit 0 only, so a route that depends
- * on a key set on a non-zero exit goes wrong there as it did in a session.
+ * The scenario tests follow the chain a session takes, applying `context_set` on exit 0 only, so a route that depends
+ * on a key set on a non-zero exit goes wrong there as it did in a session. That no failure route reads such a key is the
+ * engine's own check, run by `dev.WorkflowsRow`.
  */
 @:nullSafety(Strict) final class TrackedWorkflowRoutesTest extends Test {
-
-	private static inline final HAND_LANDED: String = 'the parent landed it by hand out of triage: the table of the land that did not end 0 is '
-		+ 'empty, and the reader prints it or falls back';
-
-	private static inline final LOCK_MODE_KEPT: String =
-		'the command of review_lock is `true`: its error route exists only because the engine requires one, and keeps the mode already set';
-
-	private static inline final FLAGS_ACCUMULATE: String = 'an accumulator: a failed round reads the flags an earlier round or the parent left; '
-		+ 'worker_end sets them from a finished worker only';
-
-	private static inline final DESIGN_MARKER_ONLY: String = 'reads the verdict only for a `design=yes` marker, which the recorded verdict '
-		+ 'never carries: a stale value from an earlier round answers the same';
-
-	private static inline final LAST_REPORT: String =
-		'prints the last successful sync report; the failure prompts carry the live output of the failing step as {{stdout}}';
-
-	private static inline final SPLITTER_DELIVERS: String =
-		'the design route passes split_design or split_retry, whose splitter delivers split_lines by its own context_set';
-
-	private static inline final LAND_OWNED_ROUND: String = 'land_red_owner writes a fix round\'s keys only on the route that skips the '
-		+ 'parent; on its failure route triage reaches fixes only through the parent, whose answer names the fix list and clears '
-		+ 'fmt_race_files itself, as before the route existed';
-
-	private static inline final COUNT_KEPT: String = 'the count prints `-` and ends 0 whatever it cannot read, so only a killed step '
-		+ 'leaves the count of the round before: at most a grown agent is asked once more, or a note names an older number';
-
-	private static inline final PULL_ALWAYS_ENDS_WELL: String = 'the pull before a sync ends 0 whatever happens, and its git call ends before the '
-		+ 'step\'s own limit: only a killed step leaves the sync point the session came from before';
 
 	private static final ROOT: String = '.claude/workflows';
 	private static final PIPELINE: String = '$ROOT/slice-pipeline.yaml';
@@ -62,87 +27,6 @@ using StringTools;
 	private static final MAX_PATH: Int = 40;
 	private static final MIN_SPLIT_OUTPUT: Int = 262144;
 	private static final ENDS: Array<String> = ['review', 'recon_route', 'land'];
-
-	/**
-	 * `<file>:<state>/<key>/<reader>`: a state on a failure route of `<state>` that reads `<key>`, which `<state>` sets only on
-	 * exit 0, and why that read is harmless (or a defect awaiting its own line). An entry no route reads any more fails.
-	 */
-	private static final TOLERATED: Map<String, String> = [
-		'slice-campaign.yaml:land/land_table/bookkeeping' => HAND_LANDED,
-		'slice-pipeline.yaml:land/land_table/bookkeeping' => HAND_LANDED,
-		'slice-pipeline.yaml:land/land_table/cleanup' => HAND_LANDED,
-		'slice-pipeline.yaml:land/land_table/mark_landed' => HAND_LANDED,
-		'slice-pipeline.yaml:review_lock/lock_mode/sweep_lock' => LOCK_MODE_KEPT,
-		'slice-pipeline.yaml:review_lock/lock_mode/sweep_next' => LOCK_MODE_KEPT,
-		'slice-pipeline.yaml:review_end/verdict/review_route' => DESIGN_MARKER_ONLY,
-		'slice-pipeline.yaml:review_end/blocked_before/fix_scope' => 'fix_scope compares the count only for a review session that '
-			+ 'recorded a FIXES verdict, which review_end read together with it',
-		'slice-pipeline.yaml:fix_scope/verdict/review_route' => DESIGN_MARKER_ONLY,
-		'slice-pipeline.yaml:fix_scope/verdict/mark_landed' => 'the round fix_scope sends to review meets review_end, which records a '
-			+ 'new verdict, before any land',
-		'slice-pipeline.yaml:review_end/verdict/mark_landed' => 'the shared Codex result and fallback states route a review by its stage, '
-			+ 'so the review cannot reach the worker-only fmt-race path to land',
-		'slice-pipeline.yaml:review_tokens/tokens_review/land' => COUNT_KEPT,
-		'slice-pipeline.yaml:review_tokens/tokens_review/mark_landed' => COUNT_KEPT,
-		'slice-pipeline.yaml:review_tokens/tokens_review/mark_landed_by_hand' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/decided' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/fixes' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/gate_fix' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/land' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/mark_landed' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/mark_landed_by_hand' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/owner_fix' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_end/gate_flags/decided' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/fixes' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/gate_fix' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/owner_fix' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/land' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/regate' => FLAGS_ACCUMULATE,
-		'slice-pipeline.yaml:worker_end/gate_flags/round_not_started' => FLAGS_ACCUMULATE,
-		'slice-worker.yaml:sync_start_probe/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_start_probe/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_start_run/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_start_run/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate_probe/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate_probe/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate_run/sync_report/fix' => LAST_REPORT,
-		'slice-worker.yaml:sync_gate_run/sync_report/implement' => LAST_REPORT,
-		'slice-worker.yaml:sync_start/sync_from/sync_conflict' => PULL_ALWAYS_ENDS_WELL,
-		'slice-worker.yaml:sync_start/sync_from/sync_failed' => PULL_ALWAYS_ENDS_WELL,
-		'slice-worker.yaml:sync_start/sync_from/sync_resume' => PULL_ALWAYS_ENDS_WELL,
-		'slice-worker.yaml:sync_gate/sync_from/sync_conflict' => PULL_ALWAYS_ENDS_WELL,
-		'slice-worker.yaml:sync_gate/sync_from/sync_failed' => PULL_ALWAYS_ENDS_WELL,
-		'slice-worker.yaml:sync_gate/sync_from/sync_resume' => PULL_ALWAYS_ENDS_WELL,
-		'slice-pipeline.yaml:recon_split/split_lines/split_apply' => SPLITTER_DELIVERS,
-		'slice-pipeline.yaml:worker_split/split_lines/split_apply' => SPLITTER_DELIVERS,
-		'slice-pipeline.yaml:split_codex_end/split_lines/split_apply' => 'a failed split answer reaches apply only after a new Codex '
-			+ 'answer or a Claude splitter delivery',
-		'slice-pipeline.yaml:review_tokens/tokens_review/cloud_round' => COUNT_KEPT,
-		'slice-pipeline.yaml:worker_tokens/tokens_worker/cloud_round' => COUNT_KEPT,
-		'slice-pipeline.yaml:land_red_owner/fmt_race_files/fmt_race_skip' => LAND_OWNED_ROUND,
-		'slice-pipeline.yaml:land_red_owner/red_owner_fix/fixes' => LAND_OWNED_ROUND,
-		'slice-pipeline.yaml:land_red_owner/red_owner_fix/round_not_started' => LAND_OWNED_ROUND
-	];
-
-	public function testNoFailureRouteReadsAKeyItsStateSetsOnSuccess(): Void {
-		var checked: Int = 0;
-		final used: Set<String> = new Set<String>();
-		for (file in workflowFiles()) {
-			final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(file);
-			for (name => state in states) for (key in state.contextSet.keys()) for (target in WorkflowRoutes.failureTargets(state)) {
-				checked++;
-				for (reader in WorkflowRoutes.readersOn(states, name, target, key)) {
-					final entry: String = '${Path.withoutDirectory(file)}:$name/$key/$reader';
-					if (TOLERATED.exists(entry))
-						used.add(entry);
-					else
-						utest.Assert.fail('$file: $name sets `$key` only on exit 0, but its route via $target reads it in $reader: $entry');
-				}
-			}
-		}
-		for (entry in TOLERATED.keys()) utest.Assert.isTrue(used.has(entry), 'TOLERATED entry no route reads any more: $entry');
-		utest.Assert.isTrue(checked > 0, 'some state of the folder sets a context key and has a failure route');
-	}
 
 	public function testARoundThatEndsWithoutAFmtRaceGoesToReview(): Void {
 		utest.Assert.same([
@@ -573,10 +457,6 @@ using StringTools;
 			at = next;
 		}
 		return path;
-	}
-
-	private static function workflowFiles(): Array<String> {
-		return FileSystem.exists(ROOT) ? [ for (entry in FileSystem.readDirectory(ROOT)) if (entry.endsWith('.yaml')) '$ROOT/$entry' ] : [];
 	}
 
 }

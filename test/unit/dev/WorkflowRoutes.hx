@@ -143,16 +143,6 @@ typedef WorkflowState = {
 		return reader.finish();
 	}
 
-	/** Where a state goes when it did not exit 0: a case other than `"0"`, `default`, `on_error`, `on_timeout`. */
-	public static function failureTargets(state: WorkflowState): Array<String> {
-		final out: Array<String> = [ for (code => target in state.cases) if (code != '0') target ];
-		for (field in ['default', 'on_error', 'on_timeout']) {
-			final target: Null<String> = state.fields[field];
-			if (target != null) out.push(target);
-		}
-		return out;
-	}
-
 	/** Every state this one can go to. */
 	public static function targetsOf(state: WorkflowState): Array<String> {
 		final out: Array<String> = failureTargets(state);
@@ -193,24 +183,14 @@ typedef WorkflowState = {
 		return new EReg('context\\.$key\\b', '').match(state.text);
 	}
 
-	/**
-	 * Every state on a route from `target` that reads `key`, never through `origin` (a retry reads what its earlier
-	 * runs left, by design) and never past a state that sets `key`.
-	 */
-	public static function readersOn(states: Map<String, WorkflowState>, origin: String, target: String, key: String): Array<String> {
-		final found: Array<String> = [];
-		final seen: Map<String, Bool> = [origin => true];
-		final queue: Array<String> = [target];
-		while (queue.length > 0) {
-			final at: String = queue.shift() ?? break;
-			if (seen.exists(at)) continue;
-			seen[at] = true;
-			final state: Null<WorkflowState> = states[at];
-			if (state == null) continue;
-			if (reads(state, key)) found.push(at);
-			if (!state.contextSet.exists(key)) for (next in targetsOf(state)) queue.push(next);
+	/** Where a state goes when it did not exit 0: a case other than `"0"`, `default`, `on_error`, `on_timeout`. */
+	private static function failureTargets(state: WorkflowState): Array<String> {
+		final out: Array<String> = [ for (code => target in state.cases) if (code != '0') target ];
+		for (field in ['default', 'on_error', 'on_timeout']) {
+			final target: Null<String> = state.fields[field];
+			if (target != null) out.push(target);
 		}
-		return found;
+		return out;
 	}
 
 }
