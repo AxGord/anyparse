@@ -1,0 +1,1614 @@
+From c372bbff877e6af1399e12b62bd54cdd8e564552 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 11:37:46 +0000
+Subject: [PATCH] the facts type a call the compiler expanded in place by the
+ result its callee declares, so prefer-map rewrites a body that calls an
+ inline function
+
+A comprehension whose body is a call of an inline function, or of `Array.map`, which the std declares inline on js, neko and hl, was reported without a fix: the compiler puts the callee's code in the call's place, so no expression of the text stands there and the facts typed none.
+
+- `FactsInlinedCalls` answers what type such a call has. It reads the call the text writes, finds the expanded call the facts record at that range, and takes the result type the callee's declaration has, its type parameters bound by the types of the receiver and of the arguments. A parameter neither binds leaves the body unproven.
+- An argument at or after an optional parameter binds nothing: the compiler skips an optional parameter the argument does not fit, so the text does not tell which parameter it lands on.
+- The type of the code put in the call's place only confirms that result. It may be the type after an implicit conversion, or of a part of the callee's own code, so it never stands for the call alone.
+- The callee must be the one the text names: a method of the type the receiver names or has, of a type that one inherits from, or of the type a bare name is called in. An inline method may hand its work to another of its name and leave no trace.
+- Every build that expands the call answers for the body: two result types, or one left unproven, decline it. A call the text does not tie to its callee (a `using` extension, `?.`, an alias of the callee's type) is still typed by a build that compiles the callee plainly.
+- Matching a declared facts type against an applied one moves from `FactsInstances` to `FactsTypeTree.match`, beside its inverse `substitute`; the name source writes for a type id moves from `FactsTypeOracle` to `FactText.writtenName`.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFgt5aHHnkdvZTGpSXd
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ apq.json                                      |   1 +
+ docs/decisions.md                             |   1 +
+ docs/guide/lint/loops.md                      |   2 +-
+ .../check/haxe/facts/FactsTypeOracle.hx       |  39 +-
+ src/anyparse/query/FactKinds.hx               |   3 +
+ src/anyparse/query/FactText.hx                |  10 +
+ src/anyparse/query/FactsAppends.hx            |  12 +-
+ src/anyparse/query/FactsInlinedCalls.hx       | 161 ++++++++
+ src/anyparse/query/FactsInstances.hx          |  38 +-
+ src/anyparse/query/FactsTypeTree.hx           |  60 +++
+ .../arms/anyparse.check.haxe.facts.json       |  42 ++-
+ test/testkit/arms/anyparse.query.json         | 288 +++++++++++++++
+ .../mutants/anyparse.check.haxe.facts.json    |   8 +
+ .../check/haxe/facts/FactsTypeOracleTest.hx   |  40 ++
+ .../haxe/loops/PreferMapInlineBodyTest.hx     | 347 ++++++++++++++++++
+ test/unit/query/FactTextWrittenNameTest.hx    |  25 ++
+ test/unit/query/FactsInlinedCallsTest.hx      | 174 +++++++++
+ test/unit/query/FactsTypeTreeTest.hx          |  63 ++++
+ 18 files changed, 1253 insertions(+), 61 deletions(-)
+ create mode 100644 src/anyparse/query/FactsInlinedCalls.hx
+ create mode 100644 test/unit/check/haxe/loops/PreferMapInlineBodyTest.hx
+ create mode 100644 test/unit/query/FactTextWrittenNameTest.hx
+ create mode 100644 test/unit/query/FactsInlinedCallsTest.hx
+ create mode 100644 test/unit/query/FactsTypeTreeTest.hx
+
+diff --git a/apq.json b/apq.json
+index 239b64d5e..717cd5039 100644
+--- a/apq.json
++++ b/apq.json
+@@ -87,6 +87,7 @@
+ 				"anyparse.query.FactsMethodValues",
+ 				"anyparse.query.FactText",
+ 				"anyparse.query.FactsAppends",
++				"anyparse.query.FactsInlinedCalls",
+ 				"anyparse.query.FactsNativeReach",
+ 				"anyparse.query.FunctionValueTypes",
+ 				"anyparse.query.CachingGrammarPlugin",
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 7d9f9f6b4..63693235c 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5786,3 +5786,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - deriving `RefShape.andLowerPrecedenceKinds` from this parser alone → it reads `switch (x) {…} && z` and `{…} && z` as an `And`, which Haxe 4.3.7 refuses (`Expected ) or , or :`), so those kinds are listed by the compiler fact, not by the parse → AND-JOIN-IF-SWITCH-OPERAND-BARE
+ - an index target of a map of maps pins `[]` as a declared binding does → Haxe 4.3.7 types the value of an abstract's index write by itself, so `h[k] = []` there is an Array and does not compile; only an Array container types it (IndexWriteLiteral) → MAP-LITERAL-INDEX-TARGET-PINS-TYPE
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
++- the type the facts record for the code put in an inline call's place is the call's type → no: an implicit conversion or a part of the callee's own code may stand there, and neko records both; the callee's declared result, bound by the call, is the proof, that type only confirms it → PREFER-MAP-BODY-INLINE-CALL
+diff --git a/docs/guide/lint/loops.md b/docs/guide/lint/loops.md
+index 629a5bd4e..c38b0e5ff 100644
+--- a/docs/guide/lint/loops.md
++++ b/docs/guide/lint/loops.md
+@@ -68,7 +68,7 @@ an INDEXED `for` that only wanted the element — `for (i in 0...X.length)` whos
+ 
+ ## `prefer-map`
+ 
+-an array comprehension that maps each element — `[for (x in xs) body]` with ONE value expression reading the loop binder — replaceable with `xs.map(...)`; `Info`. Two spellings. A body that is one call taking the binder as exactly one bare argument becomes a partial application: in the last slot the binder is dropped (`[for (x in xs) f(a, x)]` → `xs.map(f.bind(a))`), elsewhere it becomes `_` (`xs.map(f.bind(_, 2))`), and alone it leaves the bare callee (`xs.map(f)`). The comprehension evaluates the callee and the other arguments once per element and `bind` once before the first, so both pass the proof `prefer-bind` gives a `() -> f(a, b)` wrapper: a literal or a local / parameter nothing writes, declared with a non-nullable type, and a callee proven a plain method (`PreferBind.partialApplication`). Every other value body becomes the lambda `xs.map(x -> body)`, keeping the binder's name: a field chain (`[for (p in ps) p.a.b]` → `ps.map(p -> p.a.b)`), a method call, a call with the binder inside an argument, an operator, a ternary, `p?.a`, an `if` with its `else`, and a call whose partial application is not proven. A getter is fine: the comprehension and `map` both run the body once per element in the same order, so a side effect moves nowhere. The comprehension stays for a body that is not one value expression — an `if` without `else` (a filter), a nested `for`, `continue` / `break` / `return`, a block or `var`, a `try`, a `#if` — and for an assignment to the binder, a nested binding of its name, `super` (a closure cannot call it), a body that never reads the binder, a bare `x` or an ascribed `(x : T)` (a copy — see `identity-map`), a key-value binder (`for (k => v in m)`) and a map entry body (`[for (x in xs) x.k => x.v]` builds a `Map`). So does a comment inside the comprehension's own punctuation, since the rewrite would drop it. The iterable must be an `Array` (`List.map` returns a `List`, an iterator has no `map`) written as a postfix operand (an identifier, a member, a call, an index, a parenthesis). Equivalence assumes the body does not resize the very array it is mapped over, and `o.m.bind(a)` reads `o.m` even when the array is empty. DEFAULT OFF (`DefaultOff`, a style preference: opt in with `"prefer-map": { "enabled": true }`) and `RiskyFix`: a comprehension takes its element type from where it is written (`final ys: Array<Float> = [for (x in xs) f(x)]` with an `Int` result compiles) while `map` takes the body's own type, which an invariant `Array` refuses, so where a type is expected (the element of a written `Array`, or of the one `Array` an abstract is made `from`) a body written with another type, or typed by its position (an object literal), keeps the comprehension, and a body whose type nothing written names (a call of a function with no return type) is flagged and rewritten only where the compiler's own facts, which a `--fix` run with a `compilerOracle` reads, give every value of it exactly the element type of the array (a plain typedef is the type it names). The build alone is no proof there: it accepts an `Array<Int>` for an `Array` of `Dynamic`, `Any` or `EitherType`, and a static target then stores the elements as `Int`. Every other such site keeps its comprehension and the fix report says why: the body's type and the element type where they differ (`Null<T>` and `T` are two types), or that no compiler fact proves the body. The latter is a value the compiler inlined or converted, code the build does not compile, and a member an earlier edit of the same run rewrote: a comprehension around one just rewritten takes a second `--fix` run. Two limits stay. A function that writes no return type may be typed by the very comprehension it is called from, and the facts then hold that type. And the build can still refuse a rewrite the facts prove (strict null safety inside the closure); several of those in one file can exhaust the search for the refused one, and the file's other rewrites are then dropped with them. A closure also loses the null-safety narrowing of a mutable local it captures — with a compiler oracle the rewrite stands where it compiles, without one the rule is report-only
++an array comprehension that maps each element — `[for (x in xs) body]` with ONE value expression reading the loop binder — replaceable with `xs.map(...)`; `Info`. Two spellings. A body that is one call taking the binder as exactly one bare argument becomes a partial application: in the last slot the binder is dropped (`[for (x in xs) f(a, x)]` → `xs.map(f.bind(a))`), elsewhere it becomes `_` (`xs.map(f.bind(_, 2))`), and alone it leaves the bare callee (`xs.map(f)`). The comprehension evaluates the callee and the other arguments once per element and `bind` once before the first, so both pass the proof `prefer-bind` gives a `() -> f(a, b)` wrapper: a literal or a local / parameter nothing writes, declared with a non-nullable type, and a callee proven a plain method (`PreferBind.partialApplication`). Every other value body becomes the lambda `xs.map(x -> body)`, keeping the binder's name: a field chain (`[for (p in ps) p.a.b]` → `ps.map(p -> p.a.b)`), a method call, a call with the binder inside an argument, an operator, a ternary, `p?.a`, an `if` with its `else`, and a call whose partial application is not proven. A getter is fine: the comprehension and `map` both run the body once per element in the same order, so a side effect moves nowhere. The comprehension stays for a body that is not one value expression — an `if` without `else` (a filter), a nested `for`, `continue` / `break` / `return`, a block or `var`, a `try`, a `#if` — and for an assignment to the binder, a nested binding of its name, `super` (a closure cannot call it), a body that never reads the binder, a bare `x` or an ascribed `(x : T)` (a copy — see `identity-map`), a key-value binder (`for (k => v in m)`) and a map entry body (`[for (x in xs) x.k => x.v]` builds a `Map`). So does a comment inside the comprehension's own punctuation, since the rewrite would drop it. The iterable must be an `Array` (`List.map` returns a `List`, an iterator has no `map`) written as a postfix operand (an identifier, a member, a call, an index, a parenthesis). Equivalence assumes the body does not resize the very array it is mapped over, and `o.m.bind(a)` reads `o.m` even when the array is empty. DEFAULT OFF (`DefaultOff`, a style preference: opt in with `"prefer-map": { "enabled": true }`) and `RiskyFix`: a comprehension takes its element type from where it is written (`final ys: Array<Float> = [for (x in xs) f(x)]` with an `Int` result compiles) while `map` takes the body's own type, which an invariant `Array` refuses, so where a type is expected (the element of a written `Array`, or of the one `Array` an abstract is made `from`) a body written with another type, or typed by its position (an object literal), keeps the comprehension, and a body whose type nothing written names (a call of a function with no return type) is flagged and rewritten only where the compiler's own facts, which a `--fix` run with a `compilerOracle` reads, give every value of it exactly the element type of the array (a plain typedef is the type it names). The build alone is no proof there: it accepts an `Array<Int>` for an `Array` of `Dynamic`, `Any` or `EitherType`, and a static target then stores the elements as `Int`. Every other such site keeps its comprehension and the fix report says why: the body's type and the element type where they differ (`Null<T>` and `T` are two types), or that no compiler fact proves the body. A call of an `inline` function or method is proven by the type its declaration has in the facts, its type parameters bound by the types of the receiver and the arguments (`[for (row in rows) row.map(f)]`, `Array.map` being inline on most targets); it stays unproven where a parameter is bound by neither (an argument at or after an optional parameter binds nothing, since the compiler skips an optional parameter the argument does not fit), where the callee is overloaded, where the method is called as a `using` extension, through `?.`, or on `this.` (the bare `up(e)` is proven, `this.up(e)` is not; `super.up(e)` is never rewritten, as said above), and where the callee is one the expansion leaves no trace of (it returns an argument, a constant, or the call of another inline method). With several builds each that expands the call must prove the one type, as long as the text ties the call to its callee; for a call it does not tie (a `using` extension, `?.`, an alias of the callee's type) a build that compiles the callee plainly still answers alone, whatever type the build that expands it gives. The unproven rest is a value the compiler converted, code the build does not compile, and a member an earlier edit of the same run rewrote: a comprehension around one just rewritten takes a second `--fix` run. Two limits stay. A function that writes no return type may be typed by the very comprehension it is called from, and the facts then hold that type. And the build can still refuse a rewrite the facts prove (strict null safety inside the closure); several of those in one file can exhaust the search for the refused one, and the file's other rewrites are then dropped with them. A closure also loses the null-safety narrowing of a mutable local it captures — with a compiler oracle the rewrite stands where it compiles, without one the rule is report-only
+ 
+ ## `prefer-map-literal`
+ 
+diff --git a/src/anyparse/check/haxe/facts/FactsTypeOracle.hx b/src/anyparse/check/haxe/facts/FactsTypeOracle.hx
+index f69439cea..3ea76f3d1 100644
+--- a/src/anyparse/check/haxe/facts/FactsTypeOracle.hx
++++ b/src/anyparse/check/haxe/facts/FactsTypeOracle.hx
+@@ -14,7 +14,9 @@ import anyparse.query.CachingGrammarPlugin;
+ import anyparse.query.CompilerFacts;
+ import anyparse.query.EditJournal;
+ import anyparse.query.FactKinds;
++import anyparse.query.FactText;
+ import anyparse.query.FactsAppends;
++import anyparse.query.FactsInlinedCalls;
+ import anyparse.query.FactsTypeText;
+ import anyparse.query.FactsTypeTree;
+ import anyparse.query.LexicalRegions;
+@@ -86,13 +88,10 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ @:nullSafety(Strict) final class FactsTypeOracle implements FactsOracle {
+ 
+ 	/** The nullable wrapper's own name: never the type of a value `typeIdAt` names. */
+-	private static inline final NULL_TYPE: String = 'Null';
+-
+-	/** The suffix of an abstract's implementation class: its members are the abstract's. */
+-	private static inline final IMPL_SUFFIX: String = '_Impl_';
++	private static final NULL_TYPE: String = 'Null';
+ 
+ 	/** A supertype's metadata whose macro runs over every subtype as its own `@:build` (`inheritedMember`). */
+-	private static inline final AUTO_BUILD_META: String = ':autoBuild';
++	private static final AUTO_BUILD_META: String = ':autoBuild';
+ 
+ 	/** The scope of a type that takes no type parameter. */
+ 	private static final NO_PARAMETERS: TypeScope = { owner: null, method: null };
+@@ -200,7 +199,7 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ 				if (best == null || within(t.span, best.span)) owner = t;
+ 			}
+ 			if (owner == null) return Declined(FactsDecline.CodeNotCompiled);
+-			if (here.member != name || !sameType(site, owner.id, here)) return Declined(FactsDecline.Elsewhere);
++			if (here.member != name || FactText.writtenName(site.facts, owner.id) != here.type) return Declined(FactsDecline.Elsewhere);
+ 			final types: Array<String> = site.facts.type(owner.id)?.fields.find(f -> f.name == name)?.types ?? [];
+ 			return agreed(types, { owner: owner.id, method: null }, FactsDecline.NoFact);
+ 		});
+@@ -390,7 +389,12 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ 		function typed(key: Span, read: (FactsSite, Span) -> Array<String>): OracleType {
+ 			return readAt(file, key, _ -> Declined(FactsDecline.Rewritten), read, agreed.bind(_, _, FactsDecline.NoFact));
+ 		}
+-		final own: OracleType = typed(value, (site, at) -> FactsAppends.valuesAt(site.facts, site.file, at));
++		final own: OracleType = typed(value, (site, at) -> {
++			final tree: Null<QueryNode> = treeOf(site);
++			final call: Null<WrittenCall> = tree == null
++				? null : FactsInlinedCalls.writtenAt(tree, value, at.from - value.from, _plugin.refShape());
++			FactsAppends.valuesAt(site.facts, site.file, at, call);
++		});
+ 		final expected: OracleType = typed(body, (site, at) -> {
+ 			final shift: Int = at.from - body.from;
+ 			final whole: Span = new Span(comprehension.from + shift, comprehension.to + shift);
+@@ -494,18 +498,23 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ 			}
+ 			for (c in node.children) walk(c);
+ 		}
+-		final tree: Null<QueryNode> = try _plugin.parseFile(site.current) catch (exception: haxe.Exception) null;
++		final tree: Null<QueryNode> = treeOf(site);
+ 		if (tree != null) walk(tree);
+ 		return { member: member, type: type, span: memberSpan };
+ 	}
+ 
++	/** The tree of the file's text as it is now; null when it does not parse. */
++	private function treeOf(site: FactsSite): Null<QueryNode> {
++		return try _plugin.parseFile(site.current) catch (exception: haxe.Exception) null;
++	}
++
+ 	/**
+ 	 * Whether the node `n` belongs to the member and the type `here` names: its member by `memberOf`, its owner by its simple
+ 	 * name, an abstract's implementation class as the abstract and a `@:generic` copy as its generic class.
+ 	 */
+ 	private function sameHome(site: FactsSite, n: FactNode, here: Home): Bool {
+ 		final member: Null<String> = here.member;
+-		return member != null && memberOf(n) == member && sameType(site, n.owner, here);
++		return member != null && memberOf(n) == member && FactText.writtenName(site.facts, n.owner) == here.type;
+ 	}
+ 
+ 	/**
+@@ -563,7 +572,8 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ 			final n: Null<FactNode> = facts.node(id);
+ 			if (n != null) for (v in n.enumValues) if (v.type == type) {
+ 				// a value's own declaration is a field of the abstract's implementation initialized with the constant: no read
+-				if (n.kind == FactKinds.VAR && SourceText.lastSegment(n.owner) == SourceText.lastSegment(v.type) + IMPL_SUFFIX) continue;
++				if (n.kind == FactKinds.VAR && SourceText.lastSegment(n.owner) == SourceText.lastSegment(v.type) + FactKinds.IMPL_SUFFIX)
++					continue;
+ 				final value: Null<String> = CaseValueKey.ofConstant(v.kind, v.text);
+ 				if (value != null && !out.contains(value)) out.push(value);
+ 			}
+@@ -638,15 +648,6 @@ private typedef Home = { final member: Null<String>; final type: Null<String>; f
+ 			? new Span(from, to + 1) : null;
+ 	}
+ 
+-	/** Whether the typed type `owner` is the type `here` names (see `sameHome`). */
+-	private static function sameType(site: FactsSite, owner: String, here: Home): Bool {
+-		final generic: Null<String> = site.facts.type(owner)?.genericOf;
+-		var id: String = generic == null ? owner : CompilerFacts.baseId(generic);
+-		id = SourceText.lastSegment(id);
+-		if (id.endsWith(IMPL_SUFFIX)) id = id.substr(0, id.length - IMPL_SUFFIX.length);
+-		return here.type != null && id == here.type;
+-	}
+-
+ 	/** Whether a value of the facts type `from` is `Dynamic` or holds it: assigning it binds no monomorph. */
+ 	private static function dynamicSource(from: String): Bool {
+ 		return from == 'Dynamic' || from.startsWith('Dynamic<') || from.startsWith('Null<Dynamic');
+diff --git a/src/anyparse/query/FactKinds.hx b/src/anyparse/query/FactKinds.hx
+index 79b9c94e6..bdcbf3231 100644
+--- a/src/anyparse/query/FactKinds.hx
++++ b/src/anyparse/query/FactKinds.hx
+@@ -56,6 +56,9 @@ package anyparse.query;
+ 	 */
+ 	public static inline final MACRO: String = 'macro';
+ 
++	/** What the compiler appends to an abstract's name for the class that holds its methods. */
++	public static inline final IMPL_SUFFIX: String = '_Impl_';
++
+ 	/** What separates a nested function's id from its parent's: `<parent id>@<offset>`. */
+ 	public static inline final NESTED_ID: String = '@';
+ 
+diff --git a/src/anyparse/query/FactText.hx b/src/anyparse/query/FactText.hx
+index e4a38c48d..b21e571db 100644
+--- a/src/anyparse/query/FactText.hx
++++ b/src/anyparse/query/FactText.hx
+@@ -234,6 +234,16 @@ typedef NodeHead = {
+ 		return text.fastCodeAt(dot) == '.'.code;
+ 	}
+ 
++	/**
++	 * The simple name source text writes for the type `id`: an abstract's for the class that holds its methods, the generic
++	 * class's for one built for its arguments.
++	 */
++	public static function writtenName(facts: CompilerFacts, id: String): String {
++		final generic: Null<String> = facts.type(id)?.genericOf;
++		final name: String = SourceText.lastSegment(generic == null ? id : CompilerFacts.baseId(generic));
++		return name.endsWith(FactKinds.IMPL_SUFFIX) ? name.substr(0, name.length - FactKinds.IMPL_SUFFIX.length) : name;
++	}
++
+ 	/** The name a call site's text spells for what it calls — an accessor's property, a local function's binder — or null. */
+ 	private static function calledMember(c: CallFact): Null<String> {
+ 		final target: Null<String> = c.target;
+diff --git a/src/anyparse/query/FactsAppends.hx b/src/anyparse/query/FactsAppends.hx
+index 83de1d4d8..b024dd565 100644
+--- a/src/anyparse/query/FactsAppends.hx
++++ b/src/anyparse/query/FactsAppends.hx
+@@ -1,6 +1,7 @@
+ package anyparse.query;
+ 
+ import anyparse.query.CompilerFacts.FactNode;
++import anyparse.query.FactsInlinedCalls.WrittenCall;
+ import anyparse.runtime.Span;
+ 
+ using Lambda;
+@@ -28,11 +29,16 @@ using anyparse.util.Groups;
+ 
+ 	/**
+ 	 * Every type the configurations gave the value at exactly `value` of `file`, one a comprehension appends:
+-	 * `CompilerFacts.valueTypesAt`, and for a value the facts type at no site — an indexed read — the type it was handed to
+-	 * the append at. That is its type after a conversion, so a value some call the text does not write converts has none.
++	 * `CompilerFacts.valueTypesAt`, for a value that is the `call` the compiler expanded in place `FactsInlinedCalls.typesAt`,
++	 * and for a value the facts type at no site — an indexed read — the type it was handed to the append at. That is its type
++	 * after a conversion, so a value some call the text does not write converts has none.
+ 	 */
+-	public static function valuesAt(facts: CompilerFacts, file: String, value: Span): Array<String> {
++	public static function valuesAt(facts: CompilerFacts, file: String, value: Span, ?call: WrittenCall): Array<String> {
++		final expanded: Null<Array<String>> = call == null ? null : FactsInlinedCalls.typesAt(facts, file, call);
++		// where one build's expansion is not proven, what another build typed does not stand for it
++		if (expanded != null && expanded.length == 0) return [];
+ 		final types: Array<String> = facts.valueTypesAt(file, value);
++		if (expanded != null) types.pushAllUnique(expanded);
+ 		final nodes: Array<FactNode> = facts.nodesAround(file, value);
+ 		final key: String = facts.keyOf(file);
+ 		if (!nodes.exists(converts.bind(_, key, value)))
+diff --git a/src/anyparse/query/FactsInlinedCalls.hx b/src/anyparse/query/FactsInlinedCalls.hx
+new file mode 100644
+index 000000000..1da7125be
+--- /dev/null
++++ b/src/anyparse/query/FactsInlinedCalls.hx
+@@ -0,0 +1,161 @@
++package anyparse.query;
++
++import anyparse.query.CompilerFacts.CallFact;
++import anyparse.query.CompilerFacts.FactPos;
++import anyparse.query.CompilerFacts.FieldDeclFact;
++import anyparse.query.CompilerFacts.TypeFact;
++import anyparse.query.FactsTypeTree;
++import anyparse.query.GrammarPlugin.RefShape;
++import anyparse.query.NodeShape.MethodCall;
++import anyparse.runtime.Span;
++
++using Lambda;
++using anyparse.util.Arrays;
++using anyparse.util.Groups;
++
++/** A call of a method as the text writes it, its ranges in the text the facts describe. */
++typedef WrittenCall = {
++
++	final at: Span;
++
++	/** The method it names. */
++	final name: String;
++
++	/** What the method is called on, with the last name that spells; null for a call of the method's bare name. */
++	final receiver: Null<{ final at: Span; final name: Null<String>; }>;
++
++	final args: Array<Span>;
++
++}
++
++/**
++ * What a call tells of the method it names: the type of the value each parameter takes, null for one not known, and the
++ * types the receiver binds to the type parameters of the method's type.
++ */
++private typedef Reach = { final args: Array<Null<FactsType>>; final bound: Map<String, FactsType>; }
++
++/**
++ * The one answer to "what type has the value of a call the compiler expanded in place", over its facts: no expression of
++ * the text's own stands at such a call, so its type is the one the callee DECLARES, its type parameters bound by the types
++ * of the receiver and of the arguments.
++ *
++ * The type of the code put in the call's place only confirms that one, and never stands for it: it may be the type after a
++ * conversion the compiler added, or that of a part of the callee's code.
++ */
++@:nullSafety(Strict) final class FactsInlinedCalls {
++
++	/** The call `tree` writes at exactly `at`, every range moved by `shift`; null for no call there, or one that names no method. */
++	public static function writtenAt(tree: QueryNode, at: Span, shift: Int, shape: RefShape): Null<WrittenCall> {
++		function moved(node: QueryNode): Null<Span> {
++			final span: Null<Span> = node.span;
++			return span == null ? null : new Span(span.from + shift, span.to + shift);
++		}
++		final node: Null<QueryNode> = shape.callKind == null ? null : TreePath.withSpan(tree, at, shape.callKind);
++		if (node == null) return null;
++		final method: Null<MethodCall> = NodeShape.methodCall(node, shape.fieldAccessKind);
++		final callee: QueryNode = node.children[0];
++		final name: Null<String> = method?.method ?? (callee.kind == shape.identKind ? callee.name : null);
++		if (name == null) return null;
++		final on: Null<QueryNode> = method?.receiver;
++		final named: Bool = on != null && (on.kind == shape.identKind || on.kind == shape.fieldAccessKind);
++		return {
++			at: moved(node) ?? return null,
++			name: name,
++			receiver: on == null ? null : { at: moved(on) ?? return null, name: named ? on.name : null },
++			args: [ for (i in 1...node.children.length) moved(node.children[i]) ?? return null ]
++		};
++	}
++
++	/**
++	 * Every type the configurations gave the value of `call`, a call of `file` they expanded; null when they expanded none
++	 * the text names there, empty when the type of one they expanded is not proven.
++	 */
++	public static function typesAt(facts: CompilerFacts, file: String, call: WrittenCall): Null<Array<String>> {
++		final key: String = facts.keyOf(file);
++		// the call the text writes there, and those of its parts and of the callee's own code, which no narrower site places
++		final spliced: Array<CallFact> = [
++			for (n in facts.nodesAround(file, call.at)) for (c in n.calls) if (isAt(c.site, key, call.at)) c
++		];
++		final types: Array<String> = [];
++		var expanded: Bool = false;
++		for (target in spliced.map(c -> c.target ?? '').distinct()) if (SourceText.lastSegment(target) == call.name) {
++			final owner: String = target.substr(0, target.length - call.name.length - 1);
++			final declared: Array<FieldDeclFact> = (facts.type(owner)?.fields ?? []).filter(f -> f.name == call.name);
++			// of an overloaded method the facts hold the first signature alone
++			if (declared.length != 1 || declared[0].overloads.exists(n -> n > 0)) return [];
++			final reach: Reach = reachOf(facts, file, call, owner, declared[0].isStatic) ?? continue;
++			expanded = true;
++			for (signature in declared[0].types) {
++				final type: Null<String> = resultOf(signature, reach);
++				if (type == null || !spliced.exists(c -> c.result == type)) return [];
++				types.pushUnique(type);
++			}
++		}
++		return expanded ? types : null;
++	}
++
++	/**
++	 * How `call` reaches a method of the type `owner`; null when the text does not show that it names one: an inline method
++	 * may hand its work to another of the same name, and leave no trace of itself.
++	 */
++	private static function reachOf(facts: CompilerFacts, file: String, call: WrittenCall, owner: String, isStatic: Bool): Null<Reach> {
++		final args: Array<Null<FactsType>> = call.args.map(typeAt.bind(facts, file, _));
++		final receiver: Null<{ final at: Span; final name: Null<String>; }> = call.receiver;
++		if (receiver == null) {
++			final home: Null<String> = facts.nodeAt(file, call.at)?.owner;
++			final inherited: Bool = home == owner || (home != null && !isStatic && facts.supertypesOf(home).contains(owner));
++			// an abstract's own method takes the value it is called on first, and the bare name does not tell a static one from it
++			return inherited ? { args: facts.type(owner)?.kind == FactKinds.IMPL ? [] : args, bound: [] } : null;
++		}
++		if (isStatic && receiver.name == FactText.writtenName(facts, owner)) return { args: args, bound: [] };
++		switch typeAt(facts, file, receiver.at) {
++			case Named(path, given):
++				final type: Null<TypeFact> = facts.type(path);
++				final own: Bool = path == owner || type?.implementation == owner;
++				if (type == null || !(own || facts.supertypesOf(path).contains(owner))) return null;
++				final bound: Map<String, FactsType> = [];
++				for (i => name in type.params) bound['$path.$name'] = given[i];
++				// a static method called on a value — an abstract's own are static — takes that value first
++				return { args: isStatic ? [(null: Null<FactsType>)].concat(args) : args, bound: bound };
++			case _:
++				return null;
++		}
++	}
++
++	/** The result of the function type `declared`, its type parameters bound as `reach` says; null when one stays unbound. */
++	private static function resultOf(declared: String, reach: Reach): Null<String> {
++		switch FactsTypeTree.read(declared) {
++			case Function(params, result):
++				final bound: Map<String, FactsType> = reach.bound.copy();
++				for (i => given in reach.args) {
++					// the compiler skips an optional parameter the argument does not fit: from the first one on no place is known
++					if (i >= params.length || params[i].optional) break;
++					if (given != null)
++						FactsTypeTree.match(params[i].type, given, (path, type) -> bound[path] = bound[path] ?? type, _ -> {});
++				}
++				final type: Null<FactsType> = FactsTypeTree.substitute(result, bound);
++				return type == null ? null : FactsTypeTree.text(type);
++			case _:
++				return null;
++		}
++	}
++
++	/** The one type the configurations gave the expression at `span`, a function written there included; null when none or several. */
++	private static function typeAt(facts: CompilerFacts, file: String, span: Span): Null<FactsType> {
++		final key: String = facts.keyOf(file);
++		final types: Array<String> = facts.valueTypesAt(file, span);
++		final text: Null<String> = facts.sourceOf(key)?.substring(span.from, span.to);
++		for (n in facts.nodesAround(file, span)) {
++			if (isAt(n.at, key, span)) types.pushUnique(n.signature);
++			// a local function the callee calls: its name is the callee of a call the text does not write
++			for (r in n.reads) if (r.name == text && isAt(r.at, key, span)) types.pushUnique(r.type);
++		}
++		return types.length == 1 ? FactsTypeTree.read(types[0]) : null;
++	}
++
++	/** Whether `at` is exactly the range `span` of the file keyed `key`. */
++	private static function isAt(at: Null<FactPos>, key: String, span: Span): Bool {
++		return at != null && at.file == key && at.span.from == span.from && at.span.to == span.to;
++	}
++
++}
+diff --git a/src/anyparse/query/FactsInstances.hx b/src/anyparse/query/FactsInstances.hx
+index 3dd580884..d5e65297a 100644
+--- a/src/anyparse/query/FactsInstances.hx
++++ b/src/anyparse/query/FactsInstances.hx
+@@ -6,8 +6,6 @@ import anyparse.query.CompilerFacts.InstantiationFact;
+ import anyparse.query.CompilerFacts.TypeFact;
+ import anyparse.query.FactsTypeTree;
+ 
+-using Lambda;
+-
+ /**
+  * The types each type parameter is bound to, read off the compiler's facts once: by every type written with arguments
+  * — a value of a type parameter of a class lives in an instance of it, which some code types — and by every
+@@ -119,41 +117,7 @@ using Lambda;
+ 	 * leaves its parameters unresolved.
+ 	 */
+ 	private function unifyInstance(out: Map<String, Map<String, FactsType>>, declared: FactsType, applied: FactsType): Void {
+-		switch [declared, applied] {
+-			case [Parameter(path), _]:
+-				bindInstance(out, path, applied);
+-			case [Named(a, xs), Named(b, ys)] if (a == b && xs.length == ys.length):
+-				for (i in 0...xs.length) unifyInstance(out, xs[i], ys[i]);
+-			case [Function(xs, x), Function(ys, y)] if (xs.length == ys.length):
+-				for (i in 0...xs.length) unifyInstance(out, xs[i].type, ys[i].type);
+-				unifyInstance(out, x, y);
+-			case [Structure(xs), Structure(ys)]:
+-				for (f in xs) {
+-					final other: Null<FactsField> = ys.find(g -> g.name == f.name);
+-					if (other == null)
+-						unresolveParameters(f.type)
+-					else
+-						unifyInstance(out, f.type, other.type);
+-				}
+-			case _:
+-				unresolveParameters(declared);
+-		}
+-	}
+-
+-	/** Mark every type parameter `declared` mentions as unresolved. */
+-	private function unresolveParameters(declared: FactsType): Void {
+-		switch declared {
+-			case Parameter(path):
+-				_unresolved.add(path);
+-			case Named(_, args):
+-				for (a in args) unresolveParameters(a);
+-			case Function(args, result):
+-				for (a in args) unresolveParameters(a.type);
+-				unresolveParameters(result);
+-			case Structure(fields):
+-				for (f in fields) unresolveParameters(f.type);
+-			case Unknown:
+-		}
++		FactsTypeTree.match(declared, applied, bindInstance.bind(out), path -> _unresolved.add(path));
+ 	}
+ 
+ 	/** Every type text `n`'s facts spell, in the order `instances` reads them. */
+diff --git a/src/anyparse/query/FactsTypeTree.hx b/src/anyparse/query/FactsTypeTree.hx
+index 4201d9686..6ecb3953f 100644
+--- a/src/anyparse/query/FactsTypeTree.hx
++++ b/src/anyparse/query/FactsTypeTree.hx
+@@ -176,4 +176,64 @@ typedef FactsField = { final optional: Bool; final name: String; final type: Fac
+ 		};
+ 	}
+ 
++	/**
++	 * Hand `bound` each type parameter of `declared` with the part of `applied` in its place, and `unresolved` each one in a
++	 * part of `declared` no part of `applied` lines up with.
++	 */
++	public static function match(
++		declared: FactsType, applied: FactsType, bound: (path: String, type: FactsType) -> Void, unresolved: (path: String) -> Void
++	): Void {
++		switch [declared, applied] {
++			case [Parameter(path), _]:
++				bound(path, applied);
++			case [Named(a, xs), Named(b, ys)] if (a == b && xs.length == ys.length):
++				for (i => x in xs) match(x, ys[i], bound, unresolved);
++			case [Function(xs, x), Function(ys, y)] if (xs.length == ys.length):
++				for (i => a in xs) match(a.type, ys[i].type, bound, unresolved);
++				match(x, y, bound, unresolved);
++			case [Structure(xs), Structure(ys)]:
++				for (f in xs) {
++					final other: Null<FactsField> = ys.find(g -> g.name == f.name);
++					if (other == null)
++						eachParameter(f.type, unresolved)
++					else
++						match(f.type, other.type, bound, unresolved);
++				}
++			case _:
++				eachParameter(declared, unresolved);
++		}
++	}
++
++	/** `t` with every type parameter replaced by the type `bound` holds for it; null when it holds none, or `t` is not wholly known. */
++	public static function substitute(t: FactsType, bound: Map<String, FactsType>): Null<FactsType> {
++		return switch t {
++			case Unknown: null;
++			case Parameter(path): bound[path];
++			case Named(path, args): Named(path, [ for (a in args) substitute(a, bound) ?? return null ]);
++			case Function(args, result):
++				final taken: Array<FactsArgument> = [
++					for (a in args) { optional: a.optional, type: substitute(a.type, bound) ?? return null }
++				];
++				Function(taken, substitute(result, bound) ?? return null);
++			case Structure(fields):
++				Structure([ for (f in fields) { name: f.name, optional: f.optional, type: substitute(f.type, bound) ?? return null } ]);
++		};
++	}
++
++	/** Hand `visit` every type parameter `t` mentions. */
++	private static function eachParameter(t: FactsType, visit: (path: String) -> Void): Void {
++		switch t {
++			case Unknown:
++			case Parameter(path):
++				visit(path);
++			case Named(_, args):
++				for (a in args) eachParameter(a, visit);
++			case Function(args, result):
++				for (a in args) eachParameter(a.type, visit);
++				eachParameter(result, visit);
++			case Structure(fields):
++				for (f in fields) eachParameter(f.type, visit);
++		}
++	}
++
+ }
+diff --git a/test/testkit/arms/anyparse.check.haxe.facts.json b/test/testkit/arms/anyparse.check.haxe.facts.json
+index f38fd183d..60336b42f 100644
+--- a/test/testkit/arms/anyparse.check.haxe.facts.json
++++ b/test/testkit/arms/anyparse.check.haxe.facts.json
+@@ -1203,7 +1203,7 @@
+ 			"name": "M-EAV-DECLARATION-READ",
+ 			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
+ 			"method": "enumValueKeys",
+-			"find": "if (n.kind == FactKinds.VAR && SourceText.lastSegment(n.owner) == SourceText.lastSegment(v.type) + IMPL_SUFFIX) continue;",
++			"find": "if (n.kind == FactKinds.VAR && SourceText.lastSegment(n.owner) == SourceText.lastSegment(v.type) + FactKinds.IMPL_SUFFIX)\n\t\t\t\t\tcontinue;",
+ 			"replace": "",
+ 			"note": "a value declaration reads its own constant, so every value reads as read"
+ 		},
+@@ -1454,6 +1454,46 @@
+ 			"find": "at.from - body.from",
+ 			"replace": "0",
+ 			"note": "the array is looked for where the comprehension stands now, not where the compiler read it"
++		},
++		{
++			"name": "M-ORACLE-FIELD-HOME",
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"method": "fieldType",
++			"find": "here.member != name || FactText.writtenName(site.facts, owner.id) != here.type",
++			"replace": "false",
++			"note": "the facts of another field or type at the same place type the one the text holds"
++		},
++		{
++			"name": "M-ORACLE-HOME-TYPE",
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"method": "sameHome",
++			"find": "&& FactText.writtenName(site.facts, n.owner) == here.type",
++			"replace": "",
++			"note": "the facts of a member of another type at the same place type the one the text holds"
++		},
++		{
++			"name": "M-EAV-DECLARATION-ANY-VAR",
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"method": "enumValueKeys",
++			"find": "SourceText.lastSegment(n.owner) == SourceText.lastSegment(v.type) + FactKinds.IMPL_SUFFIX",
++			"replace": "true",
++			"note": "a value read by any field's initializer is not read"
++		},
++		{
++			"name": "M-EAV-DECLARATION-ANY-KIND",
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"method": "enumValueKeys",
++			"find": "n.kind == FactKinds.VAR",
++			"replace": "true",
++			"note": "a value read by a method of its own abstract is not read"
++		},
++		{
++			"name": "M-FTO-EXPANDED-UNMOVED",
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"method": "appendedValue",
++			"find": "at.from - value.from",
++			"replace": "0",
++			"note": "the call is looked for where it stands now, not where the compiler read it"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..c022b9558 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -15689,6 +15689,22 @@
+ 			"replace": "case Unknown: false;\n\t\t\tcase Parameter(_): true;",
+ 			"note": "a type parameter counts as closed, so a capture or a loop result a parameter types is rewritten while a monomorph may stand for it"
+ 		},
++		{
++			"name": "M-FACTS-TREE-SUBSTITUTE-ARGUMENTS",
++			"type": "anyparse.query.FactsTypeTree",
++			"method": "substitute",
++			"find": "type: substitute(a.type, bound) ?? return null",
++			"replace": "type: a.type",
++			"note": "the arguments of a function type keep their type parameters"
++		},
++		{
++			"name": "M-FACTS-TREE-SUBSTITUTE-UNKNOWN",
++			"type": "anyparse.query.FactsTypeTree",
++			"method": "substitute",
++			"find": "case Unknown: null;",
++			"replace": "case Unknown: Unknown;",
++			"note": "an unknown part of a type passes for a known one"
++		},
+ 		{
+ 			"name": "M-FACTS-NULL-PEEL-UNMATCHED",
+ 			"type": "anyparse.query.FactsTypeText",
+@@ -20271,6 +20287,278 @@
+ 			"force": "false",
+ 			"note": "a value handed over after a conversion the text does not write passes for the type it converts to"
+ 		},
++		{
++			"name": "M-FIC-WRITTEN-PATH",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "writtenAt",
++			"find": "(on.kind == shape.identKind || on.kind == shape.fieldAccessKind)",
++			"replace": "on.kind == shape.identKind",
++			"note": "a receiver written as a path has no name"
++		},
++		{
++			"name": "M-FIC-WRITTEN-VALUE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "writtenAt",
++			"find": "on != null && (on.kind == shape.identKind || on.kind == shape.fieldAccessKind)",
++			"replace": "on != null",
++			"note": "a value made in place is named by the type it is made of"
++		},
++		{
++			"name": "M-FIC-WRITTEN-SAFE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "writtenAt",
++			"find": "callee.kind == shape.identKind ? callee.name : null",
++			"replace": "callee.name",
++			"note": "a call through `?.` is read as one of a bare name"
++		},
++		{
++			"name": "M-FIC-WRITTEN-KIND",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "writtenAt",
++			"find": "shape.callKind == null ? null : TreePath.withSpan(tree, at, shape.callKind)",
++			"replace": "TreePath.withSpan(tree, at, shape.callKind)",
++			"note": "in a grammar with no calls any node is one"
++		},
++		{
++			"name": "M-FIC-BARE-IMPL",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "facts.type(owner)?.kind == FactKinds.IMPL ? [] : args",
++			"replace": "args",
++			"note": "the arguments of a bare call in an abstract are matched with no regard to the value its method takes first"
++		},
++		{
++			"name": "M-FIC-BARE-NO-ARGUMENTS",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "facts.type(owner)?.kind == FactKinds.IMPL ? [] : args",
++			"replace": "[]",
++			"note": "the arguments of a bare call bind nothing"
++		},
++		{
++			"name": "M-FIC-NAMED-VALUE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "isStatic && receiver.name == FactText.writtenName(facts, owner)",
++			"replace": "receiver.name == FactText.writtenName(facts, owner)",
++			"note": "a value named as its type binds none of that type's parameters"
++		},
++		{
++			"name": "M-FIC-REST",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "resultOf",
++			"find": "i >= params.length || params[i].optional",
++			"replace": "params[i].optional",
++			"note": "an argument past the last parameter is matched with a parameter there is none of"
++		},
++		{
++			"name": "M-FIC-OPTIONAL",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "resultOf",
++			"find": "i >= params.length || params[i].optional",
++			"replace": "i >= params.length",
++			"note": "an argument is matched with the optional parameter the compiler skips for it"
++		},
++		{
++			"name": "M-FIC-READ-NAME",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typeAt",
++			"find": "r.name == text && isAt(r.at, key, span)",
++			"replace": "isAt(r.at, key, span)",
++			"note": "the callee's own read of the value it is handed types the argument too"
++		},
++		{
++			"name": "M-FIC-SITE-FILE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "isAt",
++			"find": "at != null && at.file == key",
++			"replace": "at != null",
++			"note": "code put at the same range of another file is the call's"
++		},
++		{
++			"name": "M-FIC-SITE-FROM",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "isAt",
++			"find": "at.span.from == span.from",
++			"replace": "true",
++			"note": "code put at a wider range before the call is the call's"
++		},
++		{
++			"name": "M-FIC-SITE-TO",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "isAt",
++			"find": "at.span.to == span.to",
++			"replace": "true",
++			"note": "code put at a wider range past the call is the call's"
++		},
++		{
++			"name": "M-FIC-UNDECLARED",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typesAt",
++			"find": "declared.length != 1 || declared[0].overloads.exists(n -> n > 0)",
++			"replace": "declared[0].overloads.exists(n -> n > 0)",
++			"note": "a method the facts declare no such field for is read all the same"
++		},
++		{
++			"name": "M-FIC-OPEN-AS-NONE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typesAt",
++			"find": "if (declared.length != 1 || declared[0].overloads.exists(n -> n > 0)) return [];",
++			"replace": "if (declared.length != 1 || declared[0].overloads.exists(n -> n > 0)) return null;",
++			"note": "an expanded call of no one signature passes for one no build expanded"
++		},
++		{
++			"name": "M-FACTTEXT-GENERIC-NAME",
++			"type": "anyparse.query.FactText",
++			"method": "writtenName",
++			"find": "generic == null ? id : CompilerFacts.baseId(generic)",
++			"replace": "id",
++			"note": "a generic class built for its arguments is written by the name of the copy"
++		},
++		{
++			"name": "M-FACTS-TREE-UNRESOLVED",
++			"type": "anyparse.query.FactsTypeTree",
++			"method": "match",
++			"find": "eachParameter(declared, unresolved);",
++			"replace": "",
++			"note": "a part of a type nothing lines up with leaves no parameter open"
++		},
++		{
++			"name": "M-FA-NO-EXPANDED",
++			"type": "anyparse.query.FactsAppends",
++			"method": "valuesAt",
++			"find": "if (expanded != null) types.pushAllUnique(expanded);",
++			"replace": "",
++			"note": "a call the compiler expanded in place has no type, so a body calling an inline function keeps its comprehension"
++		},
++		{
++			"name": "M-FA-EXPANDED-OPEN",
++			"type": "anyparse.query.FactsAppends",
++			"method": "valuesAt",
++			"find": "if (expanded != null && expanded.length == 0) return [];",
++			"replace": "",
++			"note": "a body one build expands and leaves unproven is typed by the build that does not expand it"
++		},
++		{
++			"name": "M-FIC-UNCONFIRMED",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typesAt",
++			"find": "type == null || !spliced.exists(c -> c.result == type)",
++			"replace": "type == null",
++			"note": "the declared type stands for a value the code put in the call's place gives another type"
++		},
++		{
++			"name": "M-FIC-OVERLOAD",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typesAt",
++			"find": "declared.length != 1 || declared[0].overloads.exists(n -> n > 0)",
++			"replace": "declared.length != 1",
++			"note": "an overloaded method is read by its first signature, whichever one the call chose"
++		},
++		{
++			"name": "M-FIC-UNBOUND",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typesAt",
++			"find": "final type: Null<String> = resultOf(signature, reach);",
++			"replace": "final type: Null<String> = resultOf(signature, reach) ?? spliced[0].result;",
++			"note": "a type parameter nothing binds, or an unknown result, is read off the code put in the call's place"
++		},
++		{
++			"name": "M-FIC-HOME",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "home == owner || (home != null && !isStatic && facts.supertypesOf(home).contains(owner))",
++			"replace": "true",
++			"note": "a method of any type passes for the one a bare name calls, so the one it hands its work to proves it"
++		},
++		{
++			"name": "M-FIC-HOME-INHERITED",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "home == owner || (home != null && !isStatic && facts.supertypesOf(home).contains(owner))",
++			"replace": "home == owner",
++			"note": "an inherited method called by its bare name is not found"
++		},
++		{
++			"name": "M-FIC-NAMED-TYPE",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "isStatic && receiver.name == FactText.writtenName(facts, owner)",
++			"replace": "false",
++			"note": "a static method called on its type's name is not found"
++		},
++		{
++			"name": "M-FIC-RECEIVER-OTHER",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "type == null || !(own || facts.supertypesOf(path).contains(owner))",
++			"replace": "type == null",
++			"note": "an inline method of another type called inside the body types the body too"
++		},
++		{
++			"name": "M-FIC-RECEIVER-INHERITED",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "!(own || facts.supertypesOf(path).contains(owner))",
++			"replace": "!own",
++			"note": "a method the receiver's type inherits is not found"
++		},
++		{
++			"name": "M-FIC-RECEIVER-BOUND",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "for (i => name in type.params) bound['$path.$name'] = given[i];",
++			"replace": "",
++			"note": "the receiver binds no type parameter of its type"
++		},
++		{
++			"name": "M-FIC-VALUE-FIRST",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "reachOf",
++			"find": "isStatic ? [(null: Null<FactsType>)].concat(args) : args",
++			"replace": "args",
++			"note": "the arguments of an abstract's method are matched one parameter early, the first being the value it is called on"
++		},
++		{
++			"name": "M-FIC-ARGUMENTS",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "resultOf",
++			"find": "bound[path] = bound[path] ?? type",
++			"replace": "{}",
++			"note": "the arguments bind no type parameter of the method"
++		},
++		{
++			"name": "M-FIC-FUNCTION-LITERAL",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typeAt",
++			"find": "if (isAt(n.at, key, span)) types.pushUnique(n.signature);",
++			"replace": "",
++			"note": "a function written as an argument has no type"
++		},
++		{
++			"name": "M-FIC-FUNCTION-LOCAL",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "typeAt",
++			"find": "r.name == text && isAt(r.at, key, span)",
++			"replace": "false",
++			"note": "a local function the callee calls has no type"
++		},
++		{
++			"name": "M-FIC-BARE-NAME",
++			"type": "anyparse.query.FactsInlinedCalls",
++			"method": "writtenAt",
++			"find": "callee.kind == shape.identKind ? callee.name : null",
++			"replace": "null",
++			"note": "a call of a bare name names no method"
++		},
++		{
++			"name": "M-FACTTEXT-IMPL-NAME",
++			"type": "anyparse.query.FactText",
++			"method": "writtenName",
++			"find": "name.endsWith(FactKinds.IMPL_SUFFIX) ? name.substr(0, name.length - FactKinds.IMPL_SUFFIX.length) : name",
++			"replace": "name",
++			"note": "the class that holds an abstract's methods is written by the name the compiler gives it"
++		},
+ 		{
+ 			"name": "M-SWITCH-TERMINATED-BODY-DOUBLED",
+ 			"type": "anyparse.query.StatementEnd",
+diff --git a/test/testkit/mutants/anyparse.check.haxe.facts.json b/test/testkit/mutants/anyparse.check.haxe.facts.json
+index 09c0d1403..e16a70968 100644
+--- a/test/testkit/mutants/anyparse.check.haxe.facts.json
++++ b/test/testkit/mutants/anyparse.check.haxe.facts.json
+@@ -10,6 +10,14 @@
+ 			"site": "ExprStmt:0",
+ 			"hash": "40b6be0fce5c77f710aaf7b4f4e9bea7",
+ 			"reason": "equivalent: the read file is closed after its digest is taken, so without it only a descriptor stays open until the process ends"
++		},
++		{
++			"type": "anyparse.check.haxe.facts.FactsTypeOracle",
++			"member": "sameHome",
++			"operator": "drop-left-operand",
++			"site": "And:1",
++			"hash": "67c50b1449d0a7480931f80ebc901cf3",
++			"reason": "defensive: memberOf answers null only for a node whose id does not start with its owner's, which the facts walk never writes, so a place with no member never equals one"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/haxe/facts/FactsTypeOracleTest.hx b/test/unit/check/haxe/facts/FactsTypeOracleTest.hx
+index 68ebd7d31..3b7a448e5 100644
+--- a/test/unit/check/haxe/facts/FactsTypeOracleTest.hx
++++ b/test/unit/check/haxe/facts/FactsTypeOracleTest.hx
+@@ -113,6 +113,46 @@ import anyparse.runtime.Span;
+ 		Assert.same(Declined(FactsDecline.Elsewhere), oracle.expressionType('A.hx', new Span(call, call + 3)));
+ 	}
+ 
++	/** The text stands at the same place and length as the compiled one, under another name of the field or of its type. */
++	@:pin('control')
++	@:killer('M-ORACLE-FIELD-HOME')
++	@:killer('M-ORACLE-HOME-TYPE')
++	public function testFactsOfAnotherFieldOrTypeDecline(): Void {
++		function oracleOver(now: String): FactsTypeOracle {
++			final facts: CompilerFacts = CompilerFacts.build(
++				[{ name: 'one', text: dump('Int'), file: path -> path }], file -> file == 'A.hx' ? now : null, file -> file
++			);
++			return new FactsTypeOracle(facts, file -> now, null, PLUGIN);
++		}
++		final field: Span = new Span(SRC.indexOf('var fld'), SRC.indexOf('g();') + 4);
++		final nameEnd: Int = SRC.indexOf('var fld') + 7;
++		Assert.same(Typed('Int'), oracleOver(SRC).fieldType('A.hx', field, 'fld', nameEnd));
++		Assert.same(
++			Declined(FactsDecline.Elsewhere), oracleOver(SRC.replace('var fld', 'var gld')).fieldType('A.hx', field, 'fld', nameEnd)
++		);
++		final retyped: FactsTypeOracle = oracleOver(SRC.replace('class A', 'class B'));
++		Assert.same(Declined(FactsDecline.Elsewhere), retyped.fieldType('A.hx', field, 'fld', nameEnd));
++		Assert.same(Declined(FactsDecline.Elsewhere), retyped.localType('A.hx', declOf(SRC), 'v', SRC.indexOf('var v') + 5));
++	}
++
++	/** Every read counts but the value's own declaration, a field of the abstract's implementation that holds the constant. */
++	@:pin('control')
++	@:killer('M-EAV-DECLARATION-READ')
++	@:killer('M-EAV-DECLARATION-ANY-VAR')
++	@:killer('M-EAV-DECLARATION-ANY-KIND')
++	public function testAValuesOwnDeclarationReadsNoValue(): Void {
++		function keys(kind: String, owner: String): Null<Array<String>> {
++			final text: String = '{"k":"facts","v":1,"inline":true}\n'
++				+ '{"k":"type","id":"View","f":"A.hx","p":[0,1],"kind":"abstract","pack":"","impl":"_A.View_Impl_"}\n'
++				+ '{"k":"node","id":"$owner.n","f":"A.hx","p":[0,9],"kind":"$kind","owner":"$owner","t":"()->Void","params":[],'
++				+ '"vals":[{"t":"View","k":"s","v":"grid","p":[2,3]}]}\n{"k":"end","nodes":1,"types":1}\n';
++			return new FactsTypeOracle(table([text]), file -> SRC, null, PLUGIN).enumValueReads('A.hx', 'View')?.keys;
++		}
++		Assert.same([], keys('var', '_A.View_Impl_'));
++		Assert.equals(1, keys('method', '_A.View_Impl_')?.length);
++		Assert.equals(1, keys('var', 'Main')?.length);
++	}
++
+ 	@:pin('control')
+ 	@:killer('M-ORACLE-HOME-MODIFIED-TYPE')
+ 	public function testAFinalClassIsItsOwnHome(): Void {
+diff --git a/test/unit/check/haxe/loops/PreferMapInlineBodyTest.hx b/test/unit/check/haxe/loops/PreferMapInlineBodyTest.hx
+new file mode 100644
+index 000000000..c5f22cfa9
+--- /dev/null
++++ b/test/unit/check/haxe/loops/PreferMapInlineBodyTest.hx
+@@ -0,0 +1,347 @@
++package unit.check.haxe.loops;
++
++import anyparse.check.haxe.facts.TypedFactsProbe;
++import anyparse.check.haxe.loops.PreferMap;
++import anyparse.check.haxe.oracle.CompilerOracle;
++import anyparse.query.CachingGrammarPlugin;
++import anyparse.query.CompilerFacts;
++import anyparse.query.EditJournal;
++import anyparse.query.OracleProvider.OracleOutcome;
++import anyparse.runtime.Span;
++import haxe.io.Path;
++import unit.cli.CliFixture;
++
++using StringTools;
++
++/** One comprehension of the fixture: the element type written for its array, what it iterates, and its body over `e`. */
++private typedef InlineRow = { final element: String; final over: String; final body: String; }
++
++/** What a fixture adds to its rows: declarations, the defines of each build, and a text a comment is put before once it is compiled. */
++private typedef Fixture = {
++
++	@:optional
++	final more: String;
++
++	@:optional
++	final builds: Array<Array<String>>;
++
++	@:optional
++	final edited: String;
++
++}
++
++/**
++ * A body that calls an inline function, over the facts of a real build: the compiler expands the call, so no expression
++ * of the text's own stands at the call's place, and its type is the one the callee declares, its type parameters bound by
++ * the call. No callee writes its return type, so nothing but the facts names it.
++ */
++@:nullSafety(Strict) class PreferMapInlineBodyTest extends Test {
++
++	/** What a body no fact types is left with. */
++	private static inline final NO_FACT: String = 'the compiler recorded no type for it';
++
++	private static final DECLARATIONS: String = '
++class Base {
++	public function new(n:String) {}
++}
++
++class Tex extends Base {}
++
++class Inl {
++	public static inline function tex(a:String) return new Tex(a);
++	public static extern inline function ext(a:String) return new Tex(a);
++	public static inline function loose(a:String) return Reflect.field(new Tex(a), a);
++	public static inline function dyn(a:String):Dynamic return new Tex(a);
++	public static inline function list<T>(a:T) return [a];
++	public static inline function none<T>(a:String) {
++		final out:Array<T> = [];
++		return out;
++	}
++	public static inline function twice<T>(a:Array<T>) return a.concat(a);
++	public static inline function skip<A, B>(?n:Bool, a:A, b:B) {
++		final one = twice([a]);
++		final other = twice([b]);
++		return other.length > 0 ? one.concat(one) : one;
++	}
++	public static inline function num(a:String) return 5;
++	overload public static extern inline function over(a:String) return new Tex(a);
++	overload public static extern inline function over(a:Int) return 5;
++	public static #if other inline #end function open<T>(a:String) {
++		final out:Array<T> = [];
++		return out;
++	}
++	#if other
++	public static inline function two(a:String) return new Tex(a);
++	#else
++	public static inline function two(a:String) return new Base(a);
++	#end
++}
++
++class Maker {
++	public inline function tex(a:String) return new Tex(a);
++}
++
++class Plain {
++	public static function tex(a:Tex) return [a];
++}
++
++class Box<T> {
++	final item:T;
++	public function new(item:T) this.item = item;
++	public function tex(a:Tex) return [a];
++	public inline function all() return [item];
++}
++
++class SubBox extends Box<Tex> {
++	public inline function one() return new Tex(Std.string(item));
++}
++
++class LeafBox extends SubBox {}
++
++abstract Sect<T>(Array<T>) from Array<T> {
++	public inline function each<S>(f:T->S) return this.map(f);
++}
++
++abstract Id(Int) {
++	public inline function new(a:Int) this = a;
++	public static inline function of(a:String) return new Id(a.length);
++	@:from static function ofInt(a:Int):Id return new Id(a);
++}
++
++class Par {
++	public inline function up(a:String) return new Tex(a);
++	public static inline function mk(a:String) return new Tex(a);
++}
++';
++
++	/** The head of the class that holds the comprehensions, whose `mk` hands its work to the one it inherits. */
++	private static final HEAD: String = '
++class Main extends Par {
++	static inline function mk(a:String) return Par.mk(a);
++	static inline function own(a:String) return new Tex(a);
++	public function f(xs:Array<String>, xss:Array<Array<String>>, f:String->Tex, boxes:Array<Box<Tex>>,
++			leaves:Array<LeafBox>, sects:Array<Sect<String>>, maker:Maker, nu:Null<Int>):Void {
++';
++
++	@:pin('control')
++	@:killer('M-FA-NO-EXPANDED')
++	@:killer('M-FIC-NAMED-TYPE')
++	@:killer('M-FACTTEXT-IMPL-NAME')
++	public function testACallOfAnInlineFunctionIsRewritten(): Void {
++		assertRewritten([row('Tex', 'xs', 'Inl.tex(e)'), row('Tex', 'xs', 'Inl.ext(e)')]);
++		assertRewritten([row('Id', 'xs', 'Id.of(e)')]);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-BARE-NAME')
++	@:killer('M-FIC-HOME-INHERITED')
++	public function testACallByTheBareNameIsRewritten(): Void {
++		assertRewritten([row('Tex', 'xs', 'own(e)'), row('Tex', 'xs', 'up(e)')]);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-FUNCTION-LITERAL')
++	@:killer('M-FIC-FUNCTION-LOCAL')
++	public function testANestedMapIsRewritten(): Void {
++		assertRewritten([
++			row('Array<Tex>', 'xss', 'e.map(f)'),
++			row('Array<Tex>', 'xss', 'e.map(Inl.tex)'),
++			row('Array<Tex>', 'xss', 'e.map(s -> new Tex(s))')
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-ARGUMENTS')
++	public function testANestedMapOverAGenericAbstractIsRewritten(): Void {
++		final rows: String = '
++abstract Rows<T>(Array<Array<T>>) from Array<Array<T>> {
++	public function mp<S>(f:T->S):Rows<S> return [for (e in this) e.map(f)];
++}
++';
++		assertReasons([null], reasons([], { more: rows }));
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-RECEIVER-BOUND')
++	@:killer('M-FIC-RECEIVER-INHERITED')
++	@:killer('M-FIC-VALUE-FIRST')
++	@:killer('M-FIC-ARGUMENTS')
++	public function testATypeParameterIsBoundByTheReceiverAndTheArguments(): Void {
++		assertRewritten([
++			row('Array<Tex>', 'boxes', 'e.all()'),
++			row('Tex', 'leaves', 'e.one()'),
++			row('Array<Tex>', 'sects', 'e.each(f)'),
++			row('Array<String>', 'xs', 'Inl.list(e)')
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-UNBOUND')
++	public function testATypeParameterNothingBindsIsNotProven(): Void {
++		assertDeclined([row('Array<Tex>', 'xs', 'Inl.none(e)')], NO_FACT);
++	}
++
++	/** The compiler gives `e.length` to the second parameter, the first being a `Bool` the call leaves out: the body is an `Array<Int>`. */
++	@:pin('control')
++	@:killer('M-FIC-OPTIONAL')
++	public function testAnArgumentFromAnOptionalParameterOnBindsNothing(): Void {
++		assertDeclined([
++			row('Array<Null<Int>>', 'xs', 'Inl.skip(e.length, nu)'),
++			row('Array<Int>', 'xs', 'Inl.skip(e.length, nu)')
++		], NO_FACT);
++	}
++
++	/** The compiler types `this.up(e)` no more than `up(e)`, and the facts hold no type for the `this` it is called on. */
++	@:pin('guard')
++	public function testAnInlineMethodCalledOnThisIsNotProven(): Void {
++		assertDeclined([row('Tex', 'xs', 'this.up(e)')], NO_FACT);
++	}
++
++	@:pin('control')
++	@:killer('M-FTO-APPENDED-ANY')
++	public function testABodyOfAnotherTypeIsDeclinedNamingBoth(): Void {
++		assertDeclined([row('Dynamic', 'xs', 'Inl.tex(e)')], 'the body is Tex and the array takes Dynamic');
++		assertDeclined([row('Null<Tex>', 'xs', 'Inl.tex(e)')], 'the body is Tex and the array takes Null<Tex>');
++		assertDeclined([row('Array<Dynamic>', 'xss', 'e.map(f)')], 'the body is Array<Tex> and the array takes Array<Dynamic>');
++	}
++
++	/** A loose value typed by nothing but its position: the facts leave the callee's result unknown, whatever stands there. */
++	@:pin('control')
++	@:killer('M-FIC-UNBOUND')
++	public function testACalleeOfADynamicResultIsNotProven(): Void {
++		assertDeclined([row('Tex', 'xs', 'Inl.loose(e)')], NO_FACT);
++		assertReasons([], reasons([row('Tex', 'xs', 'Inl.dyn(e)')], {}));
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-UNCONFIRMED')
++	public function testAConvertedValueIsNotOfTheTypeItConvertsTo(): Void {
++		assertDeclined([row('Id', 'xs', 'Inl.num(e)')], NO_FACT);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-HOME')
++	public function testAMethodThatHandsItsWorkToAnotherOfItsNameIsNotProvenByIt(): Void {
++		assertDeclined([row('Tex', 'xs', 'mk(e)')], NO_FACT);
++	}
++
++	/** The code put in the call's place has the method's own result type there, and the value may be null. */
++	@:pin('guard')
++	public function testACallOnANullableReceiverIsNotProven(): Void {
++		assertDeclined([row('Tex', 'leaves', 'e?.one()')], 'no compiler fact proves the type of the body');
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-RECEIVER-OTHER')
++	public function testAnInlineCallInsideTheBodyDoesNotTypeIt(): Void {
++		assertRewritten([
++			row('Array<Tex>', 'xs', 'Plain.tex(Inl.tex(e))'),
++			row('Array<Tex>', 'boxes', "e.tex(maker.tex(''))")
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-OVERLOAD')
++	public function testAnOverloadedMethodIsNotProven(): Void {
++		assertDeclined([row('Tex', 'xs', 'Inl.over(e)')], NO_FACT);
++	}
++
++	@:pin('control')
++	@:killer('M-FA-EXPANDED-OPEN')
++	public function testEveryBuildMustGiveTheBodyOneType(): Void {
++		final builds: Array<Array<String>> = [[], ['other']];
++		assertReasons([null, 'the oracle configurations type it differently: Base / Tex', NO_FACT], reasons([
++			row('Tex', 'xs', 'Inl.tex(e)'),
++			row('Base', 'xs', 'Inl.two(e)'),
++			row('Array<Tex>', 'xs', 'Inl.open(e)')
++		], { builds: builds }));
++	}
++
++	@:pin('control')
++	@:killer('M-FTO-EXPANDED-UNMOVED')
++	public function testAnEditBeforeTheMemberMovesItsFacts(): Void {
++		assertReasons(
++			[null, null], reasons([row('Tex', 'xs', 'Inl.tex(e)'), row('Array<Tex>', 'xss', 'e.map(f)')], { edited: 'class Main' })
++		);
++	}
++
++	private function assertRewritten(rows: Array<InlineRow>): Void {
++		assertReasons([ for (_ in rows) null ], reasons(rows, {}));
++	}
++
++	private function assertDeclined(rows: Array<InlineRow>, reason: String): Void {
++		assertReasons([ for (_ in rows) reason ], reasons(rows, {}));
++	}
++
++	/** Each of `found` ends the way `expected` says; an absent `found` is a machine without a compiler. */
++	private function assertReasons(expected: Array<Null<String>>, found: Null<Array<Null<String>>>): Void {
++		if (found == null) {
++			Assert.pass('haxe unavailable — skipped');
++			return;
++		}
++		Assert.equals(expected.length, found.length);
++		for (i => reason in found) {
++			final wanted: Null<String> = expected[i];
++			Assert.isTrue(wanted == null ? reason == null : reason != null && reason.contains(wanted), '$i: $reason');
++		}
++	}
++
++	private static function row(element: String, over: String, body: String): InlineRow {
++		return { element: element, over: over, body: body };
++	}
++
++	/** Why the fix left each comprehension, null for one it rewrites; null when no compiler is at hand. */
++	private static function reasons(rows: Array<InlineRow>, fixture: Fixture): Null<Array<Null<String>>> {
++		#if (sys || nodejs)
++		final locals: Array<String> = [ for (i => r in rows) '\t\tfinal y$i:Array<${r.element}> = [for (e in ${r.over}) ${r.body}];\n' ];
++		final compiled: String = '$DECLARATIONS${fixture.more ?? ''}$HEAD${locals.join('')}\t}\n}\n';
++		final dir: String = CliFixture.writeTree('map_inline', [
++			{ name: 'Main.hx', source: compiled },
++			{ name: 'build.hxml', source: '-cp .\nMain\n-js out.js\n--no-output\n' }
++		]);
++		switch CompilerOracle.typecheck('build.hxml', dir) {
++			case Confirmed:
++			case Rejected(errors):
++				CliFixture.removeDir(dir);
++				Assert.fail('the fixture does not compile: $errors');
++				return [];
++			case Unavailable(_):
++				CliFixture.removeDir(dir);
++				return null;
++		}
++		final facts: Null<CompilerFacts> = TypedFactsProbe.probeAll(
++			[ for (defines in fixture.builds ?? [[]]) { hxml: 'build.hxml', dir: dir, defines: defines } ]
++		);
++		final edited: Null<String> = fixture.edited;
++		final at: Int = edited == null ? 0 : compiled.indexOf(edited);
++		final comment: String = edited == null ? '' : '/* put here */ ';
++		final source: String = compiled.substring(0, at) + comment + compiled.substring(at);
++		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
++		final journal: EditJournal = new EditJournal();
++		journal.record(compiled, [{ span: new Span(at, at), text: comment }], source);
++		plugin.editJournal = journal;
++		final files: Array<{ file: String, source: String }> = [{ file: Path.join([dir, 'Main.hx']), source: source }];
++		plugin.setResolutionScope({
++			declared: true,
++			sources: () -> {
++				report: files,
++				projectRoots: [],
++				library: new LibrarySources([]),
++				rootsMatched: true,
++				rootsAllMatched: true
++			},
++			facts: () -> facts
++		});
++		final check: PreferMap = new PreferMap();
++		final found: Array<Violation> = check.run(files, plugin);
++		final edits: Int = check.fix(source, found, plugin).length;
++		CliFixture.removeDir(dir);
++		final out: Array<Null<String>> = found.map(v -> v.declineReason);
++		Assert.equals(out.filter(r -> r == null).length, edits);
++		return out;
++		#else
++		return null;
++		#end
++	}
++
++}
+diff --git a/test/unit/query/FactTextWrittenNameTest.hx b/test/unit/query/FactTextWrittenNameTest.hx
+new file mode 100644
+index 000000000..0ef738c6d
+--- /dev/null
++++ b/test/unit/query/FactTextWrittenNameTest.hx
+@@ -0,0 +1,25 @@
++package unit.query;
++
++import anyparse.query.CompilerFacts;
++import anyparse.query.FactText;
++
++/** The simple name source text writes for a type the facts name by the compiler's own id. */
++@:nullSafety(Strict) class FactTextWrittenNameTest extends Test {
++
++	@:pin('control')
++	@:killer('M-FACTTEXT-IMPL-NAME')
++	@:killer('M-FACTTEXT-GENERIC-NAME')
++	public function testACompilersOwnCopyIsWrittenByTheNameDeclared(): Void {
++		final type: String =
++			'{"k":"type","id":"pack.Box_Int","f":"A.hx","p":[0,1],"kind":"class","pack":"pack","of":"pack.Box<Int>","fields":[]}';
++		final facts: CompilerFacts = CompilerFacts.build([{
++			name: 'one',
++			text: '{"k":"facts","v":1,"inline":true}\n$type\n{"k":"end","nodes":0,"types":1}\n',
++			file: path -> path
++		}], _ -> '', file -> file);
++		Assert.equals('Box', FactText.writtenName(facts, 'pack.Box_Int'));
++		Assert.equals('Id', FactText.writtenName(facts, 'pack._Id.Id_Impl_'));
++		Assert.equals('Plain', FactText.writtenName(facts, 'pack.Plain'));
++	}
++
++}
+diff --git a/test/unit/query/FactsInlinedCallsTest.hx b/test/unit/query/FactsInlinedCallsTest.hx
+new file mode 100644
+index 000000000..18deeef4b
+--- /dev/null
++++ b/test/unit/query/FactsInlinedCallsTest.hx
+@@ -0,0 +1,174 @@
++package unit.query;
++
++import anyparse.query.CompilerFacts;
++import anyparse.query.FactsInlinedCalls;
++import anyparse.query.GrammarPlugin.RefShape;
++import anyparse.query.QueryNode;
++import anyparse.runtime.Span;
++
++/** A call the facts record as expanded: of `target`, the code in its place of the type `result`, `at` a file and a range. */
++private typedef Expansion = { final target: String; final result: String; final ?at: Array<Int>; }
++
++/** The read of the local `name`, of the type `type`, the facts hold at the first `at` the call writes. */
++private typedef LocalRead = { final at: String; final name: String; final type: String; }
++
++/**
++ * `FactsInlinedCalls` over hand-written facts of one method: what the text says of a call, and the type of one the compiler
++ * expanded in place, for the shapes a compiled fixture does not reach.
++ */
++@:nullSafety(Strict) class FactsInlinedCallsTest extends Test {
++
++	private static final PLUGIN: HaxeQueryPlugin = new HaxeQueryPlugin();
++
++	/** The name is the last one of the receiver where that is a path, and no name of a receiver that is a value made there. */
++	@:pin('control')
++	@:killer('M-FIC-WRITTEN-PATH')
++	@:killer('M-FIC-WRITTEN-VALUE')
++	public function testTheReceiverIsNamedByItsPathAlone(): Void {
++		Assert.same({ name: 'f', on: 'e', args: 2 }, written('e.f(a, b)'));
++		Assert.same({ name: 'f', on: 'Inl', args: 1 }, written('pack.Inl.f(a)'));
++		Assert.same({ name: 'f', on: null, args: 1 }, written('new Inl(a).f(b)'));
++		Assert.same({ name: 'f', on: null, args: 0 }, written('f()'));
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-WRITTEN-SAFE')
++	@:killer('M-FIC-WRITTEN-KIND')
++	public function testACallThatNamesNoMethodIsNone(): Void {
++		Assert.isNull(written('f(a)(b)'));
++		Assert.isNull(written('e?.f(a)'));
++		final callless: RefShape = PLUGIN.refShape();
++		callless.callKind = null;
++		Assert.isNull(written('e.f(a)', callless));
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-HOME')
++	@:killer('M-FIC-BARE-IMPL')
++	@:killer('M-FIC-BARE-NO-ARGUMENTS')
++	public function testABareNameReachesAMethodOfItsOwnType(): Void {
++		final types: String = type('P', '"fields":[${method('up', '(Int)->Tex', false)}]')
++			+ type('Q', '"fields":[${method('up', '(Int)->Tex', false)}]');
++		Assert.same(['Tex'], typesOf('up(x)', [{ target: 'P.up', result: 'Tex' }], types));
++		Assert.isNull(typesOf('up(x)', [{ target: 'Q.up', result: 'Tex' }], types));
++		Assert.same(['Array<Int>'], typesOf('list(x)', [{ target: 'A.list', result: 'Array<Int>' }], types));
++		// the first parameter of an abstract's method may be the value it is called on, which a bare call does not write
++		final impl: String = type('_A.A_Impl_', '"fields":[${method('pick', "($pick.S,$pick.U)->$pick.S", true)}]', 'impl');
++		Assert.same([], typesOf('pick(x)', [{ target: '_A.A_Impl_.pick', result: 'Int' }], impl, [], '_A.A_Impl_'));
++	}
++
++	/** A value may be named as its type is: its type binds the parameters, where a static's receiver binds none. */
++	@:pin('control')
++	@:killer('M-FIC-NAMED-VALUE')
++	public function testAValueNamedAsItsTypeIsStillAValue(): Void {
++		final types: String = type('Box', '"params":["T"],"fields":[${method('all', "()->Array<$Box.T>", false)}]');
++		Assert.same(
++			['Array<Int>'],
++			typesOf('Box.all()', [{ target: 'Box.all', result: 'Array<Int>' }], types, [{ at: 'Box', name: 'Box', type: 'Box<Int>' }])
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-REST')
++	public function testAnArgumentPastTheParametersBindsNothing(): Void {
++		Assert.same(['Tex'], typesOf('sum(x, x)', [{ target: 'A.sum', result: 'Tex' }], ''));
++	}
++
++	/** An inlined callee reads its own `this` at the range of the value it is handed. */
++	@:pin('control')
++	@:killer('M-FIC-READ-NAME')
++	public function testAReadOfAnotherNameDoesNotTypeTheArgument(): Void {
++		final reads: Array<LocalRead> = [
++			{ at: 'g', name: 'g', type: '(Int)->Tex' },
++			{ at: 'g', name: 'this', type: 'Float' }
++		];
++		Assert.same(['Tex'], typesOf('call(g)', [{ target: 'A.call', result: 'Tex' }], '', reads));
++	}
++
++	@:pin('control')
++	@:killer('M-FIC-SITE-FILE')
++	@:killer('M-FIC-SITE-FROM')
++	@:killer('M-FIC-SITE-TO')
++	public function testOnlyTheCodePutAtTheCallsOwnRangeIsIts(): Void {
++		final at: Span = spanOf('up(x)');
++		function found(range: Array<Int>): Null<Array<String>> {
++			return typesOf('up(x)', [{ target: 'A.up', result: 'Tex', at: range }], '');
++		}
++		Assert.same(['Tex'], found([at.from, at.to]));
++		Assert.isNull(found([at.from - 1, at.to]));
++		Assert.isNull(found([at.from, at.to + 1]));
++		Assert.isNull(found([0, at.from, at.to]));
++	}
++
++	/** Empty, never null: the call was expanded, so what another build typed there does not stand for it. */
++	@:pin('control')
++	@:killer('M-FIC-OVERLOAD')
++	@:killer('M-FIC-UNDECLARED')
++	@:killer('M-FIC-OPEN-AS-NONE')
++	public function testAnExpandedCallOfNoOneSignatureIsNotProven(): Void {
++		Assert.same([], typesOf('over(x)', [{ target: 'A.over', result: 'Tex' }], ''));
++		Assert.same([], typesOf('gone(x)', [{ target: 'A.gone', result: 'Tex' }], ''));
++	}
++
++	/** What `writtenAt` reads off `call`: the method, the receiver's name and the argument count; null for no call. */
++	private static function written(call: String, ?shape: RefShape): Null<{ name: String, on: Null<String>, args: Int }> {
++		final tree: QueryNode = PLUGIN.parseFile(sourceOf(call));
++		final read: Null<WrittenCall> = FactsInlinedCalls.writtenAt(tree, spanOf(call), 0, shape ?? PLUGIN.refShape());
++		return read == null ? null : { name: read.name, on: read.receiver?.name, args: read.args.length };
++	}
++
++	/**
++	 * `typesAt` for the one statement `call` of `A.f`, whose facts hold `expansions`, `reads` and an `Int` read of each `x`;
++	 * `types` adds type records, `owner` is the class the method belongs to.
++	 */
++	private static function typesOf(
++		call: String, expansions: Array<Expansion>, types: String, ?reads: Array<LocalRead>, owner: String = 'A'
++	): Null<Array<String>> {
++		final source: String = sourceOf(call);
++		final at: Span = spanOf(call);
++		final calls: Array<String> = expansions.map(
++			e -> '{"t":"${e.target}","a":"inlined","rt":"${e.result}","p":[1,2],"s":[${(e.at ?? [at.from, at.to]).join(',')}]}'
++		);
++		final placed: Array<String> = [ for (i in at.from ... at.to) if (source.charAt(i) == 'x') '[$i,${i + 1},"Int","x"]' ];
++		if (reads != null) for (r in reads) {
++			final from: Int = at.from + call.indexOf(r.at);
++			placed.push('[$from,${from + r.at.length},"${r.type}","${r.name}"]');
++		}
++		final own: Array<String> = [
++			method('up', '(Int)->Tex', true),
++			method('list', "($list.T)->Array<$list.T>", true),
++			method('sum', '(haxe.Rest<Int>)->Tex', true),
++			method('call', "((Int)->$call.R)->$call.R", true),
++			'{"n":"over","k":"inline","t":"(Int)->Tex","p":[0,1],"s":true,"over":1}'
++		];
++		final text: String = '{"k":"facts","v":1,"inline":true}\n{"k":"file","i":0,"path":"B.hx"}\n'
++			+ type('A', '"sup":"P","fields":[${own.join(',')}]')
++			+ '$types{"k":"node","id":"$owner.f","f":"A.hx","p":[0,${source.length}],"kind":"method","owner":"$owner","t":"()->Void",'
++			+ '"params":[],"reads":[${placed.join(',')}],"calls":[${calls.join(',')}]}\n{"k":"end","nodes":1,"types":1}\n';
++		final facts: CompilerFacts = CompilerFacts.build(
++			[{ name: 'one', text: text, file: path -> path }], file -> file == 'A.hx' || file == 'B.hx' ? source : null, file -> file
++		);
++		final read: Null<WrittenCall> = FactsInlinedCalls.writtenAt(PLUGIN.parseFile(source), at, 0, PLUGIN.refShape());
++		if (read != null) return FactsInlinedCalls.typesAt(facts, 'A.hx', read);
++		Assert.fail('the fixture writes no call');
++		return null;
++	}
++
++	private static function sourceOf(call: String): String {
++		return 'class A {\n\tfunction f() {\n\t\t$call;\n\t}\n}\n';
++	}
++
++	private static function spanOf(call: String): Span {
++		final from: Int = sourceOf(call).lastIndexOf(call);
++		return new Span(from, from + call.length);
++	}
++
++	private static function method(name: String, type: String, isStatic: Bool): String {
++		return '{"n":"$name","k":"inline","t":"$type","p":[0,1],"s":$isStatic}';
++	}
++
++	private static function type(id: String, rest: String, kind: String = 'class'): String {
++		return '{"k":"type","id":"$id","f":"A.hx","p":[0,1],"kind":"$kind","pack":"",$rest}\n';
++	}
++
++}
+diff --git a/test/unit/query/FactsTypeTreeTest.hx b/test/unit/query/FactsTypeTreeTest.hx
+new file mode 100644
+index 000000000..3f3865ab9
+--- /dev/null
++++ b/test/unit/query/FactsTypeTreeTest.hx
+@@ -0,0 +1,63 @@
++package unit.query;
++
++import anyparse.query.FactsTypeTree;
++
++/** Binding the type parameters of a declared facts type: what `FactsTypeTree.match` reads off an applied one, `substitute` puts back. */
++@:nullSafety(Strict) class FactsTypeTreeTest extends Test {
++
++	@:pin('control')
++	@:killer('M-FACTS-TREE-SUBSTITUTE-ARGUMENTS')
++	public function testEveryPartOfATypeIsBound(): Void {
++		Assert.equals('Map<Int,Array<Tex>>', bound('Map<$$a.K,Array<$$a.V>>', 'Map<Int,Array<Tex>>', 'Map<$$a.K,Array<$$a.V>>'));
++		Assert.equals('(Int,?Tex)->Array<Int>', bound('($$a.K)->$$a.V', '(Int)->Tex', '($$a.K,?$$a.V)->Array<$$a.K>'));
++		Assert.equals('{?a:Tex,b:Int}', bound('{a:$$a.V,b:$$a.K}', '{a:Tex,b:Int}', '{?a:$$a.V,b:$$a.K}'));
++	}
++
++	@:pin('control')
++	@:killer('M-FACTS-TREE-SUBSTITUTE-UNKNOWN')
++	public function testATypeNotWhollyKnownIsNone(): Void {
++		Assert.isNull(bound('$$a.K', 'Int', 'Array<$$a.V>'));
++		Assert.isNull(bound('$$a.K', 'Int', 'Map<$$a.K,?>'));
++		Assert.isNull(bound('Array<$$a.K>', 'List<Int>', '$$a.K'));
++	}
++
++	/** A part of a type with nothing against it leaves every parameter it mentions open, however deep. */
++	@:pin('control')
++	@:killer('M-FACTS-TREE-UNRESOLVED')
++	public function testAPartNothingLinesUpWithStaysOpen(): Void {
++		Assert.same([], open('Map<$$a.K,$$a.V>', 'Map<Int,Tex>'));
++		Assert.same(['a.K', 'a.V'], open('Map<$$a.K,Array<$$a.V>>', 'Int'));
++		Assert.same(['a.K'], open('Map<$$a.K>', 'Map<Int,Tex>'));
++		Assert.same(['a.K', 'a.V'], open('($$a.K)->$$a.V', 'Int'));
++		Assert.same(['a.K'], open('{x:$$a.K}', 'Int'));
++		Assert.same(['a.K'], open('{x:$$a.K,y:$$a.V}', '{y:Int}'));
++	}
++
++	/** The type parameters of `declared` that matching it against `applied` leaves unresolved. */
++	private static function open(declared: String, applied: String): Array<String> {
++		final out: Array<String> = [];
++		final pattern: Null<FactsType> = FactsTypeTree.read(declared);
++		final given: Null<FactsType> = FactsTypeTree.read(applied);
++		if (pattern == null || given == null)
++			Assert.fail('a type of the fixture does not read')
++		else
++			FactsTypeTree.match(pattern, given, (_, _) -> {}, path -> out.push(path));
++		return out;
++	}
++
++	/** `type` with its parameters bound by matching `declared` against `applied`, as text; null when one stays unbound. */
++	private static function bound(declared: String, applied: String, type: String): Null<String> {
++		final pattern: Null<FactsType> = FactsTypeTree.read(declared);
++		final given: Null<FactsType> = FactsTypeTree.read(applied);
++		final read: Null<FactsType> = FactsTypeTree.read(type);
++		if (pattern == null || given == null || read == null) {
++			Assert.fail('a type of the fixture does not read');
++			return null;
++		}
++		final held: Map<String, FactsType> = [];
++		FactsTypeTree.match(pattern, given, (path, t) -> held[path] = t, _ -> {});
++		final out: Null<FactsType> = FactsTypeTree.substitute(read, held);
++		return out == null ? null : FactsTypeTree.text(out);
++	}
++
++}
+-- 
+2.43.0
+
