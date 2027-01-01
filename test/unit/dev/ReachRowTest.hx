@@ -212,6 +212,31 @@ using Lambda;
 		});
 	}
 
+	/** An arm that cuts an entry point cuts what it does itself, so the functions it calls are not reached through it. */
+	@:pin('control')
+	@:killer('M-REACH-ARMED-ENTRY-POINT-HOLDS', 'M-REACH-ARMED-ENTRY-POINT-RED')
+	public function testAnArmedEntryPointReachesItselfAndNoFunctionItCalls(): Void {
+		final callers: Map<String, Array<String>> = ['pk.Foo.help' => ['pk.Foo.wire'], 'pk.Foo.wire' => ['pk.Foo.main']];
+		final seeds: Array<String> = ['pk.Foo.main', 'pk.Foo.wire', 'pk.Foo.help'];
+		Assert.same(['pk.Foo.wire', 'pk.Foo.help'], ReachRow.open(seeds, name -> name == 'pk.Foo.main', callers, ReachRow.DEPTH));
+	}
+
+	@:pin('control')
+	@:killer('M-REACH-ENTRY-POINT-STOPS-CLIMB')
+	public function testTheClimbGoesOnPastAnEntryPoint(): Void {
+		final callers: Map<String, Array<String>> = ['pk.Foo.wire' => ['pk.Foo.main'], 'pk.Foo.main' => ['pk.Dev.run']];
+		Assert.same([], ReachRow.open(['pk.Foo.wire'], name -> name == 'pk.Dev.run', callers, ReachRow.DEPTH));
+	}
+
+	@:pin('control')
+	@:killer('M-REACH-ENTRY-POINT-UNTOLD', 'M-REACH-ENTRY-POINT-TOLD-OF-ANY')
+	public function testTheVerdictOnAnEntryPointAsksForAnArm(): Void {
+		final ask: String = 'needs an arm';
+		Assert.isTrue(ReachRow.verdict(['pk.Foo.run', 'pk.Foo.main'], []).match(Failed(_.contains(ask) => true)));
+		Assert.isTrue(ReachRow.verdict(['pk.Foo.run', 'pk.Foo.mainline'], []).match(Failed(_.contains(ask) => false)));
+		Assert.isTrue(ReachRow.verdict(['pk.Foo.run', 'pk.Foo.main'], ['Foo.main']).match(Failed(_.contains(ask) => false)));
+	}
+
 	private static function graph(): CodeGraphJson {
 		return {
 			nodes: [

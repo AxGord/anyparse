@@ -4874,15 +4874,15 @@
 			"name": "M-REACH-DIRECT-IGNORED",
 			"type": "dev.ReachRow",
 			"method": "climbs",
-			"find": "if (layer.exists(direct)) return true;",
-			"replace": "if (layer.exists(direct)) return false;",
+			"find": "if (layer.exists(name -> (name == seed || !isEntryPoint(name)) && direct(name))) return true;",
+			"replace": "if (layer.exists(name -> (name == seed || !isEntryPoint(name)) && direct(name))) return false;",
 			"note": "a function a test or an arm names is still red, so a pinned branch fails the gate"
 		},
 		{
 			"name": "M-REACH-EVERY-SEED-REACHED",
 			"type": "dev.ReachRow",
 			"method": "climbs",
-			"find": "if (layer.exists(direct)) return true;",
+			"find": "if (layer.exists(name -> (name == seed || !isEntryPoint(name)) && direct(name))) return true;",
 			"replace": "return true;",
 			"note": "every function counts as reached, so a new unpinned branch passes"
 		},
@@ -4994,9 +4994,49 @@
 			"name": "M-REACH-ENTRY-POINT-REACHES",
 			"type": "dev.ReachRow",
 			"method": "named",
-			"find": "if (method == ENTRY_POINT) return false;",
+			"find": "if (isEntryPoint(member)) return false;",
 			"replace": "if (false) return false;",
 			"note": "an entry point main counts as named by any test file that holds the type and the word, so everything within a few calls of it is green with no pin"
+		},
+		{
+			"name": "M-REACH-ARMED-ENTRY-POINT-HOLDS",
+			"type": "dev.ReachRow",
+			"method": "climbs",
+			"find": "(name == seed || !isEntryPoint(name)) && direct(name)",
+			"replace": "direct(name)",
+			"note": "an arm on a tool's main holds every function within a few calls of it, so an unpinned branch of that tool passes"
+		},
+		{
+			"name": "M-REACH-ARMED-ENTRY-POINT-RED",
+			"type": "dev.ReachRow",
+			"method": "climbs",
+			"find": "(name == seed || !isEntryPoint(name)) && direct(name)",
+			"replace": "!isEntryPoint(name) && direct(name)",
+			"note": "a changed main is red under the arm that cuts it, so no pin can turn the row green"
+		},
+		{
+			"name": "M-REACH-ENTRY-POINT-STOPS-CLIMB",
+			"type": "dev.ReachRow",
+			"method": "climbs",
+			"find": "if (up != null) for",
+			"replace": "if (up != null && !isEntryPoint(name)) for",
+			"note": "the climb stops at an entry point, so a function a pinned caller of main reaches is red"
+		},
+		{
+			"name": "M-REACH-ENTRY-POINT-UNTOLD",
+			"type": "dev.ReachRow",
+			"method": "verdict",
+			"find": "red.exists(isEntryPoint)",
+			"replace": "false",
+			"note": "the refusal of a main a test names does not say that only an arm pins it, so the worker looks for a flag to pass the row"
+		},
+		{
+			"name": "M-REACH-ENTRY-POINT-TOLD-OF-ANY",
+			"type": "dev.ReachRow",
+			"method": "verdict",
+			"find": "red.exists(isEntryPoint)",
+			"replace": "true",
+			"note": "every refusal asks for the arm of an entry point, one that holds no main included"
 		},
 		{
 			"name": "M-PROBE-FOLD-DROP-BLIND",

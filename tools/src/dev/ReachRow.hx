@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.query.ArmTypePath;
 import anyparse.query.MemberKinds;
+import anyparse.query.SourceText;
 import anyparse.query.format.json.CodeGraphJson;
 import dev.ArmRegistry.ArmRecord;
 import dev.GateArms.ModuleTouch;
@@ -20,8 +21,9 @@ using StringTools;
  * The one answer to "does a test, a declared arm or a pinned caller reach each function the slice added or changed": the slice
  * gate's `reach` row. A function is reached when a test file names its type and it, an arm cuts it, or a chain of callers (the
  * calls graph, `DEPTH` levels) ends in a function that is either; a private helper of a pinned member is therefore reached
- * through it. A function with none is red until the worker's `reach-exempt.md` names it with a reason. Constructors, fields
- * and types are not read, and a file whose changed functions `hxq changed` cannot name is not read unless it is new.
+ * through it. An entry point `main` ends no chain, and only an arm reaches it. A function with none is red until the worker's
+ * `reach-exempt.md` names it with a reason. Constructors, fields and types are not read, and a file whose changed functions
+ * `hxq changed` cannot name is not read unless it is new.
  */
 @:nullSafety(Strict) final class ReachRow {
 
@@ -54,7 +56,10 @@ using StringTools;
 
 	private static final CONSTRUCTOR: String = 'new';
 
-	/** The name of an entry point: a word every test file holds, so naming it says nothing of the type that declares it. */
+	/**
+	 * The name of an entry point: a word every test file holds, so naming it says nothing of the type that declares it, and the one
+	 * caller every function of a tool has, so what holds it holds none of them.
+	 */
 	private static final ENTRY_POINT: String = 'main';
 
 	/** Whether the slice changed a source file the row reads. */
@@ -121,7 +126,7 @@ using StringTools;
 
 	/**
 	 * The `seeds` no chain reaches: a seed is reached when it, or a function that calls it, directly or `depth` levels up, is
-	 * `direct` (a test names it, an arm cuts it).
+	 * `direct` (a test names it, an arm cuts it). An entry point that is `direct` reaches itself alone; a chain climbs on past it.
 	 */
 	public static function open(
 		seeds: Array<String>, direct: String -> Bool, callers: Map<String, Array<String>>, depth: Int
@@ -139,9 +144,11 @@ using StringTools;
 		final red: Array<String> = open.filter(seed -> !exempt.exists(name -> covers(name, seed)));
 		if (red.length == 0) return Passed;
 		final shown: String = red.slice(0, LISTED).join(', ') + (red.length > LISTED ? ', … ${red.length - LISTED} more' : '');
+		final entry: String = red.exists(isEntryPoint)
+			? '; an entry point `$ENTRY_POINT` needs an arm, a test that names it does not count' : '';
 		return Failed(
 			'${red.length} changed functions no test, arm or pinned caller reaches: $shown — pin them, or name each in $DECLARATION'
-			+ ' as `<Type.function> — <why>`'
+			+ ' as `<Type.function> — <why>`$entry'
 		);
 	}
 
@@ -159,7 +166,7 @@ using StringTools;
 		final owner: String = member.substring(0, at);
 		final type: String = owner.substring(owner.lastIndexOf('.') + 1);
 		final method: String = member.substring(at + 1);
-		if (method == ENTRY_POINT) return false;
+		if (isEntryPoint(member)) return false;
 		final found: Result = cmd('git -C $tree grep -lFw --untracked --all-match -e $type -e $method -- test').run();
 		return found.ok && found.lines().exists(file -> file.endsWith('.hx'));
 	}
@@ -210,7 +217,7 @@ using StringTools;
 		var layer: Array<String> = [seed];
 		final seen: Map<String, Bool> = [seed => true];
 		for (_ in 0...depth + 1) {
-			if (layer.exists(direct)) return true;
+			if (layer.exists(name -> (name == seed || !isEntryPoint(name)) && direct(name))) return true;
 			final next: Array<String> = [];
 			for (name in layer) {
 				final up: Null<Array<String>> = callers[name];
@@ -222,6 +229,11 @@ using StringTools;
 			layer = next;
 		}
 		return false;
+	}
+
+	/** Whether the graph name `member` is a program's entry point. */
+	private static function isEntryPoint(member: String): Bool {
+		return SourceText.lastSegment(member) == ENTRY_POINT;
 	}
 
 }
