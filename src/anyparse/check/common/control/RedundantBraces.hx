@@ -207,7 +207,7 @@ private typedef Unbrace = {
 			&& !BranchChain.isSplice(statement, seams.closing)
 			&& !CondRegionScan.isConditionalKind(statement.kind, seams.shield.shape)
 			&& BranchChain.selfTerminated(statement, site.source, seams.closing)
-			&& (shielded || !IfExpressionChain.holdsElseLessConditional(statement, seams.shield.conditionalKinds))
+			&& (shielded || !IfExpressionChain.holdsElseLessConditional(statement, site.source, seams.shield.shape))
 			&& unbraceEdits(block, site) != null;
 	}
 

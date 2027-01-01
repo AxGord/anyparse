@@ -391,8 +391,8 @@
 		},
 		{
 			"name": "M-FRAGMENT-NO-LINE-COMMENT",
-			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
-			"method": "HxCondFragmentItem",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentText",
+			"method": "HxCondFragmentText",
 			"kind": "EnumDecl",
 			"find": "LineComment(text: HxCondFragmentLineComment);",
 			"replace": "",
@@ -400,8 +400,8 @@
 		},
 		{
 			"name": "M-FRAGMENT-NO-REGEX",
-			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
-			"method": "HxCondFragmentItem",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentText",
+			"method": "HxCondFragmentText",
 			"kind": "EnumDecl",
 			"find": "Regex(text: HxRegexLit);",
 			"replace": "",
@@ -409,12 +409,84 @@
 		},
 		{
 			"name": "M-FRAGMENT-NO-META",
-			"type": "anyparse.grammar.haxe.cond.HxCondFragmentItem",
-			"method": "HxCondFragmentItem",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentText",
+			"method": "HxCondFragmentText",
 			"kind": "EnumDecl",
 			"find": "Meta(name: HxMetaName);",
 			"replace": "",
 			"note": "a metadata tag is read as a character and a word, so a tag named by a label word counts as a label"
+		},
+		{
+			"name": "M-PAIRED-IF-NO-PAIR",
+			"type": "anyparse.grammar.haxe.cond.HxCondPairedIfItem",
+			"method": "HxCondPairedIfItem",
+			"kind": "EnumDecl",
+			"find": "If(pair: HxCondPairedIf);",
+			"replace": "",
+			"note": "an if with its else is no piece, so every region that holds one is undecided"
+		},
+		{
+			"name": "M-PAIRED-IF-LONE-IF",
+			"type": "anyparse.grammar.haxe.cond.HxCondNonIfWord",
+			"method": "@:re",
+			"kind": "MetaCall",
+			"find": "(?!(?:if|else)\\\\b)",
+			"replace": "(?!else\\\\b)",
+			"note": "an if without else is read as any other word, so an open region is read to its end"
+		},
+		{
+			"name": "M-PAIRED-IF-NO-GROUP",
+			"type": "anyparse.grammar.haxe.cond.HxCondPairedIfItem",
+			"method": "HxCondPairedIfItem",
+			"kind": "EnumDecl",
+			"find": "Group(group: HxCondFragmentGroup);",
+			"replace": "",
+			"note": "a bracket pair is read piece by piece, so an if the pair closes takes the else behind it"
+		},
+		{
+			"name": "M-PAIRED-IF-NO-BRACKET",
+			"type": "anyparse.grammar.haxe.cond.HxCondPairedIfItem",
+			"method": "HxCondPairedIfItem",
+			"kind": "EnumDecl",
+			"find": "Bracket(text: HxCondFragmentBracket);",
+			"replace": "",
+			"note": "a bracket whose partner stands behind the region leaves the region undecided"
+		},
+		{
+			"name": "M-PAIRED-IF-NO-LONE-ELSE",
+			"type": "anyparse.grammar.haxe.cond.HxCondPairedIfPart",
+			"method": "HxCondPairedIfPart",
+			"kind": "EnumDecl",
+			"find": "Else(word: HxCondElseWord);",
+			"replace": "",
+			"note": "an else of an if in front of the region leaves the region undecided"
+		},
+		{
+			"name": "M-PAIRED-IF-NO-NESTED-REGION",
+			"type": "anyparse.grammar.haxe.cond.HxCondPairedIfItem",
+			"method": "HxCondPairedIfItem",
+			"kind": "EnumDecl",
+			"find": "@:lead('#if')\n\tRegion(region: HxCondPairedIfRegion);",
+			"replace": "",
+			"note": "a region nested outside every bracket pair leaves the outer one undecided"
+		},
+		{
+			"name": "M-GROUP-NO-NESTED-REGION",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentGroupItem",
+			"method": "HxCondFragmentGroupItem",
+			"kind": "EnumDecl",
+			"find": "@:lead('#if')\n\tRegion(region: HxCondFragmentGroupRegion);",
+			"replace": "",
+			"note": "a region inside a bracket pair makes the pair no pair"
+		},
+		{
+			"name": "M-GROUP-REGION-SPLITS-BRACKETS",
+			"type": "anyparse.grammar.haxe.cond.HxCondFragmentGroupItem",
+			"method": "HxCondFragmentGroupItem",
+			"kind": "EnumDecl",
+			"find": "Region(region: HxCondFragmentGroupRegion);",
+			"replace": "Region(region: HxCondPairedIfRegion);",
+			"note": "a bracket pair may be closed and opened again by a region in it, so an if that stands between the two in one configuration is not seen"
 		}
 	]
 }

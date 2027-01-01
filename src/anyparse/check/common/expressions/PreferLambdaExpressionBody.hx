@@ -695,7 +695,7 @@ private typedef Match = { var span: Span; var text: String; }
 		// the block is a grandchild. That greediness is what spares this check the slot
 		// analysis `prefer-ternary-expression` needs — nothing outside can bind INTO an
 		// emitted body that the braces were not already shielding.
-		final picked: Null<Collapsible> = collapsible(body.children[0], s, shielded, tailArg);
+		final picked: Null<Collapsible> = collapsible(body.children[0], source, s, shielded, tailArg);
 		if (picked == null) return null;
 		final bodySpan: Null<Span> = body.span;
 		final pickedSpan: Null<Span> = picked.node.span;
@@ -755,11 +755,11 @@ private typedef Match = { var span: Span; var text: String; }
 	 * The control-flow arm comes FIRST because an `if` / `for` / `while` carries two or more
 	 * children and the arity guard below would reject it.
 	 */
-	private static function collapsible(stmt: QueryNode, s: Seams, shielded: Bool, tailArg: Bool): Null<Collapsible> {
+	private static function collapsible(stmt: QueryNode, source: String, s: Seams, shielded: Bool, tailArg: Bool): Null<Collapsible> {
 		if (s.controlFlowKinds.contains(stmt.kind)) {
 			// Unshielded, an emitted else-less `if` anywhere in the subtree would swallow the
 			// `else` that follows the lambda. See the dangling-else section of the class doc.
-			return if (!shielded && IfExpressionChain.holdsElseLessConditional(stmt, s.shield.conditionalKinds))
+			return if (!shielded && IfExpressionChain.holdsElseLessConditional(stmt, source, s.shield.shape))
 				null
 			else if (!tailArg && branchesInternally(stmt, s))
 				null
@@ -774,7 +774,7 @@ private typedef Match = { var span: Span; var text: String; }
 		// identically. Predates the control-flow arm; the position walk is what makes it
 		// answerable.
 		final value: QueryNode = stmt.children[0];
-		if (!shielded && IfExpressionChain.holdsElseLessConditional(value, s.shield.conditionalKinds)) return null;
+		if (!shielded && IfExpressionChain.holdsElseLessConditional(value, source, s.shield.shape)) return null;
 		// The value arm emits its child's span verbatim, which is sound only while the statement's
 		// own terminator lies OUTSIDE that child. A gapless terminated statement means the model
 		// swallowed the terminator into the value (`{ @:privateAccess if (c) h(); }` projects the

@@ -5,7 +5,6 @@ import anyparse.check.scan.PurityScan;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.IndexScope;
 import anyparse.query.ParseGate;
-import anyparse.query.ShapeVocab;
 import anyparse.query.SourceComments;
 import anyparse.query.SymbolIndex;
 import haxe.Exception;
@@ -26,7 +25,7 @@ private typedef Seams = {
 	var exprStmtKind: String;
 	var blockStmtKind: String;
 	var callKind: String;
-	var conditionalKinds: Array<String>;
+	var shape: RefShape;
 
 }
 
@@ -282,7 +281,7 @@ private typedef Match = {
 			exprStmtKind: exprStmtKind,
 			blockStmtKind: blockStmtKind,
 			callKind: callKind,
-			conditionalKinds: ShapeVocab.ifKinds(shape)
+			shape: shape
 		};
 	}
 
@@ -363,7 +362,7 @@ private typedef Match = {
 		for (b in chain.branches) {
 			// A NON-terminal branch value that ends an expression OPEN would absorb the ` else `
 			// emitted after it, re-parenting the rest of the chain onto it -- output that parses.
-			if (IfExpressionChain.holdsElseLessConditional(b.stmt, s.conditionalKinds)) return null;
+			if (IfExpressionChain.holdsElseLessConditional(b.stmt, ctx.source, s.shape)) return null;
 			final call: Null<QueryNode> = callIn(b.stmt, s, pos);
 			if (call == null) return null;
 			calls.push(call);

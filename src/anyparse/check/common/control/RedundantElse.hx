@@ -1,6 +1,7 @@
 package anyparse.check.common.control;
 
 import anyparse.check.Check.QuotationAware;
+import anyparse.check.scan.IfExpressionChain;
 import anyparse.check.scan.RegionTerminator;
 import anyparse.check.scan.ScopeFrames;
 import anyparse.check.scan.TailScan;
@@ -46,6 +47,9 @@ private typedef Seams = {
 
 	/** The `fix` capture gate's seams: the names an else body binds and the identifier kinds a later read is spelled with. */
 	final tail: TailSeams;
+
+	/** What `IfExpressionChain.elseRebinds` reads to keep an `else` some configuration gives to another `if`. */
+	final dangling: ShieldSeams;
 
 };
 
@@ -184,7 +188,7 @@ final class RedundantElse extends RuleBase implements QuotationAware {
 		out: Array<Violation>, file: String, source: String, ifNode: QueryNode, seams: Seams,
 		comments: Array<{ from: Int, to: Int, isLine: Bool }>
 	): Void {
-		if (!BranchChain.hasElse(ifNode)) return;
+		if (!BranchChain.hasElse(ifNode) || IfExpressionChain.elseRebinds(ifNode, source, seams.dangling)) return;
 		if (!CheckScan.branchAlwaysExits(BranchChain.thenOf(ifNode), seams.support)) return;
 		// An else-CHAIN of valued returns is `prefer-if-expression-return`'s, and that rule's single fix
 		// IS the canon. De-nesting it here takes the chain away from it: the cascade left behind is
@@ -396,7 +400,8 @@ final class RedundantElse extends RuleBase implements QuotationAware {
 			parenKind: shape.parenKind,
 			selfRef: shape.selfReferenceText,
 			resetKinds: resetKindsOf(shape),
-			tail: tail
+			tail: tail,
+			dangling: IfExpressionChain.shieldSeams(shape, support.blockKinds())
 		};
 	}
 

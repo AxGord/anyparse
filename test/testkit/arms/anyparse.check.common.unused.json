@@ -688,6 +688,14 @@
 			"find": "else if (CondRegionScan.isOpaqueCondRegionKind(kind, ctx.shape))\n\t\t\thandleLoop(node, live, scope, ctx);",
 			"replace": "",
 			"note": "a `#if` region captured raw is folded as its children alone, so a store its text reads, outside any loop or switch, is dead"
+		},
+		{
+			"name": "M-DEAD-STORE-ELSE-REBINDS",
+			"type": "anyparse.check.common.unused.DeadStore",
+			"method": "handleIf",
+			"find": "if (!IfExpressionChain.elseRebinds(node, ctx.source, ctx.dangling)) live.resize(0);",
+			"replace": "live.resize(0);",
+			"note": "an initial value read where neither arm runs is reported dead"
 		}
 	]
 }

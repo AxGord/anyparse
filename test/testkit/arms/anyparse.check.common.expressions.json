@@ -814,6 +814,14 @@
 			"find": "!SourceText.bindsNamesTogether(stmt, s.continuationKinds, s.annotationKinds)",
 			"replace": "true",
 			"note": "the names an annotated initializer binds together are split into statements, and the build macro that counts them rejects the class"
+		},
+		{
+			"name": "M-LAMBDA-VALUE-TAKES-ELSE",
+			"type": "anyparse.check.common.expressions.PreferLambdaExpressionBody",
+			"method": "collapsible",
+			"find": "if (!shielded && IfExpressionChain.holdsElseLessConditional(value, source, s.shield.shape)) return null;",
+			"replace": "",
+			"note": "the value of a lambda body loses the braces that kept the following else away"
 		}
 	]
 }

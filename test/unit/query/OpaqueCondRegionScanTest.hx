@@ -314,6 +314,59 @@ class OpaqueCondRegionScanTest extends Test {
 		Assert.isNull(diagnosticFor(TAIL_SPLICE, 'target'), 'while the condition two characters before it is not');
 	}
 
+	/** The grammar reads the region from its own `#if`, so the shape of the code in front of it does not matter. */
+	@:pin('control')
+	@:killer('M-RAW-REGION-TAKES-NO-ELSE')
+	@:killer('M-RAW-REGION-ALWAYS-TAKES')
+	public function testARawRegionLeavesAnIfOpen(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		Assert.isFalse(leavesIfOpen(DANGLING_ELSE, shape));
+		Assert.isFalse(leavesIfOpen(TAIL_SPLICE, shape));
+		Assert.isTrue(leavesIfOpen(NESTED_ARMS, shape));
+		Assert.isFalse(leavesIfOpen(BALANCED_TWIN, shape), 'a region the parser models is no raw one');
+	}
+
+	/** The raw text of a tail splice starts behind its `#if`, where the next opening directive is another region's. */
+	@:pin('control')
+	@:killer('M-RAW-REGION-READS-THE-NEXT')
+	public function testARawRegionIsReadFromItsOwnDirective(): Void {
+		final shape: RefShape = new HaxeQueryPlugin().refShape();
+		final open: String = 'class D {\n\tstatic function f(): Void {\n\t\treturn foo #if target if (c) #end;\n\t}\n}\n';
+		Assert.isTrue(leavesIfOpen('$open$DANGLING_ELSE', shape));
+		Assert.isFalse(leavesIfOpen('$TAIL_SPLICE$DANGLING_ELSE', shape));
+	}
+
+	/** The region around a raw one does not answer for it, even where its condition ends at the raw one's first byte. */
+	@:pin('guard')
+	public function testARawRegionRightBehindAConditionIsReadOnItsOwn(): Void {
+		final source: String = 'class D {\n\tstatic function f(c: Bool, d: Bool): Void {\n\t\t'
+			+ '#if (z)#if x if (c) g(); else #end h(); if (d) g(); #end\n\t}\n}\n';
+		Assert.equals(1, regionsOf(source).length);
+		Assert.isFalse(leavesIfOpen(source, new HaxeQueryPlugin().refShape()));
+	}
+
+	/** A grammar that declares no reader of region text proves no raw region closed. */
+	@:pin('control')
+	@:killer('M-RAW-REGION-NO-READER-CLOSED')
+	public function testARawRegionNoReaderAnswersForLeavesAnIfOpen(): Void {
+		final haxe: RefShape = new HaxeQueryPlugin().refShape();
+		final shape: RefShape = new RefShape('IdentExpr', [], [], [], [], []);
+		shape.opaqueCondRegionKinds = haxe.opaqueCondRegionKinds;
+		Assert.isFalse(leavesIfOpen(BALANCED_TWIN, shape), 'a tree with no raw region has nothing to prove');
+		Assert.isTrue(leavesIfOpen(DANGLING_ELSE, shape));
+		shape.pairedIfRegionEnd = haxe.pairedIfRegionEnd;
+		Assert.isTrue(leavesIfOpen(DANGLING_ELSE, shape), 'nor does one that names no opening directive');
+		shape.conditionalIfKeyword = haxe.conditionalIfKeyword;
+		shape.conditionalDirectives = haxe.conditionalDirectives;
+		shape.conditionEnd = haxe.conditionEnd;
+		shape.conditionBlankEnd = haxe.conditionBlankEnd;
+		Assert.isFalse(leavesIfOpen(DANGLING_ELSE, shape));
+	}
+
+	private static function leavesIfOpen(source: String, shape: RefShape): Bool {
+		return CondRegionScan.opaqueCondRegionLeavesIfOpen(new HaxeQueryPlugin().parseFile(source), source, shape);
+	}
+
 	private static function diagnosticFor(source: String, name: String): Null<String> {
 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
 		return CondRegionScan.opaqueCondRegionDiagnostic(source, plugin.parseFile(source), name, plugin.refShape(), 'rename of "$name"');

@@ -20,11 +20,16 @@ import anyparse.query.SymbolIndex;
 
 /** The `RefShape` kinds `PreferTernaryAssignment` reads, bundled once so the walkers take one argument. */
 private typedef Seams = {
+
 	var ifKinds: Array<String>;
 	var exprStmtKind: String;
 	var blockStmtKind: String;
 	var assignKind: String;
 	var shape: RefShape;
+
+	/** What `IfExpressionChain.elseRebinds` reads to keep an `else` some configuration gives to another `if`. */
+	var dangling: ShieldSeams;
+
 }
 
 /** A matched if/else: the condition, the then-branch assignment, and the two r-values. */
@@ -127,7 +132,7 @@ private typedef Match = {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final decl: Null<DeclSeams> = DeclFallbackChain.readSeams(plugin, AssignmentTreeHoist.readTreeSeams(plugin.refShape()));
-		return RunScan.collectWith(files, plugin, readSeams(plugin.refShape()), (entry, tree, seams, violations) -> {
+		return RunScan.collectWith(files, plugin, readSeams(IfExpressionChain.shieldSeamsOf(plugin)), (entry, tree, seams, violations) -> {
 			final comments: Array<{ from: Int, to: Int, isLine: Bool }> =
 				SourceComments.collectCommentTokens(plugin.lexicalRegions(entry.source));
 			walk(tree, violations, entry.file, entry.source, comments, seams);
@@ -142,7 +147,7 @@ private typedef Match = {
 	}
 
 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
-		final seams: Null<Seams> = readSeams(plugin.refShape());
+		final seams: Null<Seams> = readSeams(IfExpressionChain.shieldSeamsOf(plugin));
 		if (seams == null) return [];
 		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
 		final comments: Array<{ from: Int, to: Int, isLine: Bool }> = SourceComments.collectCommentTokens(regions);
@@ -174,7 +179,8 @@ private typedef Match = {
 	}
 
 	/** Bundle the required + optional `RefShape` kinds, or null when a required one is unset (the check is then a no-op). */
-	private static function readSeams(shape: RefShape): Null<Seams> {
+	private static function readSeams(dangling: ShieldSeams): Null<Seams> {
+		final shape: RefShape = dangling.shape;
 		final ifKinds: Null<Array<String>> = shape.ifStatementKinds;
 		if (ifKinds == null || ifKinds.length == 0) return null;
 		final exprStmtKind: Null<String> = shape.exprStatementKind;
@@ -187,7 +193,8 @@ private typedef Match = {
 			exprStmtKind: exprStmtKind,
 			blockStmtKind: blockStmtKind,
 			assignKind: assignKind,
-			shape: shape
+			shape: shape,
+			dangling: dangling
 		};
 	}
 
@@ -221,7 +228,7 @@ private typedef Match = {
 	private static function match(
 		ifNode: QueryNode, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: Seams
 	): Null<Match> {
-		if (!BranchChain.hasElse(ifNode)) return null;
+		if (!BranchChain.hasElse(ifNode) || IfExpressionChain.elseRebinds(ifNode, source, s.dangling)) return null;
 		final condition: QueryNode = BranchChain.condOf(ifNode);
 		final elseBranch: QueryNode = BranchChain.elseBranch(ifNode);
 		if (s.ifKinds.contains(elseBranch.kind)) return null;

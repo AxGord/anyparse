@@ -828,7 +828,7 @@ private typedef Emit = {
 			final v: Null<QueryNode> = returnValue(b.stmt, s);
 			if (v == null) return false;
 			values.push(v);
-			if (IfExpressionChain.holdsElseLessConditional(v, s.conditionalKinds)) return false;
+			if (IfExpressionChain.holdsElseLessConditional(v, source, s.shape)) return false;
 			final cond: QueryNode = BoolExprShape.unwrapParens(b.cond, s.parenKind);
 			conds.push(cond);
 			final rawCond: Null<Span> = cond.span;
@@ -852,7 +852,7 @@ private typedef Emit = {
 		s: Seams, pairs: Array<{ cond: Span, value: Span }>, conds: Array<QueryNode>, values: Array<QueryNode>
 	): Bool {
 		for (rung in folded) {
-			if (IfExpressionChain.holdsElseLessConditional(rung.value, s.conditionalKinds)) return false;
+			if (IfExpressionChain.holdsElseLessConditional(rung.value, source, s.shape)) return false;
 			values.push(rung.value);
 			conds.push(rung.cond);
 			final rawCond: Null<Span> = rung.cond.span;

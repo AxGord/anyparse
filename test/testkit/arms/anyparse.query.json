@@ -20562,6 +20562,38 @@
 			"find": "return node.name;",
 			"replace": "return node.name == shape.selfReferenceText ? null : node.name;",
 			"note": "the self reference alone reads as no name, so two returns of an abstract's `this` each guard proves merge"
+		},
+		{
+			"name": "M-RAW-REGION-TAKES-NO-ELSE",
+			"type": "anyparse.query.CondRegionScan",
+			"method": "opaqueCondRegionLeavesIfOpen",
+			"find": "return regionEnd(input, from) == from;",
+			"replace": "return false;",
+			"note": "a region the parser kept raw is trusted to leave no if open"
+		},
+		{
+			"name": "M-RAW-REGION-ALWAYS-TAKES",
+			"type": "anyparse.query.CondRegionScan",
+			"method": "opaqueCondRegionLeavesIfOpen",
+			"find": "return regionEnd(input, from) == from;",
+			"replace": "return true;",
+			"note": "every raw region is read as leaving an if open, one the grammar reads as closed included"
+		},
+		{
+			"name": "M-RAW-REGION-NO-READER-CLOSED",
+			"type": "anyparse.query.CondRegionScan",
+			"method": "opaqueCondRegionLeavesIfOpen",
+			"find": "if (regionEnd == null || keyword == null) return true;",
+			"replace": "if (regionEnd == null || keyword == null) return false;",
+			"note": "a grammar that declares no reader of region text has its raw regions trusted"
+		},
+		{
+			"name": "M-RAW-REGION-READS-THE-NEXT",
+			"type": "anyparse.query.CondRegionScan",
+			"method": "opaqueCondRegionLeavesIfOpen",
+			"find": "d.span.to > raw.region.from",
+			"replace": "d.span.from >= raw.region.from",
+			"note": "a region whose raw text starts behind its opening keyword is judged by the next region of the file"
 		}
 	]
 }

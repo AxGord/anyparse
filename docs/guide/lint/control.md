@@ -2,6 +2,15 @@
 
 Branching: if / else, ternaries, switch, boolean logic, guards, conditional-compilation regions. One section per rule, by id; each rule's language, default and fix marker are in the [rule index](../../lint-rules.md#control), and a suite test fails when a registered rule has no section here or a section names no rule of this category.
 
+An `else` belongs to the nearest open `if` of each build configuration. Where a then-branch ends in a
+`#if` region with a branch that ends in an `if` without `else` (`if (a) #if q g(); #else if (c) h(); #end
+else k();`), one configuration gives the `else` to that inner `if`, so the source is no two-branch `if`
+there. The rules of this page that take the two branches apart, with `while-true-condition` and
+`dead-store`, leave such an `if` alone; `asymmetric-branch-braces` still reports it and says why it adds
+no braces. A branch in braces is read as usual. Where the text of a region is no whole statement (`#if q
+if (c) g(); else #end h();`), an `if` whose `else` stands in the same branch is closed, and a text the
+grammar cannot decide counts as open.
+
 ## `assignment-in-condition`
 
 an assignment (`=`) used as a condition — `if (a = b)`, `while (a = b)`, `do … while (a = b)` — almost always a `==` typo (a Haxe condition must be `Bool`, so the assign even compiles only in the narrow case that matches a typo); `Warning`, report-only (`=` vs `==` is the author's intent). The condition slot is pinned by position (first child for `if` / `while`, last for `do … while`, unwrapping one paren layer), so an assignment in a branch body (`if (c) x = y`) is not flagged

@@ -760,7 +760,7 @@
 			"name": "M-REDUNDANT-BRACES-DANGLING-ELSE",
 			"type": "anyparse.check.common.control.RedundantBraces",
 			"method": "removable",
-			"find": "(shielded || !IfExpressionChain.holdsElseLessConditional(statement, seams.shield.conditionalKinds))",
+			"find": "(shielded || !IfExpressionChain.holdsElseLessConditional(statement, site.source, seams.shield.shape))",
 			"replace": "true",
 			"note": "a block holding an else-less conditional loses its braces where an else follows, and that else re-binds onto the inner if"
 		},
@@ -1929,6 +1929,70 @@
 			"find": "joined.exists(",
 			"replace": "conds.exists(",
 			"note": "a guard in front of the merge refuses it too, though it stays a statement and its fact holds for the merged return"
+		},
+		{
+			"name": "M-INVERT-ELSE-REBINDS",
+			"type": "anyparse.check.common.control.InvertNegatedIfElse",
+			"method": "statementSwap",
+			"find": " || IfExpressionChain.elseRebinds(ifNode, scan.site.source, scan.seams.dangling)",
+			"replace": "",
+			"note": "the else some configuration gives to an if in the then-branch is swapped as the outer one"
+		},
+		{
+			"name": "M-INVERT-VALUE-ELSE-REBINDS",
+			"type": "anyparse.check.common.control.InvertNegatedIfElse",
+			"method": "valueVerdict",
+			"find": "if (IfExpressionChain.elseRebinds(node, scan.site.source, scan.seams.dangling)) return Skip;",
+			"replace": "",
+			"note": "the same swap in value position"
+		},
+		{
+			"name": "M-INVERT-GIVES-ELSE-AWAY",
+			"type": "anyparse.check.common.control.InvertNegatedIfElse",
+			"method": "swapGivesElseAway",
+			"find": "IfExpressionChain.takesFollowingElse(BranchChain.elseBranch(node), scan.site.source, scan.seams.dangling)",
+			"replace": "false",
+			"note": "an else branch ending in an if without else is moved in front of the else"
+		},
+		{
+			"name": "M-INVERT-TERNARY-GIVES-ELSE-AWAY",
+			"type": "anyparse.check.common.control.InvertNegatedIfElse",
+			"method": "swapGivesElseAway",
+			"find": "node.kind != scan.seams.ternaryKind",
+			"replace": "true",
+			"note": "a ternary is declined for an else it does not have"
+		},
+		{
+			"name": "M-REDUNDANT-ELSE-REBINDS",
+			"type": "anyparse.check.common.control.RedundantElse",
+			"method": "flagIf",
+			"find": " || IfExpressionChain.elseRebinds(ifNode, source, seams.dangling)",
+			"replace": "",
+			"note": "the else some configuration gives to an if in the thrown or returned value is dropped"
+		},
+		{
+			"name": "M-BRACES-ELSE-REBINDS",
+			"type": "anyparse.check.common.control.AsymmetricBranchBraces",
+			"method": "braceFix",
+			"find": "links.exists(link -> IfExpressionChain.elseRebinds(link, site.source, site.seams.dangling))",
+			"replace": "false",
+			"note": "braces around a bare branch take the else away from the if inside it"
+		},
+		{
+			"name": "M-TERNARY-ASSIGNMENT-ELSE-REBINDS",
+			"type": "anyparse.check.common.control.PreferTernaryAssignment",
+			"method": "match",
+			"find": " || IfExpressionChain.elseRebinds(ifNode, source, s.dangling)",
+			"replace": "",
+			"note": "a value holding an if without else becomes a ternary arm"
+		},
+		{
+			"name": "M-RETURN-FOLDED-RUNG-TAKES-ELSE",
+			"type": "anyparse.check.common.control.PreferIfExpressionReturn",
+			"method": "collectFoldedRungs",
+			"find": "if (IfExpressionChain.holdsElseLessConditional(rung.value, source, s.shape)) return false;",
+			"replace": "",
+			"note": "a rung unrolled from a ternary ends in an if without else in front of the emitted else"
 		}
 	]
 }

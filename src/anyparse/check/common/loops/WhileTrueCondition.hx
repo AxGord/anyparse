@@ -2,6 +2,7 @@ package anyparse.check.common.loops;
 
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.common.control.BranchChain;
+import anyparse.check.scan.IfExpressionChain;
 import anyparse.check.scan.NegationScan;
 import anyparse.query.BooleanLogic.BooleanLogicSupport;
 import anyparse.query.ControlFlow.ControlFlowSupport;
@@ -11,6 +12,7 @@ import anyparse.query.SymbolIndex;
 
 /** The `RefShape` kinds `WhileTrueCondition` reads, bundled once so the walkers take one argument. */
 private typedef Seams = {
+
 	var whileKind: String;
 	var breakKind: String;
 	var boolLitKind: String;
@@ -21,6 +23,10 @@ private typedef Seams = {
 	var jumps: LoopJumpSeams;
 	var negation: NegationSeams;
 	var support: Null<BooleanLogicSupport>;
+
+	/** What `IfExpressionChain.elseRebinds` reads to keep an `else` some configuration gives to another `if`. */
+	var dangling: ShieldSeams;
+
 }
 
 /** Per-file inputs the walkers share: the source, the resolved seams, the comment tokens and the type resolver. */
@@ -206,7 +212,8 @@ private typedef Match = { var span: Span; var text: Null<String>; }
 				loopJumpKinds: [breakKind, continueKind]
 			},
 			negation: NegationScan.negationSeams(shape),
-			support: plugin.booleanLogicSupport()
+			support: plugin.booleanLogicSupport(),
+			dangling: IfExpressionChain.shieldSeams(shape, support.blockKinds())
 		};
 	}
 
@@ -250,7 +257,7 @@ private typedef Match = { var span: Span; var text: Null<String>; }
 		final ifNode: QueryNode = bodyBlock == null || bodyBlock.children.length == 0 ? body : bodyBlock.children[0];
 		if (!s.ifKinds.contains(ifNode.kind) || ifNode.children.length <= BranchChain.THEN_BRANCH_INDEX) return null;
 		final rest: Array<QueryNode> = bodyBlock == null ? [] : bodyBlock.children.slice(1);
-		final arms: Null<Arms> = classify(ifNode, rest, s);
+		final arms: Null<Arms> = classify(ifNode, rest, ctx);
 		if (arms == null) return null;
 		final keep: Null<QueryNode> = arms.keep;
 		final kepts: Array<QueryNode> = keep == null ? rest : [keep];
@@ -273,7 +280,8 @@ private typedef Match = { var span: Span; var text: Null<String>; }
 	 * three forms. Exactly ONE branch may be the exiting one: with none the loop has no lift-able
 	 * exit, with both it never iterates at all.
 	 */
-	private static function classify(ifNode: QueryNode, rest: Array<QueryNode>, s: Seams): Null<Arms> {
+	private static function classify(ifNode: QueryNode, rest: Array<QueryNode>, ctx: Ctx): Null<Arms> {
+		final s: Seams = ctx.seams;
 		if (!BranchChain.hasElse(ifNode)) {
 			final term: Null<Terminator> = exitBranch(BranchChain.thenOf(ifNode), s);
 			return term == null ? null : {
@@ -285,7 +293,7 @@ private typedef Match = { var span: Span; var text: Null<String>; }
 		}
 		// Forms (b) and (c) consume the WHOLE body: a statement after the `if` would have to join
 		// the kept branch, and the two runs are not contiguous in the source.
-		if (rest.length != 0) return null;
+		if (rest.length != 0 || IfExpressionChain.elseRebinds(ifNode, ctx.source, s.dangling)) return null;
 		final thenTerm: Null<Terminator> = exitBranch(BranchChain.thenOf(ifNode), s);
 		final elseTerm: Null<Terminator> = exitBranch(BranchChain.elseBranch(ifNode), s);
 		return if (elseTerm != null && thenTerm == null)

@@ -21,7 +21,7 @@ using anyparse.util.Groups;
 private typedef Seams = {
 	var ternaryKind: String;
 	var chainKinds: Array<String>;
-	var conditionalKinds: Array<String>;
+	var shape: RefShape;
 	var hostKinds: Array<String>;
 	var exprStatementKind: Null<String>;
 	var armKinds: Array<String>;
@@ -413,7 +413,7 @@ private typedef Match = { var span: Span; var editSpan: Span; var text: String; 
 		return {
 			ternaryKind: ternaryKind,
 			chainKinds: chainKinds,
-			conditionalKinds: ShapeVocab.ifKinds(shape),
+			shape: shape,
 			hostKinds: hostKinds,
 			exprStatementKind: shape.exprStatementKind,
 			armKinds: ShapeVocab.switchArmKinds(shape),
@@ -643,7 +643,7 @@ private typedef Match = { var span: Span; var editSpan: Span; var text: String; 
 		// it, which would have made it a rung. An INVERTED chain ends on a DIFFERENT node, about
 		// which that argument says nothing — an `else` written after the whole chain would re-parent
 		// onto it — so it is scanned like a rung value.
-		if (inverted && IfExpressionChain.holdsElseLessConditional(chain.terminal, s.conditionalKinds)) return null;
+		if (inverted && IfExpressionChain.holdsElseLessConditional(chain.terminal, source, s.shape)) return null;
 		final out: Array<Emitted> = [];
 		for (rung in chain.rungs) {
 			final rawCond: Null<Span> = rung.cond.span;
@@ -651,8 +651,7 @@ private typedef Match = { var span: Span; var editSpan: Span; var text: String; 
 			// The emitted ` else ` follows every NON-terminal value, and only an else-less
 			// conditional can absorb it — the value would silently become that `if`'s else branch.
 			// The whole value subtree is scanned, not just its right spine.
-			if (rawCond == null || rawValue == null || IfExpressionChain.holdsElseLessConditional(rung.value, s.conditionalKinds))
-				return null;
+			if (rawCond == null || rawValue == null || IfExpressionChain.holdsElseLessConditional(rung.value, source, s.shape)) return null;
 			final condSpan: Span = IfExpressionChain.tokenSpan(rawCond, source, comments);
 			final condText: String = rung.invert
 				? NegationScan.negateConditionText(rung.cond, source, s.negation, s.logic, lazy.types(), null, lazy.regions())

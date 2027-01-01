@@ -411,14 +411,16 @@ typedef SwitchArms = {
 	 * round-trips fine and gains an unfixable one here, because `claims` answers before the writer
 	 * ever sees the shape.
 	 */
-	public static function terminalTernaryRungs(chain: IfChain, comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: TreeSeams): Int {
+	public static function terminalTernaryRungs(
+		chain: IfChain, source: String, comments: Array<{ from: Int, to: Int, isLine: Bool }>, s: TreeSeams
+	): Int {
 		final tail: Null<TernaryTail> = terminalTail(chain, s);
 		if (tail == null) return 0;
 		final rhsSpan: Null<Span> = terminalRvalue(chain, s)?.span;
 		if (rhsSpan == null) return 0;
 		// Re-bind: a narrowed Null<T> read does not carry its narrowing into the closure.
 		if (comments.exists(tok -> tok.isLine && tok.from >= rhsSpan.from && tok.to <= rhsSpan.to)) return 0;
-		for (pair in tail.pairs) if (IfExpressionChain.holdsElseLessConditional(pair.value, s.conditionalKinds)) return 0;
+		for (pair in tail.pairs) if (IfExpressionChain.holdsElseLessConditional(pair.value, source, s.shape)) return 0;
 		return IfExpressionChain.isElseLessConditional(tail.terminal, s.conditionalKinds) ? 0 : tail.pairs.length;
 	}
 
@@ -584,7 +586,7 @@ typedef SwitchArms = {
 			leafCount: 0
 		};
 		for (b in branches) {
-			if (IfExpressionChain.holdsElseLessConditional(b.stmt, s.conditionalKinds)) return null;
+			if (IfExpressionChain.holdsElseLessConditional(b.stmt, source, s.shape)) return null;
 			final unit: Null<UnitValue> = unitValue(b.stmt, ref, source, s, carried);
 			if (unit == null) return null;
 			final condSrc: Null<String> = slice(source, b.cond);

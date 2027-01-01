@@ -5970,6 +5970,39 @@
 					true
 				]
 			}
+		},
+		{
+			"name": "prefer-switch-raw-region-with-its-else",
+			"note": "a region the parser keeps raw whose `if` has its `else` in front of `#end`: no configuration gives it the outer `else`, so both chains become a switch and the program prints the same.",
+			"argv": [
+				"apq",
+				"lint",
+				"--lang-default",
+				"haxe",
+				"Main.hx",
+				"--rule",
+				"prefer-switch",
+				"--no-oracle",
+				"--fix"
+			],
+			"files": {
+				"Main.hx": "class Main {\n\tstatic function elseHead(x:Int, c:Bool):Void {\n\t\tif (x == 1)\n\t\t\t#if dflag if (c) g(); else #end h();\n\t\telse if (x == 2)\n\t\t\tk();\n\t\telse\n\t\t\tg();\n\t}\n\n\tstatic function valueHead(x:Int, c:Bool):Int {\n\t\tvar y:Int;\n\t\tif (x == 1)\n\t\t\ty = #if dflag if (c) 7 else #end 1;\n\t\telse if (x == 2)\n\t\t\ty = 2;\n\t\telse if (x == 3)\n\t\t\ty = 4;\n\t\telse\n\t\t\ty = 5;\n\t\treturn y;\n\t}\n\n\tstatic function g():Void\n\t\tSys.print('g ');\n\n\tstatic function h():Void\n\t\tSys.print('h ');\n\n\tstatic function k():Void\n\t\tSys.print('k ');\n\n\tstatic function main():Void {\n\t\tfor (x in 0...5) for (c in [false, true]) {\n\t\t\telseHead(x, c);\n\t\t\tSys.println(valueHead(x, c));\n\t\t}\n\t}\n}\n",
+				"apq.json": "{}\n"
+			},
+			"expect": {
+				"exit": 0,
+				"out": "e3b0c44298fc1c14",
+				"err": "b76c9f2ab31e73eb",
+				"files": "eb7ba1000d80a731",
+				"compiles": [
+					true,
+					true
+				],
+				"sameRun": [
+					true,
+					true
+				]
+			}
 		}
 	]
 }

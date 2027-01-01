@@ -3170,6 +3170,30 @@
 			"find": "NominalTypes.memberLookupReceiverSource(written, _shape.nullableWrapperTypeNames ?? [], _typeSyntax)",
 			"replace": "written",
 			"note": "a nullable container or value is not read through its wrapper"
+		},
+		{
+			"name": "M-SWITCH-CHAIN-ELSE-REBINDS",
+			"type": "anyparse.check.scan.SwitchChain",
+			"method": "rungOf",
+			"find": "if (IfExpressionChain.elseRebinds(node, source, seams.dangling)) return null;",
+			"replace": "",
+			"note": "a rung whose else some configuration gives to an if inside its body becomes a case arm"
+		},
+		{
+			"name": "M-DEFAULT-BRANCH-NO-SHIELD",
+			"type": "anyparse.check.scan.IfExpressionChain",
+			"method": "shieldSeams",
+			"find": "shape.caseBranchKind,\n\t\t\tshape.defaultBranchKind",
+			"replace": "shape.caseBranchKind",
+			"note": "an if at the end of a default branch is read as taking the else after the switch"
+		},
+		{
+			"name": "M-ELSE-REBINDS-WITHOUT-ELSE",
+			"type": "anyparse.check.scan.IfExpressionChain",
+			"method": "elseRebinds",
+			"find": "\n\t\t\t&& BranchChain.hasElse(link)",
+			"replace": "",
+			"note": "the last rung of a chain, which has no else, is refused"
 		}
 	]
 }

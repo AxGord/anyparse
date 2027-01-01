@@ -1,5 +1,6 @@
 package anyparse.check.common.unused;
 
+import anyparse.check.scan.IfExpressionChain;
 import anyparse.check.scan.NullFlow;
 import anyparse.query.CondRegionScan;
 import anyparse.query.ControlFlow.ControlFlowSupport;
@@ -60,6 +61,10 @@ private typedef LiveCtx = {
 
 	var scopeKinds: Array<String>;
 	var shape: RefShape;
+
+	/** What `IfExpressionChain.elseRebinds` reads: an `if` whose `else` some configuration gives to another `if`. */
+	var dangling: ShieldSeams;
+
 	var loopJumpNames: Array<String>;
 	var ownNames: Array<String>;
 	var excluded: Array<String>;
@@ -200,10 +205,12 @@ private typedef FixCtx = {
 
 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
 		final shape: RefShape = plugin.refShape();
+		final dangling: ShieldSeams = IfExpressionChain.shieldSeamsOf(plugin);
 		final metaKinds: Array<String> = plugin.metaShape().metaKinds;
 		return RunScan.collectWith(files, plugin, shape.identKind, (entry, tree, id, violations) -> {
 			NullFlow.forEachFunctionUnit(
-				tree, shape, (body, paramNames) -> analyzeBody(violations, entry.file, entry.source, body, shape, metaKinds, id, paramNames)
+				tree, shape,
+				(body, paramNames) -> analyzeBody(violations, entry.file, entry.source, body, dangling, metaKinds, id, paramNames)
 			);
 		});
 	}
@@ -304,9 +311,10 @@ private typedef FixCtx = {
 	 * over-killing is safe).
 	 */
 	private static function analyzeBody(
-		out: Array<Violation>, file: String, source: String, body: QueryNode, shape: RefShape, metaKinds: Array<String>, identKind: String,
-		paramNames: Array<String>
+		out: Array<Violation>, file: String, source: String, body: QueryNode, dangling: ShieldSeams, metaKinds: Array<String>,
+		identKind: String, paramNames: Array<String>
 	): Void {
+		final shape: RefShape = dangling.shape;
 		final localDeclKinds: Array<String> = shape.localDeclKinds ?? [];
 		final nestedFnKinds: Array<String> = ShapeVocab.nestedFunctionKinds(shape);
 		final controlExitKinds: Array<String> = shape.controlExitKinds ?? [];
@@ -340,6 +348,7 @@ private typedef FixCtx = {
 			shortCircuitKinds: ShapeVocab.shortCircuitKinds(shape),
 			scopeKinds: shape.scopeKinds,
 			shape: shape,
+			dangling: dangling,
 			loopJumpNames: shape.loopJumpNames ?? [],
 			ownNames: ownNames,
 			excluded: excluded,
@@ -513,7 +522,8 @@ private typedef FixCtx = {
 		if (elseArm != null) {
 			final elseLive: Array<String> = live.copy();
 			walkBack(elseArm, elseLive, scope, ctx);
-			live.resize(0);
+			// Where another `if` takes the `else`, neither arm runs when the condition is false, so the exit state stays live.
+			if (!IfExpressionChain.elseRebinds(node, ctx.source, ctx.dangling)) live.resize(0);
 			for (n in elseLive) addLive(live, n);
 		}
 		for (n in thenLive) addLive(live, n);

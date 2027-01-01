@@ -2,6 +2,7 @@ package anyparse.check.scan;
 
 import anyparse.check.common.control.BranchChain;
 import anyparse.check.scan.CaseValueKey.CaseValueSeams;
+import anyparse.check.scan.IfExpressionChain.ShieldSeams;
 import anyparse.check.scan.LeaveScan.LeaveSeams;
 import anyparse.query.BinderScan;
 import anyparse.query.BoolExprShape;
@@ -183,6 +184,9 @@ typedef ChainSeams = {
 
 	/** How a run of guards is read as a chain, or null when the rule reads none. */
 	final guardRuns: Null<GuardRunSeams>;
+
+	/** What `IfExpressionChain.elseRebinds` reads - gate 12. */
+	final dangling: ShieldSeams;
 
 };
 
@@ -390,6 +394,9 @@ private typedef CasePattern = {
  *    branch of a rung testing it against a constant, in the else-slot behind a lone null test, or later in the function when
  *    every branch a null takes may leave (`LeaveScan.mayLeave`) or names it, as one filling it does. Whether null safety is on
  *    there, or the discriminant can hold a null at all, is not asked. Applied in `editsOf`, so the finding still reports.
+ * 12. **The `else` belongs to the rung in every configuration.** Where a rung's body ends in a conditional-compilation region
+ *    with a branch that ends in a conditional without `else`, that configuration gives the rung's `else` to the inner
+ *    conditional, so the source is no chain there and the switch would run other branches (`IfExpressionChain.elseRebinds`).
  *
  * ## Rendering
  *
@@ -468,7 +475,8 @@ private typedef CasePattern = {
 			values: CaseValueKey.seamsOf(shape),
 			builtinTypeNames: OperandBinder.builtinNamesOf(shape),
 			elselessHosts: closesElseless ? elselessHostsOf(plugin) : null,
-			guardRuns: guardRuns
+			guardRuns: guardRuns,
+			dangling: IfExpressionChain.shieldSeamsOf(plugin)
 		};
 	}
 
@@ -731,6 +739,7 @@ private typedef CasePattern = {
 		node: QueryNode, earlier: Array<ChainRung>, source: String, seams: ChainSeams, scope: ChainScope
 	): Null<ChainRung> {
 		if (!BranchChain.hasThen(node)) return null;
+		if (IfExpressionChain.elseRebinds(node, source, seams.dangling)) return null;
 		final pairs: Array<EqPair> = conditionPairs(BranchChain.condOf(node), seams, scope, source) ?? return null;
 		if ((pairs.length > 1 && seams.tuple == null) || cannotProveEvaluationSafe(pairs, seams)) return null;
 		// Gate 10: a `switch` matches by the language's own equality, so an overloaded `==` is bypassed.

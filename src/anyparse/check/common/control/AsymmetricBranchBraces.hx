@@ -3,6 +3,7 @@ package anyparse.check.common.control;
 import anyparse.check.Check.DefaultOff;
 import anyparse.check.Check.QuotationAware;
 import anyparse.check.common.control.BranchChain.ChainSeams;
+import anyparse.check.scan.IfExpressionChain;
 import anyparse.query.CanonicalEdit;
 import anyparse.query.CondRegionScan;
 import anyparse.query.ParseGate;
@@ -53,6 +54,9 @@ private typedef Seams = {
 
 	/** The grammar's shape, for `CondRegionScan.isConditionalKind`. */
 	final shape: RefShape;
+
+	/** What `IfExpressionChain.elseRebinds` reads to keep bare a branch whose `else` some configuration gives to an `if` inside it. */
+	final dangling: ShieldSeams;
 
 };
 
@@ -273,6 +277,10 @@ private enum BraceFix {
 	private static function braceFix(site: FixSite, pair: Asymmetry, taken: Array<FixEdit>): BraceFix {
 		final links: Null<Array<QueryNode>> = chainOf(site.tree, pair.node, site.seams);
 		if (links == null) return Declined('the pair cannot be placed in the source again');
+		if (links.exists(link -> IfExpressionChain.elseRebinds(link, site.source, site.seams.dangling)))
+			return Declined(
+				'in some configuration the else after a bare branch belongs to an if inside that branch, and braces would take it away'
+			);
 		final edits: Array<FixEdit> = [];
 		for (bare in bareBranches(links, site.seams)) {
 			final placed: Null<Span> = bare.span;
@@ -488,7 +496,8 @@ private enum BraceFix {
 			spliceKinds: chain.spliceKinds,
 			annotationKinds: chain.annotationKinds,
 			bracedKinds: [chain.blockStmtKind].concat(plugin.controlFlowSupport()?.blockKinds() ?? []),
-			shape: shape
+			shape: shape,
+			dangling: IfExpressionChain.shieldSeamsOf(plugin)
 		};
 	}
 

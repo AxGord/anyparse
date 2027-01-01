@@ -5,6 +5,7 @@ import anyparse.check.Check.OptionKeyed;
 import anyparse.check.common.control.NegatedCondition.InversionSeams;
 import anyparse.check.common.control.NegatedCondition.InversionSite;
 import anyparse.check.common.control.NegatedCondition.Swap;
+import anyparse.check.scan.IfExpressionChain;
 import anyparse.check.scan.RegionTerminator;
 import anyparse.query.ElementSpan;
 import anyparse.query.LexicalRegions;
@@ -27,6 +28,9 @@ private typedef Seams = {
 
 	/** Read by `RegionTerminator` for the region kind and its terminator. */
 	final shape: RefShape;
+
+	/** What `IfExpressionChain.elseRebinds` reads to keep an `else` some configuration gives to another `if`. */
+	final dangling: ShieldSeams;
 
 };
 
@@ -65,7 +69,8 @@ private enum ValueVerdict {
  * Only a literal top-level BUILT-IN `!`, read through `NegatedCondition` — the one owner of that question here and in the
  * ternary-building rules, which emit the positive form directly. A `!=` is a different kind; `!a && b` keeps its shape; outer
  * parens around the condition are unwrapped. A branch that is the same construct bare (an else-if chain, a ternary in a ternary's
- * branch) is skipped: the swap would re-nest the chain rather than invert it. A no-`else` `if` has nothing to swap into.
+ * branch) is skipped: the swap would re-nest the chain rather than invert it. A no-`else` `if` has nothing to swap into, and one
+ * whose `else` some configuration gives to an `if` in the then-branch (`IfExpressionChain.elseRebinds`) is no two-branch `if` there.
  *
  * ## Comments
  *
@@ -80,7 +85,8 @@ private enum ValueVerdict {
  * statement the `if` parentheses delimit the condition; in a value form each edit is a `ParenGuard` splice, so the
  * parse round-trip adds exactly the pairs precedence needs (`!(a = b) ? x : y` -> `(a = b) ? y : x`, `!(a && b) ? x
  * : y` -> `a && b ? y : x`). The walk STOPS at a flagged node, so a nested one surfaces on a later pass and per-pass
- * edits never overlap; a report-only node is descended into. Chains with `comparison-to-boolean` through the `--fix`
+ * edits never overlap; a report-only node is descended into. An else branch that would take the `else` it is moved in front of
+ * is not moved, and the finding says so. Chains with `comparison-to-boolean` through the `--fix`
  * fixed point (`x == false` -> `!x` -> swapped away). Unset `ifStatementKinds` or `notKind` makes the check a no-op.
  *
  * ## Options (both default off)
@@ -111,6 +117,9 @@ private enum ValueVerdict {
 
 	/** Appended to a value-form message when a comment keeps the site report-only. */
 	private static final COMMENT_BLOCKS: String = ' (a comment blocks the autofix)';
+
+	private static final ELSE_GIVEN_AWAY: String =
+		'the else branch holds an if without else, which would take the else once the branches swap - brace the branch first';
 
 	/** The linter's per-file config resolver (`keepDefaultElse`), or null to read each file's chain from disk. */
 	private var _resolveConfig: Null<(String) -> LintConfig> = null;
@@ -148,11 +157,15 @@ private enum ValueVerdict {
 			MemberKinds.indexNodesByKind(root, seams.ifKinds.concat(seams.valueKinds), byKey);
 			final edits: Array<{ span: Span, text: String }> = [];
 			final guarded: Array<GuardedEdit> = [];
-			RunScan.eachMatched(violations, byKey, (node, _) -> {
-				if (seams.ifKinds.contains(node.kind))
-					statementEdits(node, scan, edits)
-				else
+			RunScan.eachMatched(violations, byKey, (node, span) -> {
+				if (swapGivesElseAway(node, scan)) {
+					final finding: Null<Violation> = violations.find(v -> v.span == span);
+					if (finding != null) finding.declineReason = ELSE_GIVEN_AWAY;
+				} else if (seams.ifKinds.contains(node.kind)) {
+					statementEdits(node, scan, edits);
+				} else {
 					valueEdits(node, scan, guarded);
+				}
 			});
 			return edits.concat(ParenGuard.guard(source, guarded, plugin));
 		});
@@ -217,7 +230,8 @@ private enum ValueVerdict {
 	 */
 	private static function statementSwap(ifNode: QueryNode, scan: Scan): Null<Swap> {
 		final elseBranch: QueryNode = BranchChain.elseBranch(ifNode);
-		if (scan.seams.ifKinds.contains(elseBranch.kind)) return null;
+		if (scan.seams.ifKinds.contains(elseBranch.kind) || IfExpressionChain.elseRebinds(ifNode, scan.site.source, scan.seams.dangling))
+			return null;
 		final swap: Null<Swap> = NegatedCondition.swapOf(BranchChain.condOf(ifNode), BranchChain.thenOf(ifNode), elseBranch, scan.site);
 		return swap == null || swap.dropsComment ? null : swap;
 	}
@@ -234,6 +248,7 @@ private enum ValueVerdict {
 		final thenBranch: QueryNode = BranchChain.thenOf(node);
 		final elseBranch: QueryNode = BranchChain.elseBranch(node);
 		if (sameConstruct(thenBranch, node, scan.seams) || sameConstruct(elseBranch, node, scan.seams)) return Skip;
+		if (IfExpressionChain.elseRebinds(node, scan.site.source, scan.seams.dangling)) return Skip;
 		final swap: Null<Swap> = NegatedCondition.swapOf(cond, thenBranch, elseBranch, scan.site);
 		final condSpan: Null<Span> = tight(cond, scan);
 		final thenSpan: Null<Span> = tight(thenBranch, scan);
@@ -250,6 +265,15 @@ private enum ValueVerdict {
 	/** Whether `branch` is the same construct as its value-form `parent` — a ternary in a ternary, a value `if` in a value `if`. */
 	private static function sameConstruct(branch: QueryNode, parent: QueryNode, seams: Seams): Bool {
 		return parent.kind == seams.ternaryKind ? branch.kind == seams.ternaryKind : seams.ifExpressionKinds.contains(branch.kind);
+	}
+
+	/**
+	 * Whether the else branch of the flagged two-branch `node`, moved in front of the `else`, would take it for an `if` of its
+	 * own. A ternary's separator is no `else`.
+	 */
+	private static function swapGivesElseAway(node: QueryNode, scan: Scan): Bool {
+		return node.kind != scan.seams.ternaryKind
+			&& IfExpressionChain.takesFollowingElse(BranchChain.elseBranch(node), scan.site.source, scan.seams.dangling);
 	}
 
 	/**
@@ -330,7 +354,8 @@ private enum ValueVerdict {
 			ifExpressionKinds: ifExpressionKinds,
 			valueKinds: (ternaryKind == null ? [] : [ternaryKind]).concat(ifExpressionKinds),
 			negation: negation,
-			shape: shape
+			shape: shape,
+			dangling: IfExpressionChain.shieldSeamsOf(plugin)
 		};
 	}
 

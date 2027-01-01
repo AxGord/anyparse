@@ -2,6 +2,7 @@ package anyparse.grammar.haxe.query;
 
 import anyparse.grammar.haxe.cond.HxCondExprReader;
 import anyparse.grammar.haxe.cond.HxCondFlagPairs;
+import anyparse.grammar.haxe.cond.HxCondPairedIfRegionScan;
 import anyparse.query.FactKinds;
 import anyparse.query.GrammarPlugin.EmptyAnswer;
 import anyparse.query.GrammarPlugin.IterationKey;
@@ -1198,6 +1199,7 @@ import anyparse.query.GrammarPlugin.RefShape;
 		table.inlineConstantLiteralKinds = ['IntLit', 'HexLit', 'FloatLit', 'BoolLit'];
 		table.constructorName = 'new';
 		table.accessorMethodPrefixes = ['get_', 'set_'];
+		table.pairedIfRegionEnd = HxCondPairedIfRegionScan.endAt;
 		table.conditionalMemberKind = 'Conditional';
 		table.conditionalIfKeyword = HaxeLexicalRegions.directiveOpen;
 		table.conditionalElseKeywords = HaxeLexicalRegions.directiveBranches;

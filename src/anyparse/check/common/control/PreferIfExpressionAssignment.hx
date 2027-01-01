@@ -247,7 +247,7 @@ private typedef Match = { var lvalue: QueryNode; var value: String; }
 		// when the TERMINAL r-value's own ternary spine supplies the third leaf — that one the ternary
 		// rule can only spell as a nested `?:`, which is a `prefer-if-expression-chain` finding on the
 		// text it just wrote.
-		final terminalRungs: Int = AssignmentTreeHoist.terminalTernaryRungs(chain, comments, s.tree);
+		final terminalRungs: Int = AssignmentTreeHoist.terminalTernaryRungs(chain, source, comments, s.tree);
 		if (chain.branches.length < MIN_CHAIN_BRANCHES && terminalRungs == 0 && !AssignmentTreeHoist.chainHasConstruct(chain, s.tree))
 			return null;
 		final ref: LvalueRef = { lvalue: null };

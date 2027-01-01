@@ -1726,6 +1726,14 @@
 			"method": "declineOf",
 			"force": "''",
 			"note": "a finding the fix leaves alone says nothing about why"
+		},
+		{
+			"name": "M-WHILE-TRUE-ELSE-REBINDS",
+			"type": "anyparse.check.common.loops.WhileTrueCondition",
+			"method": "classify",
+			"find": " || IfExpressionChain.elseRebinds(ifNode, ctx.source, s.dangling)",
+			"replace": "",
+			"note": "a break some configuration runs under an inner condition becomes the loop condition"
 		}
 	]
 }

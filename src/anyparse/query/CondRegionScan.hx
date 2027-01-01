@@ -6,7 +6,9 @@ import anyparse.query.CondBranchProjection.CondBranchRun;
 import anyparse.query.CondDirectives.CondDirective;
 import anyparse.query.GrammarPlugin.RefShape;
 import anyparse.query.LexicalRegions.LexRegion;
+import anyparse.runtime.Input;
 import anyparse.runtime.Span;
+import anyparse.runtime.StringInput;
 
 /**
  * One `#if ... #end` region a grammar captured RAW, as `CondRegionScan.opaqueCondRegions`
@@ -164,6 +166,28 @@ private typedef ArmScan = {
 				for (run in outsideDirectives(gap, directives))
 					if (SourceText.mentionsIdent(source, run, name)) return gap;
 		return null;
+	}
+
+	/**
+	 * Whether an UNPARSED conditional-compilation region under `scope` may leave an `if` open, so that an `else` written behind
+	 * it would bind inside it in some configuration. No node shows such an `if`, so the grammar's own reader of region text
+	 * answers (`RefShape.pairedIfRegionEnd`), and a region it does not read to the closing directive counts as open.
+	 */
+	public static function opaqueCondRegionLeavesIfOpen(scope: QueryNode, source: String, shape: RefShape): Bool {
+		final regions: Array<OpaqueCondRegion> = opaqueCondRegions(scope, source, shape);
+		if (regions.length == 0) return false;
+		final regionEnd: Null<(input: Input, at: Int) -> Int> = shape.pairedIfRegionEnd;
+		final keyword: Null<String> = shape.conditionalIfKeyword;
+		if (regionEnd == null || keyword == null) return true;
+		final openers: Array<CondDirective> = CondDirectives.scan(source, shape, noLexicalMask).filter(d -> d.keyword == keyword);
+		final input: Input = new StringInput(source);
+		return regions.exists(raw -> {
+			// The raw text may start behind the keyword, at the condition, so the opener is the first one that ends past its start.
+			final opener: Null<CondDirective> = openers.find(d -> d.span.to > raw.region.from);
+			if (opener == null) return true;
+			final from: Int = opener.span.from + keyword.length;
+			return regionEnd(input, from) == from;
+		});
 	}
 
 	/**

@@ -108,7 +108,8 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
  * true at the module root and carries it down. Neither consumer rewrites an `if` chain, so
  * this module's charter is the hazard, not the chain: `conditionalKinds` /
  * `isElseLessConditional` / `holdsElseLessConditional` say WHAT could absorb an ` else `, and
- * `shieldSeams` / `childShielded` say WHERE one could arrive.
+ * `shieldSeams` / `childShielded` say WHERE one could arrive. `elseRebinds` puts the two together over a WRITTEN `else`:
+ * after a body that ends in a conditional-compilation region the tree may show it on the wrong `if`.
  *
  * ## Comments
  *
@@ -420,7 +421,8 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
 	}
 
 	/**
-	 * Whether `node`'s subtree holds an else-less conditional anywhere. Such a construct ends an
+	 * Whether `node`'s subtree holds an else-less conditional, or a raw region that may leave one open
+	 * (`CondRegionScan.opaqueCondRegionLeavesIfOpen`), anywhere. Such a construct ends an
 	 * expression OPEN: the ` else ` the collapse rules emit after a NON-TERMINAL branch value
 	 * re-parents onto it, turning the rest of the chain into that `if`'s else branch — a silent
 	 * behaviour change whose output still PARSES, so the `--fix` re-parse gate would wave it
@@ -443,16 +445,17 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
 	 * A terminal is exempt from RE-PARENTING only. The statement-side rules apply the ROOT-only
 	 * `isElseLessConditional` to it separately, for the unrelated span reason documented there.
 	 */
-	public static function holdsElseLessConditional(node: QueryNode, conditionalKinds: Array<String>): Bool {
-		return isElseLessConditional(node, conditionalKinds)
-			|| node.children.exists(child -> holdsElseLessConditional(child, conditionalKinds));
+	public static function holdsElseLessConditional(node: QueryNode, source: String, shape: RefShape): Bool {
+		final conditionalKinds: Array<String> = ShapeVocab.ifKinds(shape);
+		function holds(at: QueryNode): Bool return isElseLessConditional(at, conditionalKinds) || at.children.exists(holds);
+		return holds(node) || CondRegionScan.opaqueCondRegionLeavesIfOpen(node, source, shape);
 	}
 
 	/**
 	 * The two `childShielded` inputs for `shape`. The SHIELD half names the parent kinds that
 	 * CLOSE every child with a delimiter, so no `else` can follow one: `blockKinds` plus the
 	 * grammar's call / `new` / paren / array-literal / index-access / object-field / case-branch
-	 * kinds, each taken only when the grammar sets it. Fewer entries there means fewer positions
+	 * and default-branch kinds, each taken only when the grammar sets it. Fewer entries there means fewer positions
 	 * proved safe, so an unset one makes `childShielded` answer "unshielded" more often — the
 	 * conservative direction. An EMPTY `blockKinds` is the extreme of that: a block's TAIL child
 	 * then INHERITS instead of being proved safe, which fails the CALLER closed, the intended
@@ -461,10 +464,8 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
 	 * outright rather than treat them as optional.
 	 *
 	 * `blockKinds()` carries `CondBranchProjection.COND_BRANCH_KIND`, so on a BRANCH-AWARE tree a
-	 * `CondBranch` counts as a shield. Both current consumers walk the RAW tree
-	 * (`ParseGate.parseOrNull`), where that kind never appears, and the projection is
-	 * block-parented wherever it does — so nothing rests on it today; a consumer switching to
-	 * `parseBranchAwareOrNull` inherits the assumption.
+	 * `CondBranch` counts as a shield. The projection is block-parented wherever that kind appears, so a
+	 * region that is itself an `if` body keeps its branches as flat children there too.
 	 */
 	public static function shieldSeams(shape: RefShape, blockKinds: Array<String>): ShieldSeams {
 		// `blockKinds()` hands back the plugin's SHARED static array — copy before pushing,
@@ -477,7 +478,8 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
 			shape.arrayLiteralKind,
 			shape.indexAccessKind,
 			shape.objectFieldKind,
-			shape.caseBranchKind
+			shape.caseBranchKind,
+			shape.defaultBranchKind
 		];
 		for (host in delimitedHosts) if (host != null) kinds.push(host);
 		return { shieldKinds: kinds, conditionalKinds: ShapeVocab.ifKinds(shape), shape: shape };
@@ -504,6 +506,40 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
 			!(index == BranchChain.THEN_BRANCH_INDEX && seams.conditionalKinds.contains(parent.kind))
 		else
 			shielded;
+	}
+
+	/** `shieldSeams` as `plugin`'s own shape and control-flow blocks answer it. */
+	public static function shieldSeamsOf(plugin: GrammarPlugin): ShieldSeams {
+		return shieldSeams(plugin.refShape(), plugin.controlFlowSupport()?.blockKinds() ?? []);
+	}
+
+	/**
+	 * The one answer to "does the `else` of this `if` belong to another `if` in some configuration": `link` has an `else`, and
+	 * its then-body can take it (`takesFollowingElse`). The tree always gives the `else` to `link`, since a `#end` ends the
+	 * region the inner `if` stands in, but the compiler reads one branch of the region and no `#end`. A rewrite that takes the
+	 * two branches of such an `if` apart keeps the behaviour of one configuration and changes another's.
+	 */
+	public static function elseRebinds(link: QueryNode, source: String, seams: ShieldSeams): Bool {
+		return seams.conditionalKinds.contains(link.kind)
+			&& BranchChain.hasElse(link)
+			&& takesFollowingElse(BranchChain.thenOf(link), source, seams);
+	}
+
+	/**
+	 * Whether an `else` written right after `body` may bind inside it: an else-less conditional, or a raw region that may leave
+	 * one open (`CondRegionScan.opaqueCondRegionLeavesIfOpen`), stands in `body`, in any branch of a conditional-compilation
+	 * region, with no token after it that closes it (`childShielded`).
+	 */
+	public static function takesFollowingElse(body: QueryNode, source: String, seams: ShieldSeams): Bool {
+		if (isElseLessConditional(body, seams.conditionalKinds)) return true;
+		if (
+			CondRegionScan.isOpaqueCondRegionKind(body.kind, seams.shape)
+			&& CondRegionScan.opaqueCondRegionLeavesIfOpen(body, source, seams.shape)
+		)
+			return true;
+		for (i => child in body.children) if (!childShielded(body, i, seams, false) && takesFollowingElse(child, source, seams))
+			return true;
+		return false;
 	}
 
 	/**
