@@ -58,8 +58,8 @@ import anyparse.grammar.haxe.types.HxType;
  * shifts; `|` `&` `^`; `??` (left-assoc — Haxe 4.3 places it between the bitwise tier and the comparisons);
  * comparisons; `...` (`@:fmt(intervalPolicy)` — `whitespace.intervalPolicy`, default `none`; one tier LOOSER
  * than the comparisons, as Haxe has it); `&&`; `||`; the ternary `? :` (`@:ternary('?', ':', 1)`, both
- * trailing operands at `minPrec = 0`, so right-assoc is inherent; `captureTernaryTrail` keeps the same-line
- * comments before `?` and `:`); and prec 0 — every assignment and `=>` (right-assoc). Every tier is
+ * trailing operands at `minPrec = 0`, so right-assoc is inherent; `captureTernaryTrail` keeps the comments
+ * before `?` and `:`, same-line and own-line); and prec 0 — every assignment and `=>` (right-assoc). Every tier is
  * the compiler's own (`Context.parse` on Haxe 4.3.7, every binary operator printed parenthesised;
  * `HxPrecedenceTableTest` holds the table). Declaration order within a tier is readability only:
  * `lowerPrattLoop` sorts operators by literal length descending. `SwitchExpr` / `SwitchExprBare` carry

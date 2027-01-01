@@ -4958,6 +4958,62 @@
 			"note": "the light tail cap acts only beside the shared line cap"
 		},
 		{
+			"name": "M-TERNARY-COND-OWN-UNCAPTURED",
+			"type": "anyparse.macro.PrattPostfixLowering",
+			"method": "buildPrattBranchBody",
+			"find": "macro final _condOwn: Array<String> = ctx.takeStashedComments(_stashCount0)",
+			"replace": "macro final _condOwn: Array<String> = []",
+			"note": "the own-line comments above `?` stay on the stash, so they leave the ternary"
+		},
+		{
+			"name": "M-TERNARY-THEN-OWN-UNCAPTURED",
+			"type": "anyparse.macro.PrattPostfixLowering",
+			"method": "buildPrattBranchBody",
+			"find": "macro final _thenOwn: Array<String> = $ownRun",
+			"replace": "macro final _thenOwn: Array<String> = { $skipCall; []; }",
+			"note": "the own-line comments above `:` stay on the stash, so they leave the ternary"
+		},
+		{
+			"name": "M-TERNARY-OWN-RUN-FIRST-ONLY",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternaryOwnLineRun",
+			"find": "0..._run.length",
+			"replace": "0...1",
+			"note": "only the first comment of a run is written"
+		},
+		{
+			"name": "M-TERNARY-OWN-RUN-BEFORE-TRAIL",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "lowerTernaryBranch",
+			"find": "$trailDecl;\n$ownDecl;",
+			"replace": "$ownDecl;\n$trailDecl;",
+			"note": "the own-line run is placed before the operand's same-line comment, which then trails the run"
+		},
+		{
+			"name": "M-TERNARY-COND-OWN-UNNESTED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternaryOwnLineRun",
+			"find": "item == 0",
+			"replace": "item < 0",
+			"note": "the run above `?` lands at the condition's indent, not the operator's"
+		},
+		{
+			"name": "M-TERNARY-OWN-RUN-UNFORCED",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternaryOwnLineRun",
+			"find": "_forceKeep = true;",
+			"replace": "",
+			"note": "the run does not force the source-faithful shape, so a cascade breaking after the operator puts it beside the comment"
+		},
+		{
+			"name": "M-TERNARY-COND-OWN-TAB-WIDTH",
+			"type": "anyparse.macro.WriterPrattLowering",
+			"method": "ternaryOwnLineRun",
+			"find": "opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth",
+			"replace": "opt.tabWidth",
+			"note": "the run above `?` is nested by the tab width under space indentation too"
+		},
+		{
 			"name": "M-COND-LED-COMMENT-BLIND",
 			"type": "anyparse.macro.KwBranchLowering",
 			"method": "appendRejectCondLedByStep",

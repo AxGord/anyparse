@@ -1274,6 +1274,12 @@ final class WriterPrattLowering {
 				}
 			}
 			: macro {};
+		final ownDecl: Expr = trivia
+			? macro {
+				${ternaryOwnLineRun(branch, argNames, 0, TernaryCondOwn)};
+				${ternaryOwnLineRun(branch, argNames, 1, TernaryThenOwn)};
+			}
+			: macro {};
 		final leadDecl: Expr = trivia
 			? macro {
 				${ternaryAfterOpRun(branch, argNames, 1, TernaryThenLead)};
@@ -1298,6 +1304,7 @@ final class WriterPrattLowering {
 			final _ops: Array<String> = [$v{ternaryOp}, $v{sep}];
 			var _forceKeep: Bool = false;
 			$trailDecl;
+			$ownDecl;
 			$leadDecl;
 			// ternary-rest-aware: measure the ternary's trailing rest-of-stack
 			// (the statement `;`, an enclosing argument `,`, ...) so a ternary whose
@@ -1332,6 +1339,27 @@ final class WriterPrattLowering {
 				_dc([_dt('('), _inner, _dt(')')])
 			else
 				_inner;
+		};
+	}
+
+	/**
+	 * The own-line comments above a ternary's `?` or `:` (`@:fmt(captureTernaryTrail)`), written after the operand
+	 * `_items[item]` that precedes the operator, each on a line of its own at the operator's indent; nothing for a branch
+	 * without the slot. Only the source-faithful shape puts the operator on the next line, so a run forces it. That shape
+	 * nests every item but the first, which takes the indent here.
+	 */
+	private static function ternaryOwnLineRun(branch: ShapeNode, argNames: Array<String>, item: Int, slot: WriterLowering.AltSlot): Expr {
+		final access: Null<Expr> = altSlotAccess(branch, branch.children.length, argNames, slot);
+		if (access == null) return macro {};
+		final lines: Expr = macro _dc([ for (_i in 0..._run.length) _dc([_dhl(), leadingCommentDocRun(_run, _i, opt)]) ]);
+		final placed: Expr = item == 0
+			? macro _dn(opt.indentChar == anyparse.format.IndentChar.Space ? opt.indentSize : opt.tabWidth, $lines) : lines;
+		return macro {
+			final _run: Array<String> = $access;
+			if (_run.length > 0) {
+				_items[$v{item}] = _dc([_items[$v{item}], $placed]);
+				_forceKeep = true;
+			}
 		};
 	}
 

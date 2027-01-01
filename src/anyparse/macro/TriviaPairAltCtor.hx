@@ -246,17 +246,15 @@ using anyparse.macro.MetaInspect;
 	}
 
 	/**
-	 * ω-keep-ternary-operand-comment — true for a `@:ternary(op, sep, prec)`
-	 * mixfix ctor carrying `@:fmt(captureTernaryTrail)` (`HxExpr.Ternary`).
-	 * Such a branch grows TWO positional `Null<String>` slots holding the
-	 * verbatim same-line comments trailing its first two operands: the
-	 * condition (before `?`) and the then-branch (before `:`). Three operand
-	 * children by construction, so it is disjoint from every two-child chain
-	 * predicate above — the slots append after the whole chain family.
+	 * The one answer to "does this `@:ternary` ctor keep the comments written between its first two operands and the
+	 * operator after each": a mixfix ctor carrying `@:fmt(captureTernaryTrail)` (`HxExpr.Ternary`). It grows FOUR slots:
+	 * two `Null<String>` for the comment on the operand's own line (the condition's, the then branch's), then two
+	 * `Array<String>` for the comments on lines of their own above the operator (above `?`, above `:`). Three operand
+	 * children by construction, so it is disjoint from every two-child chain predicate above, and the slots append after
+	 * the whole chain family.
 	 *
-	 * The else-branch needs no slot: its trailing comment sits at the end of
-	 * the enclosing construct and is already captured by that construct's own
-	 * trailing slot (statement `;`, call-arg sep, …).
+	 * The else branch needs no slot: its trailing comment sits at the end of the enclosing construct and is already
+	 * captured by that construct's own trailing slot (statement `;`, call-arg sep, …).
 	 */
 	public static function isTernaryTrailBranch(branch: ShapeNode): Bool {
 		return branch.children.length == 3 && branch.hasMeta(':ternary') && branch.fmtHasFlag('captureTernaryTrail');
@@ -319,7 +317,8 @@ using anyparse.macro.MetaInspect;
 	 *  - `isInfixChainBranch` / `isRhsTrailBranch` / `isTernaryTrailBranch`
 	 *    have push blocks with no dedicated `has*` local — they contribute
 	 *    directly in the return expression. `isTernaryTrailBranch` reserves
-	 *    TWO (`condTrailComment` + `thenTrailComment`).
+	 *    FOUR (`condTrailComment` + `thenTrailComment` + `condOwnComments` +
+	 *    `thenOwnComments`).
 	 */
 	public static function extraAltArgs(branch: ShapeNode): Int {
 		final hasCloseTrailing: Bool = isAltCloseTrailingBranch(branch);
@@ -345,7 +344,7 @@ using anyparse.macro.MetaInspect;
 			+ (hasPostfixCloseTrailing ? 3 : 0)
 			+ (isInfixAfterOpBranch(branch) ? 2 : 0)
 			+ (isRhsTrailBranch(branch) ? 1 : 0)
-			+ (isTernaryTrailBranch(branch) ? 2 : 0)
+			+ (isTernaryTrailBranch(branch) ? 4 : 0)
 			+ (isTernaryAfterOpBranch(branch) ? 2 : 0)
 			+ (isCtorKwValueBranch(branch) ? 2 : 0);
 		// CHECKSTYLE:ON
@@ -515,17 +514,19 @@ using anyparse.macro.MetaInspect;
 			final nullStrCT3: ComplexType = TPath({ pack: [], name: 'Null', params: [TPType(strCT3)] });
 			args.push({ name: TriviaTypeSynth.OP_RHS_TRAIL_COMMENT_ARG_NAME, type: nullStrCT3 });
 		}
-		// ω-keep-ternary-operand-comment: the `@:ternary` mixfix ctor grows TWO
-		// operand-trailing slots (cond before `?`, then-branch before `:`).
+		// The `@:ternary` mixfix ctor grows two operand-trailing slots (cond before
+		// `?`, then-branch before `:`), then the own-line run of the same two gaps.
 		// Three operand children, so this gate is disjoint from every two-child
-		// chain gate above and the pair appends after the whole chain family.
+		// chain gate above and the four append after the whole chain family.
 		if (isTernaryTrailBranch(branch)) {
 			final strCT4: ComplexType = TPath({ pack: [], name: 'String', params: [] });
 			final nullStrCT4: ComplexType = TPath({ pack: [], name: 'Null', params: [TPType(strCT4)] });
 			args.push({ name: TriviaTypeSynth.TERNARY_COND_TRAIL_ARG_NAME, type: nullStrCT4 });
 			args.push({ name: TriviaTypeSynth.TERNARY_THEN_TRAIL_ARG_NAME, type: nullStrCT4 });
+			args.push({ name: TriviaTypeSynth.TERNARY_COND_OWN_ARG_NAME, type: macro : Array<String> });
+			args.push({ name: TriviaTypeSynth.TERNARY_THEN_OWN_ARG_NAME, type: macro : Array<String> });
 		}
-		// The runs after the ternary's `?` and `:`, right after its operand-trailing pair.
+		// The runs after the ternary's `?` and `:`, right after the comments before them.
 		if (isTernaryAfterOpBranch(branch)) {
 			args.push({ name: TriviaTypeSynth.TERNARY_THEN_LEAD_ARG_NAME, type: macro : Array<String> });
 			args.push({ name: TriviaTypeSynth.TERNARY_ELSE_LEAD_ARG_NAME, type: macro : Array<String> });

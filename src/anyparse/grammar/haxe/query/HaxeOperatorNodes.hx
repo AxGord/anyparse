@@ -71,8 +71,8 @@ import anyparse.query.Constructs.Logical;
 			HxExpr.Ternary(HxExpr.BoolLit(true), HxExpr.BoolLit(true), HxExpr.BoolLit(true))
 		);
 		return switch choice {
-			case Ternary(_, _, _, condTrail, thenTrail, thenLead, elseLead):
-				Ternary(condition, chosen, otherwise, condTrail, thenTrail, thenLead, elseLead);
+			case Ternary(_, _, _, condTrail, thenTrail, condOwn, thenOwn, thenLead, elseLead):
+				Ternary(condition, chosen, otherwise, condTrail, thenTrail, condOwn, thenOwn, thenLead, elseLead);
 			case _: choice;
 		};
 	}

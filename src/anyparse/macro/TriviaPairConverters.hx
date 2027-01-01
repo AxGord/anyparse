@@ -116,7 +116,8 @@ using anyparse.macro.MetaInspect;
 		if (TriviaPairAltCtor.isAltChainNewlineBranch(branch)) n++; // chainLeadComment (chain receiver/operand comment)
 		if (TriviaPairAltCtor.isInfixAfterOpBranch(branch)) n += 2; // opAfterComment + opOwnComments (infix post-operator comments)
 		if (TriviaPairAltCtor.isRhsTrailBranch(branch)) n++; // opRhsTrailComment (infix right-operand trailing comment)
-		if (TriviaPairAltCtor.isTernaryTrailBranch(branch)) n += 2; // condTrailComment + thenTrailComment (ω-keep-ternary-operand-comment)
+		if (TriviaPairAltCtor.isTernaryTrailBranch(branch))
+			n += 4; // noqa: magic-number -- the trail pair + condOwnComments + thenOwnComments
 		if (TriviaPairAltCtor.isTernaryAfterOpBranch(branch)) n += 2; // thenLeadComments + elseLeadComments
 		if (TriviaPairAltCtor.isPostfixOpSpaceBranch(branch)) n++; // opSpaceBefore (ω-postfix-op-space)
 		// The postfix close-trailing gate adds THREE slots in `buildEnumCtor` —
@@ -451,6 +452,8 @@ using anyparse.macro.MetaInspect;
 		if (TriviaPairAltCtor.isTernaryTrailBranch(branch)) {
 			defaults.push(macro (null: Null<String>)); // condTrailComment (ω-keep-ternary-operand-comment)
 			defaults.push(macro (null: Null<String>)); // thenTrailComment
+			defaults.push(macro ([]: Array<String>)); // condOwnComments
+			defaults.push(macro ([]: Array<String>)); // thenOwnComments
 		}
 		if (TriviaPairAltCtor.isTernaryAfterOpBranch(branch)) {
 			defaults.push(macro ([]: Array<String>)); // thenLeadComments

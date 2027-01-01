@@ -350,7 +350,8 @@ final class PrattPostfixLowering {
 			// running on past its first line is taken when it ends that line; the
 			// THEN slot, closed by the mandatory `:`, takes any block, a doc comment
 			// included. Either way the writer then breaks before the next operator,
-			// so the comment keeps its place.
+			// so the comment keeps its place. The own-line comments of the same two gaps
+			// are taken back off the stash, which would hand them to the next operand.
 			final captureTernaryTrail: Bool = oc.ctx.trivia && branch.fmtHasFlag('captureTernaryTrail');
 			// The comments between `?` / `:` and the operand after each: the same-line one read before the skip
 			// stashes it, the own-line ones taken back off the stash, which would hand them to the operand's first atom.
@@ -359,6 +360,8 @@ final class PrattPostfixLowering {
 			if (captureTernaryTrail) {
 				ctorArgs.push(macro _opTrailComment);
 				ctorArgs.push(macro _thenTrailComment);
+				ctorArgs.push(macro _condOwn);
+				ctorArgs.push(macro _thenOwn);
 			}
 			if (captureAfterOps) {
 				ctorArgs.push(macro _thenLead);
@@ -368,11 +371,18 @@ final class PrattPostfixLowering {
 			final thenTrailCapture: Expr = captureTernaryTrail
 				? macro final _thenTrailComment: Null<String> = collectTrailingBeforeSep(ctx) : macro {};
 			final clearStashNl: Expr = oc.stashNewlineClearExpr();
+			final ownRun: Expr = macro {
+				final _ownStash0: Int = ctx.stashedCommentCount();
+				$skipCall;
+				ctx.takeStashedComments(_ownStash0);
+			};
+			// The loop's own skip has stashed the condition's gap already, past its `_stashCount0` mark.
+			final condOwnRun: Expr = captureTernaryTrail
+				? macro final _condOwn: Array<String> = ctx.takeStashedComments(_stashCount0) : macro {};
+			final thenOwnRun: Expr = captureTernaryTrail ? macro final _thenOwn: Array<String> = $ownRun : skipCall;
 			final leadRun: Expr = macro {
 				final _leadSame: Null<String> = collectTrailingFull(ctx);
-				final _leadStash0: Int = ctx.stashedCommentCount();
-				$skipCall;
-				final _leadOwn: Array<String> = ctx.takeStashedComments(_leadStash0);
+				final _leadOwn: Array<String> = $ownRun;
 				_leadSame == null ? _leadOwn : [_leadSame].concat(_leadOwn);
 			};
 			final thenLeadRun: Expr = captureAfterOps ? macro final _thenLead: Array<String> = $leadRun : skipCall;
@@ -382,11 +392,12 @@ final class PrattPostfixLowering {
 					ctx.pos = _savedPos;
 					_matched = false;
 				} else {
+					$condOwnRun;
 					$clearStashNl;
 					$thenLeadRun;
 					final _middle: $returnCT = $fullExprCall;
 					$thenTrailCapture;
-					$skipCall;
+					$thenOwnRun;
 					expectLit(ctx, $v{sepText});
 					$elseLeadRun;
 					// The separator is the ternary's SECOND operator commit — the middle

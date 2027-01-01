@@ -445,6 +445,11 @@ class TriviaTypeSynth {
 
 	public static inline final TERNARY_THEN_TRAIL_ARG_NAME: String = 'thenTrailComment';
 
+	/** The same ctor's own-line comments after its condition (above `?`) and after its then branch (above `:`), in source order. */
+	public static inline final TERNARY_COND_OWN_ARG_NAME: String = 'condOwnComments';
+
+	public static inline final TERNARY_THEN_OWN_ARG_NAME: String = 'thenOwnComments';
+
 	/** The positional arg names a `@:ternary` ctor carrying `@:fmt(captureAfterOp)` appends: the comments after `?` and after `:`. */
 	public static inline final TERNARY_THEN_LEAD_ARG_NAME: String = 'thenLeadComments';
 

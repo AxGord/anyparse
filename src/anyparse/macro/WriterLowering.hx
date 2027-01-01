@@ -1147,6 +1147,8 @@ enum abstract AltSlot(Int) {
 	final KwLeading = 16;
 	final TernaryThenLead = 17;
 	final TernaryElseLead = 18;
+	final TernaryCondOwn = 19;
+	final TernaryThenOwn = 20;
 }
 
 /**
