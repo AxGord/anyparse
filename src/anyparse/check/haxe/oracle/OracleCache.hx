@@ -280,6 +280,14 @@ private typedef HxmlChain = {
 	}
 
 	/**
+	 * Forget which verdict the checkout of `oracle` had last, for it has met another state since: a verdict answers it again only
+	 * where the files beside the sources agree too.
+	 */
+	public static function forget(oracle: OracleConfig): Void {
+		verdicts().forget(slotKey(oracle.hxml, oracle.dir, '', oracle.defines).bound);
+	}
+
+	/**
 	 * Where the verdict of the input `fingerprint` names is written for this (hxml, cwd, defines) triple, its directory made. The
 	 * defines are part of the fingerprint, so two configurations sharing an hxml hold two records. `''` on a target with no
 	 * filesystem.
@@ -431,12 +439,13 @@ private typedef HxmlChain = {
 	 * about neither state, and filing it under the old fingerprint would hand it to the next run of
 	 * the old tree; where only a file beside the sources moved, it is filed for this checkout alone. Only, too, when every file
 	 * the compile parsed (`parsed`, its `-v` lines) is one the fingerprint hashed (`readsHashed`); null `parsed` stores nothing.
-	 * Answers whether it stored.
+	 * Answers whether it stored. A rejection, stored or not, drops what the oracle's stores hold of the state before (`OracleStores`).
 	 */
 	public static function storeIfUnchanged(
 		hxml: String, cwd: Null<String>, fingerprint: String, outcome: OracleOutcome, defines: Null<Array<String>>,
 		memo: Null<Map<String, String>>, parsed: Null<Array<String>>
 	): Bool {
+		if (outcome.match(Rejected(_))) OracleStores.forget({ hxml: hxml, dir: cwd, defines: defines ?? [] });
 		final sources: String = sourcesOf(fingerprint);
 		final after: Null<OracleScan> = scanned(hxml, cwd, defines, memo);
 		if (after == null || after.fingerprint != sources || !readsHashed(cwd ?? Sys.getCwd(), parsed, after.hashed)) return false;
@@ -555,6 +564,7 @@ private typedef HxmlChain = {
 			data: fingerprint == sources ? null : fingerprint.substr(DIGEST_LENGTH + 1)
 		};
 	}
+
 
 	#if (sys || nodejs)
 	/** The record stored at `path`, or null when there is none, it cannot be read, or its bytes are not JSON at all. */

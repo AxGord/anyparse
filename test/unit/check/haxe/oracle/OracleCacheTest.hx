@@ -491,6 +491,29 @@ import anyparse.query.OracleProvider.OracleOutcome;
 	}
 
 	/**
+	 * A forgotten last verdict answers its checkout for the files it was taken with alone, and another configuration of the hxml
+	 * keeps its own.
+	 */
+	@:pin('control')
+	@:killer('M-ORACLE-SLOTS-FORGET-NOBODY')
+	public function testAForgottenVerdictIsOfItsConfigurationAlone(): Void {
+		#if (sys || nodejs)
+		final dir: String = writeLintDir(VALID);
+		final defines: Array<String> = ['GRID_MODE'];
+		final first: String = '${ContentHash.md5(dir)}-${ContentHash.md5('one')}';
+		final changed: String = '${ContentHash.md5(dir)}-${ContentHash.md5('two')}';
+		for (configuration in [defines, []]) OracleCache.store('check.hxml', dir, first, Confirmed, configuration);
+		OracleCache.forget({ hxml: 'check.hxml', dir: dir, defines: defines });
+		Assert.isNull(OracleCache.lookup('check.hxml', dir, changed, defines));
+		Assert.notNull(OracleCache.lookup('check.hxml', dir, first, defines), 'the very content');
+		Assert.notNull(OracleCache.lookup('check.hxml', dir, changed, []), 'the hxml without the define');
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
 	 * The paths an hxml has the compiler write are those of its target flags and of the two descriptions of the program,
 	 * with one dash or two.
 	 */

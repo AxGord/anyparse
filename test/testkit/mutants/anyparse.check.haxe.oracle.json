@@ -44,14 +44,6 @@
 			"reason": "unreachable but in a race: a name read from the directory has a file unless another process deletes it between the listing and the stat"
 		},
 		{
-			"type": "anyparse.check.haxe.oracle.OracleCache",
-			"member": "storeIfUnchanged",
-			"operator": "argument-null",
-			"site": "IdentExpr:22",
-			"hash": "6981bd932b223ea172f01f84cff6ec0c",
-			"reason": "equivalent: the memo of file hashes only spares reading a file twice, so without it the same digest is taken from the same bytes"
-		},
-		{
 			"type": "anyparse.check.haxe.oracle.OracleDataFiles",
 			"member": "walked",
 			"operator": "boundary-flip",
@@ -98,6 +90,14 @@
 			"site": "Gt:1",
 			"hash": "6ee9a42bfab40425a94fba1b14e96353",
 			"reason": "defensive: the cap only has to exist; whether files of exactly that many bytes are compared changes no answer, only what it costs"
+		},
+		{
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"member": "storeIfUnchanged",
+			"operator": "argument-null",
+			"site": "IdentExpr:29",
+			"hash": "6981bd932b223ea172f01f84cff6ec0c",
+			"reason": "equivalent: the memo of file hashes only spares reading a file twice, so without it the same digest is taken from the same bytes"
 		}
 	]
 }

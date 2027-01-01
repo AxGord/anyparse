@@ -324,7 +324,101 @@ import anyparse.query.Cli;
 		#end
 	}
 
+	/**
+	 * A `-v` compile of the configuration that rejects drops the stored baseline, even one whose input could not be named or moved, or
+	 * whose errors outgrew the buffer, which leaves it no status.
+	 */
+	@:pin('control')
+	@:killer('M-RUNMEMO-RED-KEEPS-THE-BASELINE')
+	@:killer('M-RUNMEMO-RED-OF-A-MOVED-INPUT-DROPS-NOTHING')
+	public function testARejectionDropsTheStoredBaseline(): Void {
+		#if (sys || nodejs)
+		final inputs: Array<Array<Null<String>>> = [['f', 'f'], ['f', 'g'], [null, null]];
+		for (input in inputs) {
+			final kept: Bool = keepsBaseline(oracleOf, true, input[0], input[1], transcript(1, 'Main.hx'));
+			Assert.isFalse(kept, 'the input ${input[0]}, then ${input[1]}');
+		}
+		final cut: ProcessRun = {
+			status: null,
+			out: '',
+			err: 'Main.hx:1: ',
+			failure: 'the output outgrew the buffer',
+			overflowed: true
+		};
+		Assert.isFalse(keepsBaseline(oracleOf, true, 'f', 'f', cut), 'one whose errors were cut off');
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/** A verdict recorded with no run to remember its compile drops the baseline when it rejects, and leaves it when it confirms. */
+	@:pin('control')
+	@:killer('M-ORACLE-REJECTED-VERDICT-DROPS-NOTHING')
+	public function testARecordedRejectionAloneDropsTheStoredBaseline(): Void {
+		#if (sys || nodejs)
+		final dir: Null<String> = scratch();
+		if (dir == null) return;
+		confirms(remembering(dir));
+		final record: String = OracleBaselineCache.recordFile(oracleOf(dir));
+		final input: String = OracleCache.fingerprint('build.hxml', dir) ?? '';
+		Assert.isTrue(OracleCache.storeIfUnchanged('build.hxml', dir, input, Confirmed, null, null, ['$dir/Main.hx']));
+		Assert.isTrue(sys.FileSystem.exists(record));
+		Assert.isFalse(OracleCache.storeIfUnchanged('build.hxml', dir, input, Rejected('refused'), null, null, null));
+		Assert.isFalse(sys.FileSystem.exists(record), 'though the verdict itself could not be stored');
+		remove(dir);
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
+	/**
+	 * What says nothing of the state the checkout is in leaves the baseline: the plain compile of a candidate edit, one cancelled or
+	 * that never ran, and a compile that is not the hxml's alone.
+	 */
+	@:pin('control')
+	@:killer('M-RUNMEMO-PLAIN-RED-DROPS-THE-BASELINE')
+	@:killer('M-RUNMEMO-CANCELLED-RED-DROPS-THE-BASELINE')
+	@:killer('M-RUNMEMO-MODULE-RED-DROPS-THE-BASELINE')
+	public function testAnotherRejectionLeavesTheStoredBaseline(): Void {
+		#if (sys || nodejs)
+		final red: ProcessRun = transcript(1, 'Main.hx');
+		final cancelled: ProcessRun = transcript(1, 'Main.hx');
+		cancelled.cancelled = true;
+		final unrun: ProcessRun = transcript(1, 'Main.hx');
+		unrun.failure = 'it did not run';
+		Assert.isTrue(keepsBaseline(oracleOf, false, 'f', 'f', red), 'a plain compile');
+		Assert.isTrue(keepsBaseline(oracleOf, true, 'f', 'f', cancelled), 'a cancelled one');
+		Assert.isTrue(keepsBaseline(oracleOf, true, 'f', 'f', unrun), 'one that did not run');
+		for (i in 0...2) Assert.isTrue(keepsBaseline(dir -> notTheHxmlAlone(dir)[i], true, 'f', 'f', red), 'one of more than the hxml');
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	#if (sys || nodejs)
+	/**
+	 * Whether the baseline stored for a project still stands once `run`, a `-v` (`verbose`) or plain compile of the configuration `of`
+	 * names there, is filed with its input hashed to `before` and then `after`.
+	 */
+	private static function keepsBaseline(
+		of: (dir: String) -> OracleConfig, verbose: Bool, before: Null<String>, after: Null<String>, run: ProcessRun
+	): Bool {
+		final dir: String = CliFixture.writeDir('baselinered', []);
+		final stored: OracleConfig = oracleOf(dir);
+		OracleBaselineCache.store(stored, {
+			fingerprint: 'f',
+			roots: [dir],
+			hashed: ['$dir/Main.hx' => 'h'],
+			libraries: [],
+			outputs: []
+		}, transcript(0, '$dir/Main.hx'));
+		Assert.notNull(OracleBaselineCache.load(stored, 'f'), 'the baseline is stored');
+		new OracleRunMemo(false, () -> []).file(of(dir), verbose, before, after, run);
+		final kept: Bool = OracleBaselineCache.load(stored, 'f') != null;
+		remove(dir);
+		return kept;
+	}
+
 	/** The configurations of the project in `dir` whose compile is not `build.hxml`'s alone: a raced one and one naming a module. */
 	private static function notTheHxmlAlone(dir: String): Array<OracleConfig> {
 		return [

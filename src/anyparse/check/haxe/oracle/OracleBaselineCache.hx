@@ -72,8 +72,8 @@ import sys.io.File;
 	}
 
 	/**
-	 * Drop the baseline kept for `oracle`: its checkout has taken the answer for its present input from another one's compile, where
-	 * a compile of its own would have replaced the baseline, and the files the fingerprint cannot see may have changed since.
+	 * Drop the baseline kept for `oracle`: its checkout has met another state without a green compile to replace the baseline — the
+	 * answer came from another checkout's compile, or was a rejection — and the files the fingerprint cannot see may have changed since.
 	 */
 	public static function forget(oracle: OracleConfig): Void {
 		#if (sys || nodejs)

@@ -165,6 +165,34 @@ import haxe.io.Path;
 		#end
 	}
 
+	/**
+	 * A checkout whose last answer is forgotten is answered by the very content alone, and what only it could read is gone; an
+	 * asker of another name keeps its own.
+	 */
+	@:pin('control')
+	@:killer('M-ORACLE-SLOTS-FORGET-NOBODY')
+	@:killer('M-ORACLE-SLOTS-FORGET-EVERYBODY')
+	@:killer('M-ORACLE-SLOTS-FORGOTTEN-KEPT')
+	public function testAForgottenAnswerIsFoundByItsContentAlone(): Void {
+		#if (sys || nodejs)
+		with(8, slots -> {
+			final shared: OracleSlotKey = key('one-x', 'a', 'data');
+			final own: OracleSlotKey = key('one-y', 'b', null);
+			put(slots, shared);
+			put(slots, own);
+			put(slots, key('two', 'c', 'data'));
+			slots.forget('one');
+			Assert.isNull(find(slots, key('one-x', 'a', 'changed')));
+			Assert.isNull(find(slots, own));
+			Assert.isFalse(sys.FileSystem.exists(OracleSlots.recordOf(slots.place(own))), 'no checkout can ask for it again');
+			Assert.equals(slots.place(shared), find(slots, shared));
+			Assert.notNull(find(slots, key('two', 'c', 'changed')));
+		});
+		#else
+		Assert.pass('non-sys target');
+		#end
+	}
+
 	private static function key(bound: String, sources: String, data: Null<String>): OracleSlotKey {
 		return { bound: bound, sources: sources, data: data };
 	}

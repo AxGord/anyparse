@@ -1890,6 +1890,94 @@
 			"find": "_oracles = oracles;",
 			"replace": "_oracles = [];",
 			"note": "the declared builds are lost, so no module is ever told absent and a guarded import stays in doubt"
+		},
+		{
+			"name": "M-RUNMEMO-RED-KEEPS-THE-BASELINE",
+			"type": "anyparse.check.haxe.oracle.OracleStores",
+			"method": "forget",
+			"find": "OracleBaselineCache.forget(oracle);",
+			"replace": "",
+			"note": "a rejection of another state leaves the green baseline, which a report back at the earlier hxml takes for its verdict though a macro's table changed"
+		},
+		{
+			"name": "M-RUNMEMO-RED-KEEPS-THE-VERDICT",
+			"type": "anyparse.check.haxe.oracle.OracleStores",
+			"method": "forget",
+			"find": "OracleCache.forget(oracle);",
+			"replace": "",
+			"note": "a rejection a --fix run met leaves the green verdict the last one of the checkout, which answers a report of the earlier sources with a changed table"
+		},
+		{
+			"name": "M-RUNMEMO-RED-KEEPS-THE-FACTS",
+			"type": "anyparse.check.haxe.oracle.OracleStores",
+			"method": "forget",
+			"find": "TypedFactsCache.forget(oracle);",
+			"replace": "",
+			"note": "a rejection a report met leaves the facts the last ones of the checkout, whose typecheck then confirms the baseline of a tree the compiler rejects"
+		},
+		{
+			"name": "M-RUNMEMO-RED-OF-A-MOVED-INPUT-DROPS-NOTHING",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "file",
+			"find": "if (verbose && run.cancelled != true",
+			"replace": "if (before != null && before == after && verbose && run.cancelled != true",
+			"note": "a rejection of an input that moved or cannot be fingerprinted leaves the green of the state before it"
+		},
+		{
+			"name": "M-RUNMEMO-PLAIN-RED-DROPS-THE-BASELINE",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "file",
+			"find": "if (verbose && run.cancelled != true",
+			"replace": "if (run.cancelled != true",
+			"note": "every rejected candidate edit of a --fix run costs the next process the baseline of the tree the edit was taken back from"
+		},
+		{
+			"name": "M-RUNMEMO-CANCELLED-RED-DROPS-THE-BASELINE",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "file",
+			"find": "verbose && run.cancelled != true && storable",
+			"replace": "verbose && storable",
+			"note": "a compile ended because another failed passes for a rejection of its own configuration"
+		},
+		{
+			"name": "M-RUNMEMO-MODULE-RED-DROPS-THE-BASELINE",
+			"type": "anyparse.check.haxe.oracle.OracleRunMemo",
+			"method": "file",
+			"find": "storable(oracle) && ",
+			"replace": "",
+			"note": "a module that does not compile beside the hxml, or a raced generation, costs the hxml its own green baseline"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-FORGET-NOBODY",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "forget",
+			"find": "remove(bound + LAST);",
+			"replace": "",
+			"note": "the note of the last answer outlives the state it was of, so changed data are answered by it"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-FORGET-EVERYBODY",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "forget",
+			"find": "if (bound.startsWith(prefix)) ",
+			"replace": "",
+			"note": "one checkout's rejection takes the last answer of every other checkout away"
+		},
+		{
+			"name": "M-ORACLE-SLOTS-FORGOTTEN-KEPT",
+			"type": "anyparse.check.haxe.oracle.OracleSlots",
+			"method": "forget",
+			"find": "if (last != null && !shared(last)) drop(last);",
+			"replace": "",
+			"note": "an entry only its checkout could read stays on disk with nothing left that finds it"
+		},
+		{
+			"name": "M-ORACLE-REJECTED-VERDICT-DROPS-NOTHING",
+			"type": "anyparse.check.haxe.oracle.OracleCache",
+			"method": "storeIfUnchanged",
+			"find": "if (outcome.match(Rejected(_))) OracleStores.forget({ hxml: hxml, dir: cwd, defines: defines ?? [] });",
+			"replace": "",
+			"note": "a rejection the oracle command recorded, whose compiles no run remembers, leaves the green baseline of the state before it"
 		}
 	]
 }

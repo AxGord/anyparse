@@ -115,9 +115,12 @@ private typedef MemoScan = { final fingerprint: String; final scan: OracleScan; 
 	/**
 	 * File `run`, the `-v` (`verbose`) or plain compile of `oracle`, when it produced a status and its input hashed to
 	 * `before` both before (`before`) and after (`after`) the compile: a tree that moved meanwhile produced a run about
-	 * neither state. A cancelled run, or one that never started, is no answer and is never filed.
+	 * neither state. A cancelled run, or one that never started, is no answer and is never filed. A `-v` compile that rejects,
+	 * of whichever input, first drops what earlier runs stored of a state before it (`OracleStores`).
 	 */
 	public function file(oracle: OracleConfig, verbose: Bool, before: Null<String>, after: Null<String>, run: ProcessRun): Void {
+		if (verbose && run.cancelled != true && storable(oracle) && CompilerOracle.outcomeOf(run).match(Rejected(_)))
+			OracleStores.forget(oracle);
 		if (before == null || before != after || run.failure != '' || run.status == null || run.cancelled == true) return;
 		if (verbose) {
 			judgeReads(oracle, run);

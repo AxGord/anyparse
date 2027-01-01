@@ -235,6 +235,21 @@ import anyparse.query.OracleProvider.OracleReading;
 		return { outcome: Confirmed, decidedBy: null, confirmed: confirmed };
 	}
 
+	/**
+	 * The verdict one typecheck spawn produced. An overflow is the compiler having RUN and
+	 * out-written the buffer; a build that verbose is failing, so it is a rejection carrying the
+	 * partial errors rather than unavailability. Every other launch failure means haxe never ran.
+	 */
+	public static function outcomeOf(run: ProcessRun): OracleOutcome {
+		if (run.overflowed) return Rejected((run.err + run.out).trim());
+		if (run.failure != '') return Unavailable(run.failure);
+		return switch run.status {
+			case null: Unavailable('haxe exited without a status code');
+			case 0: Confirmed;
+			case _: Rejected((run.err + run.out).trim());
+		};
+	}
+
 	/** Whether `run` is a compile that ran to its own status — not cancelled, not a spawn that produced none. */
 	private static inline function answered(run: ProcessRun): Bool {
 		return run.cancelled != true && run.failure == '' && run.status != null;
@@ -439,21 +454,6 @@ import anyparse.query.OracleProvider.OracleReading;
 	private static function retriedOutcome(plain: ProcessRun): OracleOutcome {
 		final outcome: OracleOutcome = outcomeOf(plain);
 		return outcome.match(Confirmed) ? Unavailable('the typecheck failed with -v and passed without it') : outcome;
-	}
-
-	/**
-	 * The verdict one typecheck spawn produced. An overflow is the compiler having RUN and
-	 * out-written the buffer; a build that verbose is failing, so it is a rejection carrying the
-	 * partial errors rather than unavailability. Every other launch failure means haxe never ran.
-	 */
-	private static function outcomeOf(run: ProcessRun): OracleOutcome {
-		if (run.overflowed) return Rejected((run.err + run.out).trim());
-		if (run.failure != '') return Unavailable(run.failure);
-		return switch run.status {
-			case null: Unavailable('haxe exited without a status code');
-			case 0: Confirmed;
-			case _: Rejected((run.err + run.out).trim());
-		};
 	}
 
 	/**

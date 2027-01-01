@@ -86,6 +86,18 @@ typedef OracleSlotKey = { final bound: String; final sources: String; final data
 		if (gone.length > 0) for (bound in stems(LAST)) if (!holds(lastOf(bound) ?? '')) remove(bound + LAST);
 	}
 
+	/**
+	 * Forget the last answer of every asker whose `bound` begins with `prefix`: only an entry of its very sources and data answers it
+	 * then, and one no other checkout may read goes, since nothing finds it any more.
+	 */
+	public function forget(prefix: String): Void {
+		for (bound in stems(LAST)) if (bound.startsWith(prefix)) {
+			final last: Null<String> = lastOf(bound);
+			if (last != null && !shared(last)) drop(last);
+			remove(bound + LAST);
+		}
+	}
+
 	/** The names in the directory that carry `extension`, without it. */
 	private function stems(extension: String): Array<String> {
 		#if (sys || nodejs)

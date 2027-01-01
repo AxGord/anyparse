@@ -116,6 +116,14 @@ typedef TypedFactsStored = { final dump: String; final digest: String; final rid
 		#end
 	}
 
+	/**
+	 * Forget which facts the checkout of `oracle` had last, whatever engine wrote them, for it has met another state since: the
+	 * typecheck stored beside them would answer the baseline of a tree whose files beside the sources changed meanwhile.
+	 */
+	public static function forget(oracle: OracleConfig): Void {
+		slots(oracle).forget(boundOf(oracle));
+	}
+
 	/** Where the facts of `oracle` are kept (`stem`), one record and one dump per input. */
 	public static function directory(oracle: OracleConfig): String {
 		return Path.join([TempScratch.root(), stem(oracle)]);
@@ -159,11 +167,12 @@ typedef TypedFactsStored = { final dump: String; final digest: String; final rid
 
 	/** The key of `oracle`'s facts of the sources `fingerprint` names, beside which lie the files of the digest `data`. */
 	private static function slotOf(oracle: OracleConfig, engine: String, fingerprint: String, data: Null<String>): OracleSlotKey {
-		return {
-			bound: ContentHash.md5([FORMAT_TAG, engine, OracleDeclaration.oracleKey(oracle)].join('\n')),
-			sources: ContentHash.md5([FORMAT_TAG, engine, fingerprint].join('\n')),
-			data: data
-		};
+		return { bound: '${boundOf(oracle)}-$engine', sources: ContentHash.md5([FORMAT_TAG, engine, fingerprint].join('\n')), data: data };
+	}
+
+	/** What the name of every engine's last facts of `oracle` begins with (`forget`). */
+	private static function boundOf(oracle: OracleConfig): String {
+		return ContentHash.md5([FORMAT_TAG, OracleDeclaration.oracleKey(oracle)].join('\n'));
 	}
 
 	#if (sys || nodejs)
