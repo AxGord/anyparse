@@ -5,6 +5,7 @@ import dev.CloudRound;
 import dev.Dev;
 import dev.GateReuse;
 import dev.LandCloud;
+import dev.ProseRound;
 import devkit.Command;
 import devkit.Result;
 import haxe.io.Path;
@@ -64,7 +65,7 @@ using StringTools;
 			File.saveContent(notes, 'review-rounds: 2\n\n| state | result |\n');
 			ends(run, 0, ['--notes', notes]);
 			Assert.equals('${READY}review-rounds: 2\n\n| state | result |\n', run.pushed(CloudResult.RUN));
-			Assert.equals('2\n-\n-\n', run.taken().out);
+			Assert.equals('2\n-\n-\nMERGE\n', run.taken().out);
 		});
 	}
 
@@ -80,10 +81,13 @@ using StringTools;
 
 	@:pin('control')
 	@:killer('M-CLOUD-RESULT-FIXES')
-	public function testAFixesVerdictIsStopped(): Void {
-		CloudResultFixture.with(run -> {
-			reviewed(run, run.tip, 'FIXES');
-			stops(run, 'the gate is green, the review says FIXES');
+	public function testAnotherVerdictThanAMergeIsStopped(): Void {
+		for (verdict => why in [
+			'REJECT' => '',
+			'FIXES' => ': the pipeline let no fix round of it pass as prose, there is no ${ProseRound.FILE}'
+		]) CloudResultFixture.with(run -> {
+			reviewed(run, run.tip, verdict);
+			stops(run, 'the gate is green, the review says $verdict$why');
 		});
 	}
 

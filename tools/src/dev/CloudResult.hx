@@ -39,9 +39,9 @@ typedef ResultAsk = {
 
 /**
  * `dev cloud-result <ID>` — the one answer to "how does a cloud run end, and who says so": it collects what the slice left, writes
- * line 1 of `RUN` from the gate's record and the review's marks, never from the session's own reading of its run, and pushes the
- * files as the branch `slice-pipeline` takes them from. A stop over files that prove a result to land goes out only when it is
- * asked for a second time.
+ * line 1 of `RUN` from the gate's record, the review's marks and the pipeline's record of a prose-only fix round (`ProseRound`), never
+ * from the session's own reading of its run, and pushes the files as the branch `slice-pipeline` takes them from. A stop over files that
+ * prove a result to land goes out only when it is asked for a second time.
  */
 @:nullSafety(Strict) final class CloudResult {
 
@@ -59,13 +59,17 @@ typedef ResultAsk = {
 	/** The files a result takes from the slice's logs, each as what follows the worktree's path. */
 	private static final LOG_FILES: Array<String> = [GateReuse.FILE, GateReuse.SWEEP, SliceGate.TABLE_FILE]
 		.map(name -> '${GateReuse.LOGS_SUFFIX}/$name')
-		.concat([REPORT, REVIEW, 'recon.md'].concat(LessonsFile.FILES).map(name -> '-logs/$name'));
+		.concat([REPORT, REVIEW, 'recon.md'].concat(LessonsFile.FILES).map(name -> '-logs/$name'))
+		.concat(['${ProseRound.LOGS_SUFFIX}/${ProseRound.FILE}']);
 
 	/** What no land goes without, beside the record itself. */
 	private static final REQUIRED: Array<String> = [LandCloud.PATCH, REPORT, REVIEW, SliceGate.TABLE_FILE];
 
-	/** The verdict a land asks for. */
+	/** The verdict that lets a land go on by itself. */
 	private static final MERGE: String = 'MERGE';
+
+	/** The verdict a land takes only with a fix round the pipeline let through as prose. */
+	private static final FIXES: String = 'FIXES';
 
 	/** In the slice's logs: the gated commit a stop was asked for although its files prove a result to land. */
 	private static final ASKED: String = 'cloud-stop-asked.txt';
@@ -101,10 +105,12 @@ typedef ResultAsk = {
 		final lost: Array<String> = needed.filter(name -> !FileSystem.exists(Path.join([dir, name])));
 		if (lost.length > 0) return 'the gate is green, but there is no ${lost.join(', ')}';
 		final marks: ReviewMarks = marksOf(File.getContent(Path.join([dir, REVIEW])));
+		final reviewed: Null<String> = marks.tip;
+		if (marks.verdict == FIXES && reviewed != null) return proseRefusal(dir, reviewed, tip);
 		return if (marks.verdict != MERGE)
 			'the gate is green, the review says ${marks.verdict ?? 'no verdict'}'
-		else if (marks.tip != tip)
-			'the gate judged $tip, the review is of ${marks.tip ?? 'no named commit'}'
+		else if (reviewed != tip)
+			'the gate judged $tip, the review is of ${reviewed ?? 'no named commit'}'
 		else
 			null;
 	}
@@ -143,8 +149,8 @@ typedef ResultAsk = {
 			final open: Null<String> = refusal(dir);
 			if (tree != null && ask.stopped != null && open == null && !askedBefore(tree, dir)) {
 				Sys.stderr().writeString(
-					'cloud-result: nothing is pushed. The files prove a READY run: the gate is green and the review of its commit says '
-					+ '$MERGE. The wait for the owner\'s look is the normal end of such a run, no reason to stop: run this again without '
+					'cloud-result: nothing is pushed. The files prove a READY run: the gate is green and the review lets its commit land. '
+					+ 'The wait for the owner\'s look is the normal end of such a run, no reason to stop: run this again without '
 					+ '--stopped. If something else keeps the commit from the land, repeat the command with that reason.\n'
 				);
 				return EXIT_REFUSED;
@@ -238,6 +244,12 @@ typedef ResultAsk = {
 	private static function aheadOfMain(tree: String, rev: String): Bool {
 		final ahead: Result = cmd('git -C $tree rev-list --count $rev --not ${MainPush.BRANCH} --remotes').run();
 		return ahead.ok && ahead.out.trim() != '0';
+	}
+
+	/** Why no prose-only fix round stands between the FIXES review of `reviewed` and the gated commit `tip`, or null when one does. */
+	private static function proseRefusal(dir: String, reviewed: String, tip: String): Null<String> {
+		final why: Null<String> = ProseRound.refusal(dir, reviewed, tip);
+		return why == null ? null : 'the gate is green, the review says $FIXES: $why';
 	}
 
 }

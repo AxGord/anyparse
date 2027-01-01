@@ -27,13 +27,13 @@ Hard rules
    - The last line of the commit message is exactly `Co-Authored-By: Claude <noreply@anthropic.com>`, whatever else a prompt asks for there, and no model is named anywhere in the message: this session may push no model's name, and the message leaves with the patch.
    - A gate row red on the base commit too (a test that needs a non-root user, for instance) is no fault of the slice: end BLOCKED naming it, with the proof from the base.
 
-3. The line has `human_gate: look`: after a green gate and a MERGE verdict the pipeline waits for its owner at `owner_look`. The owner's look is the normal end of a READY run, not a stop: go to step 5, without `--stopped`. Do not answer the wait, do not take `go`: nothing lands here.
+3. The line has `human_gate: look`: after a green gate and a MERGE verdict, or a FIXES list of text items that a prose-only round answered, the pipeline waits for its owner at `owner_look`. The owner's look is the normal end of a READY run, not a stop: go to step 5, without `--stopped`. Do not answer the wait, do not take `go`: nothing lands here.
 
 4. A state that asks the parent (NEEDS-PARENT) is yours to answer when the prompt or the logs settle it (a retry, a skip it offers, a fix round for a row the branch owns). A design question, a red base or anything you would have to guess: stop there and go to step 5 with the exact text.
 
 5. ALWAYS last, whatever happened: the result branch. One command collects the files, makes the patch, writes `{{RUN}}` and pushes. Line 1 of `{{RUN}}`, `RESULT: READY` or `RESULT: STOPPED <why>`, is the command's, from the gate record and the review: never write or change it yourself. `<wt>` is the slice's worktree (context key `wt`), its logs are `<wt>-logs`. When this session has not built `bin/dev.js`, run `haxe tools/dev.hxml` first. Before the command:
    - The commit message, `git -C <wt> log -1 --format=%B`. The command sends the commit with `Claude <noreply@anthropic.com>` as its one co-author, whatever its trailers name. When the message names a model anywhere else, write it without the name to a file outside the repository and run `git -C <wt> commit -q --amend --only -F <file>`. Amend the message alone, here and never earlier: the land compares the tree and its base with the gate's record, not the commit, so the gate and the review stay valid. Leave `tip` in `{{RECORD}}` as it is. A name in the message is no reason to leave the commit out: take the name out and send it, since the work exists only on this machine, which is deleted.
-   - `<wt>-logs/{{REVIEW}}` is the reviewer's whole final report. Its last two lines must be these marks, the tip being the commit the gate judged (`tip` in `{{RECORD}}`, not an amended one); add them, with the reviewer's own verdict, when the review step did not:
+   - `<wt>-logs/{{REVIEW}}` is the reviewer's whole final report. Its last two lines must be these marks, the tip being the commit the reviewer read (of a MERGE the one the gate judged, `tip` in `{{RECORD}}`, not an amended one); add them, with the reviewer's own verdict, when the review step did not. Marks that stand are never rewritten: when the pipeline went from a FIXES list straight to `owner_look`, it left the proof in `<wt>-logs/prose-round`, and the command reads it there.
 ```
 <!-- verdict MERGE -->
 <!-- reviewed-tip <full sha> -->
@@ -42,7 +42,7 @@ Hard rules
 ```sh
 node bin/dev.js cloud-result {{ID}} --wt <wt> --notes <account>
 ```
-   Leave `--wt` out when the run made no worktree. When the run ended before a green gate and a MERGE verdict, add `--stopped '<one line why>'`; without it the reason is what the files show. A stop of a run whose files prove it READY is not pushed at the first call: read the answer, and repeat the call only when something other than the owner's look keeps the commit from the land.
+   Leave `--wt` out when the run made no worktree. When the run ended before `owner_look`, add `--stopped '<one line why>'`; without it the reason is what the files show. A stop of a run whose files prove it READY is not pushed at the first call: read the answer, and repeat the call only when something other than the owner's look keeps the commit from the land.
    If the push is refused, run the push command it prints, once; if that is refused too, say so with the exact message and print `{{RUN}}`.
 
 Final message: the first line of `{{RUN}}`, the gate table and the breakages, under 40 lines.

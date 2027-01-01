@@ -1,10 +1,14 @@
 package unit.dev;
 
+import anyparse.grammar.json.JValue;
+import anyparse.grammar.json.JValueTools;
+import anyparse.grammar.json.JValueWriter;
 import dev.CloudClaim;
 import dev.CloudRound;
 import dev.GateReuse;
 import dev.LandCloud;
 import dev.MergeBrief;
+import dev.ProseRound;
 import devkit.Command;
 import devkit.Result;
 import haxe.io.Path;
@@ -461,6 +465,44 @@ private typedef CloudLine = {
 	public function testAFixRoundForgetsTheChoicesOfTheLandBeforeIt(): Void {
 		final states: Map<String, WorkflowState> = WorkflowRoutes.statesOf(PIPELINE);
 		for (name in ['fix_tree', 'owner_tree']) utest.Assert.same(['land_resolve' => ''], states[name]?.contextSet, name);
+	}
+
+	/** The commits of the round stayed in the cloud, so its record is held against the marks, the gate and the reader of the tags. */
+	@:pin('guard')
+	public function testAFixesReviewIsTakenOnlyWithTheRecordOfItsProseRound(): Void {
+		WorkflowExec.withEngine(root -> withLine(line -> {
+			final env: Map<String, String> = ['WF_PLUGIN_ROOT' => root];
+			line.files[REVIEW_FILE] = line.review('FIXES');
+			function answers(changed: Map<String, String>, state: String, says: String): Void {
+				final context: Map<String, String> = [
+					'fix_reviewed_sha' => line.tip,
+					'reviewed_sha' => line.tip,
+					'fixes' => '1. [docs] name the flag\n2. [report] the report names another',
+					'refused' => ''
+				];
+				for (key => value in changed) context[key] = value;
+				final vars: JValue = JObject([JValueTools.entry('context', WorkflowExec.object(context))]);
+				line.files[ProseRound.FILE] = JValueWriter.write(JObject([JValueTools.entry('vars', vars)]));
+				line.publish(BRANCH);
+				goes(state, line, 'cloud_result', says, env);
+			}
+			answers([], 'look_route', '2\n176895\n40000\nFIXES answered in prose, no re-review\n');
+			answers(['refused' => 'more than prose changed'], 'cloud_ask', 'FIXES ${line.tip}\': more than prose changed');
+			answers(['fix_reviewed_sha' => line.base], 'cloud_ask', 'answers the review of ${line.base}');
+			answers(['reviewed_sha' => line.base], 'cloud_ask', 'was let through at ${line.base}, the gate judged ${line.tip}');
+			answers(['fixes' => '1. [docs] name the flag\n2. test the flag'], 'cloud_ask', 'asks for more than prose');
+			env['WF_PLUGIN_ROOT'] = '${line.tree}-no-engine';
+			answers([], 'cloud_ask', 'the workflow engine here did not read the tags of the FIXES list');
+			env['WF_PLUGIN_ROOT'] = root;
+			line.files[ProseRound.FILE] = 'no document';
+			line.publish(BRANCH);
+			goes('cloud_ask', line, 'cloud_result', 'does not read', env);
+			line.files.remove(ProseRound.FILE);
+			line.publish(BRANCH);
+			goes('cloud_ask', line, 'cloud_result', 'there is no ${ProseRound.FILE}', env);
+			final verdict: Null<String> = WorkflowRoutes.statesOf(PIPELINE)['cloud_result']?.contextSet['verdict'];
+			utest.Assert.equals('{{stdout_lines.3}}', verdict, 'the line the verdict is printed on');
+		}));
 	}
 
 	/** Runs `state` for `line` and asserts the state it leads to and what it says on the way. */

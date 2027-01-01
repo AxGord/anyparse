@@ -10129,9 +10129,98 @@
 			"name": "M-CLOUD-RESULT-OTHER-TIP",
 			"type": "dev.CloudResult",
 			"method": "refusal",
-			"find": "marks.tip != tip",
+			"find": "reviewed != tip",
 			"replace": "false",
 			"note": "a MERGE of another commit than the gated one comes out READY"
+		},
+		{
+			"name": "M-CLOUD-RESULT-PROSE-ROUND-UNREAD",
+			"type": "dev.CloudResult",
+			"method": "refusal",
+			"find": "marks.verdict == FIXES",
+			"replace": "false",
+			"note": "a FIXES list answered in prose comes out STOPPED"
+		},
+		{
+			"name": "M-CLOUD-RESULT-KEEPS-THE-PROSE-ROUND",
+			"type": "dev.CloudResult",
+			"method": "LOG_FILES",
+			"kind": "FinalMember",
+			"find": "['${ProseRound.LOGS_SUFFIX}/${ProseRound.FILE}']",
+			"replace": "[]",
+			"note": "the record of the prose round stays on the machine of the session"
+		},
+		{
+			"name": "M-PROSE-ROUND-NO-RECORD",
+			"type": "dev.ProseRound",
+			"method": "refusal",
+			"find": "!FileSystem.exists(file)",
+			"replace": "false",
+			"note": "a round without a record is not refused by name"
+		},
+		{
+			"name": "M-PROSE-ROUND-MUTE-RECORD",
+			"type": "dev.ProseRound",
+			"method": "refusal",
+			"find": "?? '$FILE does not say that the round passed'",
+			"replace": "?? ''",
+			"note": "a record without an answer counts as passed"
+		},
+		{
+			"name": "M-PROSE-ROUND-REFUSED",
+			"type": "dev.ProseRound",
+			"method": "refusal",
+			"find": "refused != ''",
+			"replace": "false",
+			"note": "a round the pipeline sent to a review passes"
+		},
+		{
+			"name": "M-PROSE-ROUND-OTHER-REVIEW",
+			"type": "dev.ProseRound",
+			"method": "refusal",
+			"find": "answered != reviewed",
+			"replace": "false",
+			"note": "a round that answered another review passes"
+		},
+		{
+			"name": "M-PROSE-ROUND-OTHER-TIP",
+			"type": "dev.ProseRound",
+			"method": "refusal",
+			"find": "passed != tip",
+			"replace": "false",
+			"note": "a round of another commit than the gated one passes"
+		},
+		{
+			"name": "M-PROSE-ROUND-NO-ENGINE",
+			"type": "dev.ProseRound",
+			"method": "judged",
+			"find": "return 'the workflow engine that judged the prose round is not at \"$root\" any more'",
+			"replace": "return null",
+			"note": "a round nobody can judge again passes"
+		},
+		{
+			"name": "M-PROSE-ROUND-LIST-SEEN",
+			"type": "dev.ProseRound",
+			"method": "judged",
+			"find": "FileSystem.exists(seen)",
+			"replace": "false",
+			"note": "the judge refuses the list it has already taken"
+		},
+		{
+			"name": "M-PROSE-ROUND-JUDGE-DEAD",
+			"type": "dev.ProseRound",
+			"method": "judged",
+			"find": "!run.ok",
+			"replace": "false",
+			"note": "a judge that failed is told as one that refused"
+		},
+		{
+			"name": "M-PROSE-ROUND-JUDGE-UNHEARD",
+			"type": "dev.ProseRound",
+			"method": "judged",
+			"find": "JValueTools.stringAt(parsed(run.out), 'target') == LANDS",
+			"replace": "true",
+			"note": "any answer of the judge lets the round pass"
 		},
 		{
 			"name": "M-CLOUD-RESULT-NO-TIP",

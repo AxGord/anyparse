@@ -122,6 +122,23 @@ states:
         printf '%s\n' "${n:--}"
       }
       mark() { sed -n "s/^<!-- $1 \([0-9A-Za-z]*\) -->\$/\1/p" "$WT-cloud/review.md" | tail -n 1; }
+      # Whether the record of `fix_scope` there lets the fix round from $1 to $2 pass; else why not. The commits stayed in the
+      # cloud, where `dev cloud-result` had the judge compare them: here its reader of the tags is asked alone.
+      prose() {
+        node -e '
+          const fs = require("fs"), { spawnSync } = require("child_process"), [, dir, reviewed, tip] = process.argv, list = dir + "/prose-list.md";
+          const { context: c } = JSON.parse(fs.readFileSync(dir + "/prose-round.json", "utf8")).vars;
+          const no = why => { console.log(why); process.exit(1); };
+          if (c.refused !== "") no(c.refused || "prose-round.json does not say that the round passed");
+          if (c.fix_reviewed_sha !== reviewed) no("the prose round let through answers the review of " + c.fix_reviewed_sha);
+          if (c.reviewed_sha !== tip) no("the prose round was let through at " + c.reviewed_sha + ", the gate judged " + tip);
+          const text = "FIXES:\n" + c.fixes + "\n";
+          fs.writeFileSync(list, text);
+          fs.utimesSync(list, 0, 0);
+          const tags = spawnSync("sh", [process.env.WF_PLUGIN_ROOT + "/scripts/fixes-docs-only.sh", dir + "/report.md", list], { input: text });
+          if (tags.status === 1) no("the FIXES list of prose-round.json asks for more than prose");
+          if (tags.status !== 0) no("the workflow engine here did not read the tags of the FIXES list");' "$WT-cloud" "$1" "$2"
+      }
       git fetch -q --no-tags --refmap= --no-auto-maintenance --no-write-fetch-head origin "+refs/heads/$branch:$ref" || {
         echo "$branch was not fetched from origin, which holds of this line:"; git ls-remote --heads origin "refs/heads/cloud/$SLICE*"; exit 1; }
       trap 'git update-ref -d "$ref"' EXIT
@@ -134,14 +151,19 @@ states:
       tip=$(field tip) && [ -n "$tip" ] || refuse "gate-record.json names no tip"
       # A gate whose suite ran no corpus case leaves no snapshot, and its record names none.
       take gate-sweep.json || [ -z "$(field sweep)" ] || refuse "READY, but it holds no gate-sweep.json, which its gate record names"
-      said="$(mark verdict) $(mark reviewed-tip)"
-      [ "${CLOUD_REVIEW:-$said}" = "MERGE $tip" ] || refuse "the gate judged $tip, review.md says '$said', not 'MERGE $tip'"
+      said="$(mark verdict) $(mark reviewed-tip)"; verdict=MERGE
+      if [ "${CLOUD_REVIEW:-$said}" != "MERGE $tip" ]; then
+        [ -z "$CLOUD_REVIEW" ] && [ "$(mark verdict)" = FIXES ] || refuse "the gate judged $tip, review.md says '$said', not 'MERGE $tip'"
+        take prose-round.json || refuse "review.md says '$said', and there is no prose-round.json: the pipeline let no fix round of it pass as prose"
+        why=$(prose "$(mark reviewed-tip)" "$tip") || refuse "review.md says '$said': ${why:-prose-round.json does not read}"
+        verdict="FIXES answered in prose, no re-review"
+      fi
       # Where every later step reads a slice's records, whoever wrote them.
       mkdir -p "$WT-logs/slice-gate" && cp "$WT-cloud/report.md" "$WT-cloud/review.md" "$WT-logs/" && cp "$WT-cloud/printed-table.txt" "$WT-logs/slice-gate/" || exit 1
       rm -f "$WT-logs/lessons.json"
       if take lessons.json; then cp "$WT-cloud/lessons.json" "$WT-logs/" || exit 1; fi
       take round-counts.md
-      count review-rounds; count tokens-worker; count tokens-review
+      count review-rounds; count tokens-worker; count tokens-review; printf '%s\n' "$verdict"
     env:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
@@ -149,7 +171,7 @@ states:
       GIT_TERMINAL_PROMPT: "0"
     timeout: 300000
     context_set:
-      verdict: MERGE
+      verdict: "{{stdout_lines.3}}"
       cloud_rounds: "{{stdout_lines.0}}"
       tokens_worker: "{{stdout_lines.1}}"
       tokens_review: "{{stdout_lines.2}}"
@@ -166,7 +188,7 @@ states:
       The directory {{context.wt}}-cloud says the line was sent to a cloud session; what was read of its result is there. Nothing was made here: no worktree, no branch.
       - no such branch: the session has not pushed yet, or under another name. `retry` once `cloud/{{context.slice}}-result` is on origin.
       - `RESULT: STOPPED …`, or a file is missing: a new cloud run (its result replaces the branch), then `retry`; or `release` / `close`.
-      - review.md does not say MERGE of the gated tip in its last lines (an older slice-review, a prose-only round after the verdict):
+      - review.md does not say MERGE of the gated tip in its last lines, and no prose-round.json proves a prose-only round after its FIXES (an older slice-review or pipeline):
         read {{context.wt}}-cloud/review.md; only when it does approve that commit, `retry` with `set: {cloud_review: "MERGE <the tip the gate judged>"}`.
       To work the line here instead: `here`. The line keeps its `cloud_result:`, so a `release` brings the next claim back to this question.
       `close`: context_set `fail_note` (one line) first; the engine marks the line failed. The directory and the remote branch stay.
@@ -338,31 +360,41 @@ states:
     # The fix round of a FIXES list whose every item is tagged `[docs]` or `[report]` lands on its green gate with no new
     # review when nothing but prose changed since the reviewed tip. The engine's own batch-task `fix_scope` judges the tags,
     # the prose paths and a moved base, run by `wf-validate --exec-state`; this state hands it the list from the review
-    # session's record. The scratch links stand in for the `<wt>.log/report.md` that state reads.
+    # session's record. The logs' prose-round directory stands in for the `<wt>.log/report.md` that state reads.
     # A review's list counts once: the skip records its session, so a round the land or the owner opens after it is reviewed.
     # So is a round that passed through `blocked` since the verdict (a parent call), and every failure here.
+    # prose-round.json is what the judge was asked and, in `refused`, why the round is reviewed after all (empty: it passed);
+    # `dev cloud-result` (dev.ProseRound) asks the judge the same again. It is of the last round alone.
     command: |-
+      d="$WT-logs/prose-round"; rm -rf "$d"
       case "$R" in ''|*[!0-9a-f]*) exit 10;; esac
       [ "$R" != "$SKIPPED" ] && [ "${BLOCKED:-0}" -eq "${BLOCKED_BEFORE:-0}" ] || { echo "not the round a FIXES verdict opened: review" >&2; exit 10; }
-      d=$(mktemp -d) || exit 10
-      trap 'rm -rf "$d"' EXIT
+      mkdir -p "$d/tree" "$d/tree.log" || exit 10
       node -e '
-        const fs = require("fs"), { execFileSync } = require("child_process"), { env } = process, [, session, d] = process.argv;
-        const review = why => { console.error(why + ": review"); process.exit(10); };
-        const s = require(session), c = s.context || {}, logs = env.WT + "-logs", list = d + "/review.md";
-        if (s.outcome !== "completed" || c.verdict !== "FIXES" || typeof c.fixes !== "string" || !c.review_tip) review("no recorded FIXES list");
-        fs.writeFileSync(list, "FIXES:\n" + c.fixes + "\n");
-        const filed = fs.statSync(logs + "/review.md");
+        const fs = require("fs"), { execFileSync, spawnSync } = require("child_process"), { env } = process, [, session, d] = process.argv;
+        const s = require(session), c = s.context || {}, logs = env.WT + "-logs", list = d + "/review.md", report = d + "/tree.log/report.md";
+        if (s.outcome !== "completed" || c.verdict !== "FIXES" || typeof c.fixes !== "string" || !c.review_tip) { console.error("no recorded FIXES list: review"); process.exit(10); }
+        const git = (cwd, ...words) => execFileSync("git", words, { cwd, encoding: "utf8" }).trim();
+        const changed = (a, b) => git(env.WT, "diff", "--name-only", "-z", a, b).split("\0").filter(Boolean);
+        const own = rev => changed(git(env.WF_PROJECT_ROOT, "merge-base", "HEAD", rev), rev);
+        const old = c.review_tip, tip = git(env.WT, "rev-parse", "HEAD"), ofSlice = new Set([...own(old), ...own(tip)]);
+        const files = changed(old, tip).filter(file => ofSlice.has(file)), engine = env.WF_PLUGIN_ROOT;
+        const context = { wt: d + "/tree", review_file: list, fix_reviewed_sha: old, reviewed_sha: tip, fixes: c.fixes, files, engine };
+        const record = refused => fs.writeFileSync(d + "/prose-round.json", JSON.stringify({ cwd: env.WF_PROJECT_ROOT, vars: { context: { ...context, refused } } }));
+        const review = why => { record(why); console.error(why + ": review"); process.exit(10); };
+        const text = "FIXES:\n" + c.fixes + "\n", filed = fs.statSync(logs + "/review.md");
+        fs.writeFileSync(list, text);
         fs.utimesSync(list, filed.atime, filed.mtime);
-        fs.symlinkSync(env.WT, d + "/tree");
-        fs.mkdirSync(d + "/tree.log");
-        fs.symlinkSync(logs + "/report.md", d + "/tree.log/report.md");
-        const tip = execFileSync("git", ["-C", env.WT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-        const context = { wt: d + "/tree", review_file: list, fix_reviewed_sha: c.review_tip, reviewed_sha: tip };
-        fs.writeFileSync(d + "/fixture.json", JSON.stringify({ cwd: env.WF_PROJECT_ROOT, vars: { context } }));
-        const engine = env.WF_PLUGIN_ROOT;
-        const out = execFileSync(engine + "/scripts/wf-validate", ["--exec-state", engine + "/templates/batch-task.yaml", "fix_scope", "--fixture", d + "/fixture.json"], { encoding: "utf8" });
-        if (JSON.parse(out).target !== "look_route") review("the fix list holds an untagged item, or the fix changed more than prose");
+        // a git file, not a link: nothing that deletes the logs can walk into the worktree
+        fs.writeFileSync(d + "/tree/.git", "gitdir: " + git(env.WT, "rev-parse", "--absolute-git-dir") + "\n");
+        fs.symlinkSync(logs + "/report.md", report);
+        record("the judge of a prose round did not answer");
+        if (spawnSync("sh", [engine + "/scripts/fixes-docs-only.sh", report, list], { input: text }).status === 1)
+          review("an item of the FIXES list asks for more than prose, or report.md is older than the review that asks for it");
+        const out = execFileSync(engine + "/scripts/wf-validate", ["--exec-state", engine + "/templates/batch-task.yaml", "fix_scope", "--fixture", d + "/prose-round.json"], { encoding: "utf8" });
+        if (JSON.parse(out).target !== "look_route")
+          review(files.length ? "more than prose changed since " + old + ", in " + files.join(", ") : "nothing changed since " + old);
+        record("");
         process.stdout.write("FIXES answered in prose, no re-review");' "${STATE_DIR:-$HOME/.claude/workflow-state}/$R.json" "$d"
     env:
       R: "{{context.review_session}}"

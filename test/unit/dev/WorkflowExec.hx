@@ -87,4 +87,13 @@ typedef ExecFixture = {
 		return JObject([ for (key => value in fields) JValueTools.entry(key, JString(value)) ]);
 	}
 
+	/** Writes the state file of a workflow session `id` that ended with `context` into `dir`. */
+	public static function finished(dir: String, id: String, context: Map<String, String>): Void {
+		File.saveContent('$dir/$id.json', JValueWriter.write(JObject([
+			JValueTools.entry('outcome', JString('completed')),
+			JValueTools.entry('stack', JArray([object(['current_state' => 'finish'])])),
+			JValueTools.entry('context', object(context))
+		])));
+	}
+
 }

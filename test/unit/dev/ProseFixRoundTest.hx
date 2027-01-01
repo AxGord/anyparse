@@ -1,8 +1,10 @@
 package unit.dev;
 
 import anyparse.grammar.json.JValue;
+import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JValueTools;
 import anyparse.grammar.json.JValueWriter;
+import dev.ProseRound;
 import devkit.Command;
 import haxe.PosInfos;
 import haxe.io.Path;
@@ -35,10 +37,6 @@ private typedef FixRound = {
 	/** Whether main took a code commit and the round rebased the slice onto it. */
 	@:optional
 	final mainMoved: Bool;
-
-	/** Whether the workflow engine is one without the rule. */
-	@:optional
-	final noEngine: Bool;
 
 }
 
@@ -100,7 +98,18 @@ private typedef FixRound = {
 
 	@:pin('guard')
 	public function testAnEngineWithoutTheRuleMeansAReview(): Void {
-		routes(REVIEWED, { fixes: DOCS, wrote: [README], noEngine: true });
+		withScratch((root, dir) -> {
+			final tree: String = sliceIn(dir);
+			final context: Map<String, String> = roundOf(dir, tree, { fixes: DOCS, wrote: [README] });
+			final reply: JValue = WorkflowExec.run(root, PIPELINE, 'fix_scope', {
+				cwd: '$dir/main',
+				env: ['STATE_DIR' => dir, 'WF_PLUGIN_ROOT' => '$dir/no-engine'],
+				visits: [],
+				context: context
+			});
+			utest.Assert.equals(REVIEWED, JValueTools.stringAt(reply, 'target'));
+			utest.Assert.equals('the judge of a prose round did not answer', JValueTools.stringAt(decisionOn(tree), 'refused'));
+		});
 	}
 
 	/**
@@ -194,6 +203,29 @@ private typedef FixRound = {
 		utest.Assert.stringContains('or with `[report] ` only when', prompt);
 	}
 
+	/** The record of the decision is of the last round alone, and names what the round changed, not what main brought. */
+	@:pin('guard')
+	public function testTheDecisionIsLeftForTheResultOfACloudRun(): Void {
+		withScratch((root, dir) -> {
+			final tree: String = sliceIn(dir);
+			final context: Map<String, String> = roundOf(dir, tree, { fixes: DOCS, wrote: [GUIDE], mainMoved: true });
+			function round(blocked: Int): Void WorkflowExec.run(root, PIPELINE, 'fix_scope', {
+				cwd: '$dir/main',
+				env: ['STATE_DIR' => dir],
+				visits: ['blocked' => '$blocked'],
+				context: context
+			});
+			round(0);
+			final kept: Null<JValue> = decisionOn(tree);
+			utest.Assert.equals('', JValueTools.stringAt(kept, 'refused'));
+			utest.Assert.equals(headOf(tree), JValueTools.stringAt(kept, 'reviewed_sha'));
+			utest.Assert.equals(DOCS, JValueTools.stringAt(kept, 'fixes'));
+			utest.Assert.same([GUIDE], JValueTools.strings(JValueTools.field(kept, 'files')));
+			round(1);
+			utest.Assert.isFalse(FileSystem.exists('$tree${ProseRound.LOGS_SUFFIX}/${ProseRound.FILE}'));
+		});
+	}
+
 	/**
 	 * Files the review `round` answers, plays the round in `tree` and gives the pipeline's context keys as the finished
 	 * worker leaves them.
@@ -230,10 +262,7 @@ private typedef FixRound = {
 			final context: Map<String, String> = roundOf(dir, tree, round);
 			final reply: JValue = WorkflowExec.run(root, PIPELINE, 'fix_scope', {
 				cwd: '$dir/main',
-				env: [
-					'STATE_DIR' => dir,
-					'WF_PLUGIN_ROOT' => round.noEngine == true ? '$dir/no-engine' : root
-				],
+				env: ['STATE_DIR' => dir, 'WF_PLUGIN_ROOT' => root],
 				visits: ['blocked' => '${round.blocked ?? 0}'],
 				context: context
 			});
@@ -245,15 +274,7 @@ private typedef FixRound = {
 
 	/** The state file of a review session that ended with `context`. */
 	private static function recordReview(dir: String, context: Map<String, String>): Void {
-		writeJson('$dir/$SESSION.json', JObject([
-			JValueTools.entry('outcome', JString('completed')),
-			JValueTools.entry('stack', JArray([WorkflowExec.object(['current_state' => 'finish'])])),
-			JValueTools.entry('context', WorkflowExec.object(context))
-		]));
-	}
-
-	private static function writeJson(file: String, document: JValue): Void {
-		File.saveContent(file, JValueWriter.write(document));
+		WorkflowExec.finished(dir, SESSION, context);
 	}
 
 	/** A main checkout and a slice worktree beside it, holding one finished slice commit; gives the worktree. */
@@ -296,6 +317,11 @@ private typedef FixRound = {
 	/** Runs `body` with the workflow engine's root and a scratch directory; without an engine the test is skipped. */
 	private static function withScratch(body: (root: String, dir: String) -> Void, ?pos: PosInfos): Void {
 		WorkflowExec.withEngine(root -> TempDir.with(dir -> body(root, FileSystem.fullPath(dir.path))), pos);
+	}
+
+	/** What `fix_scope` left of its decision on the slice in `tree`. */
+	private static function decisionOn(tree: String): Null<JValue> {
+		return JValueTools.at(JValueParser.parse(File.getContent('$tree${ProseRound.LOGS_SUFFIX}/${ProseRound.FILE}')), 'vars.context');
 	}
 
 }
