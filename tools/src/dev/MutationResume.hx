@@ -72,7 +72,7 @@ typedef ResumeTracks = {
 		final tree: Null<String> = MutationReach.treeOf(repo, tip);
 		if (tree == null) return null;
 		final inputs: Array<String> = [
-			'1',
+			'2',
 			tree,
 			BaseEngine.toolchain(),
 			GateReuse.nodeVersion(),

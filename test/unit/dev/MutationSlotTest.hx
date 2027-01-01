@@ -8,12 +8,14 @@ import dev.MutationSlot;
 import dev.TrackTiming;
 import devkit.Branches;
 import devkit.Cmd.cmd;
+import devkit.CpuMeter;
 import devkit.Result;
 import haxe.Exception;
 import sys.FileSystem;
 import sys.io.File;
 import testkit.MutationFixtureRecording;
 import unit.check.ProcessProbe;
+import unit.cli.CliFixture;
 import utest.TestResult;
 import utest.ui.common.PackageResult;
 
@@ -552,22 +554,33 @@ using StringTools;
 			Assert.notNull(cost?.run);
 			Assert.equals(meterReads(), cost?.cpu != null);
 			Assert.isFalse(FileSystem.exists('$workroot/cpu-1'), 'the meter ends with its slot');
+			final idle: String = dir.file('idle');
+			FileSystem.createDirectory(idle);
+			SlotWorkroot.slotFiles(idle, [], '${js.Node.process.pid}');
+			CpuMeter.begin(dir.file('usage'), Branches.TIME);
+			CliFixture.always(CpuMeter.end, () -> {
+				Assert.equals(0, MutationSlot.run(1, idle));
+				Assert.notNull(CpuMeter.reading(), 'a slot ends the meter it began and not the one around it');
+			});
 		});
 	}
 
 	/** A run that only builds leaves the same record as one that tests, without the run it never made. */
 	@:pin('control')
 	@:killer('M-SLOT-BUILD-ONLY-COST')
+	@:killer('M-SLOT-BUILD-ONLY-UNTIMED')
 	public function testABuildOnlyTrackLeavesItsCost(): Void {
 		TempDir.with(dir -> {
 			final root: String = dir.file('work');
 			SlotWorkroot.oneTrack(root, 'F');
-			composed(root, dir.file('schema'));
 			File.saveContent('$root/${MutationSlot.BUILD_ONLY}', '');
-			Assert.equals(0, MutationSlot.run(1, root));
+			final runner: String = dir.file('runner.js');
+			File.saveContent(runner, '');
+			SlotWorkroot.runWithNarrowCompiler(dir, root, runner, '0.1');
 			Assert.equals('APPLIES', MutationSlot.readVerdict(root, 'F')[0]);
 			final cost: Null<TrackCost> = TrackTiming.read(root, 'F');
-			Assert.equals(TrackTiming.SCHEMA, cost?.kind);
+			Assert.equals(TrackTiming.COLD, cost?.kind);
+			Assert.isTrue((cost?.build ?? 0) > 0, 'a build that waited is not recorded as free');
 			Assert.isNull(cost?.run);
 			Assert.equals(meterReads(), cost?.cpu != null);
 		});

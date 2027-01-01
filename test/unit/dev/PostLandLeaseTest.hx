@@ -3,7 +3,9 @@ package unit.dev;
 import dev.DetachedRow;
 import dev.PostLand;
 import dev.Shard;
+import devkit.Branches;
 import devkit.Command;
+import devkit.CpuMeter;
 import devkit.ExecLedger;
 import devkit.Lease;
 import devkit.LeaseHistory;
@@ -127,17 +129,21 @@ using StringTools;
 		});
 	}
 
-	/** Where the platform meters processes, a detached run's row carries their cpu: a reading of zero, not no reading. */
+	/**
+	 * A metered run's row carries the cpu of its processes: a reading of zero, not no reading.
+	 */
 	@:pin('control')
 	@:killer('M-DETACHED-ROW-CPU')
 	public function testADetachedRunRecordsTheCpuOfItsProcesses(): Void {
-		if (Sys.systemName() != 'Mac') {
-			Assert.pass('only macOS time(1) meters');
-			return;
-		}
 		TempDir.with(dir -> {
+			CpuMeter.begin(dir.file('usage'), Branches.TIME);
+			CliFixture.always(
+				CpuMeter.end, () -> Assert.isTrue(DetachedRow.record(dir.path, 'arm-sweep', 'sweep', _ -> Passed).match(Passed))
+			);
 			Assert.isTrue(DetachedRow.run(dir.path, dir.path, 'abc', 'arm-sweep', 'sweep', () -> Passed).match(Passed));
-			Assert.notNull(ExecLedger.under(dir.path).rows()[0].cpuS);
+			final rows: Array<LedgerRow> = ExecLedger.under(dir.path).rows();
+			Assert.equals(0.0, rows[0].cpuS);
+			Assert.equals(Sys.systemName() == 'Mac', rows[1].cpuS != null, 'a run begins its own meter where time(1) has one');
 		});
 	}
 

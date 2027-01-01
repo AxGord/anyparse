@@ -43,13 +43,15 @@ final class SlotWorkroot {
 	}
 
 	/**
-	 * Run slot 1 of `root` with a `haxe` that answers every build with a copy of the script `runner`.
+	 * Run slot 1 of `root` with a `haxe` that answers every build with a copy of the script `runner`, after the seconds it `takes`.
 	 */
-	public static function runWithNarrowCompiler(dir: TempDir, root: String, runner: String): Void {
+	public static function runWithNarrowCompiler(dir: TempDir, root: String, runner: String, ?takes: String): Void {
 		final bin: String = dir.file('bin');
 		FileSystem.createDirectory(bin);
+		final wait: String = takes == null ? '' : 'sleep $takes\n';
 		File.saveContent(
-			'$bin/haxe', "#!/bin/sh\nwhile [ \"$#\" -gt 1 ] && [ \"$1\" != -js ]; do shift; done\ncp \"$APQ_TEST_NARROW_RUNNER\" \"$2\"\n"
+			'$bin/haxe',
+			'#!/bin/sh\n${wait}while [ "$$#" -gt 1 ] && [ "$$1" != -js ]; do shift; done\ncp "$$APQ_TEST_NARROW_RUNNER" "$$2"\n'
 		);
 		cmd('chmod +x $bin/haxe').check();
 		final path: String = Sys.getEnv('PATH') ?? '';

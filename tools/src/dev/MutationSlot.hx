@@ -47,16 +47,29 @@ typedef SlotContext = {
 /** How a track's build ended: `kind` says how it was built, null when it was not, and `cut` says why when the compiler had to be killed. */
 typedef Built = { var kind: Null<String>; var cut: Null<String>; }
 
-/** One classified run: the verdict label, the row detail, and the uncapped detail when the row elided names. */
+/**
+ * One classified run: the verdict label, the row detail, the uncapped detail when the row elided names, and every fixture that was
+ * red, by name.
+ */
 typedef Classified = {
 	final verdict: String;
 	final detail: String;
 	final full: Null<String>;
 	final ?diagnostics: Array<String>;
+	final ?failures: Array<String>;
 }
 
 /** A track's tests run: which run answered, its reading (null when unreadable), and the transcript(s) it read. */
 typedef SuiteRun = { var phase: String; var reading: Null<Classified>; var read: String; }
+
+/** The tests of one suite run, as `APQ_TEST` names them, and its transcript. */
+typedef SuiteTokens = { final tokens: String; final log: String; }
+
+/** One ended suite run of a track: its only run, or a slice of it. */
+typedef SuitePart = SuiteTokens & { final result: Result; }
+
+/** What a run without a track's cut read: its verdict label, and the fixtures red there. */
+typedef Without = { final verdict: String; final failures: Array<String>; }
 
 /** The seconds a narrow attempt spent building and running, charged to the track's timing row. */
 typedef NarrowClock = { var build: Float; var run: Float; }
@@ -303,18 +316,20 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			? null : [ for (i in 0...slices) filter.split(',').map(cls -> '$cls#$i/$slices').join(',') ];
 	}
 
-	/** The transcripts `logs` — the slices of one run when there are several — classified against `expected`. */
-	public static function classify(expected: String, logs: Array<String>): Classified {
+	/**
+	 * The transcripts `logs` — the slices of one run when there are several — classified against `expected`, the fixtures `known` to be
+	 * red without the cut left out.
+	 */
+	public static function classify(expected: String, logs: Array<String>, ?known: Array<String>): Classified {
 		final want: Array<String> = [ for (e in expected.split(',')) if (e.trim() != '') e.trim() ];
-		final parsed: Array<TestSummaryResult> = logs.map(MutationVerdict.readTranscript);
-		final result: MutationVerdictResult = MutationVerdict.classify(
-			parsed.length == 1 ? parsed[0] : MutationVerdict.merge(parsed), want
-		);
+		final summary: TestSummaryResult = MutationVerdict.merge(logs.map(MutationVerdict.readTranscript));
+		final result: MutationVerdictResult = MutationVerdict.classify(summary, want, known);
 		return {
 			verdict: MutationVerdict.label(result.kind),
 			detail: result.detail,
 			full: result.full,
-			diagnostics: result.diagnostics
+			diagnostics: result.diagnostics,
+			failures: summary.failureNames
 		};
 	}
 
@@ -584,7 +599,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	 * The tests of `row`, their transcript at `log`, classified. Under killer-first the pinned tests run alone first, and
 	 * their reading is the verdict whenever it matched an expectation (`matchedAny`) or the run hung (`hungOf`); otherwise the
 	 * filtered run answers — dealt into slices run at once when the filter is a plain class list, whose union it is. A track
-	 * that `stops` ends its killer-first run at its first red fixture (`stoppedRun`).
+	 * that `stops` ends its killer-first run at its first red fixture (`stoppedRun`), and a fixture red without its mutant too
+	 * is no kill of it (`judged`).
 	 */
 	private static function runTests(
 		ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, log: String, stops: Bool
@@ -592,9 +608,13 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		if (ctx.killerFirst && row.killers != '') {
 			final killers: String = '$log.killers';
 			signOfLife(row.name, 'running killers');
-			final run: Result = (stops ? stoppedRun(ctx, row, suite, killers) : null)
-				?? savedRun(suite(killerTokens(row.killers), killers), killers);
-			final reading: Null<Classified> = hungOf(row.expected, run, killers) ?? classifyOrNull(row.expected, [killers]);
+			final whole: String = killerTokens(row.killers);
+			final stopped: Null<Result> = stops ? stoppedRun(ctx, row, suite, killers) : null;
+			final run: Result = stopped ?? savedRun(suite(whole, killers), killers);
+			// what a stopped run is red in, `stoppedRun` has seen green without the mutant
+			final reading: Null<Classified> = judged(
+				ctx, row, suite, [{ tokens: whole, log: killers, result: run }], stops && stopped == null
+			);
 			if (reading != null && (reading.verdict == HUNG || matchedAny(reading, row.expected))) {
 				moveSuiteLog(killers, log);
 				return { phase: TrackTiming.KILLERS, reading: reading, read: log };
@@ -605,8 +625,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 				final logs: Array<String> = [ for (i in 0...slices.length) '$log.slice$i' ];
 				final runs: Array<Result> = Pool.of(slices.length).map([ for (i in 0...slices.length) i ], i -> suite(slices[i], logs[i]));
 				for (i => run in runs) saveSuiteLog(logs[i], run);
-				final hung: Null<Classified> = [ for (i => run in runs) hungOf(row.expected, run, logs[i]) ].find(c -> c != null);
-				final sliced: Null<Classified> = hung ?? classifyOrNull(row.expected, logs);
+				final parts: Array<SuitePart> = [ for (i => run in runs) { tokens: slices[i], log: logs[i], result: run } ];
+				final sliced: Null<Classified> = judged(ctx, row, suite, parts, stops);
 				// one transcript to open, the slices in order
 				File.saveContent(log, logs.map(file -> File.getContent(file)).join(''));
 				MutationFixtureFile.combine(log, logs);
@@ -614,9 +634,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			}
 		}
 		signOfLife(row.name, 'running filtered');
-		final run: Result = suite(row.filter, log).run();
-		saveSuiteLog(log, run);
-		return { phase: 'filtered', reading: hungOf(row.expected, run, log) ?? classifyOrNull(row.expected, [log]), read: log };
+		final run: Result = savedRun(suite(row.filter, log), log);
+		return { phase: 'filtered', reading: judged(ctx, row, suite, [{ tokens: row.filter, log: log, result: run }], stops), read: log };
 	}
 
 	/**
@@ -644,8 +663,8 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	}
 
 	/** `classify`, or null when a transcript cannot be read. */
-	private static function classifyOrNull(expected: String, logs: Array<String>): Null<Classified> {
-		return try classify(expected, logs) catch (exception: Exception) null;
+	private static function classifyOrNull(expected: String, logs: Array<String>, ?known: Array<String>): Null<Classified> {
+		return try classify(expected, logs, known) catch (exception: Exception) null;
 	}
 
 	/** Leave `reading` as the verdict of track `name`, whose transcript is `log`. */
@@ -685,11 +704,11 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 		if (reading == null || !matchedAny(reading, row.expected)) return false;
 		// one base run per class set and run
 		final baseDir: String = Path.join([workroot, 'narrow-base-${Md5.encode(classes.join(','))}']);
-		final base: String = verdictWithout(
+		final base: Without = verdictWithout(
 			ctx, row, '$baseDir.verdict',
 			() -> narrowRun(ctx, row.name, classes, baseDir, 'ALL', '$baseDir.log', clock) ? classifyOrNull('', ['$baseDir.log']) : null
 		);
-		if (!takesNarrowKill(reading, row.expected, base)) return false;
+		if (!takesNarrowKill(reading, row.expected, base.verdict)) return false;
 		moveSuiteLog('$log.narrow', log);
 		TrackTiming.save(workroot, row.name, {
 			kind: TrackTiming.NARROW,
@@ -796,14 +815,7 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 			final cls: String = KillerOrder.classOf(red);
 			if (last.contains(cls)) return null;
 			final tokens: String = killerTokens(KillerOrder.through(ordered, red).join(','));
-			final without: String = verdictWithout(ctx, row, Path.join([ctx.workroot, 'without-${Md5.encode(tokens)}']), () -> {
-				final base: String = '$log.without';
-				final green: Result = savedRun(
-					suite(tokens, base).env(MutationSchema.ACTIVE_VAR, '').env(ShardFilter.FAIL_FAST_VAR, '1'), base
-				);
-				hungOf('', green, base) ?? classifyOrNull('', [base]);
-			});
-			if (without == MutationAuto.SURVIVED) return run;
+			if (runWithout(ctx, row, suite, { tokens: tokens, log: log }).verdict == MutationAuto.SURVIVED) return run;
 			js.node.Fs.appendFileSync(notGreen, '$cls\n');
 		}
 	}
@@ -821,24 +833,58 @@ typedef NarrowClock = { var build: Float; var run: Float; }
 	}
 
 	/**
-	 * The verdict of `run`, made in the slot's tree with `row`'s patch taken off and the patch put back after. It is kept as the
+	 * What `run` reads, made in the slot's tree with `row`'s patch taken off and the patch put back after. It is kept as the
 	 * workroot's file `kept`, which every slot reads: one run answers for every track that asks the same, or one a slot where
 	 * several ask at once. `RUN_FAIL`, nothing kept, when the patch does not come off. Throws when it does not go back on: the tree
 	 * is no longer the track's.
 	 */
-	private static function verdictWithout(ctx: SlotContext, row: TrackRow, kept: String, run: () -> Null<Classified>): String {
+	private static function verdictWithout(ctx: SlotContext, row: TrackRow, kept: String, run: () -> Null<Classified>): Without {
 		if (!FileSystem.exists(kept)) {
-			if (!cmd('git -C ${ctx.wt} apply -R -- ${row.patch}').run().ok) return RUN_FAIL;
+			if (!cmd('git -C ${ctx.wt} apply -R -- ${row.patch}').run().ok) return { verdict: RUN_FAIL, failures: [] };
 			signOfLife(row.name, 'running without its cut');
-			final verdict: String = run()?.verdict ?? RUN_FAIL;
+			final reading: Null<Classified> = run();
 			final reapplied: Result = cmd('git -C ${ctx.wt} apply -- ${row.patch}').run();
 			if (!reapplied.ok) throw new Exception('its patch was not re-applied: ${reapplied.err + reapplied.failure}');
 			// renamed into place: another slot never reads half an answer
 			final staged: String = '$kept.${ctx.slot}';
-			File.saveContent(staged, verdict);
+			File.saveContent(staged, [reading?.verdict ?? RUN_FAIL].concat(reading?.failures ?? []).join('\n'));
 			FileSystem.rename(staged, kept);
 		}
-		return File.getContent(kept);
+		final lines: Array<String> = File.getContent(kept).split('\n');
+		return { verdict: lines[0], failures: lines.slice(1) };
+	}
+
+	/**
+	 * What `parts`, together one run of `row`, read. When `asks`, the fixtures of a red part are asked for without the mutant, and
+	 * one red there too counts for nothing. Throws when a red part cannot be read without the mutant: nothing says then that the
+	 * mutant is what it is red for.
+	 */
+	private static function judged(
+		ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, parts: Array<SuitePart>, asks: Bool
+	): Null<Classified> {
+		final logs: Array<String> = parts.map(part -> part.log);
+		final reading: Null<Classified> = parts.map(part -> hungOf(row.expected, part.result, part.log)).find(c -> c != null)
+			?? classifyOrNull(row.expected, logs);
+		if (!asks || reading?.verdict != MutationAuto.KILLED) return reading;
+		final known: Array<String> = [];
+		for (part in parts) if (classifyOrNull('', [part.log])?.verdict == MutationAuto.KILLED) {
+			final without: Without = runWithout(ctx, row, suite, part);
+			if (without.verdict != MutationAuto.SURVIVED && without.verdict != MutationAuto.KILLED)
+				throw new Exception('red, but the same run without the mutant reads ${without.verdict} (${part.log})');
+			for (fixture in without.failures) known.push(fixture);
+		}
+		return classifyOrNull(row.expected, logs, known);
+	}
+
+	/**
+	 * What the tests of `part`, each of them, read without the mutant of `row` and its patch.
+	 */
+	private static function runWithout(ctx: SlotContext, row: TrackRow, suite: (String, String) -> Command, part: SuiteTokens): Without {
+		return verdictWithout(ctx, row, Path.join([ctx.workroot, 'without-${Md5.encode(part.tokens)}']), () -> {
+			final log: String = '${part.log}.without';
+			final run: Result = savedRun(suite(part.tokens, log).env(MutationSchema.ACTIVE_VAR, ''), log);
+			hungOf('', run, log) ?? classifyOrNull('', [log]);
+		});
 	}
 
 }

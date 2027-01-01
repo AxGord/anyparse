@@ -91,7 +91,9 @@ import sys.io.File;
 		});
 	}
 
-	/** On a platform whose time(1) reports a process tree, a command run by `Command` leaves a usage file the meter then reads. */
+	/**
+	 * A command run by `Command` leaves a usage file the meter reads, through a stand-in where no time(1) reports a process tree.
+	 */
 	@:pin('control')
 	@:killer('M-COMMAND-RUNS-METERED')
 	public function testACommandRunsUnderTheMeter(): Void {
@@ -100,8 +102,7 @@ import sys.io.File;
 			CpuMeter.begin(usage);
 			if (CpuMeter.reading() == null) {
 				CpuMeter.end();
-				Assert.pass('no time(1) reporting a process tree here');
-				return;
+				CpuMeter.begin(usage, timeStandIn(dir));
 			}
 			final ran: Result = Command.of(['git', '--version']).run();
 			final left: Array<String> = FileSystem.readDirectory(usage);
@@ -179,9 +180,29 @@ import sys.io.File;
 		});
 	}
 
+	/** What time(1) runs turns the signal that ended a program into a status, so time(1) has one to pass on. */
+	@:pin('control')
+	@:killer('M-CPUMETER-SIGNAL-LOST')
+	public function testASignalledJobEndsInAStatusUnderTheMeter(): Void {
+		TempDir.with(dir -> {
+			CpuMeter.begin(dir.file('usage'), TIME);
+			final job: SpawnJob = CpuMeter.wrap({ cmd: '/bin/sh', args: ['-c', 'kill -KILL $$$$'] });
+			CpuMeter.end();
+			Assert.equals(137, Command.of(job.args.slice(3)).run().status);
+		});
+	}
+
 	/** The usage file `wrap` named for `job`: the argument after `-o`. */
 	private static function usageOf(job: SpawnJob): String {
 		return job.args[job.args.indexOf('-o') + 1];
+	}
+
+	/** A program under `dir` with the command line of macOS's time(1), for a machine whose own reports no process tree. */
+	private static function timeStandIn(dir: TempDir): String {
+		final program: String = dir.file('time');
+		File.saveContent(program, '#!/bin/sh\nusage=$$3\nshift 3\n"$$@"\nstatus=$$?\necho "$REPORT" > "$$usage"\nexit $$status\n');
+		js.node.Fs.chmodSync(program, '755');
+		return program;
 	}
 
 }

@@ -8872,7 +8872,7 @@
 			"name": "M-SLOT-RED-WITHOUT-UNASKED",
 			"type": "dev.MutationSlot",
 			"method": "verdictWithout",
-			"force": "'SURVIVED'",
+			"force": "{ verdict: 'SURVIVED', failures: [] }",
 			"note": "a fixture red without the mutant ends the run as a kill"
 		},
 		{
@@ -10933,6 +10933,78 @@
 			"find": "throw new Exception('$queue has no line $id')",
 			"replace": "return EXIT_HERE",
 			"note": "a line whose cloud result nobody could look up is worked from nothing"
+		},
+		{
+			"name": "M-SLOT-KNOWN-RED-COUNTED",
+			"type": "dev.MutationSlot",
+			"method": "judged",
+			"find": "classifyOrNull(row.expected, logs, known)",
+			"replace": "classifyOrNull(row.expected, logs)",
+			"note": "a fixture red without the mutant counts as its kill"
+		},
+		{
+			"name": "M-SLOT-UNREAD-WITHOUT-IS-GREEN",
+			"type": "dev.MutationSlot",
+			"method": "judged",
+			"find": "without.verdict != MutationAuto.SURVIVED && without.verdict != MutationAuto.KILLED",
+			"replace": "false",
+			"note": "a red run nobody could read without the mutant counts as its kill"
+		},
+		{
+			"name": "M-SLOT-SLICES-UNASKED",
+			"type": "dev.MutationSlot",
+			"method": "runTests",
+			"find": "judged(ctx, row, suite, parts, stops)",
+			"replace": "judged(ctx, row, suite, parts, false)",
+			"note": "a slice of the filter red without the mutant counts as its kill"
+		},
+		{
+			"name": "M-SLOT-FILTER-UNASKED",
+			"type": "dev.MutationSlot",
+			"method": "runTests",
+			"find": "result: run }], stops),",
+			"replace": "result: run }], false),",
+			"note": "a pinned fixture red by itself proves the control it is pinned to"
+		},
+		{
+			"name": "M-SLOT-WITHOUT-ENDS-EARLY",
+			"type": "dev.MutationSlot",
+			"method": "runWithout",
+			"find": "env(MutationSchema.ACTIVE_VAR, '')",
+			"replace": "env(MutationSchema.ACTIVE_VAR, '').env(ShardFilter.FAIL_FAST_VAR, '1')",
+			"note": "the whole run without the mutant ends at its first red fixture, and the later ones count as kills"
+		},
+		{
+			"name": "M-VERDICT-KNOWN-COUNTED",
+			"type": "dev.MutationVerdict",
+			"method": "classify",
+			"find": "red.filter(name -> !(known ?? []).contains(name))",
+			"replace": "red",
+			"note": "a failure red without the cut too is read as the cut's"
+		},
+		{
+			"name": "M-VERDICT-KNOWN-TAKES-ALL",
+			"type": "dev.MutationVerdict",
+			"method": "classify",
+			"find": "red.filter(name -> !(known ?? []).contains(name))",
+			"replace": "(known ?? []).length > 0 ? [] : red",
+			"note": "one fixture red without the cut hides what the cut itself turned red"
+		},
+		{
+			"name": "M-SLOT-BUILD-ONLY-UNTIMED",
+			"type": "dev.MutationSlot",
+			"method": "track",
+			"find": "build: build,\n\t\t\t\tcpu: TrackTiming.cpuOf(kind, cpu)",
+			"replace": "build: 0,\n\t\t\t\tcpu: TrackTiming.cpuOf(kind, cpu)",
+			"note": "a build-only run records its builds as free though their cpu is read, which only the build time shows where no meter reads"
+		},
+		{
+			"name": "M-SLOT-HANG-ASKED",
+			"type": "dev.MutationSlot",
+			"method": "judged",
+			"find": "if (!asks || reading?.verdict != MutationAuto.KILLED) return reading;",
+			"replace": "if (!asks) return reading;",
+			"note": "a run that hung after a red fixture is asked for without the mutant and read as a plain kill"
 		}
 	]
 }

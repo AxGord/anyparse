@@ -147,7 +147,7 @@ using StringTools;
 	 */
 	public function testFullCarriesEveryNameTheRowCapped(): Void {
 		final rows: Array<String> = ['unit.SampleTest'];
-		for (i in 0...12) rows.push('  test${Std.string(i).lpad('0', 2)}: FAILURE expected 1 but was $i');
+		for (i in 0...12) rows.push('  test${'$i'.lpad('0', 2)}: FAILURE expected 1 but was $i');
 		final verdict: MutationVerdictResult = classify(transcript(12, 0, 0, false, rows), '');
 		Assert.stringContains('…+2 more', verdict.detail, 'the row itself stays capped');
 		Assert.isFalse(verdict.detail.indexOf('test11') >= 0, 'the row elides the 11th and 12th names');
@@ -158,12 +158,6 @@ using StringTools;
 		Assert.stringContains('unit.SampleTest.test10', full, 'a name the row elided must be present in full');
 		Assert.stringContains('unit.SampleTest.test11', full, 'a name the row elided must be present in full');
 		Assert.stringContains('unit.SampleTest.test00', full, 'names the row DID show stay in full too');
-	}
-
-	// ------------------------------------------------------------ fixtures
-
-	private inline function label(verdict: MutationVerdictResult): String {
-		return MutationVerdict.label(verdict.kind);
 	}
 
 	/** The slices of one run read as the run: green only when every slice is, the failures of all of them matched. */
@@ -185,30 +179,6 @@ using StringTools;
 		Assert.equals('MISMATCH', label(merged([red, green], 'unit.SampleTest.testTwo,unit.SampleTest.testThree')));
 		Assert.equals('RUN-FAIL', label(merged([green, 'killed mid-run\n'], '')));
 		Assert.equals('NO-TESTS', label(merged([none, none], '')));
-	}
-
-	private function classify(raw: String, expectCsv: String): MutationVerdictResult {
-		final expected: Array<String> = [ for (part in expectCsv.split(',')) if (part.trim().length > 0) part.trim() ];
-		return MutationVerdict.classify(TestTranscript.parseTestSummary(raw), expected);
-	}
-
-	/**
-	 * A transcript in utest's real ORDER: whatever the tests printed, then the
-	 * header block, then the per-class listing. `rows` is that listing;
-	 * `chatter` is test stdout, which lands ahead of the header.
-	 */
-	private function transcript(failures: Int, errors: Int, warnings: Int, ok: Bool, rows: Array<String>, ?chatter: Array<String>): String {
-		final lines: Array<String> = chatter != null ? chatter.copy() : [];
-		lines.push('assertations: 12');
-		lines.push('successes: 12');
-		lines.push('errors: $errors');
-		lines.push('failures: $failures');
-		lines.push('warnings: $warnings');
-		lines.push('execution time: 0.01');
-		lines.push('');
-		lines.push(ok ? 'results: ALL TESTS OK (success: true)' : 'results: FAILED (success: false)');
-		for (row in rows) lines.push(row);
-		return lines.join('\n') + '\n';
 	}
 
 	/**
@@ -246,6 +216,53 @@ using StringTools;
 			Assert.same(['syntax', 'src/a/B.hx:3: characters 1-2 : Missing ;'], MutationVerdict.report([log, '--build']));
 			Assert.raises(() -> MutationVerdict.report([log, log, '--build']), UsageError);
 		});
+	}
+
+	/** A failure red without the cut too is none of the cut's: alone it leaves a survivor, and no expectation is met by it. */
+	@:pin('control')
+	@:killer('M-VERDICT-KNOWN-COUNTED')
+	public function testAFailureRedWithoutTheCutCountsForNothing(): Void {
+		final raw: String = transcript(2, 0, 0, false, ['unit.SampleTest', '  testOne: FAILURE F', '  testTwo: FAILURE F']);
+		final both: Array<String> = ['unit.SampleTest.testOne', 'unit.SampleTest.testTwo'];
+		inline function without(expected: Array<String>, known: Array<String>): MutationVerdictResult {
+			return MutationVerdict.classify(TestTranscript.parseTestSummary(raw), expected, known);
+		}
+		final survived: MutationVerdictResult = without([], both);
+		Assert.equals('SURVIVED', label(survived));
+		Assert.equals('0 tests failed / 12 assertions (red without the mutant too: ${both.join(', ')})', survived.detail);
+		Assert.equals('1 tests failed / 12 assertions: ${both[1]}', without([], [both[0]]).detail);
+		Assert.equals('KILLED', label(without([], ['unit.SampleTest.testThree'])));
+		Assert.equals('MISMATCH', label(without([both[0]], [both[0]])));
+	}
+
+	// ------------------------------------------------------------ fixtures
+
+	private inline function label(verdict: MutationVerdictResult): String {
+		return MutationVerdict.label(verdict.kind);
+	}
+
+	private function classify(raw: String, expectCsv: String): MutationVerdictResult {
+		final expected: Array<String> = [ for (part in expectCsv.split(',')) if (part.trim().length > 0) part.trim() ];
+		return MutationVerdict.classify(TestTranscript.parseTestSummary(raw), expected);
+	}
+
+	/**
+	 * A transcript in utest's real ORDER: whatever the tests printed, then the
+	 * header block, then the per-class listing. `rows` is that listing;
+	 * `chatter` is test stdout, which lands ahead of the header.
+	 */
+	private function transcript(failures: Int, errors: Int, warnings: Int, ok: Bool, rows: Array<String>, ?chatter: Array<String>): String {
+		final lines: Array<String> = chatter != null ? chatter.copy() : [];
+		lines.push('assertations: 12');
+		lines.push('successes: 12');
+		lines.push('errors: $errors');
+		lines.push('failures: $failures');
+		lines.push('warnings: $warnings');
+		lines.push('execution time: 0.01');
+		lines.push('');
+		lines.push(ok ? 'results: ALL TESTS OK (success: true)' : 'results: FAILED (success: false)');
+		for (row in rows) lines.push(row);
+		return lines.join('\n') + '\n';
 	}
 
 }

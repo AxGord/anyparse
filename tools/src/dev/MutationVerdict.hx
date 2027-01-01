@@ -96,16 +96,20 @@ typedef MutationVerdictResult = {
 	/**
 	 * Classify one parsed transcript against a track's expectations.
 	 * `expected` holds already-trimmed, non-empty substrings; an empty array
-	 * means "any red kills".
+	 * means "any red kills". A failure named in `known` is red without the
+	 * mutation too and counts for nothing: a run red in nothing else survived.
 	 */
-	public static function classify(result: TestSummaryResult, expected: Array<String>): MutationVerdictResult {
+	public static function classify(result: TestSummaryResult, expected: Array<String>, ?known: Array<String>): MutationVerdictResult {
 		final header: Null<TestSummaryHeader> = result.header;
 		if (header == null) return { kind: RunFail, detail: 'no utest header block in the transcript' };
 		if (result.noTests) return { kind: NoTests, detail: 'filter matched no test class' };
 		final assertions: Int = header.assertions;
 		if (header.ok) return { kind: Survived, detail: '0 tests failed / $assertions assertions' };
-		final failures: Array<String> = dedupeSorted(result.failureNames);
-		if (failures.length == 0) return { kind: RunFail, detail: 'header reports a red run but no result row parsed' };
+		final red: Array<String> = dedupeSorted(result.failureNames);
+		if (red.length == 0) return { kind: RunFail, detail: 'header reports a red run but no result row parsed' };
+		final failures: Array<String> = red.filter(name -> !(known ?? []).contains(name));
+		if (failures.length == 0)
+			return { kind: Survived, detail: '0 tests failed / $assertions assertions (red without the mutant too: ${cap(red)})' };
 
 		final missing: Array<String> = [];
 		final extra: Array<String> = [];

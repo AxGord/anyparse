@@ -447,6 +447,10 @@ using Lambda;
 			File.saveContent(Branches.usageFile(report), '        1,00 real         5,00 user         1,00 sys\n');
 			final unmetered: Array<Step> = run(Command.of(['node', '-e', spin, report, left]));
 			Assert.isNull(unmetered[0].cpu, 'an earlier run\'s usage is not this branch\'s');
+			final leave: String = 'const fs = require("fs"), [report, steps, usage] '
+				+ '= process.argv.slice(1); fs.writeFileSync(report, steps); fs.writeFileSync(usage, "1.00 real 5.00 user 1.00 sys")';
+			final written: Array<Step> = run(Command.of(['node', '-e', leave, report, left, Branches.usageFile(report)]));
+			Assert.same([6.0, null], written.map(step -> step.cpu), 'the usage the branch left is its first step\'s alone');
 		});
 	}
 
