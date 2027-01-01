@@ -190,14 +190,16 @@ using StringTools;
 		Assert.equals(0, violations(src).length);
 	}
 
-	/** A `case _:` wildcard pattern is unbound too, but it reads nothing. */
+	/**
+	 * A `_` nested in a case pattern is unbound too, but reads nothing; a lone `case _:` is a node of its own.
+	 */
 	@:pin('control')
 	@:killer('M-ULB-PATTERN-WILDCARD-UNEXEMPT')
 	public function testCaseWildcardInBodyStillRenamed(): Void {
-		Assert.equals(
-			wrap('for (_ in xs) switch h() {\n\t\t\tcase 1: g();\n\t\t\tcase _:\n\t\t}'),
-			applyFix(wrap('for (i in xs) switch h() {\n\t\t\tcase 1: g();\n\t\t\tcase _:\n\t\t}'))
-		);
+		for (pattern in ['_', 'Some(_)', '[_, 2]', '_ | 1', '_ => 2']) {
+			final body: String = 'in xs) switch h() {\n\t\t\tcase 1: g();\n\t\t\tcase $pattern:\n\t\t}';
+			Assert.equals(wrap('for (_ $body'), applyFix(wrap('for (i $body')), pattern);
+		}
 	}
 
 	@:pin('control')

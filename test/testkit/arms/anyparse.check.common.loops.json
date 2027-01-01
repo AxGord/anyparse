@@ -330,7 +330,7 @@
 			"method": "boundOutside",
 			"find": "!OccurrenceScan.offsetWithinAny(hit.span.from, ctx.patterns)",
 			"replace": "true",
-			"note": "a `case _:` wildcard pattern counts as a read of an outer `_`, so every loop whose body switches is refused"
+			"note": "a `_` nested in a case pattern (`Some(_)`, `_ | 1`) counts as a read of an outer `_`, so every loop whose body matches one is refused"
 		},
 		{
 			"name": "M-ULB-UNBOUND-WILDCARD-ADMITTED",
