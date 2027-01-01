@@ -1,0 +1,1266 @@
+From ca3dcf11adc3b19166b7f5662659c7260cdb43df Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 10:59:30 +0000
+Subject: [PATCH] a #if region among extends and implements is laid out by its
+ branches and the header's width, and one pad stands between two branches
+
+A clause list holding a whole `#if` region no longer copies the source's line breaks. `ClauseWrap.layout` is handed the
+regions among its items: the header stays on one line while it fits and no region has a second branch, else the name stands
+alone and every branch, the `#end` of a region of several branches and every other clause take a line one level in. A list
+with no region wraps by its WrapRules as before. A list with a comment between its clauses breaks the same way once a region
+in it does at any width, its comments on lines of their own.
+
+The bodies of such a region read their pads from `RegionBranches`: an element rule marked `@:fmt(branchPerLine)` (the
+heritage clauses) opens a body beside its marker, joins its clauses with a space and breaks before the next marker when the
+region has another branch, which the `#if` body learns from the fields its `@:fmt(regionBranches(...))` names.
+
+`WriterStarEmitLowering.ownPadExpr` answers whether a padded body ends with a pad or a line break of its own, and what
+follows such a body takes no separator. So the second space before `#elseif` and `#else` is gone in every inline region
+(modifiers, metadata, abstract clauses, structure members) in both writers, and so is the blank line, written on the second
+pass when the source had none, between an empty `#if` branch and its `#elseif`, in every region that had it (declarations,
+members and switch cases too). An empty branch in the plain writer and a branch of block comments alone keep their separator.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/design/writer-rules.md                   |   2 +-
+ docs/guide/formatting.md                      |  31 +++++
+ docs/strategies.md                            |   6 +-
+ src/anyparse/format/wrap/ClauseWrap.hx        |  21 ++-
+ .../grammar/haxe/cond/HxConditionalInline.hx  |  14 +-
+ .../grammar/haxe/decl/HxHeritageClause.hx     |   6 +-
+ .../grammar/haxe/glue/HxAstPredLowering.hx    |   8 +-
+ src/anyparse/macro/RegionBranches.hx          |  71 ++++++++++
+ src/anyparse/macro/TriviaTryparseLowering.hx  |  74 ++++++-----
+ src/anyparse/macro/TryparseStarPlan.hx        |   6 +
+ src/anyparse/macro/WriterLowering.hx          |   3 +
+ src/anyparse/macro/WriterStarEmitLowering.hx  |  78 ++++++++---
+ src/anyparse/macro/WriterStarPadLowering.hx   |   6 +-
+ test/testkit/arms/anyparse.format.wrap.json   |  24 ++++
+ .../arms/anyparse.grammar.haxe.glue.json      |   8 ++
+ test/testkit/arms/anyparse.macro.json         | 118 ++++++++++++++++-
+ test/testkit/fmt-ownership.json               |   5 +
+ test/unit/format/LayoutHooksTest.hx           |  14 +-
+ .../haxe/HxCondCommentDirectiveSeamTest.hx    |   2 +-
+ .../haxe/HxCondElseifChainBlankTest.hx        |  50 +++++++
+ .../grammar/haxe/HxCondHeritageSliceTest.hx   | 123 ++++++++++++++++++
+ 21 files changed, 596 insertions(+), 74 deletions(-)
+ create mode 100644 src/anyparse/macro/RegionBranches.hx
+
+diff --git a/docs/design/writer-rules.md b/docs/design/writer-rules.md
+index 9f57eabf6..fd8669bfd 100644
+--- a/docs/design/writer-rules.md
++++ b/docs/design/writer-rules.md
+@@ -329,7 +329,7 @@ above: only `anyBreak` spreads it.
+ ### 3.3 A wrap rule and a gap rule
+ 
+ **Wrap: the clause list after a declaration head** (`heritageWrap`, `6e57c25f5`). The whole rule, cascade included, moved from
+-generated code to `ClauseWrap.layout(items, cols, rules, lineWidth)`. The macro keeps writing the items and keeps the
++generated code to `ClauseWrap.layout(items, regions, cols, rules, lineWidth)`. The macro keeps writing the items and keeps the
+ comment-bearing path, which any list needs.
+ 
+ | | Lines |
+diff --git a/docs/guide/formatting.md b/docs/guide/formatting.md
+index 82e841917..e15d04613 100644
+--- a/docs/guide/formatting.md
++++ b/docs/guide/formatting.md
+@@ -235,6 +235,37 @@ branch opens and closes on lines of its own. `off` lets each branch decide alone
+ { "sameLine": { "conditionalSiblings": "off" } }
+ ```
+ 
++## An `#if` region among `extends` and `implements`
++
++Always on, no key. The header of a class or interface whose `extends` / `implements` list holds a whole `#if` region is laid out by
++its branches and its width; the source's own line breaks do not matter. A region with one branch stays on the header's line
++while the whole header fits `wrapping.maxLineLength`:
++
++```haxe
++interface IRPC #if !macro extends hxbitmini.Serializable #end {
++```
++
++A region with an `#elseif` or an `#else`, or a header that does not fit, leaves the name alone on its line. Every branch, the
++`#end` of a region with several branches and every other clause take a line of their own, one level in:
++
++```haxe
++class SocketClient
++	#if nodejs extends pony.net.nodejs.SocketClient
++	#elseif cs extends pony.net.cs.SocketClient
++	#elseif (neko || hl) extends pony.net.neko.SocketClient
++	#end
++	implements ISocketClient {
++```
++
++`wrapping.implementsExtends` still decides a list with no such region. A condition inside one clause
++(`extends #if nodejs A #else B #end`) is part of that clause's type and keeps its own layout.
++
++A comment inside a region takes a line of its own when it stands before a clause, and stays beside the clause it follows. A
++comment between the clauses of the list does the same once a region of the list has several branches, or its one branch holds
++something that takes several lines at any width: a comment before a clause, a member `#if` region on lines of its own, a type
++its wrap rules always break. A type that only breaks because the line is too long does not count: the clauses of such a list
++stay on the head's line, and so do those of a list with a block comment whose header is too long.
++
+ ## Blank lines beside `#if` markers: `emptyLines.conditionalsEmptyLines`
+ 
+ `afterIf`, `beforeElse`, `afterElse`, `beforeEnd`: exact blank-line counts after `#if` / `#elseif`, before `#elseif` /
+diff --git a/docs/strategies.md b/docs/strategies.md
+index 2a87a6601..bece261e3 100644
+--- a/docs/strategies.md
++++ b/docs/strategies.md
+@@ -111,7 +111,7 @@ blankLinesBetweenSameCtorHeadTransparent(…), blankLinesBetweenSameCtorIfNot(
+ blankLinesBetweenSameCtorTailTransparent(…), blankLinesOnTransitionAcross(…), blockBodyKeepsInline[(…)],
+ blockShape, bodyAllmanIndentForCtor(…), bodyAwareCompactIndent, bodyBreak(…), bodyPolicy(…),
+ bodyPolicyForCtor(…), bodyPolicyOverride(…), bodyPolicySingleLine(…), bracketKindPad,
+-breakAfterLeadOnOverflow(…), callArgChainNest, callParens, callParensInside, captureAfterLead, captureChainNewline,
++branchPerLine, breakAfterLeadOnOverflow(…), callArgChainNest, callParens, callParensInside, captureAfterLead, captureChainNewline,
+ capturePostfixOpSpace, captureRhsTrail, captureSource(…),
+ captureSourceNewlineAfter, captureTernaryTrail, captureTrailComment, captureWrapOpenNewline,
+ catchParensGap, catchParensInsideClose, chainNestSuppress,
+@@ -134,7 +134,7 @@ objectLiteralBracesOpen, operandChain(…), optFlagForCtor(…), optionalSemicol
+ preWrite(…), propagateAnonFnContext, propagateArrowLambdaBody, propagateElseIfBranch,
+ propagateEnumAbstractContext, propagateExprPosition, propagateFieldLevelVar, propagateNestedType, propagateTypedefContext,
+ propagateValueIfBranch, reflowCtorOnFitLine(…), reflowFrameThroughWrap(…), reflowInExprPosition, reflowSourceMultiline, refuseFlatOnComplexExpr,
+-refuseGlueOnControlFlowRoot, relocateTrailingComments, rightCurly[(…)], rightCurlyAnonFnOverride(…), sameLine(…),
++refuseGlueOnControlFlowRoot, regionBranches(…), relocateTrailingComments, rightCurly[(…)], rightCurlyAnonFnOverride(…), sameLine(…),
+ semicolonBeforeSibling(…), semicolonNextLineElse, sepBeforeOpt, setBoolFlagFromStarCtor(…), shapeAware,
+ sharpCondParensGap, sharpCondParensInside(…), siblingLead(…), siblingPad(…), siblingShare(…), siblingSlot(…),
+ softFill, space(…), spaceAfterLead, spaceBeforeLead, spaceBeforeTrail,
+@@ -172,7 +172,7 @@ The hooked shapes, and nothing else is hooked yet:
+ 
+ | Hook | Wired into | Function receives | Returns | Example |
+ |---|---|---|---|---|
+-| `listLayout('<fn>', '<knob>')` | `@:trivia @:tryparse` Stars (`TriviaTryparseLowering`) | the item Docs (never empty: the macro writes nothing for an empty list), the indent step, the `WrapRules` named by `<knob>`, the line width | the list's Doc | `anyparse.format.wrap.ClauseWrap.layout` |
++| `listLayout('<fn>', '<knob>')` | `@:trivia @:tryparse` Stars (`TriviaTryparseLowering`) | the item Docs (never empty: the macro writes nothing for an empty list), those of them that are `#if` regions, the indent step, the `WrapRules` named by `<knob>`, the line width | the list's Doc | `anyparse.format.wrap.ClauseWrap.layout` |
+ | `gapRule('<fn>', '<knob>')` | `@:trivia @:trail` block Stars (`WriterBlankLowering`) | the element Doc, the previous element's Doc, the count named by `<knob>`, the options | the number of blank lines to open | `anyparse.format.MemberGap.aroundMultiline` |
+ | `belowWrappedLabel` | a tryparse Star (the body) under a `FitLine` policy | the struct records its first line (`anyparse.core.LineSpan`) | the body goes below a head that took more than one line | `sameLine.caseBody`, `sameLine.expressionCase` |
+ | `siblingShare('<fn>', '<knob>')` | block Stars (the list); a `#if` region's constructor (`WriterKwRefLowering`) | the list's finished Doc, the value of `<knob>`, the line width | the Doc with one verdict in every sibling | `anyparse.format.SiblingShare.decide` for `sameLine.caseSiblings` |
+diff --git a/src/anyparse/format/wrap/ClauseWrap.hx b/src/anyparse/format/wrap/ClauseWrap.hx
+index 43b7ff950..85fd5ddfd 100644
+--- a/src/anyparse/format/wrap/ClauseWrap.hx
++++ b/src/anyparse/format/wrap/ClauseWrap.hx
+@@ -2,6 +2,9 @@ package anyparse.format.wrap;
+ 
+ import anyparse.core.D;
+ import anyparse.core.Doc;
++import anyparse.core.DocMeasure;
++
++using Lambda;
+ 
+ /**
+  * The one answer to "how does a clause list after a declaration head wrap": `extends A implements B …` under a
+@@ -9,8 +12,12 @@ import anyparse.core.Doc;
+  */
+ @:nullSafety(Strict) final class ClauseWrap {
+ 
+-	/** The list's Doc from its clause Docs; the macro hands them over, this rule owns everything after. */
+-	public static function layout(items: Array<Doc>, cols: Int, rules: WrapRules, lineWidth: Int): Doc {
++	/**
++	 * The list's Doc from its clause Docs and `regions`, those of them that are `#if` regions; the macro hands both over, this
++	 * rule owns everything after.
++	 */
++	public static function layout(items: Array<Doc>, regions: Array<Doc>, cols: Int, rules: WrapRules, lineWidth: Int): Doc {
++		if (regions.length > 0) return aroundRegions(items, regions, cols, lineWidth);
+ 		if (items.length <= 1) return Doc.Nest(cols, Doc.Concat([Doc.IfLineExceeds(lineWidth, D.hardline(), Doc.Text(' ')), items[0]]));
+ 		var indent: Int = cols * (rules.defaultAdditionalIndent ?? 0);
+ 		var mode: WrapMode = rules.defaultMode;
+@@ -48,6 +55,16 @@ import anyparse.core.Doc;
+ 		return threshold < 0 ? broken : Doc.IfLineExceeds(threshold, broken, glued);
+ 	}
+ 
++	/**
++	 * A list holding a `#if` region, which no `WrapRules` cascade describes: on the head's line while it fits there and no
++	 * region breaks by itself, else every clause and region starts a line of its own one level in.
++	 */
++	private static function aroundRegions(items: Array<Doc>, regions: Array<Doc>, cols: Int, lineWidth: Int): Doc {
++		final broken: Doc = Doc.Nest(cols, separated(items, 0, D.hardline()));
++		return regions.exists(DocMeasure.hasForcedBreak)
++			? broken : Doc.IfLineExceeds(lineWidth, broken, separated(items, 0, Doc.Text(' ')));
++	}
++
+ 	private static function separated(items: Array<Doc>, from: Int, sep: Doc): Doc {
+ 		final out: Array<Doc> = [];
+ 		for (i in from ... items.length) {
+diff --git a/src/anyparse/grammar/haxe/cond/HxConditionalInline.hx b/src/anyparse/grammar/haxe/cond/HxConditionalInline.hx
+index 6dc0f95fd..b96bed085 100644
+--- a/src/anyparse/grammar/haxe/cond/HxConditionalInline.hx
++++ b/src/anyparse/grammar/haxe/cond/HxConditionalInline.hx
+@@ -7,12 +7,14 @@ package anyparse.grammar.haxe.cond;
+  * `#end`. Every instance shares one layout policy: entries join with single spaces, each Star
+  * carries `@:fmt(padLeading, padTrailing)`, and the pads switch from a space to a hardline when
+  * `body[0].newlineBefore` is set, the trail side mirroring the leading side because the parser
+- * captures no `body[last]` to `#end` newline slot. Which list claims a given region is decided
+- * by field order in the host, not by lookahead.
++ * captures no `body[last]` to `#end` newline slot. An instance whose element rule carries
++ * `@:fmt(branchPerLine)` (the heritage clauses) reads no source break: its branches share the line
++ * of the head or take one each, by whether the region has more than one. Which list claims a given
++ * region is decided by field order in the host, not by lookahead.
+  *
+- * KNOWN WRITER GAPS, shared by every instance: an EMPTY Star degrades to `_de()` and drops the
+- * pad entirely (`#if a#end`); a non-empty `#elseif` body is followed by a DOUBLE space, since
+- * its own padTrailing runs in addition to the next `@:kw`'s separator.
++ * An EMPTY branch ends with a line break in the trivia writer, except the one branch of a
++ * `branchPerLine` region, which keeps a space (`#if a #end`). KNOWN GAP of the plain writer: an
++ * empty `#if` body drops its pad entirely (`#if a#end`).
+  */
+ @:peg typedef HxConditionalInline<T> = {
+ 
+@@ -20,7 +22,7 @@ package anyparse.grammar.haxe.cond;
+ 
+ 	@:trivia
+ 	@:tryparse
+-	@:fmt(padLeading, padTrailing)
++	@:fmt(padLeading, padTrailing, regionBranches('elseifs', 'elseBody'))
+ 	var body: Array<T>;
+ 
+ 	@:trivia
+diff --git a/src/anyparse/grammar/haxe/decl/HxHeritageClause.hx b/src/anyparse/grammar/haxe/decl/HxHeritageClause.hx
+index fb86969de..1981f5b51 100644
+--- a/src/anyparse/grammar/haxe/decl/HxHeritageClause.hx
++++ b/src/anyparse/grammar/haxe/decl/HxHeritageClause.hx
+@@ -26,6 +26,10 @@ import anyparse.grammar.haxe.types.HxType;
+  * in the TYPE slot of a clause (`extends #if x A #else B #end`), which
+  * `HxType` already covers via `HxConditionalType` — the two compose.
+  *
++ * `@:fmt(branchPerLine)` lays such a region out by its branches and the
++ * header's width, never by the source's line breaks; the list around it
++ * follows (`anyparse.format.wrap.ClauseWrap`).
++ *
+  * The parser is intentionally permissive: it does not enforce Haxe's
+  * semantic rules (a class has at most one `extends` and uses
+  * `implements` for interfaces; an interface uses only `extends`, and
+@@ -38,7 +42,7 @@ import anyparse.grammar.haxe.types.HxType;
+  * strategy enforces word boundaries, so `extendsFoo` and
+  * `implementsBar` do not match.
+  */
+-@:peg enum HxHeritageClause {
++@:peg @:fmt(branchPerLine) enum HxHeritageClause {
+ 
+ 	@:kw('extends')
+ 	ExtendsClause(type: HxType);
+diff --git a/src/anyparse/grammar/haxe/glue/HxAstPredLowering.hx b/src/anyparse/grammar/haxe/glue/HxAstPredLowering.hx
+index 30f0fcef8..2bd5e957d 100644
+--- a/src/anyparse/grammar/haxe/glue/HxAstPredLowering.hx
++++ b/src/anyparse/grammar/haxe/glue/HxAstPredLowering.hx
+@@ -36,6 +36,7 @@ final class HxAstPredLowering extends AstPredLowering {
+ 	private static final HX_TOP_LEVEL_DECL: String = 'anyparse.grammar.haxe.decl.HxTopLevelDecl';
+ 	private static final HX_DECL: String = 'anyparse.grammar.haxe.decl.HxDecl';
+ 	private static final HX_OBJECT_FIELD: String = 'anyparse.grammar.haxe.expr.HxObjectField';
++	private static final HX_HERITAGE_CLAUSE: String = 'anyparse.grammar.haxe.decl.HxHeritageClause';
+ 	private static final HX_MEMBER_DECL: String = 'anyparse.grammar.haxe.decl.HxMemberDecl';
+ 	private static final HX_CLASS_MEMBER: String = 'anyparse.grammar.haxe.decl.HxClassMember';
+ 	private static final HX_MEMBER_MODIFIER: String = 'anyparse.grammar.haxe.meta.HxMemberModifier';
+@@ -293,6 +294,7 @@ final class HxAstPredLowering extends AstPredLowering {
+ 			elementIsConditionalEnumField(HX_STATEMENT, 's'),
+ 			elementIsConditionalEnumField(HX_SWITCH_CASE, 'c'),
+ 			elementIsConditionalEnumField(HX_OBJECT_FIELD, 'f'),
++			elementIsConditionalEnumField(HX_HERITAGE_CLAUSE, 'h'),
+ 			elementIsConditionalDeclField(),
+ 			elementIsConditionalFalseField(
+ 				HX_EXPR, 'e',
+@@ -578,7 +580,8 @@ final class HxAstPredLowering extends AstPredLowering {
+ 	/**
+ 	 * `elementIsConditional_<ElemRule>(v) → Bool` family — true iff a
+ 	 * cond-comp body / elseBody Star element (or a blockEnded statement
+-	 * Star element, for the sep-suppression probe) is itself a nested
++	 * Star element, for the sep-suppression probe, or a clause of a
++	 * heritage list, whose layout a region changes) is itself a nested
+ 	 * preprocessor `Conditional`. Drives the writer-side
+ 	 * `alignedNestedIncrease` indent rule: the engine wraps a nested
+ 	 * conditional element (markers AND guarded body) one indent level
+@@ -589,7 +592,8 @@ final class HxAstPredLowering extends AstPredLowering {
+ 	 * Star's element rule; one variant per element rule shape:
+ 	 *
+ 	 *  - enum elements with a `Conditional` ctor (`HxStatement` /
+-	 *    `HxSwitchCase` / `HxObjectField`) → this ctor probe;
++	 *    `HxSwitchCase` / `HxObjectField` / `HxHeritageClause`) → this
++	 *    ctor probe;
+ 	 *  - the `HxTopLevelDecl` struct → `.decl`-wrapped probe
+ 	 *    (`elementIsConditionalDeclField`);
+ 	 *  - shapes the probe can never match (`HxExpr` /
+diff --git a/src/anyparse/macro/RegionBranches.hx b/src/anyparse/macro/RegionBranches.hx
+new file mode 100644
+index 000000000..3b98a585d
+--- /dev/null
++++ b/src/anyparse/macro/RegionBranches.hx
+@@ -0,0 +1,71 @@
++package anyparse.macro;
++
++#if macro
++import anyparse.core.ShapeTree.ShapeNode;
++import haxe.macro.Context;
++import haxe.macro.Expr;
++
++using Lambda;
++using anyparse.macro.MetaInspect;
++
++/**
++ * The one answer to "where does a body of an `@:fmt(branchPerLine)` region open, join its elements and close": beside its
++ * marker, on one line, and on a line break exactly when the region has another branch, whatever the source did. Each
++ * builder takes the pad of an ordinary body, `own`, and hands it back for a Star of any other kind.
++ */
++@:access(anyparse.macro.WriterStarEmitLowering) final class RegionBranches {
++
++	/** Whether the region holds a branch besides this body; null for a Star that is no body of such a region. */
++	private final _others: Null<Expr>;
++
++	public function new(ctx: WriterStarEmitLowering.StarEmitCtx, c: WriterLowering.TriviaStarCtx, plan: TryparseStarPlan) {
++		_others = plan.padTrailing() && appliesTo(ctx, c.elemRefName)
++			? othersExpr(ctx.shape.rules[c.typePath], plan.regionBranches()) : null;
++	}
++
++	/** Whether the body opens on a line of its own: only below a comment that leads its first element. */
++	public function opensBroken(own: Expr): Expr {
++		return _others == null ? own : macro _arr[0].leadingComments.length > 0;
++	}
++
++	/** Whether the body closes on a line break before the next marker. */
++	public function closesBroken(own: Expr): Expr {
++		final others: Expr = _others ?? return own;
++		return macro ($own || $others);
++	}
++
++	/** The one pad of an empty body, between its two markers. */
++	public function emptyPad(own: Expr): Expr {
++		final others: Expr = _others ?? return own;
++		return macro ($others ? $own : _dt(' '));
++	}
++
++	/** Whether `_arr[_si]` follows the element before it on its line: always, unless a comment ends that one. */
++	public function joins(own: Expr): Expr {
++		return _others == null ? own : macro (_si > 0 && _arr[_si - 1].trailingComment == null);
++	}
++
++	/** Whether the Star over `elemRefName` lays out such a region: a body of it, or the run of the `#elseif` clauses bodies close. */
++	public static function appliesTo(ctx: WriterStarEmitLowering.StarEmitCtx, elemRefName: String): Bool {
++		final body: Null<ShapeNode> = WriterStarEmitLowering.closingBody(ctx, elemRefName);
++		final elemRule: Null<ShapeNode> = ctx.shape.rules[body == null ? elemRefName : WriterStarEmitLowering.starElemRef(body)];
++		return elemRule != null && elemRule.fmtHasFlag('branchPerLine');
++	}
++
++	/**
++	 * Whether the region `value` of the struct rule `region` holds a branch besides the body asking: one of the `fields` its
++	 * `@:fmt(regionBranches(…))` names is there. A body that names none is itself an extra branch.
++	 */
++	private static function othersExpr(region: Null<ShapeNode>, fields: Null<Array<String>>): Expr {
++		if (fields == null) return macro true;
++		final tests: Array<Expr> = [ for (name in fields) {
++			final field: Null<ShapeNode> = region?.children.find(c -> c.annotations[AnnotationKeys.BASE_FIELD_NAME] == name);
++			if (field == null)
++				Context.fatalError('WriterLowering: @:fmt(regionBranches(...)) names no field "$name" of the region', Context.currentPos());
++			field.annotations[AnnotationKeys.BASE_OPTIONAL] == true ? macro value.$name != null : macro value.$name.length > 0;
++		} ];
++		return tests.fold((test, any) -> macro $any || $test, macro false);
++	}
++
++}
++#end
+diff --git a/src/anyparse/macro/TriviaTryparseLowering.hx b/src/anyparse/macro/TriviaTryparseLowering.hx
+index aba6950d3..ebea4297b 100644
+--- a/src/anyparse/macro/TriviaTryparseLowering.hx
++++ b/src/anyparse/macro/TriviaTryparseLowering.hx
+@@ -50,7 +50,7 @@ import haxe.macro.Expr;
+  */
+ @:access(anyparse.macro.WriterBlankLowering, anyparse.macro.WriterBraceSymmetryLowering, anyparse.macro.WriterCascadeLowering,
+ 	anyparse.macro.WriterCtorBlankLowering, anyparse.macro.WriterLoweringSupport, anyparse.macro.WriterPolicyLowering,
+-	anyparse.macro.WriterTriviaStarEmitLowering, anyparse.macro.TriviaBlockLowering)
++	anyparse.macro.WriterStarEmitLowering, anyparse.macro.WriterTriviaStarEmitLowering, anyparse.macro.TriviaBlockLowering)
+ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 
+ 	private final _elemCall: Expr;
+@@ -72,6 +72,9 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 	private final _subsequentSepDoc: Expr;
+ 	private final _firstSepExpr: Expr;
+ 
++	/** Where a body of a region laid out by its branches opens, joins and closes. */
++	private final _branches: RegionBranches;
++
+ 	/** The member-gap decision of a `#if` member-region body, null for every other tryparse Star. */
+ 	private final _regionGap: Null<TriviaBlockLowering.RegionGapExprs>;
+ 
+@@ -128,15 +131,16 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 			}
+ 			: null;
+ 		// The nested-conditional element probe, built only for the Stars whose emit consults it.
+-		_elemCondFn = ctx.formatInfo.astPreds && (_plan.conditionalBodyIndent() || _plan.blockEnded())
++		_elemCondFn = ctx.formatInfo.astPreds && (_plan.conditionalBodyIndent() || _plan.blockEnded() || _plan.listLayout() != null)
+ 			? AstPredLowering.predFnExpr(ctx.shape.root, true, false, 'elementIsConditional_${simpleName(c.elemRefName)}') : null;
+ 
+ 		_cascade = buildCascadeEmit(
+ 			cascadeInfos.afterCtorInfos, cascadeInfos.beforeCtorInfos, cascadeInfos.betweenCtorInfos, cascadeInfos.transitionAcrossInfos,
+ 			cascadeInfos.headCtorInfos, cascadeInfos.betweenSameCtorIfNotInfos
+ 		);
+-		// A forceInlineSep Star owes no cascade blank: its elements always join with one space.
+-		_cascadeBlanksCount = _plan.forceInlineSep() ? macro 0 : _cascade.blanksCount;
++		_branches = new RegionBranches(ctx, c, _plan);
++		// A forceInlineSep Star owes no cascade blank: its elements always join with one space; nor does a region laid out by branch.
++		_cascadeBlanksCount = _plan.forceInlineSep() || RegionBranches.appliesTo(ctx, c.elemRefName) ? macro 0 : _cascade.blanksCount;
+ 		_elemCall = triviaTryparseElemCallExpr(c.elemFn, _plan.clearExprPositionNonTail());
+ 		_flatGateExpr = triviaTryparseCaseGateExpr(caseBodyFlagNames, false);
+ 		_fitGateExpr = triviaTryparseCaseGateExpr(caseBodyFlagNames, true);
+@@ -148,7 +152,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 		// `@:fmt(lineLengthAwareSeps)` swaps the hard space separators for line-length probes; `@:fmt(condExprFitBreak)`
+ 		// makes them soft lines of the region group, a space while it fits.
+ 		final spaceDoc: Expr = _plan.lineLengthAwareSeps() ? macro _dile(opt.lineWidth, _dhl(), _dt(' ')) : macro _dt(' ');
+-		final sepText: Null<String> = blockSepText();
++		final sepText: Null<String> = _plan.blockSepText();
+ 		_padLeadingSpaceDoc = sepBeforeAccess != null && sepText != null
+ 			? macro ($sepBeforeAccess ? _dt($v{sepText + ' '}) : $spaceDoc) : spaceDoc;
+ 		final subsequentSepExpr: Expr = sepOverrides.subsequentSepOverride ?? sepExpr;
+@@ -156,17 +160,17 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 			spaceDoc
+ 		else if (_plan.condExprFitBreak())
+ 			macro (opt.conditionalExprFit ? _dl() : $subsequentSepExpr)
+-		else
++		else if (_plan.elemSelfTrailsNewline()) {
++			// An element that ends with a pad of its own takes no separator after it.
++			final selfTrails: Expr = WriterStarEmitLowering.elemSelfTrailsExpr(ctx, c.elemRefName, macro _arr[_si - 1].node);
++			macro ($selfTrails ? _de() : $subsequentSepExpr);
++		} else {
+ 			subsequentSepExpr;
++		};
+ 		_firstSepExpr = sepOverrides.firstSepOverride ?? sepExpr;
+ 		_regionGap = TriviaBlockLowering.regionGapExprs(ctx.triviaStar, starNode, c.elemRefName, _elemCall);
+ 	}
+ 
+-	/** The separator text a blockEnded or sepFaithful Star re-emits, null for every other Star. */
+-	private function blockSepText(): Null<String> {
+-		return _plan.blockEnded() || _plan.sepFaithful() ? _plan.sepText() : null;
+-	}
+-
+ 	/** The trailing pad's space: a soft line of the region group under `@:fmt(condExprFitBreak)`, else a hard space. */
+ 	private function trailPadSpaceDoc(): Expr {
+ 		return _plan.condExprFitBreak() ? macro (opt.conditionalExprFit ? _dl() : _dt(' ')) : macro _dt(' ');
+@@ -247,12 +251,15 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 	 * type name and its first `implements`, or a commented-out `extends`
+ 	 * between two live ones. The comment branch now emits each clause's own
+ 	 * trivia — a BLOCK comment with no internal newline stays on the
+-	 * declaration line, and a LINE comment takes a hardline on both sides,
+-	 * since a line comment runs to the newline and has no inline spelling.
++	 * declaration line unless a region of the list breaks, and a LINE
++	 * comment takes a hardline on both sides, since a line comment runs to
++	 * the newline and has no inline spelling.
+ 	 */
+ 	private function triviaTryparseHeritageExpr(listLayout: Array<String>): Expr {
+ 		final layoutFn: Expr = hookFn(listLayout[0]);
+ 		final rulesExpr: Expr = optFieldAccess(listLayout[1]);
++		final elemCondFn: Null<Expr> = _elemCondFn;
++		final elemIsRegion: Expr = elemCondFn == null ? macro false : macro $elemCondFn(_t.node);
+ 		return macro {
+ 			final _arr = $_fieldAccess;
+ 			if (_arr.length == 0) {
+@@ -267,28 +274,33 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 					_hci++;
+ 				}
+ 				final _items: Array<anyparse.core.Doc> = [];
++				final _regions: Array<anyparse.core.Doc> = [];
+ 				var _hi: Int = 0;
+ 				while (_hi < _arr.length) {
+ 					final _t = _arr[_hi];
+-					_items.push(${_elemCall});
++					final _item: anyparse.core.Doc = ${_elemCall};
++					_items.push(_item);
++					if ($elemIsRegion) _regions.push(_item);
+ 					_hi++;
+ 				}
+ 				if (_hasComments) {
+ 					final _docs: Array<anyparse.core.Doc> = [];
++					// A region that breaks between its branches puts every clause and comment of the list on a line of its own.
++					final _gap: anyparse.core.Doc = Lambda.exists(_regions, anyparse.core.DocMeasure.hasForcedBreak) ? _dhl() : _dt(' ');
+ 					var _hj: Int = 0;
+ 					while (_hj < _items.length) {
+ 						final _ht = _arr[_hj];
+ 						final _hlc: Array<String> = _ht.leadingComments;
+ 						if (_hlc.length == 0) {
+-							_docs.push(_dt(' '));
++							_docs.push(_gap);
+ 						} else {
+ 							var _hc: Int = 0;
+ 							while (_hc < _hlc.length) {
+-								_docs.push(StringTools.startsWith(_hlc[_hc], '/*') && _hlc[_hc].indexOf('\n') < 0 ? _dt(' ') : _dhl());
++								_docs.push(StringTools.startsWith(_hlc[_hc], '/*') && _hlc[_hc].indexOf('\n') < 0 ? _gap : _dhl());
+ 								_docs.push(leadingCommentDocRun(_hlc, _hc, opt));
+ 								_hc++;
+ 							}
+-							_docs.push(StringTools.startsWith(_hlc[_hlc.length - 1], '//') ? _dhl() : _dt(' '));
++							_docs.push(StringTools.startsWith(_hlc[_hlc.length - 1], '//') ? _dhl() : _gap);
+ 						}
+ 						_docs.push(_items[_hj]);
+ 						final _htc: Null<String> = _ht.trailingComment;
+@@ -297,7 +309,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 					}
+ 					_dn(_cols, _dc(_docs));
+ 				} else {
+-					$layoutFn(_items, _cols, $rulesExpr, opt.lineWidth);
++					$layoutFn(_items, _regions, _cols, $rulesExpr, opt.lineWidth);
+ 				}
+ 			}
+ 		};
+@@ -320,6 +332,9 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 		);
+ 		// An empty body's one break is the gap between its two markers, which the closing one decides.
+ 		final emptyBreak: Expr = markerGapPadExpr(markerGaps, macro _dhl(), false, macro false);
++		final emptyPad: Expr = _branches.emptyPad(emptyBreak);
++		final leadBreaks: Expr = _branches.opensBroken(macro (_arr[0].newlineBefore || $v{_plan.elementPerLine()} && _arr.length > 1));
++		final trailBreaks: Expr = _branches.closesBroken(macro _padHardline);
+ 
+ 		final whileExpr: Expr = triviaTryparseWhileExpr();
+ 		final assemblyExpr: Expr = triviaTryparseAssemblyExpr();
+@@ -346,9 +361,8 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 			final _padLeading: Bool = $v{_plan.padLeading() && !_plan.fillItems()};
+ 			final _padTrailing: Bool = $v{_plan.padTrailing()};
+ 			// A body of several elements whose host puts each on its own line opens and closes on a line of its own too.
+-			final _padHardline: Bool = (_padLeading || _padTrailing)
+-				&& _arr.length > 0
+-				&& (_arr[0].newlineBefore || $v{_plan.elementPerLine()} && _arr.length > 1);
++			final _padHardline: Bool = (_padLeading || _padTrailing) && _arr.length > 0 && $leadBreaks;
++			final _trailHardline: Bool = $trailBreaks;
+ 			$trailEndsLineDecl;
+ 			$_metaPolicyExpr;
+ 			// ω-condcomp-empty-body-newline (Stage A): an EMPTY cond-comp body
+@@ -364,7 +378,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 				// with no statements) still cuddles the captured after-trail
+ 				// comment to the `:` token before the empty-body base Doc.
+ 				final _patEmpty: Null<String> = $priorAfterTrailRaw;
+-				final _baseEmpty: anyparse.core.Doc = _padLeading && _padTrailing ? $emptyBreak : _de();
++				final _baseEmpty: anyparse.core.Doc = _padLeading && _padTrailing ? $emptyPad : _de();
+ 				// Head -> body seam: an EMPTY tryparse Star contributes no
+ 				// break of its own (`abstract A(Int) // c` with no from/to
+ 				// clauses), so the next struct field's `{` would glue onto
+@@ -416,7 +430,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 	 */
+ 	private function triviaTryparseWhileExpr(): Expr {
+ 		final blockEndedSepEmit: Expr = triviaTryparseBlockEndedSepEmit(
+-			blockSepText(), _plan.blockEnded(), _plan.sepFaithful(), _elemCondFn
++			_plan.blockSepText(), _plan.blockEnded(), _plan.sepFaithful(), _elemCondFn
+ 		);
+ 		final sepCascade: Expr = triviaTryparseSepCascadeExpr();
+ 		final elemCondFn: Null<Expr> = _elemCondFn;
+@@ -489,7 +503,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 		final regionGapDecide: Null<Expr> = _regionGap?.decideExpr;
+ 		final leadCommentEmit: Expr = triviaTryparseLeadCommentSepExpr(regionGapDecide);
+ 		final linedBlanks: Expr = triviaTryparseLinedBlanksExpr(regionGapDecide);
+-		final forceInlineCond: Expr = triviaTryparseForceInlineSepCond(_plan.forceInlineSep());
++		final forceInlineCond: Expr = _branches.joins(triviaTryparseForceInlineSepCond(_plan.forceInlineSep()));
+ 		final nestBreak: Expr = WriterLoweringSupport.nestBodyBreakExpr(_plan.padLeading());
+ 		final metaSep: Expr = WriterMetaLineEndLowering.fitSepExpr(macro _si - 1, macro _si);
+ 		final metaNoneBreak: Expr = WriterMetaLineEndLowering.noneKeepsBreakExpr(_plan.metaLineEndInline(), macro _t.newlineBefore);
+@@ -576,17 +590,17 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 		// Only the body's shape votes: a line comment that ends the body breaks before the marker without moving its siblings.
+ 		final brokenTrail: Expr = markerGapPadExpr(_plan.markerGapSlots(), macro _dhl(), false, bodyMultilineExpr());
+ 		final condTrailPad: Expr = regionPadSlotExpr(
+-			_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))
++			_plan.siblingPad(), macro _trailHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))
+ 		);
+ 		final trailPad: Expr = regionPadSlotExpr(
+-			_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : ${trailPadSpaceDoc()})
++			_plan.siblingPad(), macro _trailHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : ${trailPadSpaceDoc()})
+ 		);
+ 		final trailDocsExpr: Expr = triviaTryparseTrailDocsExpr();
+ 		final wrapDispatch: Expr = triviaTryparseWrapDispatchExpr();
+ 		final metaAfterLast: Expr = WriterMetaLineEndLowering.fitAfterLastExpr();
+ 
+ 		return macro {
+-			${triviaTryparseBlockEndedTrailEmit(blockSepText(), _plan.blockEnded(), _plan.sepFaithful())};
++			${triviaTryparseBlockEndedTrailEmit(_plan.blockSepText(), _plan.blockEnded(), _plan.sepFaithful())};
+ 			// ω-cond-indent-policy: under AlignedIncrease hold the trailing
+ 			// pad out of `_docs` so the close marker (`#else`/`#end`)
+ 			// renders at the surrounding indent rather than at body+1. The
+@@ -600,10 +614,10 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 			// line, which is exactly the single-line arm shape
+ 			// (`#if a var q:Int; // t` + newline `#end`).
+ 			if (_condIncrease && _padTrailing && _arr.length > 0) {
+-				_lineTrailBroken = _padHardline || _trailEndsLine;
++				_lineTrailBroken = _trailHardline || _trailEndsLine;
+ 				_condTrailPad = $condTrailPad;
+ 			} else if (_padTrailing && _arr.length > 0 && _trailLC.length == 0) {
+-				_lineTrailBroken = _padHardline || _trailEndsLine;
++				_lineTrailBroken = _trailHardline || _trailEndsLine;
+ 				_docs.push($trailPad);
+ 			} else if (_metaPolicy > 0 && _arr.length > 0) {
+ 				_lineTrailBroken = !${WriterMetaLineEndLowering.fitKeepsLineExpr()};
+@@ -776,7 +790,7 @@ final class TriviaTryparseLowering extends TriviaStarEmit<TryparseStarPlan> {
+ 				// trail comments so the marker lands on its own line instead of
+ 				// being commented out by a trailing `//` line comment.
+ 				if (_padTrailing && _trailLC.length > 0 && _arr.length > 0) {
+-					_lineTrailBroken = _padHardline || _trailEndsLine;
++					_lineTrailBroken = _trailHardline || _trailEndsLine;
+ 					_docs.push(
+ 						_lineTrailBroken
+ 							? ${markerGapPadExpr(_plan.markerGapSlots(), macro _dhl(), false, macro true)}
+diff --git a/src/anyparse/macro/TryparseStarPlan.hx b/src/anyparse/macro/TryparseStarPlan.hx
+index e81bdf9c1..d500f53f3 100644
+--- a/src/anyparse/macro/TryparseStarPlan.hx
++++ b/src/anyparse/macro/TryparseStarPlan.hx
+@@ -29,6 +29,9 @@ final class TryparseStarPlan extends StarPlan {
+ 
+ 	public inline function elemSelfTrailsNewline(): Bool return _meta.flag('elemSelfTrailsNewline');
+ 
++	/** `@:fmt(regionBranches('<field>', …))` on a `#if` body: the region's fields that hold its other branches. */
++	public inline function regionBranches(): Null<Array<String>> return _meta.args('regionBranches');
++
+ 	public inline function sepBeforeOpt(): Bool return _meta.flag('sepBeforeOpt');
+ 
+ 	public inline function condExprFitBreak(): Bool return _meta.flag('condExprFitBreak');
+@@ -53,4 +56,7 @@ final class TryparseStarPlan extends StarPlan {
+ 	/** `@:fmt(metaLineEndInline)`: a metadata run inside a declaration, which never breaks. */
+ 	public inline function metaLineEndInline(): Bool return _meta.flag('metaLineEndInline');
+ 
++	/** The separator text a blockEnded or sepFaithful Star re-emits, null for every other Star. */
++	public function blockSepText(): Null<String> return blockEnded() || sepFaithful() ? sepText() : null;
++
+ }
+diff --git a/src/anyparse/macro/WriterLowering.hx b/src/anyparse/macro/WriterLowering.hx
+index efd7648c6..2e247a91d 100644
+--- a/src/anyparse/macro/WriterLowering.hx
++++ b/src/anyparse/macro/WriterLowering.hx
+@@ -1101,6 +1101,9 @@ typedef PadFlags = {
+ 	final rootTypePath: String;
+ 	final trivia: Bool;
+ 
++	/** Under `@:fmt(elemSelfTrailsNewline)`: the test that `_arr[_si]` ends with a pad of its own, so no space follows it. */
++	final elemSelfTrails: Null<Expr>;
++
+ 	/**
+ 	 * Under `@:sep(text, tailRelax, blockEnded(pred))`: the test that the element `_arr[_si]` ends its own statement
+ 	 * by AST shape, so no separator follows it. Null on a Star whose separator is not block-ended.
+diff --git a/src/anyparse/macro/WriterStarEmitLowering.hx b/src/anyparse/macro/WriterStarEmitLowering.hx
+index 92eda8971..23e3107aa 100644
+--- a/src/anyparse/macro/WriterStarEmitLowering.hx
++++ b/src/anyparse/macro/WriterStarEmitLowering.hx
+@@ -877,6 +877,7 @@ final class WriterStarEmitLowering {
+ 			metaNode: starNode,
+ 			rootTypePath: ctx.shape.root,
+ 			trivia: ctx.ctx.trivia,
++			elemSelfTrails: starNode.fmtHasFlag('elemSelfTrailsNewline') ? elemSelfTrailsExpr(ctx, c.elemRefName, macro _arr[_si]) : null,
+ 			blockEndedPrior: starNode.annotations[AnnotationKeys.LIT_SEP_BLOCK_ENDED] == true
+ 				? blockEndedPredCheck(ctx, starNode.annotations[AnnotationKeys.LIT_SEP_BLOCK_ENDED_PREDICATE], macro _arr[_si]) : null
+ 		};
+@@ -1005,24 +1006,23 @@ final class WriterStarEmitLowering {
+ 	}
+ 
+ 	/**
+-	 * ω-pad-trailing-ref / ω-metadata-line-end-function: compute the
+-	 * non-optional Star field's `thisPadTrailing` runtime expr (or `null`
+-	 * when the field fires no trailing pad). A `@:fmt(padTrailing)` Star
+-	 * pads when `_arr.length > 0` OR (ω-line-comment-directive-break) when it
+-	 * is EMPTY but its orphan trail ends in a `//` comment, since the Star then
+-	 * emits a break of its own; a `@:fmt(metaLineEndPolicy('<optField>'))`
+-	 * Star pads when the array is non-empty AND the runtime knob is non-None.
++	 * The non-optional Star field's `thisPadTrailing` runtime expr, or `null` when the field fires no trailing pad. A
++	 * `@:fmt(padTrailing)` Star pads when it is non-empty or, being `@:tryparse`, by `ownPadExpr`; a
++	 * `@:fmt(metaLineEndPolicy('<optField>'))` Star pads when the array is non-empty AND the runtime knob is non-None.
+ 	 *
+-	 * The empty-arm disjunct is gated on `@:tryparse`: the break it stands for
+-	 * is emitted by `triviaTryparseStarExpr`, so a `@:fmt(padTrailing)` Star
+-	 * outside that path would drop its parent's separator with nothing in its
+-	 * place. Every `padTrailing` Star in the grammar is `@:tryparse` today.
++	 * The empty arm is gated on `@:tryparse`: the break it stands for is emitted by `triviaTryparseStarExpr`, so a
++	 * `@:fmt(padTrailing)` Star outside that path would drop its parent's separator with nothing in its place.
+ 	 */
+ 	private static function starPadTrailing(ctx: StarEmitCtx, child: ShapeNode, fieldAccess: Expr, typePath: String): Null<Expr> {
+-		if (child.fmtHasFlag('padTrailing')) {
+-			final lineTrail: Null<Expr> = child.hasMeta(':tryparse') ? starTrailEndsLineExpr(ctx, child, typePath) : null;
+-			return lineTrail == null ? (macro $fieldAccess.length > 0) : (macro $fieldAccess.length > 0 || $lineTrail);
++		if (child.fmtHasFlag('elemSelfTrailsNewline')) {
++			// The run ends as its last element does, so a following `#else` takes no separator of its own after that pad.
++			final last: Expr = ctx.ctx.trivia
++				? macro $fieldAccess[$fieldAccess.length - 1].node
++				: macro $fieldAccess[$fieldAccess.length - 1];
++			return macro $fieldAccess.length > 0 && ${elemSelfTrailsExpr(ctx, starElemRef(child), last)};
+ 		}
++		if (child.fmtHasFlag('padTrailing'))
++			return child.hasMeta(':tryparse') ? ownPadExpr(ctx, child, typePath, macro value) : macro $fieldAccess.length > 0;
+ 		final policy: Null<Expr> = WriterMetaLineEndLowering.policyExpr(ctx.ctorPat, child, typePath);
+ 		return policy == null ? null : macro $fieldAccess.length > 0 && $policy != 0;
+ 	}
+@@ -1045,17 +1045,44 @@ final class WriterStarEmitLowering {
+ 	 * `withPadTrailingDrop` path. Block-comment trails leave the signal false,
+ 	 * so their same-line separator is untouched.
+ 	 */
+-	private static function starTrailEndsLineExpr(ctx: StarEmitCtx, child: ShapeNode, typePath: String): Null<Expr> {
++	private static function starTrailEndsLineExpr(ctx: StarEmitCtx, child: ShapeNode, typePath: String, owner: Expr): Null<Expr> {
+ 		final fieldName: Null<String> = child.annotations[AnnotationKeys.BASE_FIELD_NAME];
+ 		final collectsTrivia: Bool = child.annotations[AnnotationKeys.TRIVIA_STAR_COLLECTS] == true;
+ 		if (fieldName == null || !ctx.ctx.trivia || !ctx.isTriviaBearing(typePath) || !collectsTrivia) return null;
+-		final access: Expr = { expr: EField(macro value, fieldName + TriviaTypeSynth.TRAILING_LEADING_SUFFIX), pos: Context.currentPos() };
++		final access: Expr = { expr: EField(owner, fieldName + TriviaTypeSynth.TRAILING_LEADING_SUFFIX), pos: Context.currentPos() };
+ 		return macro {
+ 			final _tlc: Array<String> = $access;
+ 			_tlc.length > 0 && StringTools.startsWith(_tlc[_tlc.length - 1], '//');
+ 		};
+ 	}
+ 
++	/**
++	 * Whether `elem`, an element of an `@:fmt(elemSelfTrailsNewline)` Star, ends with a pad of its own, read off the padded body
++	 * that closes its rule: the separator after an element that does not is still the Star's.
++	 */
++	private static function elemSelfTrailsExpr(ctx: StarEmitCtx, elemRefName: String, elem: Expr): Expr {
++		final body: Null<ShapeNode> = closingBody(ctx, elemRefName);
++		if (body == null)
++			Context.fatalError(
++				'WriterLowering: @:fmt(elemSelfTrailsNewline) needs elements ending in a @:fmt(padLeading, padTrailing) Star, got '
++				+ elemRefName,
++				Context.currentPos()
++			);
++		return ownPadExpr(ctx, body, elemRefName, elem);
++	}
++
++	/** The padded Star that closes the struct rule `refName`, or null when its last field is none. */
++	private static function closingBody(ctx: StarEmitCtx, refName: String): Null<ShapeNode> {
++		final fields: Array<ShapeNode> = ctx.shape.rules[refName]?.children ?? [];
++		final last: Null<ShapeNode> = fields[fields.length - 1];
++		return last != null && last.kind == Star && padsBothSides(last) ? last : null;
++	}
++
++	/** The rule a Star repeats. */
++	private static function starElemRef(star: ShapeNode): String {
++		return star.children[0].annotations[AnnotationKeys.BASE_REF];
++	}
++
+ 	private static function lowerEnumStarTrivia(ctx: StarEmitCtx, c: EnumStarCtx): Expr {
+ 		final branch: ShapeNode = c.branch;
+ 		final argNames: Array<String> = c.argNames;
+@@ -1450,5 +1477,24 @@ final class WriterStarEmitLowering {
+ 		parts.push(macro anyparse.core.LeafTag.DelimiterLeaf.callArgs(_dc([$a{run}])));
+ 	}
+ 
++	/**
++	 * The one answer to "does this padded `@:tryparse` Star end with a pad or a line break of its own", so that what follows
++	 * it takes no separator: a filled body does in both writers; in the trivia writer an empty body padded on both sides
++	 * writes a break and a `//` comment ends its own line, while a body of block comments alone ends in neither.
++	 */
++	private static function ownPadExpr(ctx: StarEmitCtx, body: ShapeNode, typePath: String, owner: Expr): Expr {
++		final name: String = body.annotations[AnnotationKeys.BASE_FIELD_NAME];
++		final filled: Expr = macro $owner.$name.length > 0;
++		final lineTrail: Null<Expr> = starTrailEndsLineExpr(ctx, body, typePath, owner);
++		if (lineTrail == null) return filled;
++		final comments: String = name + TriviaTypeSynth.TRAILING_LEADING_SUFFIX;
++		return padsBothSides(body) ? macro ($filled || $owner.$comments.length == 0 || $lineTrail) : macro ($filled || $lineTrail);
++	}
++
++	/** Whether the Star stands between two markers, so an empty one still writes the break between them. */
++	private static function padsBothSides(star: ShapeNode): Bool {
++		return star.fmtHasFlag('padLeading') && star.fmtHasFlag('padTrailing');
++	}
++
+ }
+ #end
+diff --git a/src/anyparse/macro/WriterStarPadLowering.hx b/src/anyparse/macro/WriterStarPadLowering.hx
+index df789d394..aa8939ec1 100644
+--- a/src/anyparse/macro/WriterStarPadLowering.hx
++++ b/src/anyparse/macro/WriterStarPadLowering.hx
+@@ -108,11 +108,11 @@ using anyparse.macro.MetaInspect;
+ 	private static function emitTryparseRunEmit(c: PlainStarCtx, f: PadFlags, parts: Array<Expr>): Void {
+ 		final fieldAccess: Expr = c.fieldAccess;
+ 		final elemCall: Expr = c.elemCall;
+-		// `@:fmt(glueToPrevious)`: no space before a glued element (the case body's `{ … };`).
++		// No space before a glued element (`@:fmt(glueToPrevious)`, the case body's `{ … };`) or after one that pads itself.
+ 		final glueTest: Null<Expr> = WriterLoweringSupport.glueElemTestExpr(
+ 			MetaInspect.fmtReadStringArgs(c.starNode, 'glueToPrevious'), macro _arr[_si + 1]
+ 		);
+-		final nextGlued: Expr = glueTest ?? macro false;
++		final noGap: Expr = glueTest ?? f.elemSelfTrails ?? macro false;
+ 		final metaPolicy: Null<Expr> = f.metaPolicy;
+ 		final elemDoc: Expr = { expr: ECall(macro $i{c.elemFn}, [macro _t, macro opt]), pos: Context.currentPos() };
+ 		final policyDecl: Expr = metaPolicy == null
+@@ -151,7 +151,7 @@ using anyparse.macro.MetaInspect;
+ 				$segOpen;
+ 				_docs.push($loneDoc);
+ 				$segClose;
+-				if (_si < _arr.length - 1 && !$nextGlued) _docs.push($elemSep);
++				if (_si < _arr.length - 1 && !$noGap) _docs.push($elemSep);
+ 				_si++;
+ 			}
+ 			$afterLast;
+diff --git a/test/testkit/arms/anyparse.format.wrap.json b/test/testkit/arms/anyparse.format.wrap.json
+index 319ed6c11..3b64144da 100644
+--- a/test/testkit/arms/anyparse.format.wrap.json
++++ b/test/testkit/arms/anyparse.format.wrap.json
+@@ -1424,6 +1424,30 @@
+ 			"find": "if (breaks(d)) return false;",
+ 			"replace": "",
+ 			"note": "a conditional region written over several lines takes the next operand on its closing marker"
++		},
++		{
++			"name": "M-HERITAGE-REGION-OFF",
++			"type": "anyparse.format.wrap.ClauseWrap",
++			"method": "layout",
++			"find": "if (regions.length > 0) return aroundRegions(items, regions, cols, lineWidth);",
++			"replace": "",
++			"note": "a clause list holding a `#if` region wraps by the WrapRules cascade, so the region hangs off the head line"
++		},
++		{
++			"name": "M-HERITAGE-REGION-BREAK-UNREAD",
++			"type": "anyparse.format.wrap.ClauseWrap",
++			"method": "aroundRegions",
++			"find": "regions.exists(DocMeasure.hasForcedBreak)",
++			"replace": "false",
++			"note": "a region that breaks between its branches still starts on the head line when that line fits"
++		},
++		{
++			"name": "M-HERITAGE-REGION-WIDTH",
++			"type": "anyparse.format.wrap.ClauseWrap",
++			"method": "aroundRegions",
++			"find": "Doc.IfLineExceeds(lineWidth, broken,",
++			"replace": "Doc.IfLineExceeds(lineWidth * 100, broken,",
++			"note": "a header with a region of one branch never breaks, however long its line"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.grammar.haxe.glue.json b/test/testkit/arms/anyparse.grammar.haxe.glue.json
+index 55fad319f..2921b6353 100644
+--- a/test/testkit/arms/anyparse.grammar.haxe.glue.json
++++ b/test/testkit/arms/anyparse.grammar.haxe.glue.json
+@@ -641,6 +641,14 @@
+ 			"find": "macro anyparse.grammar.haxe.cond.HxCondLabelledFragmentScan.endAt(new anyparse.runtime.StringInput(raw), 0) > 0",
+ 			"replace": "macro raw.indexOf('case') != -1",
+ 			"note": "a label of a nested switch counts as the region's own, so the `#if` of a dangling else holding a switch leaves the statement's indent"
++		},
++		{
++			"name": "M-HERITAGE-REGION-UNSEEN",
++			"type": "anyparse.grammar.haxe.glue.HxAstPredLowering",
++			"method": "generate",
++			"find": "elementIsConditionalEnumField(HX_HERITAGE_CLAUSE, 'h'),",
++			"replace": "elementIsConditionalFalseField(HX_HERITAGE_CLAUSE, 'h', ''),",
++			"note": "no clause of a heritage list reads as a region, so the list wraps by its WrapRules"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.macro.json b/test/testkit/arms/anyparse.macro.json
+index fdbc811cb..5c8b54c15 100644
+--- a/test/testkit/arms/anyparse.macro.json
++++ b/test/testkit/arms/anyparse.macro.json
+@@ -4244,8 +4244,8 @@
+ 			"name": "M-MARKER-GAP-COND-TRAIL-HELD",
+ 			"type": "anyparse.macro.TriviaTryparseLowering",
+ 			"method": "triviaTryparseAssemblyExpr",
+-			"find": "_plan.siblingPad(), macro _padHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))",
+-			"replace": "_plan.siblingPad(), macro _padHardline, macro _dhl(), macro (_trailEndsLine ? _dhl() : _dt(' '))",
++			"find": "_plan.siblingPad(), macro _trailHardline, brokenTrail, macro (_trailEndsLine ? _dhl() : _dt(' '))",
++			"replace": "_plan.siblingPad(), macro _trailHardline, macro _dhl(), macro (_trailEndsLine ? _dhl() : _dt(' '))",
+ 			"note": "under a nesting conditionalPolicy the closing pad held outside the body's nest puts no slot, so a body closes tight to #else"
+ 		},
+ 		{
+@@ -5090,6 +5090,120 @@
+ 			"find": "words.fold(",
+ 			"replace": "words.slice(0, 1).fold(",
+ 			"note": "only the first word of a list is stepped over, so an else-if branch after an empty one hides the label behind it"
++		},
++		{
++			"name": "M-COND-HERITAGE-LEAD-SOURCE",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "opensBroken",
++			"find": "macro _arr[0].leadingComments.length > 0",
++			"replace": "macro _arr[0].newlineBefore",
++			"note": "a clause after `#if <cond>` keeps the break the source had there, so two spellings of one header give two layouts"
++		},
++		{
++			"name": "M-COND-HERITAGE-BRANCH-BREAK",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "closesBroken",
++			"force": "own",
++			"note": "no branch of a heritage region breaks before the next marker, so the region stays on one line whatever its length"
++		},
++		{
++			"name": "M-COND-HERITAGE-EMPTY-BRANCH",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "emptyPad",
++			"force": "own",
++			"note": "an empty region of one branch breaks before its `#end`"
++		},
++		{
++			"name": "M-COND-HERITAGE-CLAUSE-SOURCE",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "joins",
++			"force": "own",
++			"note": "two clauses of one branch keep the source break between them"
++		},
++		{
++			"name": "M-COND-HERITAGE-BLANKS",
++			"type": "anyparse.macro.TriviaTryparseLowering",
++			"method": "new",
++			"find": "_plan.forceInlineSep() || RegionBranches.appliesTo(ctx, c.elemRefName) ? macro 0",
++			"replace": "_plan.forceInlineSep() ? macro 0",
++			"note": "a blank line before an `#elseif` of a heritage region survives"
++		},
++		{
++			"name": "M-COND-HERITAGE-OTHER-BRANCHES-ALWAYS",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "othersExpr",
++			"force": "macro true",
++			"note": "a heritage region of one branch reads as one of several and breaks before its `#end`"
++		},
++		{
++			"name": "M-ELSEIF-AFTER-PAD-SPACE",
++			"type": "anyparse.macro.TriviaTryparseLowering",
++			"method": "new",
++			"find": "macro ($selfTrails ? _de() : $subsequentSepExpr);",
++			"replace": "subsequentSepExpr;",
++			"note": "an `#elseif` after an `#elseif` body on its line takes a second space"
++		},
++		{
++			"name": "M-ELSE-AFTER-PAD-SPACE",
++			"type": "anyparse.macro.WriterStarEmitLowering",
++			"method": "starPadTrailing",
++			"find": "if (child.fmtHasFlag('elemSelfTrailsNewline')) {",
++			"replace": "if (false) {",
++			"note": "an `#else` after an `#elseif` body takes a second space"
++		},
++		{
++			"name": "M-BRANCH-PER-LINE-OFF",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "appliesTo",
++			"force": "false",
++			"note": "a heritage region is laid out as any inline region, by the source"
++		},
++		{
++			"name": "M-SELF-TRAILS-COMMENT-ONLY",
++			"type": "anyparse.macro.WriterStarEmitLowering",
++			"method": "ownPadExpr",
++			"find": "macro ($filled || $owner.$comments.length == 0 || $lineTrail)",
++			"replace": "macro true",
++			"note": "an `#elseif` glues to the block comment that is all of the branch before it"
++		},
++		{
++			"name": "M-SELF-TRAILS-EMPTY-PLAIN",
++			"type": "anyparse.macro.WriterStarEmitLowering",
++			"method": "ownPadExpr",
++			"find": "if (lineTrail == null) return filled;",
++			"replace": "if (lineTrail == null) return macro true;",
++			"note": "the plain writer glues an `#elseif` to the condition of the empty branch before it"
++		},
++		{
++			"name": "M-ELSEIF-AFTER-PAD-SPACE-PLAIN",
++			"type": "anyparse.macro.WriterStarPadLowering",
++			"method": "emitTryparseRunEmit",
++			"find": "glueTest ?? f.elemSelfTrails ?? macro false",
++			"replace": "glueTest ?? macro false",
++			"note": "the plain writer puts a second space before an `#elseif` after an `#elseif` body"
++		},
++		{
++			"name": "M-EMPTY-BRANCH-BREAK-UNREAD",
++			"type": "anyparse.macro.WriterStarEmitLowering",
++			"method": "ownPadExpr",
++			"find": "macro ($filled || $owner.$comments.length == 0 || $lineTrail)",
++			"replace": "macro ($filled || $lineTrail)",
++			"note": "an `#elseif` after an empty `#if` branch adds a second break to the one the branch wrote, so a blank line stands between them"
++		},
++		{
++			"name": "M-HERITAGE-COMMENT-GAP",
++			"type": "anyparse.macro.TriviaTryparseLowering",
++			"method": "triviaTryparseHeritageExpr",
++			"find": "Lambda.exists(_regions, anyparse.core.DocMeasure.hasForcedBreak) ? _dhl() : _dt(' ')",
++			"replace": "_dt(' ')",
++			"note": "a clause list holding a comment joins its clauses and its broken region with spaces"
++		},
++		{
++			"name": "M-BRANCH-PER-LINE-EVERYWHERE",
++			"type": "anyparse.macro.RegionBranches",
++			"method": "appliesTo",
++			"force": "true",
++			"note": "every region is laid out by its branches, a member region of an anonymous type inside a clause too"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/fmt-ownership.json b/test/testkit/fmt-ownership.json
+index c1377b1f9..cf8ef9ce4 100644
+--- a/test/testkit/fmt-ownership.json
++++ b/test/testkit/fmt-ownership.json
+@@ -32,6 +32,9 @@
+ 		"captureRhsTrail",
+ 		"captureTernaryTrail"
+ 	],
++	"RegionBranches": [
++		"branchPerLine"
++	],
+ 	"SepStarPlan": [
+ 		"arrayMatrixWrap",
+ 		"bodyAwareCompactIndent",
+@@ -130,6 +133,7 @@
+ 		"padTrailing",
+ 		"refuseFlatOnComplexExpr",
+ 		"refuseGlueOnControlFlowRoot",
++		"regionBranches",
+ 		"sameLine",
+ 		"sepBeforeOpt",
+ 		"siblingPad",
+@@ -376,6 +380,7 @@
+ 		"constructFitSep",
+ 		"cuddle",
+ 		"elemChainOp",
++		"elemSelfTrailsNewline",
+ 		"forceMultiInTypedef",
+ 		"funcParamParens",
+ 		"groupRestProbe",
+diff --git a/test/unit/format/LayoutHooksTest.hx b/test/unit/format/LayoutHooksTest.hx
+index ec760453c..aa3ba9f53 100644
+--- a/test/unit/format/LayoutHooksTest.hx
++++ b/test/unit/format/LayoutHooksTest.hx
+@@ -24,12 +24,12 @@ import anyparse.grammar.haxe.HaxeFormat;
+ 	private static final NO_RULES: WrapRules = { rules: [], defaultMode: WrapMode.NoWrap };
+ 
+ 	public function testAClauseListWithoutARuleStaysOnTheHeadLine(): Void {
+-		Assert.equals('class A extends B implements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], 1, NO_RULES, 120)));
++		Assert.equals('class A extends B implements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], [], 1, NO_RULES, 120)));
+ 	}
+ 
+ 	public function testASingleClauseBreaksUnderTheHeadOnlyWhenItOverflows(): Void {
+-		Assert.equals('class A extends B', render(ClauseWrap.layout([EXTENDS], 1, NO_RULES, 120)));
+-		Assert.equals('class A\n\textends B', render(ClauseWrap.layout([EXTENDS], 1, NO_RULES, 12), 12));
++		Assert.equals('class A extends B', render(ClauseWrap.layout([EXTENDS], [], 1, NO_RULES, 120)));
++		Assert.equals('class A\n\textends B', render(ClauseWrap.layout([EXTENDS], [], 1, NO_RULES, 12), 12));
+ 	}
+ 
+ 	public function testAMatchedRuleBreaksTheClausesAndChargesItsIndent(): Void {
+@@ -41,8 +41,8 @@ import anyparse.grammar.haxe.HaxeFormat;
+ 			}],
+ 			defaultMode: WrapMode.NoWrap
+ 		};
+-		Assert.equals('class A\n\textends B\n\timplements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], 1, rules, 120)));
+-		Assert.equals('class A extends B', render(ClauseWrap.layout([EXTENDS], 1, rules, 120)));
++		Assert.equals('class A\n\textends B\n\timplements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], [], 1, rules, 120)));
++		Assert.equals('class A extends B', render(ClauseWrap.layout([EXTENDS], [], 1, rules, 120)));
+ 	}
+ 
+ 	public function testAFillLineRuleKeepsTheFirstClauseOnTheHeadLineAndFillsTheRest(): Void {
+@@ -53,7 +53,7 @@ import anyparse.grammar.haxe.HaxeFormat;
+ 			Doc.Text('implements Dddddd')
+ 		];
+ 		Assert.equals(
+-			'class A extends Bbbbbbbb\n\timplements Cccccc implements Dddddd', render(ClauseWrap.layout(items, 1, rules, 40), 40)
++			'class A extends Bbbbbbbb\n\timplements Cccccc implements Dddddd', render(ClauseWrap.layout(items, [], 1, rules, 40), 40)
+ 		);
+ 	}
+ 
+@@ -65,7 +65,7 @@ import anyparse.grammar.haxe.HaxeFormat;
+ 			}],
+ 			defaultMode: WrapMode.NoWrap
+ 		};
+-		Assert.equals('class A extends B implements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], 1, rules, 120)));
++		Assert.equals('class A extends B implements C', render(ClauseWrap.layout([EXTENDS, IMPLEMENTS], [], 1, rules, 120)));
+ 	}
+ 
+ 	public function testAGapOpensTheKnobsCountOnlyAroundAMultilineSide(): Void {
+diff --git a/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx b/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
+index ba783f840..9ba12f023 100644
+--- a/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
++++ b/test/unit/grammar/haxe/HxCondCommentDirectiveSeamTest.hx
+@@ -179,7 +179,7 @@ class HxCondCommentDirectiveSeamTest extends Test {
+ 
+ 	/** Heritage-scope arm that already emitted the hardline: unchanged. */
+ 	public function testHeritageArmTrailingCommentUnchanged(): Void {
+-		final source: String = 'class Foo #if a\n\textends A // c\n\t#end {}';
++		final source: String = 'class Foo\n\t#if a extends A // c\n\t#end {}';
+ 		Assert.equals('$source\n', roundTrip(source));
+ 	}
+ 
+diff --git a/test/unit/grammar/haxe/HxCondElseifChainBlankTest.hx b/test/unit/grammar/haxe/HxCondElseifChainBlankTest.hx
+index 52125a6bb..2f2a1423e 100644
+--- a/test/unit/grammar/haxe/HxCondElseifChainBlankTest.hx
++++ b/test/unit/grammar/haxe/HxCondElseifChainBlankTest.hx
+@@ -18,6 +18,15 @@ class HxCondElseifChainBlankTest extends Test {
+ 
+ 	private static final forceBuild: Class<HaxeModuleTriviaWriter> = HaxeModuleTriviaWriter;
+ 
++	/** One region per list `HxConditionalInline` guards: top-level and member modifiers, metadata, abstract clauses, structure members. */
++	private static final INLINE_CHAINS: Array<String> = [
++		'#if a private #elseif b extern #elseif c private #else extern #end class M {}',
++		'class M {\n\t#if a public #elseif b private #elseif c static #else inline #end var x:Int;\n}',
++		'class M {\n\t#if a @:a #elseif b @:b #elseif c @:c #else @:d #end\n\tvar x:Int;\n}',
++		'abstract A(Int) #if a from Int #elseif b to Int #elseif c to Bool #else from Float #end {}',
++		'typedef T = {#if a var x:Int; #elseif b var y:Int; #elseif c var z:Int; #else var w:Int; #end};'
++	];
++
+ 	public function testStmtChainNoSpuriousBlank(): Void {
+ 		final source: String = 'class M {\n\tfunction f() {\n\t\t#if a\n\t\treturn 1;\n\t\t#elseif b\n\t\treturn 2;\n\t\t#elseif c\n'
+ 			+ '\t\treturn 3;\n\t\t#elseif d\n\t\treturn 4;\n\t\t#end\n\t}\n}';
+@@ -42,6 +51,47 @@ class HxCondElseifChainBlankTest extends Test {
+ 		Assert.equals('$source\n', roundTrip(source));
+ 	}
+ 
++	@:pin('control')
++	@:killer('M-ELSEIF-AFTER-PAD-SPACE')
++	@:killer('M-ELSE-AFTER-PAD-SPACE')
++	public function testOneSpaceAfterABranchInEveryInlineRegion(): Void {
++		for (source in INLINE_CHAINS) Assert.equals('$source\n', roundTrip(source));
++	}
++
++	@:pin('control')
++	@:killer('M-ELSEIF-AFTER-PAD-SPACE-PLAIN')
++	@:killer('M-ELSE-AFTER-PAD-SPACE')
++	public function testThePlainWriterPutsOneSpaceAfterABranchToo(): Void {
++		for (source in INLINE_CHAINS) Assert.equals(source, HxWriteFixture.plainWrite(source, '{}'));
++	}
++
++	@:pin('control')
++	@:killer('M-SELF-TRAILS-EMPTY-PLAIN')
++	public function testThePlainWriterKeepsTheSpaceAfterAnEmptyBranch(): Void {
++		final source: String = 'abstract A(Int) #if a from Int #elseif b #elseif c to Int #elseif d #else from Float #end {}';
++		Assert.equals(source, HxWriteFixture.plainWrite(source, '{}'));
++	}
++
++	@:pin('control')
++	@:killer('M-SELF-TRAILS-COMMENT-ONLY')
++	public function testABranchOfABlockCommentAloneKeepsTheSpaceAfterIt(): Void {
++		final out: String = roundTrip('class M {\n\t#if a public #elseif b\n\t/* none */\n\t#elseif c private #end var x:Int;\n}');
++		Assert.stringContains('/* none */ #elseif c private #end', out, out);
++	}
++
++	@:pin('control')
++	@:killer('M-EMPTY-BRANCH-BREAK-UNREAD')
++	public function testAnEmptyFirstBranchTakesNoBlankLineBeforeElseif(): Void {
++		for (source in [
++			'#if a\n#elseif b\nclass A {}\n#end',
++			'class M {\n\t#if a\n\t#elseif b\n\tvar x:Int;\n\t#end\n}',
++			'class M {\n\t#if a\n\t#elseif b private #end var x:Int;\n}',
++			'class M {\n\t#if a\n\t#elseif b\n\t@:b\n\t#end\n\tvar x:Int;\n}',
++			'abstract A(Int) #if a\n\t#elseif b from Int #end {}',
++			'typedef T = {\n\t#if a\n\t#elseif b\n\tvar x:Int;\n\t#end\n};'
++		]) Assert.equals('$source\n', roundTrip(source));
++	}
++
+ 	private function roundTrip(source: String): String {
+ 		final ast: anyparse.grammar.haxe.trivia.Pairs.HxModuleT = HaxeModuleTriviaParser.parse(source);
+ 		return HaxeModuleTriviaWriter.write(ast);
+diff --git a/test/unit/grammar/haxe/HxCondHeritageSliceTest.hx b/test/unit/grammar/haxe/HxCondHeritageSliceTest.hx
+index be7654d23..5a043023c 100644
+--- a/test/unit/grammar/haxe/HxCondHeritageSliceTest.hx
++++ b/test/unit/grammar/haxe/HxCondHeritageSliceTest.hx
+@@ -22,6 +22,8 @@ import utest.Assert;
+  */
+ class HxCondHeritageSliceTest extends HxTestHelpers {
+ 
++	private static final LAYOUT: String = '{"indentation": {"character": "tab"}, "wrapping": {"maxLineLength": 80}}';
++
+ 	public function testConditionalExtendsBeforeAnyClause(): Void {
+ 		final ast: HxModule = HaxeModuleParser.parse('class C #if lime extends L #end {}');
+ 		final heritage: Array<HxHeritageClause> = classHeritage(ast);
+@@ -107,6 +109,127 @@ class HxCondHeritageSliceTest extends HxTestHelpers {
+ 		Assert.equals(0, classHeritage(HaxeModuleParser.parse('class C {}')).length);
+ 	}
+ 
++	@:pin('control')
++	@:killer('M-COND-HERITAGE-LEAD-SOURCE')
++	@:killer('M-COND-HERITAGE-OTHER-BRANCHES-ALWAYS')
++	public function testARegionOfOneBranchStaysOnTheHeadLineWhileItFits(): Void {
++		laysOut('interface I #if !macro extends A #end {}', [
++			'interface I #if !macro extends A #end {}',
++			'interface I #if !macro\n\textends A\n#end {}',
++			'interface I\n\t#if !macro extends A\n\n\t#end {}'
++		]);
++		laysOut('class A extends B #if x implements C #end {}', [
++			'class A extends B #if x implements C #end {}',
++			'class A extends B\n\t#if x\n\timplements C\n\t#end {}'
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-HERITAGE-BRANCH-BREAK')
++	@:killer('M-HERITAGE-REGION-OFF')
++	@:killer('M-HERITAGE-REGION-BREAK-UNREAD')
++	@:killer('M-HERITAGE-REGION-UNSEEN')
++	@:killer('M-BRANCH-PER-LINE-OFF')
++	public function testARegionOfSeveralBranchesPutsEachOnItsOwnLine(): Void {
++		final expected: String =
++			'class S\n\t#if nodejs extends a.S\n\t#elseif cs extends b.S\n\t#elseif (neko || hl) extends c.S\n\t#end\n\timplements I {}';
++		laysOut(expected, [
++			'class S #if nodejs extends a.S #elseif cs extends b.S #elseif (neko || hl) extends c.S #end implements I {}',
++			'class S\n#if nodejs\n\textends a.S\n#elseif cs\n\textends b.S\n#elseif (neko || hl)\n\textends c.S\n#end\n\timplements I {}'
++		]);
++		laysOut('interface I\n\textends A\n\t#if a extends B\n\t#else extends C\n\t#end {}', [
++			'interface I extends A #if a extends B #else extends C #end {}',
++			'interface I extends A #if a\n\textends B #else\n\textends C\n#end {}'
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-HERITAGE-REGION-WIDTH')
++	public function testAHeadTooLongForTheLineBreaksARegionOfOneBranchWhole(): Void {
++		laysOut('class SocketServer\n\textends some.pack.SocketServerBase\n\t#if !flash implements some.pack.ISocketServer #end {}', [
++			'class SocketServer extends some.pack.SocketServerBase #if !flash implements some.pack.ISocketServer #end {}',
++			'class SocketServer extends some.pack.SocketServerBase #if !flash\n\timplements some.pack.ISocketServer\n#end {}'
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-HERITAGE-CLAUSE-SOURCE')
++	public function testTheClausesOfABranchShareItsLine(): Void {
++		laysOut('class S #if a extends B implements C #end {}', [
++			'class S #if a extends B implements C #end {}',
++			'class S #if a extends B\n\n\timplements C #end {}'
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-HERITAGE-BLANKS')
++	public function testABlankLineBetweenTwoBranchesGoes(): Void {
++		laysOut('class S\n\t#if a extends A\n\t#elseif b extends B\n\t#elseif c extends C\n\t#end {}', [
++			'class S\n\t#if a extends A\n\n\t#elseif b extends B\n\n\t#elseif c extends C\n\t#end {}'
++		]);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-HERITAGE-EMPTY-BRANCH')
++	@:killer('M-EMPTY-BRANCH-BREAK-UNREAD')
++	public function testAnEmptyBranchIsABranch(): Void {
++		laysOut('class S #if a #end {}', ['class S #if a #end {}', 'class S #if a\n#end {}']);
++		laysOut('class S\n\t#if a\n\t#else extends B\n\t#end {}', ['class S #if a #else extends B #end {}']);
++		laysOut('class S\n\t#if a\n\t#elseif b extends B\n\t#end {}', [
++			'class S #if a #elseif b extends B #end {}',
++			'class S #if a\n\n#elseif b\n\textends B\n#end {}'
++		]);
++		laysOut('class S\n\t#if a\n\t#elseif b\n\t#end {}', ['class S #if a #elseif b #end {}', 'class S #if a\n#elseif b\n#end {}']);
++	}
++
++	@:pin('control')
++	@:killer('M-HERITAGE-COMMENT-GAP')
++	public function testACommentInTheListKeepsEveryBranchAndClauseOnItsLine(): Void {
++		laysOut('class K\n\textends A /* about */\n\t#if a implements C\n\t#else implements D\n\t#end\n\timplements Z {}', [
++			'class K extends A /* about */ #if a implements C #else implements D #end implements Z {}',
++			'class K\n\textends A /* about */\n#if a\n\timplements C\n#else\n\timplements D\n#end implements Z {}'
++		]);
++		laysOut('class K\n\textends A\n\t// about\n\t#if a implements C\n\t#else implements D\n\t#end\n\timplements Z {}', [
++			'class K extends A\n\t// about\n\t#if a implements C #else implements D #end implements Z {}'
++		]);
++		laysOut(
++			'class K\n\t/* about */\n\t#if a implements C\n\t#else implements D\n\t#end {}',
++			['class K /* about */ #if a implements C #else implements D #end {}']
++		);
++		laysOut(
++			'class K extends A /* about */ #if a implements C #end implements Z {}',
++			['class K extends A /* about */ #if a implements C #end implements Z {}']
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-BRANCH-PER-LINE-EVERYWHERE')
++	public function testAMemberRegionInsideAClauseKeepsTheLayoutOfItsSource(): Void {
++		final broken: String = 'class P extends Q<{\n\t#if a\n\tvar x:Int;\n\t#else\n\tvar w:Int;\n\t#end\n}> #if x implements C #end {}';
++		final oneLine: String = 'class P extends Q<{#if a var x:A; #else var w:B; #end}> #if x extends C #end {}';
++		laysOut(broken, [broken]);
++		laysOut(oneLine, [oneLine]);
++	}
++
++	public function testARegionInABranchFollowsTheSameRule(): Void {
++		laysOut('class S\n\t#if a #if b extends B #end\n\t#else extends C\n\t#end {}', [
++			'class S #if a #if b extends B #end #else extends C #end {}',
++			'class S #if a\n\t#if b\n\textends B\n\t#end\n#else\n\textends C\n#end {}'
++		]);
++	}
++
++	public function testACommentInARegionKeepsItsLine(): Void {
++		laysOut(
++			'interface I\n\t#if a\n\t// why\n\textends A // one\n\textends B\n\t#end {}',
++			['interface I #if a // why\n\textends A // one\n\textends B #end {}']
++		);
++	}
++
++	/** Each of `spellings` is written as `expected`, which the writer then leaves as it is. */
++	private function laysOut(expected: String, spellings: Array<String>): Void {
++		for (source in spellings.concat([expected])) Assert.equals(expected, HxWriteFixture.triviaWrite(source, LAYOUT), source);
++	}
++
+ 	private function classHeritage(ast: HxModule): Array<HxHeritageClause> {
+ 		return switch ast.decls[0].decl {
+ 			case ClassDecl(c): c.heritage;
+-- 
+2.43.0
+
