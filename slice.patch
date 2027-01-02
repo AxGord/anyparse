@@ -1,0 +1,938 @@
+From 260588310acfecf9f753b0990a1686d4844ff47c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 16:36:08 +0000
+Subject: [PATCH] prefer-array-contains proves more receivers arrays: one that
+ may be null, any array literal, a field of an anonymous structure
+
+The rule asked for the receiver's type as a value, so `Null<Array<T>>`, an optional parameter and an optional field (`f.access` of
+haxe.macro.Expr.Field) read as `Null` and stayed silent. It now asks for it as a receiver, where that wrapper is transparent.
+
+Two gaps were in the shared typing, and every rule reading it gains the answer:
+
+- An array literal whose elements give no one type (`[null, 'a']`, `[]`, a comprehension), and a local written with no type that holds
+one, had no type at all. ComposedValues.arrayLiteralNominal answers the bare `Array` for a literal nothing is expected of, and null for
+one that builds a map, whose `indexOf` comes from `using Lambda`.
+- MemberPathWalk stopped at an anonymous structure written in place, as the root of a path or as a link of it. The substituting walk now
+reads a field the structure itself writes, an optional one as nullable, and a structure written in another file as the asking file spells
+its names. The plain walk still stops, since its callers take its null as a refusal.
+
+TypeSyntax reads a structure field annotated `@:optional` as optional, as the index already does for a declared one. The annotation's
+name is one constant of the grammar, HaxeRefShape.OPTIONAL_FIELD_META.
+
+A haxe.ds.List, a map literal, a chain through `?.` and a field that a structure written in place takes from the one it extends stay
+silent, each pinned, and the guide names them.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFfQUrx6qqMzmhjS1za
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/expressions.md                |   2 +-
+ .../haxe/expressions/PreferArrayContains.hx   |   9 +-
+ src/anyparse/grammar/haxe/HxTypeSyntax.hx     |   7 +-
+ .../haxe/query/HaxeDeclarationNodes.hx        |   5 +-
+ .../grammar/haxe/query/HaxeRefShape.hx        |   7 +-
+ src/anyparse/query/ComposedValues.hx          |  20 +++
+ src/anyparse/query/MemberPathWalk.hx          | 136 ++++++++++++-----
+ src/anyparse/query/NominalTypes.hx            |  31 ++--
+ src/anyparse/query/SymbolIndex.hx             |   4 +-
+ test/probes/lint-fix/kit.json                 |   6 +-
+ .../arms/anyparse.check.haxe.expressions.json |   8 +
+ test/testkit/arms/anyparse.grammar.haxe.json  |   8 +
+ test/testkit/arms/anyparse.query.json         |  93 +++++++++++-
+ .../PreferArrayContainsReceiverTest.hx        | 140 ++++++++++++++++++
+ test/unit/query/NominalTypesTest.hx           | 107 +++++++++++++
+ test/unit/query/TypeSyntaxTest.hx             |  12 ++
+ 16 files changed, 526 insertions(+), 69 deletions(-)
+ create mode 100644 test/unit/check/haxe/expressions/PreferArrayContainsReceiverTest.hx
+
+diff --git a/docs/guide/lint/expressions.md b/docs/guide/lint/expressions.md
+index 778c9cae7..ce0ff3824 100644
+--- a/docs/guide/lint/expressions.md
++++ b/docs/guide/lint/expressions.md
+@@ -82,7 +82,7 @@ a bare local declaration whose every occurrence sits inside ONE nested block, si
+ 
+ ## `prefer-array-contains`
+ 
+-an `Array.indexOf` result compared against the not-found marker, which `contains` states directly — `xs.indexOf(v) < 0`, `== -1` and `-1 == xs.indexOf(v)` become `!xs.contains(v)`; `>= 0`, `!= -1` and `> -1` become `xs.contains(v)`; each also with the sides swapped (`0 > xs.indexOf(v)`, `-1 < xs.indexOf(v)`); `Info`, `--fix` rewrites it. ARRAY ONLY: the receiver must be proved an `Array` — a declared or inferred `Array<T>`, or an array literal (`![ 'a', 'b' ].contains(x)`). A `String` receiver is a substring search and is never touched; a `Dynamic`, an `Any`, a `haxe.ds.Vector` and an untyped receiver give no proof and are left alone. Only the one-argument call: `indexOf(v, fromIndex)` has no `contains` form. An `indexOf` result used as a position (assigned, passed, compared with any other number) stays. Both sides search by `==` and evaluate the receiver and the value once, except that on js with `js-es` 6 or later `contains` is `includes` (SameValueZero), which finds a NaN element that `indexOf` does not; the fix is never offered where a comment sits inside the comparison, and never past a declared `languageVersion` older than `Array.contains` (4.0). Parentheses are `ParenGuard`'s, not a text rule. Grammar-agnostic: `callKind`, `fieldAccessKind`, `eqKind`, `notEqKind`, `orderedComparisonOperators`, `unaryMinusKinds` and `numericLiteralKinds`.
++an `Array.indexOf` result compared against the not-found marker, which `contains` states directly — `xs.indexOf(v) < 0`, `== -1` and `-1 == xs.indexOf(v)` become `!xs.contains(v)`; `>= 0`, `!= -1` and `> -1` become `xs.contains(v)`; each also with the sides swapped (`0 > xs.indexOf(v)`, `-1 < xs.indexOf(v)`); `Info`, `--fix` rewrites it. ARRAY ONLY: the receiver must be proved an `Array` — a declared or inferred `Array<T>`, one that may be null included (`Null<Array<T>>`, an optional parameter `?xs`, an optional field), a field that an anonymous structure itself writes, or an array literal whatever its elements are (`![ 'a', 'b' ].contains(x)`, `[null, 'a']`, `[]`, a comprehension) and a local initialised by one. A `String` receiver is a substring search and is never touched; a `Dynamic`, an `Any`, a `haxe.ds.Vector`, a `haxe.ds.List`, a map literal (whose `indexOf` comes from `using Lambda`), a chain through a null-safe access (`o?.xs`, null when `o` is), a field that a structure written in place takes from the one it extends (`b` of `o: { > Base, xs: Array<Int> }`) and an untyped receiver give no proof and are left alone. Only the one-argument call: `indexOf(v, fromIndex)` has no `contains` form. An `indexOf` result used as a position (assigned, passed, compared with any other number) stays. Both sides search by `==` and evaluate the receiver and the value once, except that on js with `js-es` 6 or later `contains` is `includes` (SameValueZero), which finds a NaN element that `indexOf` does not; the fix is never offered where a comment sits inside the comparison, and never past a declared `languageVersion` older than `Array.contains` (4.0). Parentheses are `ParenGuard`'s, not a text rule. Grammar-agnostic: `callKind`, `fieldAccessKind`, `eqKind`, `notEqKind`, `orderedComparisonOperators`, `unaryMinusKinds` and `numericLiteralKinds`.
+ 
+ ## `prefer-arrow-callback`
+ 
+diff --git a/src/anyparse/check/haxe/expressions/PreferArrayContains.hx b/src/anyparse/check/haxe/expressions/PreferArrayContains.hx
+index 74962f5d8..af4605971 100644
+--- a/src/anyparse/check/haxe/expressions/PreferArrayContains.hx
++++ b/src/anyparse/check/haxe/expressions/PreferArrayContains.hx
+@@ -36,9 +36,10 @@ private typedef Site = { final span: Span; final search: Search; final absent: B
+  *
+  * ## What a site must be
+  *
+- * - **The receiver is an `Array`**, by its written or declared type or as an array literal. `String.indexOf` is a substring
+- *   search and `contains` on a string is another call; a `Dynamic`, an `Any`, an untyped receiver and a `haxe.ds.Vector` have
+- *   no proof and are left alone.
++ * - **The receiver is an `Array`**, by its written or declared type — one that may be null included — or as an array literal
++ *   whatever its elements are. `String.indexOf` is a substring search and `contains` on a string is another call; a `Dynamic`,
++ *   an `Any`, an untyped receiver, a `haxe.ds.Vector`, a `haxe.ds.List` and a map literal have no proof and are left alone, as
++ *   is a chain through a null-safe access, which is null where its receiver is.
+  * - **The call has one argument.** An `indexOf(v, fromIndex)` searches from a position and `contains` has no such form.
+  * - **The result is used only as the test.** One that is assigned, passed or compared with any other number is a position, and
+  *   stays.
+@@ -137,7 +138,7 @@ private typedef Site = { final span: Span; final search: Search; final absent: B
+ 		final sites: Array<Site> = [];
+ 		collect(tree, source, ElementSpan.lazyRegions(source, plugin), s, sites);
+ 		if (sites.length == 0) return sites;
+-		final nominal: Null<(QueryNode) -> Null<String>> = CheckScan.typeNominalResolver(source, plugin, tree, file, index);
++		final nominal: Null<(QueryNode) -> Null<String>> = CheckScan.typeNominalResolver(source, plugin, tree, file, index, true);
+ 		return nominal == null ? [] : sites.filter(site -> nominal(site.search.receiver) == ARRAY_TYPE);
+ 	}
+ 
+diff --git a/src/anyparse/grammar/haxe/HxTypeSyntax.hx b/src/anyparse/grammar/haxe/HxTypeSyntax.hx
+index faec456c6..ba89e050f 100644
+--- a/src/anyparse/grammar/haxe/HxTypeSyntax.hx
++++ b/src/anyparse/grammar/haxe/HxTypeSyntax.hx
+@@ -1,10 +1,12 @@
+ package anyparse.grammar.haxe;
+ 
++import anyparse.grammar.haxe.query.HaxeRefShape;
+ import anyparse.grammar.haxe.spans.Pairs;
+ import anyparse.query.TypeSyntax;
+ import anyparse.runtime.Span;
+ import haxe.Exception;
+ 
++using Lambda;
+ using StringTools;
+ 
+ /**
+@@ -91,10 +93,11 @@ using StringTools;
+ 	private function field(m: HxAnonMemberS): Array<TypeField> {
+ 		final f: Null<HxAnonFieldS> = m.field;
+ 		if (f == null) return [];
++		final annotated: Bool = m.meta.exists(tag -> tag.match(Meta(HaxeRefShape.OPTIONAL_FIELD_META, _)));
+ 		return switch f {
+-			case Required(body, _): [{ name: body.name, optional: false, type: type(body.type) }];
++			case Required(body, _): [{ name: body.name, optional: annotated, type: type(body.type) }];
+ 			case Optional(body, _): [{ name: body.name, optional: true, type: type(body.type) }];
+-			case VarField(Plain(decl, _), _), FinalField(Plain(decl, _), _): declared(decl, false);
++			case VarField(Plain(decl, _), _), FinalField(Plain(decl, _), _): declared(decl, annotated);
+ 			case VarField(Optional(decl, _), _), FinalField(Optional(decl, _), _): declared(decl, true);
+ 			case _: [];
+ 		};
+diff --git a/src/anyparse/grammar/haxe/query/HaxeDeclarationNodes.hx b/src/anyparse/grammar/haxe/query/HaxeDeclarationNodes.hx
+index a0ef8646e..8be657173 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeDeclarationNodes.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeDeclarationNodes.hx
+@@ -41,9 +41,6 @@ using Lambda;
+ 	/** The name of the placeholder member or case a declaration is built holding. */
+ 	public static final PROBE_NAME: String = '_v';
+ 
+-	/** The annotation that lets a structure value lack a field stated as a declaration. */
+-	private static final OPTIONAL_META: String = '@:optional';
+-
+ 	/** The text around one structure field that makes it a whole file. */
+ 	private static final STRUCTURE_OPEN: String = 'typedef _T = {\n';
+ 
+@@ -259,7 +256,7 @@ using Lambda;
+ 			return field;
+ 		}
+ 		final member: HxAnonMemberT = Converters.rawToPaired_HxAnonMember({
+-			meta: optional ? [HxMetadata.Meta(OPTIONAL_META)] : [],
++			meta: optional ? [HxMetadata.Meta(HaxeRefShape.OPTIONAL_FIELD_META)] : [],
+ 			modifiers: [],
+ 			field: HxAnonField.VarField(HxAnonVarBody.Plain({
+ 				meta: [],
+diff --git a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+index d3344b1f2..dedea9030 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+@@ -21,6 +21,9 @@ import anyparse.query.GrammarPlugin.RefShape;
+  */
+ @:nullSafety(Strict) final class HaxeRefShape {
+ 
++	/** The annotation that lets a structure value lack the field it stands on, as the field's `?` does. */
++	public static final OPTIONAL_FIELD_META: String = '@:optional';
++
+ 	/**
+ 	 * Binding-declaration kinds shared by `shape` and `HaxeQueryPlugin.metaShape` so the two contracts cannot
+ 	 * drift: top-level type decls, statement-level var bindings (plus their expression-position
+@@ -115,7 +118,7 @@ import anyparse.query.GrammarPlugin.RefShape;
+ 	];
+ 
+ 	/** The annotation that keeps a static out of `using`: calling it as an extension does not compile. */
+-	private static inline final NO_USING_META: String = '@:noUsing';
++	private static final NO_USING_META: String = '@:noUsing';
+ 
+ 	private static final VECTOR_TYPE: String = 'Vector';
+ 	private static final LIST_TYPE: String = 'List';
+@@ -439,7 +442,7 @@ import anyparse.query.GrammarPlugin.RefShape;
+ 		table.optionalParamKind = 'Optional';
+ 		table.restParamKind = 'Rest';
+ 		table.optionalValueTypeName = 'Null';
+-		table.optionalFieldMetaName = '@:optional';
++		table.optionalFieldMetaName = OPTIONAL_FIELD_META;
+ 		table.execution = {
+ 			staticInitFunctionNames: ['__init__'],
+ 			compilerSuppliedParamTypes: ['haxe.PosInfos', 'PosInfos'],
+diff --git a/src/anyparse/query/ComposedValues.hx b/src/anyparse/query/ComposedValues.hx
+index 745ad2ec1..4400f134a 100644
+--- a/src/anyparse/query/ComposedValues.hx
++++ b/src/anyparse/query/ComposedValues.hx
+@@ -247,6 +247,18 @@ enum LiteralExpectation {
+ 		return type == null || arg == null ? null : build?.appliedType(type, [arg])?.text;
+ 	}
+ 
++	/**
++	 * The nominal of the array literal `node` typed as a value of its own, whatever its elements are: `[]`, `[null, 'a']`
++	 * and a comprehension are arrays (4.3.7: `Array<Unknown<0>>`, `Array<String>`), though their element type may be one the
++	 * walk cannot spell (`partsType`). Null for a literal something is expected of (`[]` may then be a map), one building a
++	 * map, and any other node.
++	 */
++	public static function arrayLiteralNominal(node: QueryNode, c: IndexTyping): Null<String> {
++		final literal: QueryNode = BoolExprShape.unwrapParens(node, c.shape.parenKind);
++		return literal.kind == c.shape.arrayLiteralKind && !buildsMap(literal, c.shape) && expectsNothing(literal, c)
++			? (c.shape.arrayTypeNames ?? [])[0] : null;
++	}
++
+ 	/**
+ 	 * What `ExpectedTypes` asks the index host of a literal's position: the written type expected of it, as the file writing
+ 	 * it reads it, or none (`Expectation.free`, a value of its own). A position it does not read — an assignment, a `return`,
+@@ -857,4 +869,12 @@ enum LiteralExpectation {
+ 		};
+ 	}
+ 
++	/**
++	 * Whether an entry of a map is written under `node`, a nested array literal's own apart: at the top, or as what a
++	 * comprehension yields, through any loop, condition or `#if` around it.
++	 */
++	private static function buildsMap(node: QueryNode, shape: RefShape): Bool {
++		return node.children.exists(c -> c.kind == shape.mapLiteralEntryKind || (c.kind != shape.arrayLiteralKind && buildsMap(c, shape)));
++	}
++
+ }
+diff --git a/src/anyparse/query/MemberPathWalk.hx b/src/anyparse/query/MemberPathWalk.hx
+index ac4d9fea4..d82f9251e 100644
+--- a/src/anyparse/query/MemberPathWalk.hx
++++ b/src/anyparse/query/MemberPathWalk.hx
+@@ -2,16 +2,28 @@ package anyparse.query;
+ 
+ import anyparse.query.SymbolIndex.FileInfo;
+ import anyparse.query.SymbolIndex.ResolvedType;
++import anyparse.query.TypeSyntax.TypeField;
+ import anyparse.query.TypeSyntax.TypeSyntaxReader;
+ 
+ using Lambda;
+ 
++/** What a hop of the walk reads its member on. */
++private enum PathHolder {
++
++	/** A declared type, applied to the written type arguments `args`. */
++	Declared(type: ResolvedType, args: Array<String>);
++
++	/** A structure written in place, its `fields` spelled as the file the walk starts in reads them. */
++	Written(fields: Array<TypeField>);
++
++}
++
+ /**
+  * The multi-hop counterpart of a single member lookup: given a path root and `a.b.c`, resolve
+  * each hop's member on the SPECIFIC type in the previous hop's declaring-file scope, and answer the
+  * final member's verbatim declared type source. Package-safe by construction — a same-simple-named
+- * type in another package never contributes a member, which is the flaw of the package-blind
+- * simple-name walk it replaces — and it fails CLOSED at every hop.
++ * type in another package never contributes a member, which is the flaw of the package-blind simple-name walk it replaces — and it
++ * fails CLOSED at every hop. The substituting walk also reads a hop off an anonymous structure written in place (`PathHolder.Written`).
+  *
+  * Split out of `SymbolIndex`. Each hop's member comes from `MemberLookup` and each hop's type from
+  * the index's own reference resolution; the type-argument substitution is the member layer's (`MemberLookup.memberRead`).
+@@ -27,11 +39,17 @@ using Lambda;
+ 	/** `GrammarPlugin.typeSyntax` of the grammar that built the owning index. */
+ 	private final _typeSyntax: TypeSyntaxReader;
+ 
++	/** `RefShape.optionalValueTypeName` of that grammar. */
++	private final _optionalWrapper: Null<String>;
++
+ 	/** Built once by the owning `SymbolIndex`, which hands over the shared, immutable index data. */
+-	public function new(refs: TypeRefIndex, members: MemberLookup, typeSyntax: TypeSyntaxReader) {
++	public function new(
++		refs: TypeRefIndex, members: MemberLookup, typeSyntax: TypeSyntaxReader, optionalWrapper: Null<String>
++	) {
+ 		_refs = refs;
+ 		_members = members;
+ 		_typeSyntax = typeSyntax;
++		_optionalWrapper = optionalWrapper;
+ 	}
+ 
+ 	/**
+@@ -94,40 +112,88 @@ using Lambda;
+ 		if (memberPath.length == 0) return null;
+ 		final origin: Null<FileInfo> = _refs.fileNamed(fromFile);
+ 		if (origin == null) return null;
+-		var args: Array<String> = [];
+-		var startName: String = startSource;
+-		if (substitute) {
+-			final startArgs: Null<Array<String>> = NominalTypes.typeArgumentSourcesOf(startSource, _typeSyntax);
+-			if (startArgs != null) {
+-				final head: Null<String> = NominalTypes.outerNominalOf(startSource, _typeSyntax);
+-				if (head == null) return null;
+-				args = startArgs;
+-				startName = head;
+-			}
+-		}
+-		var current: Null<ResolvedType> = _refs.resolveTypeRef(startName, origin);
++		var holder: Null<PathHolder> = startHolder(startSource, origin, substitute);
+ 		for (i in 0...memberPath.length - 1) {
+-			if (current == null) return null;
+-			final cur: ResolvedType = current;
+-			final effective: Null<String> = substitute
+-				? _members.memberRead(cur, memberPath[i], args)?.text
+-				: _members.memberTypeSource(cur, memberPath[i]);
+-			if (effective == null) return null;
+-			// An INTERMEDIATE link is a receiver for the next segment, so a member-transparent
+-			// wrapper on it is peeled (`res: Null<Res>` in `box.res.count`). The FINAL member's
+-			// source, returned below, is never peeled — a read of `Null<T>` IS `Null<T>`.
+-			final carried: String = NominalTypes.memberLookupReceiverSource(effective, transparentWrappers, _typeSyntax);
+-			if (substitute) args = NominalTypes.typeArgumentSourcesOf(carried, _typeSyntax) ?? [];
+-			final nominal: Null<String> = switch _typeSyntax(carried)?.shape {
+-				case Nominal(path, _): path;
+-				case _: null;
+-			};
+-			current = nominal == null ? null : _refs.resolveTypeRef(nominal, cur.file, cur.type.span.from);
++			if (holder == null) return null;
++			holder = nextHolder(holder, memberPath[i], origin, substitute, transparentWrappers);
++		}
++		return holder == null ? null : memberSource(holder, memberPath[memberPath.length - 1], substitute, origin);
++	}
++
++	/**
++	 * What the path's first member is read on: with `substitute` the written start type with its arguments, a structure
++	 * written in place as itself; else the declaration its name resolves to. Null where the start file resolves none.
++	 */
++	private function startHolder(source: String, origin: FileInfo, substitute: Bool): Null<PathHolder> {
++		final written: Null<PathHolder> = substitute ? writtenHolder(source) : null;
++		if (written != null) return written;
++		final args: Null<Array<String>> = substitute ? NominalTypes.typeArgumentSourcesOf(source, _typeSyntax) : null;
++		final name: Null<String> = args == null ? source : NominalTypes.outerNominalOf(source, _typeSyntax);
++		final type: Null<ResolvedType> = name == null ? null : _refs.resolveTypeRef(name, origin);
++		return type == null ? null : Declared(type, args ?? []);
++	}
++
++	/**
++	 * What the segment after `member` is read on. An INTERMEDIATE link is a receiver for the next segment, so a
++	 * member-transparent wrapper on it is peeled (`res: Null<Res>` in `box.res.count`). A structure's fields are read on
++	 * in the start file, whichever file writes them, so it is taken as that file spells it.
++	 */
++	private function nextHolder(
++		holder: PathHolder, member: String, origin: FileInfo, substitute: Bool, transparentWrappers: Array<String>
++	): Null<PathHolder> {
++		final effective: Null<String> = memberSource(holder, member, substitute);
++		if (effective == null) return null;
++		final carried: String = NominalTypes.memberLookupReceiverSource(effective, transparentWrappers, _typeSyntax);
++		switch _typeSyntax(carried)?.shape {
++			case Nominal(path, _):
++				final type: Null<ResolvedType> = switch holder {
++					case Declared(host, _): _refs.resolveTypeRef(path, host.file, host.type.span.from);
++					case Written(_): _refs.resolveTypeRef(path, origin);
++				};
++				return type == null ? null : Declared(type, NominalTypes.typeArgumentSourcesOf(carried, _typeSyntax) ?? []);
++			case Structure(_) if (substitute):
++				final local: Null<String> = memberSource(holder, member, substitute, origin);
++				return local == null
++					? null : writtenHolder(NominalTypes.memberLookupReceiverSource(local, transparentWrappers, _typeSyntax));
++			case _:
++				return null;
+ 		}
+-		if (current == null) return null;
+-		final last: ResolvedType = current;
+-		final member: String = memberPath[memberPath.length - 1];
+-		return substitute ? _members.memberRead(last, member, args, origin)?.text : _members.memberTypeSource(last, member);
++	}
++
++	/**
++	 * The type source `member` has on `holder`, spelled for `reader` when one is given; the wrapper of a `Null<T>` stays, a
++	 * read of it being a `Null<T>`.
++	 */
++	private function memberSource(holder: PathHolder, member: String, substitute: Bool, ?reader: FileInfo): Null<String> {
++		return switch holder {
++			case Declared(type, args) if (substitute): _members.memberRead(type, member, args, reader)?.text;
++			case Declared(type, _): _members.memberTypeSource(type, member);
++			case Written(fields): writtenFieldSource(fields, member);
++		};
++	}
++
++	/** The structure `source` writes in place, or null for any other type. */
++	private function writtenHolder(source: String): Null<PathHolder> {
++		return switch _typeSyntax(source)?.shape {
++			case Structure(fields): Written(fields);
++			case _: null;
++		};
++	}
++
++	/**
++	 * The type a read of the field `name` of a structure written in place has: as it writes it, an optional one as its
++	 * optional-value type. Null for a field the structure writes no one type for.
++	 */
++	private function writtenFieldSource(fields: Array<TypeField>, name: String): Null<String> {
++		final field: Null<TypeField> = fields.find(f -> f.name == name);
++		if (field == null) return null;
++		final text: String = field.type.text;
++		return if (!NominalTypes.answerableType(text, _typeSyntax))
++			null
++		else if (field.optional)
++			NominalTypes.optionalValueType(text, _optionalWrapper, _typeSyntax)
++		else
++			text;
+ 	}
+ 
+ }
+diff --git a/src/anyparse/query/NominalTypes.hx b/src/anyparse/query/NominalTypes.hx
+index 84cc0f4bf..d73807530 100644
+--- a/src/anyparse/query/NominalTypes.hx
++++ b/src/anyparse/query/NominalTypes.hx
+@@ -367,8 +367,8 @@ typedef IteratedValue = {
+ 	 * `substituteTypeArgs` opts the import-aware walk into TYPE-ARGUMENT SUBSTITUTION
+ 	 * (`MemberPathWalk.resolveGenericPathFinalMemberTypeSource`): `rootType` may then carry written
+ 	 * arguments (`Box<Item>`), and a member declared as one of its type's parameters resolves to
+-	 * the matching argument instead of the verbatim parameter name. Default false, so every
+-	 * existing caller keeps today's answer byte for byte.
++	 * the matching argument instead of the verbatim parameter name; it also reads a field off an anonymous structure written
++	 * in place, as the root or along the path. Default false, so every existing caller keeps today's answer byte for byte.
+ 	 */
+ 	public static function pathReceiverMemberTypeSource(
+ 		path: Array<String>, rootType: Null<String>, index: SymbolIndex, fromFile: String, substituteTypeArgs: Bool = false,
+@@ -941,8 +941,8 @@ typedef IteratedValue = {
+ 
+ 	/**
+ 	 * `valueTypeNominal`'s deep-mode twin: `valueTypeSourceDeep`'s written type source, reduced to
+-	 * its outer nominal; with no source, the type a construction makes — the node itself, or the one
+-	 * initialising the local it reads (`initializingConstruction`).
++	 * its outer nominal; with no source, the type a construction makes, or the array an array literal is
++	 * (`ComposedValues.arrayLiteralNominal`) — the node itself, or the one initialising the local it reads (`initializingConstruction`).
+ 	 *
+ 	 * `asReceiver` peels a member-TRANSPARENT wrapper off first (`Null<String>` -> `String`), and is
+ 	 * set ONLY where the answer is about to seed a member lookup. It is deliberately NOT the default:
+@@ -955,14 +955,21 @@ typedef IteratedValue = {
+ 		index: Null<SymbolIndex>, file: String, seen: Array<Int>, asReceiver: Bool = false
+ 	): Null<String> {
+ 		final source: Null<String> = valueTypeSourceDeep(node, root, shape, declaredTypes, chain, index, file, seen);
+-		return if (source == null)
+-			constructedNominal(initializingConstruction(node, root, shape, chain.declaredTypeSources), shape)
+-		else if (asReceiver)
+-			outerNominalOf(
+-				memberLookupReceiverSource(source, shape.memberTransparentWrapperTypeNames ?? [], chain.typeSyntax), chain.typeSyntax
+-			)
+-		else
+-			outerNominalOf(source, chain.typeSyntax);
++		if (source != null)
++			return outerNominalOf(
++				asReceiver ? memberLookupReceiverSource(source, shape.memberTransparentWrapperTypeNames ?? [], chain.typeSyntax) : source,
++				chain.typeSyntax
++			);
++		final made: QueryNode = initializingConstruction(node, root, shape, chain.declaredTypeSources);
++		return constructedNominal(made, shape) ?? ComposedValues.arrayLiteralNominal(made, {
++			root: root,
++			shape: shape,
++			declaredTypes: declaredTypes,
++			chain: chain,
++			index: index,
++			file: file,
++			seen: seen
++		});
+ 	}
+ 
+ 	/**
+diff --git a/src/anyparse/query/SymbolIndex.hx b/src/anyparse/query/SymbolIndex.hx
+index 46a7deb73..48522f56a 100644
+--- a/src/anyparse/query/SymbolIndex.hx
++++ b/src/anyparse/query/SymbolIndex.hx
+@@ -852,10 +852,10 @@ final class SymbolIndex {
+ 		typing = new TypingService(
+ 			files, refs, subtypes, plugin.typeSyntax, plugin.refShape(), new BuildBranches(plugin, file -> sources[file])
+ 		);
+-		paths = new MemberPathWalk(refs, typing.members, plugin.typeSyntax);
++		final shape: RefShape = plugin.refShape();
++		paths = new MemberPathWalk(refs, typing.members, plugin.typeSyntax, shape.optionalValueTypeName);
+ 		traits = new TypeTraits(files, sources, refs);
+ 		text = new RawSourceScan(files, skipped, sources, plugin, thirdParty, refs, traits);
+-		final shape: RefShape = plugin.refShape();
+ 		values = new ValueNameBinding(
+ 			refs, typing.ancestors, shape.execution?.enumConstructorKinds ?? [],
+ 			(shape.bareConstructorTypeKinds ?? []).concat(shape.aliasingDeclKinds ?? []), files
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e771..6b2bbfbcd 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -3464,7 +3464,7 @@
+ 		},
+ 		{
+ 			"name": "PAC-MEMBERSHIP",
+-			"note": "prefer-array-contains rewrites every indexOf not-found comparison over a proved Array (both sides, nested in the value, under !, &&, a ternary condition, == true) and leaves typedef aliases of String-like, abstracts over Array, String, Dynamic, Null<Array>, comprehensions and <= -1 alone; the fixed program compiles and prints what it printed",
++			"note": "prefer-array-contains rewrites every indexOf not-found comparison over a proved Array, a Null<Array> and a comprehension included (both sides, nested in the value, under !, &&, a ternary condition, == true) and leaves typedef aliases of String-like, abstracts over Array, String, Dynamic and <= -1 alone; the fixed program compiles and prints what it printed",
+ 			"argv": [
+ 				"apq",
+ 				"lint",
+@@ -3483,8 +3483,8 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "b4f73bc2e585b419",
+-				"files": "f0f3baf30890b333",
++				"err": "0b391fb727ad04a6",
++				"files": "eabff165c056969e",
+ 				"compiles": [
+ 					true,
+ 					true
+diff --git a/test/testkit/arms/anyparse.check.haxe.expressions.json b/test/testkit/arms/anyparse.check.haxe.expressions.json
+index 77f618110..327399b88 100644
+--- a/test/testkit/arms/anyparse.check.haxe.expressions.json
++++ b/test/testkit/arms/anyparse.check.haxe.expressions.json
+@@ -512,6 +512,14 @@
+ 			"replace": "sites",
+ 			"note": "every indexOf receiver counts as an Array, so a String or Dynamic one is rewritten"
+ 		},
++		{
++			"name": "M-PAC-VALUE-RECEIVER",
++			"type": "anyparse.check.haxe.expressions.PreferArrayContains",
++			"method": "proved",
++			"find": "file, index, true)",
++			"replace": "file, index)",
++			"note": "the receiver is typed as a value, so an array that may be null (`?xs: Array<T>`, an optional field) is no Array"
++		},
+ 		{
+ 			"name": "M-PAC-FROM-INDEX",
+ 			"type": "anyparse.check.haxe.expressions.PreferArrayContains",
+diff --git a/test/testkit/arms/anyparse.grammar.haxe.json b/test/testkit/arms/anyparse.grammar.haxe.json
+index 8668d8533..b0536e31b 100644
+--- a/test/testkit/arms/anyparse.grammar.haxe.json
++++ b/test/testkit/arms/anyparse.grammar.haxe.json
+@@ -12,6 +12,14 @@
+ 			"replace": "Bool = false",
+ 			"note": "an arrow-lambda-body object literal drops its open pad again under the default options, so the braces pad `{a: 1 }`"
+ 		},
++		{
++			"name": "M-TYPE-SYNTAX-OPTIONAL-META",
++			"type": "anyparse.grammar.haxe.HxTypeSyntax",
++			"method": "field",
++			"find": "m.meta.exists(tag -> tag.match(Meta(HaxeRefShape.OPTIONAL_FIELD_META, _)))",
++			"replace": "false",
++			"note": "a structure field annotated `@:optional` reads as a required one"
++		},
+ 		{
+ 			"name": "M-CHAIN-FITS-ONE-LINE",
+ 			"type": "anyparse.grammar.haxe.HaxeFormat",
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..cdfd5d7c9 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -254,6 +254,53 @@
+ 			"replace": "return null;",
+ 			"note": "a member path resolves to nothing, so comparison-to-boolean stops learning the type of a field-access operand. A fragment rather than a force: the member is inline, and a forced return ahead of the body is a non-final return the compiler refuses"
+ 		},
++		{
++			"name": "M-INDEX-PATHS-WRAPPER-UNSET",
++			"type": "anyparse.query.SymbolIndex",
++			"method": "new",
++			"find": "plugin.typeSyntax, shape.optionalValueTypeName)",
++			"replace": "plugin.typeSyntax, null)",
++			"note": "the index builds its path walk without the grammar's optional-value wrapper"
++		},
++		{
++			"name": "M-PATHWALK-WRAPPER-UNSET",
++			"type": "anyparse.query.MemberPathWalk",
++			"method": "new",
++			"find": "_optionalWrapper = optionalWrapper;",
++			"replace": "_optionalWrapper = null;",
++			"note": "the path walk is given no optional-value wrapper, so an optional field of an anonymous structure reads as never null"
++		},
++		{
++			"name": "M-PATHWALK-STRUCTURE-PLAIN",
++			"type": "anyparse.query.MemberPathWalk",
++			"method": "nextHolder",
++			"find": "case Structure(_) if (substitute):",
++			"replace": "case Structure(_):",
++			"note": "the plain walk, whose callers read its null as a refusal, answers through an anonymous structure too"
++		},
++		{
++			"name": "M-PATHWALK-STRUCTURE-SPELLING",
++			"type": "anyparse.query.MemberPathWalk",
++			"method": "nextHolder",
++			"find": "memberSource(holder, member, substitute, origin)",
++			"replace": "effective",
++			"note": "the fields of a structure written in another file keep that file's names, which the asking file may read as other types"
++		},
++		{
++			"name": "M-PATHWALK-STRUCTURE-OPTIONAL",
++			"type": "anyparse.query.MemberPathWalk",
++			"method": "writtenFieldSource",
++			"find": "field.optional",
++			"replace": "false",
++			"note": "an optional field of an anonymous structure reads as never null"
++		},
++		{
++			"name": "M-PATHWALK-STRUCTURE",
++			"type": "anyparse.query.MemberPathWalk",
++			"method": "writtenHolder",
++			"force": "null",
++			"note": "a path rooted at, or passing through, an anonymous structure resolves to nothing"
++		},
+ 		{
+ 			"name": "M-ROOTS-THIRDPARTY",
+ 			"type": "anyparse.query.CachingGrammarPlugin",
+@@ -10251,8 +10298,8 @@
+ 			"name": "M-NOMINAL-CONSTRUCTED",
+ 			"type": "anyparse.query.NominalTypes",
+ 			"method": "valueNominalDeep",
+-			"find": "constructedNominal(initializingConstruction(node, root, shape, chain.declaredTypeSources), shape)",
+-			"replace": "null",
++			"find": "constructedNominal(made, shape) ?? ComposedValues",
++			"replace": "ComposedValues",
+ 			"note": "a construction `new T()` types as nothing in the deep walk"
+ 		},
+ 		{
+@@ -11850,8 +11897,8 @@
+ 			"name": "M-NOMINAL-LOCAL-CONSTRUCTION",
+ 			"type": "anyparse.query.NominalTypes",
+ 			"method": "valueNominalDeep",
+-			"find": "constructedNominal(initializingConstruction(node, root, shape, chain.declaredTypeSources), shape)",
+-			"replace": "constructedNominal(node, shape)",
++			"find": "initializingConstruction(node, root, shape, chain.declaredTypeSources)",
++			"replace": "node",
+ 			"note": "a local written with no type and initialised by a construction stays untyped"
+ 		},
+ 		{
+@@ -19152,6 +19199,44 @@
+ 			"replace": "",
+ 			"note": "a project's own type named Array is read as the standard one"
+ 		},
++		{
++			"name": "M-COMPOSED-NESTED-MAP",
++			"type": "anyparse.query.ComposedValues",
++			"method": "buildsMap",
++			"find": "(c.kind != shape.arrayLiteralKind && buildsMap(c, shape))",
++			"replace": "buildsMap(c, shape)",
++			"note": "an array holding a map literal counts as a map itself"
++		},
++		{
++			"name": "M-COMPOSED-MAP-COMPREHENSION",
++			"type": "anyparse.query.ComposedValues",
++			"method": "buildsMap",
++			"find": " || (c.kind != shape.arrayLiteralKind && buildsMap(c, shape))",
++			"replace": "",
++			"note": "a map comprehension, whose entry is under its loop, counts as an array"
++		},
++		{
++			"name": "M-COMPOSED-MAP-IS-ARRAY",
++			"type": "anyparse.query.ComposedValues",
++			"method": "buildsMap",
++			"force": "false",
++			"note": "a literal of map entries counts as an array, so a map's indexOf (by `using Lambda`) is rewritten"
++		},
++		{
++			"name": "M-COMPOSED-ARRAY-EXPECTED",
++			"type": "anyparse.query.ComposedValues",
++			"method": "arrayLiteralNominal",
++			"find": " && expectsNothing(literal, c)",
++			"replace": "",
++			"note": "`[]` is an array where a map is expected of it"
++		},
++		{
++			"name": "M-COMPOSED-ARRAY-NOMINAL",
++			"type": "anyparse.query.ComposedValues",
++			"method": "arrayLiteralNominal",
++			"force": "null",
++			"note": "an array literal whose elements give no one type, an empty one included, types as nothing"
++		},
+ 		{
+ 			"name": "M-NOMINAL-ARRAY-ELEMENT-NONE",
+ 			"type": "anyparse.query.NominalTypes",
+diff --git a/test/unit/check/haxe/expressions/PreferArrayContainsReceiverTest.hx b/test/unit/check/haxe/expressions/PreferArrayContainsReceiverTest.hx
+new file mode 100644
+index 000000000..5fb10f584
+--- /dev/null
++++ b/test/unit/check/haxe/expressions/PreferArrayContainsReceiverTest.hx
+@@ -0,0 +1,140 @@
++package unit.check.haxe.expressions;
++
++import anyparse.check.Check;
++import anyparse.check.haxe.expressions.PreferArrayContains;
++
++/**
++ * The receivers `prefer-array-contains` proves an `Array` beyond a plainly written one: an array that may be null, an
++ * array literal whose elements give no type, a local holding one, a field of an anonymous structure. A `haxe.ds.List` and
++ * a map literal have `indexOf` too, by `using Lambda`, and stay silent.
++ */
++@:nullSafety(Strict) class PreferArrayContainsReceiverTest extends Test {
++
++	/** The holder of a statement: its receivers, by the name a test reads them under. */
++	private static final HEAD: String = 'using Lambda;\n\nclass C {\n\n\tprivate final included: List<String> = new List<String>();\n\n'
++		+ '\tfunction f(\n\t\ttheme: String, nullable: Null<Array<Int>>, named: Named, field: Field, box: '
++		+ 'Box,\n\t\to: { acc: Array<Int>, ?opt: Array<Int>, list: List<Int> }, p: { q: {'
++		+ ' acc: Array<Int> } },\n\t\textended: { > Base, acc: Array<Int> }\n\t): Void {\n'
++		+ '\t\tfinal held = { acc: [1] };\n\t\tfinal table = [for (i in 0...3) i => i];\n';
++
++	/** The types `HEAD` names. */
++	private static final TYPES: String = '\n\ntypedef Base = {\n\tvar b: Array<Int>;\n}\n\ntypedef Named = {\n'
++		+ '\tfinal inner: { acc: Array<Int> };\n\t@:optional final opt: Array<Int>;\n}\n\n'
++		+ 'typedef Field = {\n\tvar name: String;\n\tvar ?access: Array<Access>;\n}\n\nenum Access {\n'
++		+ '\tAStatic;\n}\n\nclass Box {\n\tpublic final o: { acc: Array<Int> };\n}\n';
++
++	/** An optional parameter, filled when null, beside a field of the same name and another type. */
++	@:pin('control')
++	@:killer('M-PAC-VALUE-RECEIVER')
++	public function testAnOptionalParameterIsAnArray(): Void {
++		assertTest(
++			'class C {\n\n\tprivate final wrap: Bool;\n\n\tpublic function new(a: Array<Int>, ?wrap: Array<Int>) {\n'
++			+ '\t\tif (wrap == null) wrap = [];\n\t\tfor (i in a) if (',
++			'wrap', 'i', ') trace(i);\n\t}\n\n}'
++		);
++	}
++
++	/** An optional field of a typedef and a parameter written `Null<Array<T>>` are looked up on the array. */
++	@:pin('control')
++	@:killer('M-PAC-VALUE-RECEIVER')
++	public function testANullableArrayIsAnArray(): Void {
++		assertStatement('nullable', '1');
++		assertStatement('named.opt', '1');
++		assertStatement('field.access', 'AStatic');
++	}
++
++	/** An array literal is an `Array` whatever its elements are. */
++	@:pin('control')
++	@:killer('M-COMPOSED-ARRAY-NOMINAL')
++	public function testAnArrayLiteralOfAnyElementsIsAnArray(): Void {
++		for (receiver in [
++			"[null, 'vs', 'vs-dark']",
++			"['vs', null]",
++			'[null]',
++			'[]',
++			'[Std.random(3), 1]',
++			'([null])',
++			'[for (i in 0...3) i]',
++			"[['a' => 1], null]"
++		]) assertStatement(receiver, 'theme');
++	}
++
++	/** A local written with no type holds the array its initializer makes. */
++	@:pin('control')
++	@:killer('M-COMPOSED-ARRAY-NOMINAL')
++	public function testALocalHoldingAnEmptyLiteralIsAnArray(): Void {
++		assertTest(
++			'class C {\n\n\tfunction f(a: Array<E>, used: Array<String>): Void {\n\t\tfinal nowUsed = [];\n'
++			+ '\t\tfor (e in a) switch e {\n\t\t\tcase X(s): nowUsed.push(s);\n\t\t\tcase _:\n\t\t}\n\t\tfor (u in used) if (',
++			'nowUsed', 'u', ') trace(u);\n\t}\n\n}'
++		);
++	}
++
++	/** A field of an anonymous structure is of the type the structure writes, however deep and wherever it is written. */
++	@:pin('control')
++	@:killer('M-PATHWALK-STRUCTURE')
++	public function testAStructureFieldIsOfItsWrittenType(): Void {
++		for (receiver in [
++			'o.acc',
++			'o.opt',
++			'p.q.acc',
++			'named.inner.acc',
++			'held.acc',
++			'box.o.acc',
++			'extended.acc'
++		]) assertStatement(receiver, '1');
++	}
++
++	/** `haxe.ds.List` is another collection: its `contains` is no method of it. */
++	@:pin('control')
++	@:killer('M-PAC-ANY-RECEIVER')
++	public function testAListIsNotAnArray(): Void {
++		for (receiver in ['included', 'new List<String>()', 'o.list']) assertSilent(receiver);
++	}
++
++	/** A map literal is written in the same brackets and is no `Array`. */
++	@:pin('control')
++	@:killer('M-COMPOSED-MAP-IS-ARRAY')
++	public function testAMapLiteralIsNotAnArray(): Void {
++		for (receiver in [
++			"['a' => 1]",
++			"[null, 'a' => 1]",
++			'[for (i in 0...3) i => theme]',
++			'[for (i in 0...3) if (i > 1) i => theme]',
++			'table'
++		]) assertSilent(receiver);
++	}
++
++	/** A null-safe access ends the whole chain when its receiver is null, and that null is no membership answer to negate. */
++	@:pin('control')
++	@:killer('M-PAC-ANY-RECEIVER')
++	public function testANullSafeChainIsSilent(): Void {
++		for (receiver in ['named?.opt', 'named?.inner.acc', 'box?.o.acc', 'o?.acc']) assertSilent(receiver);
++	}
++
++	/** A structure written in place answers for the fields it writes itself, never for one it takes from a structure it extends. */
++	@:pin('control')
++	@:killer('M-PAC-ANY-RECEIVER')
++	public function testAFieldAWrittenStructureInheritsIsSilent(): Void {
++		assertSilent('extended.b');
++	}
++
++	private function assertStatement(receiver: String, value: String): Void {
++		assertTest('$HEAD\t\ttrace(', receiver, value, ');\n\t}\n\n}$TYPES');
++	}
++
++	private function assertSilent(receiver: String): Void {
++		Assert.equals(0, violations('$HEAD\t\ttrace($receiver.indexOf(theme) == -1);\n\t}\n\n}$TYPES').length, receiver);
++	}
++
++	private function assertTest(before: String, receiver: String, value: String, after: String): Void {
++		final source: String = '$before$receiver.indexOf($value) == -1$after';
++		Assert.equals(1, violations(source).length, receiver);
++		Assert.equals('$before!$receiver.contains($value)$after', CheckFixture.fixedSource(new PreferArrayContains(), source), receiver);
++	}
++
++	private function violations(source: String): Array<Violation> {
++		return CheckFixture.violations(new PreferArrayContains(), source);
++	}
++
++}
+diff --git a/test/unit/query/NominalTypesTest.hx b/test/unit/query/NominalTypesTest.hx
+index 3a157b0b1..72837b227 100644
+--- a/test/unit/query/NominalTypesTest.hx
++++ b/test/unit/query/NominalTypesTest.hx
+@@ -577,6 +577,108 @@ private typedef Probe = {
+ 		);
+ 	}
+ 
++	/**
++	 * An array literal typed as a value of its own is an array whatever its elements are, one no type is known for, an empty
++	 * one and a comprehension included, and has no source where its elements give no one type (4.3.7: `[]` is
++	 * `Array<Unknown<0>>`).
++	 */
++	@:pin('control')
++	@:killer('M-COMPOSED-ARRAY-NOMINAL')
++	@:killer('M-COMPOSED-NESTED-MAP')
++	public function testAnArrayLiteralOfAnyElementsIsAnArray(): Void {
++		for (literal in [
++			"[null, 'x']",
++			'[]',
++			'([null])',
++			'[unknown(), 1]',
++			'[for (i in 0...3) i]',
++			"[['k' => 1], null]"
++		]) Assert.equals('Array', nominalIn(holding(literal), 'probe'), literal);
++		Assert.isNull(sourceIn(holding('[]'), 'probe'), 'with no source: its element is a monomorph');
++	}
++
++	/** A literal of map entries, a comprehension yielding one, and a literal a type is expected of are no array of their own. */
++	@:pin('control')
++	@:killer('M-COMPOSED-MAP-IS-ARRAY')
++	@:killer('M-COMPOSED-MAP-COMPREHENSION')
++	@:killer('M-COMPOSED-ARRAY-EXPECTED')
++	public function testAMapLiteralIsNotAnArray(): Void {
++		for (literal in [
++			"['k' => 1]",
++			"[null, 'k' => 1]",
++			'[for (i in 0...3) i => 1]',
++			'[for (i in 0...3) if (i > 1) i => 1]',
++			'[for (i in 0...3) { trace(i); i => 1; }]',
++			"[#if js 'k' => 1 #end]"
++		]) Assert.isNull(nominalIn(holding(literal), 'probe'), literal);
++		Assert.isNull(nominalIn('class C {\n\tfunction probe(): Map<String, Int> return [];\n}\n', 'probe'), 'a map is expected');
++	}
++
++	/**
++	 * A field of an anonymous structure written in place is of the type the structure writes for it, an optional one
++	 * nullable, whether the structure is the path's root or one of its links; an untyped local holds the structure its
++	 * literal makes.
++	 */
++	@:pin('control')
++	@:killer('M-PATHWALK-STRUCTURE')
++	@:killer('M-PATHWALK-STRUCTURE-OPTIONAL')
++	@:killer('M-PATHWALK-WRAPPER-UNSET')
++	@:killer('M-INDEX-PATHS-WRAPPER-UNSET')
++	public function testAFieldOfAStructureWrittenInPlaceIsOfItsWrittenType(): Void {
++		final text: String = 'package p;\n\nclass C {\n\tvar own: { xs: Array<Int>, c: C };\n\tfunction probeRoot(o: { xs: Array<Int> }) '
++			+ 'return o.xs;\n\tfunction probeOptional(o: { ?xs: Array<Int> }) return o.xs;\n\tfunction probeNested(o: { ?sub: {'
++			+ ' xs: Array<Int> } }) return o.sub.xs;\n\tfunction probeLink() return own.c.own.xs;\n\tfunction probeLocal() {\n'
++			+ '\t\tfinal o = { xs: [1] };\n\t\treturn o.xs;\n\t}\n\tfunction probeMissing(o: { xs: Array<Int> }) return o.ys;\n'
++			+ '\tfunction probeConditional(o: { xs: #if js Array<Int> #else List<Int> #end }) return o.xs;\n}\n';
++		Assert.equals('Array<Int>', sourceIn(text, 'probeRoot'), 'the root');
++		Assert.equals('Null<Array<Int>>', sourceIn(text, 'probeOptional'), 'an optional field');
++		Assert.equals('Array<Int>', sourceIn(text, 'probeNested'), 'a structure in a structure, its wrapper peeled');
++		Assert.equals('Array<Int>', sourceIn(text, 'probeLink'), 'through a declared type and back');
++		Assert.equals('Array<Int>', sourceIn(text, 'probeLocal'), 'a local holding a literal');
++		Assert.isNull(sourceIn(text, 'probeMissing'), 'a field the structure does not write');
++		Assert.isNull(sourceIn(text, 'probeConditional'), 'a field of no one type');
++		final walked: String -> Null<String> = field ->
++			probeIn(text, 'probeRoot')
++				.index.paths.resolveGenericPathFinalMemberTypeSource(
++					'p/C.hx', '{ xs: #if js Array<Int> #else List<Int> #end, n: Int }', [field]
++				);
++		Assert.isNull(walked('xs'), 'nor does the walk started at the structure answer it');
++		Assert.equals('Int', walked('n'), 'a field beside it stays readable');
++	}
++
++	/**
++	 * A structure another file writes is read as the asking file spells it: its names resolve where it is written, its
++	 * declaring type's parameters are the receiver's arguments.
++	 */
++	@:pin('control')
++	@:killer('M-PATHWALK-STRUCTURE-SPELLING')
++	public function testAStructureWrittenInAnotherFileKeepsItsNames(): Void {
++		final text: String = 'package p;\n\nimport q.Box;\n\nclass Item {}\n\nclass C {\n\tvar b: Box<Item>;\n'
++			+ '\tfunction probeOwn() return b.o.own;\n\tfunction probeArgs() return b.o.args;\n}\n';
++		final others: Array<{ file: String, source: String }> = [
++			{ file: 'q/Box.hx', source: 'package q;\n\nclass Box<T> {\n\tpublic var o: { own: Item, args: Array<T> };\n}\n' },
++			{ file: 'q/Item.hx', source: 'package q;\n\nclass Item {}\n' }
++		];
++		Assert.equals('q.Item', sourceAmong(text, others, 'probeOwn'), 'the other file\'s `Item`');
++		Assert.equals('Array<Item>', sourceAmong(text, others, 'probeArgs'), 'the argument, this file\'s `Item`');
++	}
++
++	/** The plain walk, whose callers read its null as a refusal, passes through no structure written in place. */
++	@:pin('control')
++	@:killer('M-PATHWALK-STRUCTURE-PLAIN')
++	public function testThePlainWalkStopsAtAStructureWrittenInPlace(): Void {
++		final index: SymbolIndex = probeIn(
++			'package p;\n\nclass Box<T> {\n\tpublic var item: T;\n}\n\nclass C {\n\tvar own: { xs: Array<Int> };\n'
++			+ '\tfunction probe() return own;\n}\n',
++			'probe'
++		).index;
++		Assert.isNull(index.paths.resolvePathFinalMemberTypeSource('p/C.hx', 'C', ['own', 'xs']));
++		Assert.equals('Array<Int>', index.paths.resolveGenericPathFinalMemberTypeSource('p/C.hx', 'C', ['own', 'xs']));
++		Assert.isNull(index.paths.resolvePathFinalMemberTypeSource('p/C.hx', '{ xs: Array<Int> }', ['xs']), 'nor starts at one');
++		Assert.isNull(index.paths.resolvePathFinalMemberTypeSource('p/C.hx', 'Box<Int>', ['item']), 'it starts at a name alone');
++		Assert.equals('Int', index.paths.resolveGenericPathFinalMemberTypeSource('p/C.hx', 'Box<Int>', ['item']));
++	}
++
+ 	/**
+ 	 * A bare local an assignment reaches is reassigned; one assigned nowhere is not, nor one whose same-named inner local
+ 	 * takes the assignment, nor a node that is no identifier.
+@@ -677,4 +779,9 @@ private typedef Probe = {
+ 		return node.children.findMap(c -> c.kind == 'ReturnStmt' ? c : nestedReturn(c));
+ 	}
+ 
++	/** A module whose function `probe` returns a local written with no type and initialised by `literal`. */
++	private static function holding(literal: String): String {
++		return 'class C {\n\tfunction probe() {\n\t\tfinal held = $literal;\n\t\treturn held;\n\t}\n}\n';
++	}
++
+ }
+diff --git a/test/unit/query/TypeSyntaxTest.hx b/test/unit/query/TypeSyntaxTest.hx
+index 19761b8cb..124895ba7 100644
+--- a/test/unit/query/TypeSyntaxTest.hx
++++ b/test/unit/query/TypeSyntaxTest.hx
+@@ -74,6 +74,18 @@ import anyparse.query.TypeSyntax;
+ 		}
+ 	}
+ 
++	/** `@:optional` makes a field optional as `?` does, and no other annotation does. */
++	@:pin('control')
++	@:killer('M-TYPE-SYNTAX-OPTIONAL-META')
++	public function testAnAnnotatedStructureFieldIsOptional(): Void {
++		switch PLUGIN.typeSyntax('{ @:optional var a: Int; @:keep var b: Int; @:optional final c: Int; }')?.shape {
++			case Structure(fields):
++				Assert.same([true, false, true], [ for (f in fields) f.optional ]);
++			case _:
++				Assert.fail('not a structure');
++		}
++	}
++
+ 	public function testAnIntersectionArgumentListsItsMembers(): Void {
+ 		final args: Array<TypeSyntax> = switch PLUGIN.typeSyntax('EitherType<A & B, C>')?.shape {
+ 			case Nominal(_, args): args;
+-- 
+2.43.0
+

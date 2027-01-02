@@ -1,0 +1,20 @@
+build          passed    133.5s
+arms           passed    298.1s  77 not run: killed at the last gate, untouched since; 26 tracks: 26 killed, 0 survived, 0 mismatch, 0 error (M-PAC-ANY-RECEIVER, M-PAC-VALUE-RECEIVER, M-TYPE-SYNTAX-OPTIONAL-META, M-OPAQUE-REGION-HAND-LIST, M-AND-OPERATOR-TEXT-STALE, M-CONSTRUCTOR-NAME-PADDED, …); kill run held 1 thread
+suite          passed   2604.3s  27240 tests / 499972 assertions / 0F / 0E, 1 shard(s); whole suite — src/anyparse/grammar/haxe/HxTypeSyntax.hx is under src/anyparse/grammar/, 46 too…
+lists          passed      3.7s  classes 2055 (+1) pins 10601 (+15) arms 10455 (+13) claims 280 dead 0 bases 6  waited 126s
+corpus         passed      1.4s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   5153.1s  total: 196 mutant(s), 69 killed (1 hung), 65 survived, 0 accepted, 0 equivalent, 59 not compiled, 3 left to an arm, 0 unchecked, 0 error — wall 5142s (plan 21s, reach 3354s, render 27s, build 1512s, runs 228s), thread-seconds 5320 — resumed: 0 verdict(s)
+fmt            passed    275.8s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed   1121.6s  0 new on 2163 file(s)  waited 3376s
+jvm            passed     33.2s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.3s  none configured, declared
+artifacts      passed      0.1s  16 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     23.7s  13 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     91.3s  7 kit(s), 1083 invocations  waited 34s
+typer probes   passed     59.1s  waited 126s
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
