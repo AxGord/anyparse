@@ -1,0 +1,1047 @@
+From f899a69b1b5a326ba706dcd3a04dd2ff767a252b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 11:22:04 +0000
+Subject: [PATCH] metadata before an expression is placed by width under
+ `lineEnds.metadataOther: fit`, one layout whatever line breaks the source had
+
+The separator between an expression's metadata and the expression was the source's own, so one tree had two stable layouts, and a
+parenthesis around the pair opened for the kept break. The chain site (`HxMetaExpr.expr`) now names the knob of a tail that is no
+local variable with `@:fmt(metaLineEndFitTail(...))`, and `WriterMetaLineEndLowering.fitTailJoinExpr` answers under `Fit` by width:
+
+- the expression stays on the metadata's line when that line fits the maximum, else it goes below the metadata. All that follows it
+  on the line counts, a trailing line comment too. An expression that has a line break at any width is measured to that break;
+- several metadata share one line, and one starts a new line only when it passes the maximum itself;
+- a comment between the two or after the metadata's closing bracket, a block after the metadata and every other value of the knob
+  keep the source's break, so the default config writes what it wrote.
+
+A parenthesis around such a pair opens before the pair breaks, and the source's newline after `(` decides nothing
+(`WriterKwRefLowering.annotatedParenShape`, asked through `DocMeasure.breaksAfterHead`). A call whose sole argument is the pair opens
+its own delimiter first.
+
+A list whose one-line layout fitted by its own width glued the pair for good, so the closing brackets after the first one and the
+semicolon passed the maximum. `WrapList` now counts the rest of the line into that fit when an item is such a pair, also where a rule
+of the list names one more line length, below or above the maximum; rules that name two or more count the first closing bracket only.
+A list that its own rule keeps on one line still keeps the pair on it, past the maximum too.
+
+`CollapsePass` rewrote a parenthesis it had committed open inside a hard-flat copy of it too. A method chain of several links on a
+parenthesis too long for its line then printed the opened content at column 0, with or without metadata. A hard-flat region is now
+left as it is.
+
+A statement `if` or `for` whose body ends in its own `;` is another grammar site (`HxMetaStmt`) and keeps the source's break; the
+guide says so.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFewNi9MHdKYohYYnHC
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/decisions.md                             |   2 +
+ docs/guide/formatting.md                      |  36 +++
+ src/anyparse/core/CollapsePass.hx             |   8 +-
+ src/anyparse/core/DocMeasure.hx               |  15 +
+ src/anyparse/format/wrap/WrapList.hx          |  24 +-
+ .../grammar/haxe/HxModuleWriteOptions.hx      |   3 +-
+ src/anyparse/grammar/haxe/meta/HxMetaExpr.hx  |  22 +-
+ src/anyparse/macro/WriterKwRefLowering.hx     |  22 +-
+ .../macro/WriterMetaLineEndLowering.hx        |  79 +++++-
+ test/testkit/arms/anyparse.core.json          |  15 +
+ test/testkit/arms/anyparse.format.wrap.json   |  48 ++++
+ test/testkit/arms/anyparse.macro.json         | 100 ++++++-
+ .../testkit/mutants/anyparse.format.wrap.json |   8 +
+ .../core/DocMeasureBreaksAfterHeadTest.hx     |  41 +++
+ test/unit/format/ExprMetaBreakCollapseTest.hx | 267 ++++++++++++++++++
+ .../unit/format/ParenReceiverChainOpenTest.hx |  38 +++
+ 16 files changed, 701 insertions(+), 27 deletions(-)
+ create mode 100644 test/unit/core/DocMeasureBreaksAfterHeadTest.hx
+ create mode 100644 test/unit/format/ExprMetaBreakCollapseTest.hx
+ create mode 100644 test/unit/format/ParenReceiverChainOpenTest.hx
+
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 7d9f9f6b4..22262dacf 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5786,3 +5786,5 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - deriving `RefShape.andLowerPrecedenceKinds` from this parser alone → it reads `switch (x) {…} && z` and `{…} && z` as an `And`, which Haxe 4.3.7 refuses (`Expected ) or , or :`), so those kinds are listed by the compiler fact, not by the parse → AND-JOIN-IF-SWITCH-OPERAND-BARE
+ - an index target of a map of maps pins `[]` as a declared binding does → Haxe 4.3.7 types the value of an abstract's index write by itself, so `h[k] = []` there is an Array and does not compile; only an Array container types it (IndexWriteLiteral) → MAP-LITERAL-INDEX-TARGET-PINS-TYPE
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
++- Open: metadata above a statement whose body ends in its own `;` (`@:m` newline `if (x) y();`, rule HxMetaStmt) still keeps the source's break under lineEnds.metadataOther: fit; the expression form follows the width. It should read the same knob, in a slice of its own. → FMT-EXPR-META-BREAK-COLLAPSES-WHEN-FITS
++- Open: a list its rule keeps on one line can pass wrapping.maxLineLength: maximum 140, an 84-column target, `t.target = [@:privateAccess source.fieldName, other.fieldName];` is one line of 154 (152 without the metadata). An annotated element follows the list's rule. → FMT-EXPR-META-BREAK-COLLAPSES-WHEN-FITS
+diff --git a/docs/guide/formatting.md b/docs/guide/formatting.md
+index 82e841917..02ed62365 100644
+--- a/docs/guide/formatting.md
++++ b/docs/guide/formatting.md
+@@ -925,6 +925,42 @@ rides the declaration's line. With `fit` on all four keys and `metadataInlineMax
+ Without `metadataInlineMaxLength` every simple metadata without a call is short, whatever its width. A local `var` or
+ `final` keeps the earlier rule: `@:a @:b var x = 1;` puts `@:a @:b` on a line of its own above the `var`.
+ 
++### Metadata on an expression: `lineEnds.metadataOther: fit`
++
++Under `lineEnds.metadataOther: fit` a metadata before an expression (a statement, an argument, the content of a paren) stays on
++the line of its expression when that line fits `wrapping.maxLineLength`, and stands above it when it does not. The line breaks of
++the source decide only in the cases named below. Only the width is asked: a metadata of several arguments shares the line too,
++and the `metadataInlineMax*` and `metadataRunMaxWeight` limits do not apply.
++
++- everything that follows the expression on the line counts: all closing brackets, a separator, the semicolon and a `//` comment.
++  Under call rules that name two or more line lengths besides the maximum, only the first closing bracket counts;
++- an expression that has a line break at any width (a block body, a `switch`) is measured to that break, so its head stays beside
++  the metadata; one that would only wrap because it is long goes below the metadata instead;
++- a list that its own wrapping rule keeps on one line (an array under the built-in rules) keeps the metadata and its expression on
++  that line too, even where the line passes the maximum;
++- several metadata in a row share one line, and the expression goes below the row when it does not fit behind it;
++- a paren, or a call with one argument, that holds the pair opens before the pair is broken;
++- a comment between a metadata and its expression, or after the metadata's closing bracket, keeps the source's break.
++
++```haxe
++// source
++content = (
++	@:nullSafety(Off)
++	(f.content : String)
++).replaceInQuote(name);
++@:privateAccess
++f();
++
++// formatted
++content = (@:nullSafety(Off) (f.content : String)).replaceInQuote(name);
++@:privateAccess f();
++```
++
++A block (`@:privateAccess {`), a statement `if` or `for` whose body ends in its own `;` (`if (a) b();`), a local `static var` or
++`static final` and a `#if` region of statements keep the source's break after the metadata; an object literal goes on the next
++line as it always does; a local `var` answers to `metadataVar`. Every other value of `metadataOther` leaves metadata on expressions
++as written.
++
+ ### A width limit for metadata on the declaration's line: `lineEnds.metadataInlineMaxLength`
+ 
+ An integer, not part of haxe-formatter's schema. Under `fit` — on all four `metadata*` keys and on a local `var` —
+diff --git a/src/anyparse/core/CollapsePass.hx b/src/anyparse/core/CollapsePass.hx
+index 34dada206..c183ea7a9 100644
+--- a/src/anyparse/core/CollapsePass.hx
++++ b/src/anyparse/core/CollapsePass.hx
+@@ -332,7 +332,13 @@ private typedef TaggedAddChain = {
+ 			case _:
+ 		}
+ 		final pair: RewriteRec = rec ?? recPair(decisions, width);
+-		return D.mapChildren(d, insideBroken ? pair.broken : pair.flat);
++		return switch d {
++			// A hard-flat region renders every node in it on its flat side, so a decision the measure render took for the
++			// same node outside it (a chain's receiver stands in both the glued and the seam-broken shape) does not hold
++			// here: committed, its breaks would print as bare newlines and end the first line the chain's own probe measures.
++			case HardFlatten(_): d;
++			case _: D.mapChildren(d, insideBroken ? pair.broken : pair.flat);
++		};
+ 	}
+ 
+ 	/**
+diff --git a/src/anyparse/core/DocMeasure.hx b/src/anyparse/core/DocMeasure.hx
+index da5b7961a..2ddb76e4a 100644
+--- a/src/anyparse/core/DocMeasure.hx
++++ b/src/anyparse/core/DocMeasure.hx
+@@ -1,5 +1,6 @@
+ package anyparse.core;
+ 
++using Lambda;
+ using anyparse.util.Strings;
+ using StringTools;
+ 
+@@ -333,6 +334,20 @@ typedef GluedTernaryTail = {
+ 		return false;
+ 	}
+ 
++	/**
++	 * The one answer to "does this doc set its head apart from its tail by width alone": one of its own separators is a
++	 * space the line's width turns into a hardline, as an annotated expression under a `Fit` metadata policy is written.
++	 * Such an inner opens its paren when the line overflows: in a glued paren the tail would land at the statement's indent.
++	 */
++	public static function breaksAfterHead(d: Doc): Bool {
++		return switch d {
++			case Concat(items): items.exists(breaksAfterHead);
++			case IfResidualLineExceeds(_, Line(brk), Text(_)), IfResidualLineExceeds(_, Concat([Line(brk), _]), Concat([Text(_), _])):
++				D.isHardline(brk);
++			case _: false;
++		};
++	}
++
+ 	/**
+ 	 * True iff `d` contains an `OptHardline` / `OptHardlineSkipAtOpenDelim` /
+ 	 * `OptHardlineSkipBeforeHardline` atom - the three ctors
+diff --git a/src/anyparse/format/wrap/WrapList.hx b/src/anyparse/format/wrap/WrapList.hx
+index 0a4410b90..1947b381f 100644
+--- a/src/anyparse/format/wrap/WrapList.hx
++++ b/src/anyparse/format/wrap/WrapList.hx
+@@ -1494,7 +1494,10 @@ private typedef ResolvedWrapListOptions = {
+ 		// and — since ω-comprehension-fit-measure — every fit-cascade
+ 		// comprehension, whose SOLE rule is exactly that, so it arrives
+ 		// here on every render rather than never.
+-		return WrapBoundary(groupOrRestProbe(choice, groupRestProbe));
++		//
++		// The one-line layout of a list glues a metadata to its expression for good, so the fit that picks it counts all that
++		// follows the list on the line: past the limit the list lets the metadata break instead.
++		return WrapBoundary(groupOrRestProbe(choice, groupRestProbe || items.exists(DocMeasure.breaksAfterHead)));
+ 	}
+ 
+ 	/**
+@@ -1584,11 +1587,16 @@ private typedef ResolvedWrapListOptions = {
+ 	 * `IfWidthExceeds` then an `IfBreak` on the crossed side. `t >
+ 	 * lineWidth`: `col+w>=t` implies `exceeds`, so the valid states are
+ 	 * (∅,no) / (∅,yes) / ({t},yes) → outer `IfBreak` then an inner
+-	 * `IfWidthExceeds` on the exceeds side.
++	 * `IfWidthExceeds` on the exceeds side. When one of `items` is
++	 * an annotated expression, every fit against the line width also
++	 * counts what follows the list on the line, as
++	 * `emitZeroThreshold`'s does.
+ 	 */
+ 	private static function emitOneThreshold(
+-		t: Int, opt: WriteOptions, evalAt: (Bool, Array<Int>) -> WrapMode, shapeAt: (WrapMode, Doc) -> Doc, leadFor: WrapMode -> Doc
++		t: Int, opt: WriteOptions, evalAt: (Bool, Array<Int>) -> WrapMode, shapeAt: (WrapMode, Doc) -> Doc, leadFor: WrapMode -> Doc,
++		items: Array<Doc>
+ 	): Doc {
++		final annotated: Bool = items.exists(DocMeasure.breaksAfterHead);
+ 		if (t < opt.lineWidth) {
+ 			// 3 valid states (col+w<t implies col+w<lineWidth implies !exceeds):
+ 			//   (firing=∅,    exceeds=no)  → modeNN
+@@ -1606,8 +1614,10 @@ private typedef ResolvedWrapListOptions = {
+ 			// IfWidthExceeds picks the column-vs-t answer first; the
+ 			// flat side bypasses the IfBreak entirely (only one
+ 			// valid state below `t`).
+-			final brk: Doc = modeYY == modeYN ? shapeYY : Group(IfBreak(shapeYY, shapeYN));
+-			return WrapBoundary(Group(IfWidthExceeds(t, brk, shapeNN)));
++			final brk: Doc = modeYY == modeYN ? shapeYY : groupOrRestProbe(IfBreak(shapeYY, shapeYN), annotated);
++			// A list narrower than `t` can still pass the line width with what follows it, which only an annotated item asks.
++			final below: Doc = annotated ? GroupWithRestProbe(IfBreak(shapeYY, shapeNN)) : shapeNN;
++			return WrapBoundary(Group(IfWidthExceeds(t, brk, below)));
+ 		}
+ 		// t > lineWidth: 3 valid states (col+w>=t implies col+w>=lineWidth):
+ 		//   (firing=∅,    exceeds=no)  → modeNN
+@@ -1623,7 +1633,7 @@ private typedef ResolvedWrapListOptions = {
+ 		// Outer IfBreak picks exceeds=no/yes; inner IfWidthExceeds
+ 		// further partitions the exceeds=yes side around `t`.
+ 		final brk: Doc = modeNY == modeYY ? shapeYY : Group(IfWidthExceeds(t, shapeYY, shapeNY));
+-		return WrapBoundary(Group(IfBreak(brk, shapeNN)));
++		return WrapBoundary(groupOrRestProbe(IfBreak(brk, shapeNN), annotated));
+ 	}
+ 
+ 	/**
+@@ -4773,7 +4783,7 @@ private typedef ResolvedWrapListOptions = {
+ 			// first, and the brackets break only for a rest with no seam of its own.
+ 			comprehensionFitMeasure ? D.yieldsToRest(zero) : zero;
+ 		} else if (extraThresholds.length == 1)
+-			emitOneThreshold(extraThresholds[0], opt, evalAt, shapeAt, leadFor)
++			emitOneThreshold(extraThresholds[0], opt, evalAt, shapeAt, leadFor, items)
+ 		else
+ 			WrapBoundary(buildThresholdTree(extraThresholds, [], null, leadFlat, leadBreak, evalAt, shapeAt, leadFor));
+ 	}
+diff --git a/src/anyparse/grammar/haxe/HxModuleWriteOptions.hx b/src/anyparse/grammar/haxe/HxModuleWriteOptions.hx
+index 827ce7ffc..8918a5c0a 100644
+--- a/src/anyparse/grammar/haxe/HxModuleWriteOptions.hx
++++ b/src/anyparse/grammar/haxe/HxModuleWriteOptions.hx
+@@ -850,7 +850,8 @@ import anyparse.grammar.haxe.format.HxBetweenImportsLevel;
+ 	 * Line-end policy for the remaining metadata sites: enum constructors, anon fields without a
+ 	 * keyword and a member the `var` / `function` arms do not name (upstream `lineEnds.metadataOther`);
+ 	 * values as on `metadataFunctionLineEnd`. Metadata between a `var` keyword and its name answers to no
+-	 * knob: it stays on the declaration's line.
++	 * knob: it stays on the declaration's line. Metadata before an expression (`HxMetaExpr`) reads `Fit` alone, by the
++	 * width of its line and no other cap; every other value keeps the source's break there.
+ 	 */
+ 	public var metadataOtherLineEnd: MetadataLineEndPolicy = MetadataLineEndPolicy.After;
+ 
+diff --git a/src/anyparse/grammar/haxe/meta/HxMetaExpr.hx b/src/anyparse/grammar/haxe/meta/HxMetaExpr.hx
+index 2dcbeb66d..dfe6c23cc 100644
+--- a/src/anyparse/grammar/haxe/meta/HxMetaExpr.hx
++++ b/src/anyparse/grammar/haxe/meta/HxMetaExpr.hx
+@@ -28,18 +28,14 @@ import anyparse.grammar.haxe.expr.HxExpr;
+  * separator between consecutive Ref fields.
+  *
+  * The `expr` field carries `@:fmt(allmanIndentForCtor('ObjectLit'))`
+- * (slice ω-meta-allman-objectlit) so `@meta { … }` round-trips with
+- * the haxe-formatter convention of placing `{` on its own line at
+- * indent +1: the wrap suppresses the default `_dt(' ')` separator
+- * and emits `Nest(_cols, [Hardline, writeExpr])` when the runtime
+- * value's ctor is `ObjectLit`. The `Nest` bumps the current indent
+- * by one step before the hardline lands, so the value's `{` sits at
+- * `parent + _cols`; the `ObjectLit` writer's own internal nest then
+- * pushes the body to `parent + 2·_cols`. Non-`ObjectLit` ctors fall
+- * through to the inline ` value` layout. The placement is structural,
+- * not configurable — there is no companion knob in `WriteOptions`.
+- * Reusable on any future MetaExpr-style wrapper that gates a
+- * brace-form value on the same Allman convention.
++ * so `@meta { … }` round-trips with the haxe-formatter convention of
++ * placing `{` on its own line at indent +1: an `ObjectLit` value is
++ * written as `Nest(_cols, [Hardline, writeExpr])` in place of the
++ * separator, its own nest pushing the body one step further. The
++ * placement is structural, with no companion knob in `WriteOptions`.
++ *
++ * Between a metadata and a value that is neither a local `var` / `final` nor a block, `metaLineEndFitTail` reads
++ * `metadataOtherLineEnd`: under `Fit` the two share a line when it fits, any other policy keeps the source's break.
+  */
+ @:peg typedef HxMetaExpr = {
+ 
+@@ -47,7 +43,7 @@ import anyparse.grammar.haxe.expr.HxExpr;
+ 
+ 	@:fmt(metaLineEndSimple('metadataIsSimple', 'meta'), metaLineEndInlineMax('metadataInlineMaxLength'))
+ 	@:fmt(inlineSep, allmanIndentForCtor('ObjectLit'), metaLineEndChain('MetaExpr', 'expr'),
+-		metaLineEndIfCtor('expr', 'metadataVarLineEnd', 'VarExpr', 'FinalExpr'))
++		metaLineEndIfCtor('expr', 'metadataVarLineEnd', 'VarExpr', 'FinalExpr'), metaLineEndFitTail('metadataOtherLineEnd', 'BlockExpr'))
+ 	var expr: HxExpr;
+ 
+ }
+diff --git a/src/anyparse/macro/WriterKwRefLowering.hx b/src/anyparse/macro/WriterKwRefLowering.hx
+index ada24d0b4..3f9ddcca4 100644
+--- a/src/anyparse/macro/WriterKwRefLowering.hx
++++ b/src/anyparse/macro/WriterKwRefLowering.hx
+@@ -471,6 +471,7 @@ final class WriterKwRefLowering {
+ 			? macro ($wrapOpenNewlineExpr && anyparse.format.wrap.WrapList.flatLength(_wrapInner) < 0)
+ 			: macro false;
+ 		final opAddSubShape: Expr = opAddSubParenShape(leadDoc);
++		final annotatedShape: Expr = annotatedParenShape(leadDoc);
+ 		// An operator chain that does not fit opens the paren as a container whatever its own width — no `CollapseProbe`,
+ 		// whose fit gate re-glues an inner that cannot be one line — and it co-indents inside, since the paren's own `Nest`
+ 		// already supplies the indent. Under an array or map element the glued side measures the chain's own width behind a
+@@ -528,7 +529,26 @@ final class WriterKwRefLowering {
+ 											_dc([$leadDoc, _wrapInner, _wrapTrail])
+ 										);
+ 			};
+-			anyparse.core.BreakCommits.followBare($innerDoc, _parenShape);
++			anyparse.core.BreakCommits.followBare(
++				$innerDoc, _wrapInner -> anyparse.core.DocMeasure.breaksAfterHead(_wrapInner) ? $annotatedShape : _parenShape(_wrapInner)
++			);
++		};
++	}
++
++	/**
++	 * The expression-paren shape for an annotated inner whose metadata policy is `Fit` (`DocMeasure.breaksAfterHead`), read
++	 * against the same runtime locals as `opAddSubParenShape`. The paren opens before the annotation breaks from its
++	 * expression: its own probe yields to a later construct that breaks by itself, and the one behind the open delimiter
++	 * asks exactly what the annotation's separator asks next. The source's newline after the delimiter decides nothing.
++	 */
++	private static function annotatedParenShape(leadDoc: Expr): Expr {
++		return macro {
++			final _indented: anyparse.core.Doc = _dn(_cols, _dc([_dhl(), _wrapInner]));
++			_dfle(opt.lineWidth + 1, _dc([$leadDoc, _indented, _dhl(), _wrapTrail]), _dc([
++				$leadDoc,
++				_dile(opt.lineWidth + 1, _dc([_indented, _dhl()]), _wrapInner),
++				_wrapTrail
++			]));
+ 		};
+ 	}
+ 
+diff --git a/src/anyparse/macro/WriterMetaLineEndLowering.hx b/src/anyparse/macro/WriterMetaLineEndLowering.hx
+index 71884d835..3cb002df7 100644
+--- a/src/anyparse/macro/WriterMetaLineEndLowering.hx
++++ b/src/anyparse/macro/WriterMetaLineEndLowering.hx
+@@ -62,6 +62,8 @@ typedef FitWeigh = {
+  * declaration's line, the trailing short annotations or a lone one, the declaration's own tail not counted (`0` is no
+  * cap, and so is a site that names none): a run whose joining part weighs more goes one annotation per line, a lone
+  * one to its own, and the short annotations above that part, which join nothing, go one per line whatever they weigh.
++ * `@:fmt(metaLineEndFitTail('<optField>'[, '<Ctor>', …]))` beside a chain names the knob of every other value at its
++ * tail, an expression: `Fit` places it by width, any other policy and a listed constructor keep the source's separator.
+  */
+ @:access(anyparse.macro.WriterCtorPatternLowering, anyparse.macro.WriterLoweringSupport)
+ final class WriterMetaLineEndLowering {
+@@ -74,6 +76,7 @@ final class WriterMetaLineEndLowering {
+ 	private static final WEIGHT_META: String = 'metaLineEndWeight';
+ 	private static final TRIVIA_META: String = ':trivia';
+ 	private static final RUN_MAX_META: String = 'metaLineEndRunMax';
++	private static final FIT_TAIL_META: String = 'metaLineEndFitTail';
+ 
+ 	/**
+ 	 * The runtime locals of a metadata run under its knob `raw`: `_metaFit` is `1` for one simple element, which keeps the
+@@ -279,7 +282,7 @@ final class WriterMetaLineEndLowering {
+ 	 * is the source's own (`sourceSep`). Under `Fit` the outermost link decides for the whole chain (`chainOptExpr` hands its
+ 	 * answer down): a lone simple annotation joins the declaration when the line fits, several simple ones are one group
+ 	 * of soft lines whose closing break stays outside its measure, and a complex one breaks after each. A chain whose
+-	 * tail no arm names is no metadata site: `sourceSep` stands. `writeFnFor` names the writer of a rule: a lone simple
++	 * tail no arm names answers to `fitTailJoinExpr`. `writeFnFor` names the writer of a rule: a lone simple
+ 	 * annotation wider than the field's inline cap is written once more to be measured, and breaks.
+ 	 */
+ 	public static function chainJoinExpr(
+@@ -298,10 +301,15 @@ final class WriterMetaLineEndLowering {
+ 			final ownDoc: Expr = { expr: ECall(macro $i{writeFnFor(fieldRefName(ctx, typePath, simple[1]))}, [own, macro opt]), pos: pos };
+ 			overInlineMaxExpr(field, ownDoc) ?? macro false;
+ 		};
++		final commentHeld: Expr = trivia ? tailCommentExpr(ctx, field, typePath) : macro false;
++		final fitJoin: Expr = fitTailJoinExpr(ctx, field, typePath, fieldAccess, sourceSep, doc, writeFnFor);
++		final tailJoin: Expr = macro ($commentHeld ? _dc([$sourceSep, $doc]) : $fitJoin);
+ 		final decide: Expr = macro {
+ 			final _policy: anyparse.format.MetadataLineEndPolicy = $policy;
+ 			final _link: Bool = $fieldAccess.match($chainPat);
+-			if ((_policy: Int) < 0 || _policy == anyparse.format.MetadataLineEndPolicy.None)
++			if ((_policy: Int) < 0)
++				$tailJoin;
++			else if (_policy == anyparse.format.MetadataLineEndPolicy.None)
+ 				_dc([$sourceSep, $doc]);
+ 			else if (_policy == anyparse.format.MetadataLineEndPolicy.Fit)
+ 				switch opt._metaChain {
+@@ -596,6 +604,57 @@ final class WriterMetaLineEndLowering {
+ 		];
+ 	}
+ 
++	/**
++	 * The separator after one annotation of a chain whose tail no `metaLineEndIfCtor` arm names, an expression: the
++	 * source's own (`sourceSep`), unless the knob of `@:fmt(metaLineEndFitTail('<optField>'[, '<Ctor>', …]))` is `Fit` and
++	 * the tail is none of the constructors it lists. Under `Fit` the width decides alone: the tail keeps the annotation's
++	 * line when that line, measured to its first forced break, fits, and two annotations share a line unless the second
++	 * passes the maximum by itself, so a run too long for its tail stands as one row above it.
++	 */
++	private static function fitTailJoinExpr(
++		ctx: WriterCtorPatternLowering.CtorPatternCtx, field: ShapeNode, typePath: String, fieldAccess: Expr, sourceSep: Expr, doc: Expr,
++		writeFnFor: String -> String
++	): Expr {
++		final bySource: Expr = macro _dc([$sourceSep, $doc]);
++		final args: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, FIT_TAIL_META);
++		if (args == null) return bySource;
++		final pos: Position = Context.currentPos();
++		final chain: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, CHAIN_META);
++		final simple: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, SIMPLE_META);
++		if (args.length == 0 || chain == null || simple == null || simple.length != 2)
++			return Context.fatalError(
++				'WriterLowering: @:fmt($FIT_TAIL_META) expects (optField, Ctor, ...) beside $CHAIN_META and a two-argument '
++				+ '$SIMPLE_META on $typePath',
++				pos
++			);
++		final refName: String = fieldRefName(ctx, typePath, field.annotations[AnnotationKeys.BASE_FIELD_NAME]);
++		final nextMeta: Expr = { expr: EField(macro _mv, simple[1]), pos: pos };
++		final nextDoc: Expr = {
++			expr: ECall(macro $i{writeFnFor(fieldRefName(ctx, typePath, simple[1]))}, [nextMeta, macro opt]),
++			pos: pos
++		};
++		// A tail that is one line flat stands in the probe itself, so an enclosing list that could glue to an opener inside it
++		// sees the break first and opens its own delimiter; one that breaks anyway is measured to that break, past the probe.
++		final byWidth: Expr = {
++			expr: ESwitch(fieldAccess, [{
++				values: [bindFirstArg(ctorPattern(ctx, refName, chain[0]))],
++				expr: macro _dc([
++					_diwe(opt.lineWidth + 1 - anyparse.core.DocMeasure.flatTokenWidth($nextDoc), _dhl(), _dt(' ')),
++					$doc
++				]),
++				guard: null
++			}], macro anyparse.core.DocMeasure.hasForcedBreak($doc)
++				? _dc([_dilr(opt.lineWidth + 1, _dhl(), _dt(' ')), $doc])
++				: _dilr(opt.lineWidth + 1, _dc([_dhl(), $doc]), _dc([_dt(' '), $doc]))),
++			pos: pos
++		};
++		final knob: Expr = WriterLoweringSupport.optFieldAccess(args[0]);
++		final decided: Expr = macro $knob == anyparse.format.MetadataLineEndPolicy.Fit ? $byWidth : $bySource;
++		if (args.length == 1) return decided;
++		final kept: Array<Expr> = [ for (i in 1...args.length) ctorPattern(ctx, refName, args[i]) ];
++		return { expr: ESwitch(macro _tail, [{ values: kept, expr: bySource, guard: null }], decided), pos: pos };
++	}
++
+ 	/** Whether the written `doc` of one annotation is wider than the cap `field` names, or `null` when it names none. */
+ 	private static function overInlineMaxExpr(field: ShapeNode, doc: Expr): Null<Expr> {
+ 		final knob: Null<String> = MetaInspect.fmtReadString(field, INLINE_MAX_META);
+@@ -702,5 +761,21 @@ final class WriterMetaLineEndLowering {
+ 		return test;
+ 	}
+ 
++	/**
++	 * Whether the annotation before a chain's tail ends in a comment of its own, one after its closing bracket on the same
++	 * line: that comment belongs to the annotation, so the gap after it reads empty. `macro false` on a field whose tail is
++	 * not placed by width.
++	 */
++	private static function tailCommentExpr(ctx: WriterCtorPatternLowering.CtorPatternCtx, field: ShapeNode, typePath: String): Expr {
++		final simple: Null<Array<String>> = MetaInspect.fmtReadStringArgs(field, SIMPLE_META);
++		final rule: Null<ShapeNode> = ctx.shape.rules[typePath];
++		if (rule == null || simple == null || simple.length != 2 || MetaInspect.fmtReadStringArgs(field, FIT_TAIL_META) == null)
++			return macro false;
++		final annotation: Null<ShapeNode> = rule.children.find(c -> c.annotations[AnnotationKeys.BASE_FIELD_NAME] == simple[1]);
++		final tailFn: Null<Expr> = annotation == null ? null : TriviaTailRehome.fnRefFor(annotation, ctx.shape.root, true);
++		final access: Expr = { expr: EField(macro value, simple[1]), pos: Context.currentPos() };
++		return tailFn == null ? macro false : macro $tailFn($access) != null;
++	}
++
+ }
+ #end
+diff --git a/test/testkit/arms/anyparse.core.json b/test/testkit/arms/anyparse.core.json
+index 88b709688..adf580183 100644
+--- a/test/testkit/arms/anyparse.core.json
++++ b/test/testkit/arms/anyparse.core.json
+@@ -1307,6 +1307,21 @@
+ 			"find": "Buffer.allocUnsafeSlow(deflated.length)",
+ 			"replace": "Buffer.allocUnsafe(deflated.length)",
+ 			"note": "a sealed block is cut from the buffer pool and keeps its whole slab, so the packed texts take the memory of the texts themselves"
++		},
++		{
++			"name": "M-COLLAPSE-HARD-FLAT-REWRITTEN",
++			"type": "anyparse.core.CollapsePass",
++			"method": "rewriteUnmemoized",
++			"find": "case HardFlatten(_): d;",
++			"replace": "",
++			"note": "a paren committed open is opened inside a hard-flat copy of itself too, where its breaks print as bare newlines"
++		},
++		{
++			"name": "M-BREAKS-AFTER-HEAD-NEVER",
++			"type": "anyparse.core.DocMeasure",
++			"method": "breaksAfterHead",
++			"force": "false",
++			"note": "an annotated expression written by width is no longer told from any other inner, so its paren takes the plain shape"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.format.wrap.json b/test/testkit/arms/anyparse.format.wrap.json
+index 319ed6c11..8a6d2a687 100644
+--- a/test/testkit/arms/anyparse.format.wrap.json
++++ b/test/testkit/arms/anyparse.format.wrap.json
+@@ -1424,6 +1424,54 @@
+ 			"find": "if (breaks(d)) return false;",
+ 			"replace": "",
+ 			"note": "a conditional region written over several lines takes the next operand on its closing marker"
++		},
++		{
++			"name": "M-WRAP-ANNOTATED-REST-IGNORED",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitZeroThreshold",
++			"find": "groupRestProbe || items.exists(DocMeasure.breaksAfterHead)",
++			"replace": "groupRestProbe",
++			"note": "a list around an annotated expression fits by its own width alone, so the closers after it pass the maximum"
++		},
++		{
++			"name": "M-WRAP-ANNOTATED-THRESHOLD-REST-IGNORED",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitOneThreshold",
++			"find": "groupOrRestProbe(IfBreak(brk, shapeNN), annotated)",
++			"replace": "Group(IfBreak(brk, shapeNN))",
++			"note": "under a rule that names a line length above the maximum, a list around an annotated expression fits by its own width alone, so the closers after it pass the maximum"
++		},
++		{
++			"name": "M-WRAP-ANNOTATED-BELOW-THRESHOLD-UNASKED",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitOneThreshold",
++			"find": "annotated ? GroupWithRestProbe(IfBreak(shapeYY, shapeNN)) : shapeNN",
++			"replace": "shapeNN",
++			"note": "a list narrower than the line length its rule names stays on one line unasked, though the closers after an annotated expression pass the maximum"
++		},
++		{
++			"name": "M-WRAP-ANNOTATED-LOW-THRESHOLD-REST-IGNORED",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitOneThreshold",
++			"find": "groupOrRestProbe(IfBreak(shapeYY, shapeYN), annotated)",
++			"replace": "Group(IfBreak(shapeYY, shapeYN))",
++			"note": "under a rule that names a line length below the maximum, a list around an annotated expression fits by its own width alone, so the closers after it pass the maximum"
++		},
++		{
++			"name": "M-WRAP-PLAIN-LIST-COUNTS-REST",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitOneThreshold",
++			"find": "final annotated: Bool = items.exists(DocMeasure.breaksAfterHead);",
++			"replace": "final annotated: Bool = true;",
++			"note": "a list without metadata counts what follows it on the line too, so a call that fits by its own width breaks for the closers after it"
++		},
++		{
++			"name": "M-WRAP-LOW-THRESHOLD-AS-OVERFLOW",
++			"type": "anyparse.format.wrap.WrapList",
++			"method": "emitOneThreshold",
++			"find": "modeYY == modeYN ? shapeYY",
++			"replace": "true ? shapeYY",
++			"note": "a list between the line length its rule names and the maximum takes the layout of a list past the maximum"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.macro.json b/test/testkit/arms/anyparse.macro.json
+index fdbc811cb..1bd3ee2c9 100644
+--- a/test/testkit/arms/anyparse.macro.json
++++ b/test/testkit/arms/anyparse.macro.json
+@@ -2453,7 +2453,7 @@
+ 			"name": "M-META-CHAIN-NO-SOURCE",
+ 			"type": "anyparse.macro.WriterMetaLineEndLowering",
+ 			"method": "chainJoinExpr",
+-			"find": "if ((_policy: Int) < 0 || _policy == anyparse.format.MetadataLineEndPolicy.None)\n\t\t\t\t_dc([$sourceSep, $doc]);\n\t\t\telse if (",
++			"find": "if ((_policy: Int) < 0)\n\t\t\t\t$tailJoin;\n\t\t\telse if (_policy == anyparse.format.MetadataLineEndPolicy.None)\n\t\t\t\t_dc([$sourceSep, $doc]);\n\t\t\telse if (",
+ 			"replace": "if (",
+ 			"note": "an annotation chain whose tail is no var takes the None policy, so an own-line @doc before an array element joins its element"
+ 		},
+@@ -3944,7 +3944,7 @@
+ 			"name": "M-META-NONE-CHAIN-JOINS",
+ 			"type": "anyparse.macro.WriterMetaLineEndLowering",
+ 			"method": "chainJoinExpr",
+-			"find": "if ((_policy: Int) < 0 || _policy == anyparse.format.MetadataLineEndPolicy.None)",
++			"find": "if ((_policy: Int) < 0)\n\t\t\t\t$tailJoin;\n\t\t\telse if (_policy == anyparse.format.MetadataLineEndPolicy.None)",
+ 			"replace": "if ((_policy: Int) < 0)",
+ 			"note": "a local var chain under None no longer takes the source separator, so its entries break by the AfterLast rule"
+ 		},
+@@ -5090,6 +5090,102 @@
+ 			"find": "words.fold(",
+ 			"replace": "words.slice(0, 1).fold(",
+ 			"note": "only the first word of a list is stepped over, so an else-if branch after an empty one hides the label behind it"
++		},
++		{
++			"name": "M-EXPR-META-BLOCK-PLACED",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "if (args.length == 1) return decided;",
++			"replace": "if (args.length > 0) return decided;",
++			"note": "a block after a metadata is placed by width instead of by the source"
++		},
++		{
++			"name": "M-EXPR-META-FIT-ANY-POLICY",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "$knob == anyparse.format.MetadataLineEndPolicy.Fit ? $byWidth : $bySource",
++			"replace": "$byWidth",
++			"note": "metadata before an expression is placed by width under every policy of its knob, so the default config moves"
++		},
++		{
++			"name": "M-EXPR-META-FIT-UNREAD",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "$knob == anyparse.format.MetadataLineEndPolicy.Fit ? $byWidth : $bySource",
++			"replace": "$bySource",
++			"note": "metadata before an expression follows the source's line break under Fit too"
++		},
++		{
++			"name": "M-EXPR-META-LIMIT-OFF-BY-ONE",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": ": _dilr(opt.lineWidth + 1, _dc([_dhl(), $doc]), _dc([_dt(' '), $doc]))",
++			"replace": ": _dilr(opt.lineWidth + 0, _dc([_dhl(), $doc]), _dc([_dt(' '), $doc]))",
++			"note": "a metadata and an expression that end exactly at the maximum break apart"
++		},
++		{
++			"name": "M-EXPR-META-PAREN-AS-ANY",
++			"type": "anyparse.macro.WriterKwRefLowering",
++			"method": "kwRefWrapHardFlatten",
++			"find": "anyparse.core.DocMeasure.breaksAfterHead(_wrapInner) ? $annotatedShape : _parenShape(_wrapInner)",
++			"replace": "_parenShape(_wrapInner)",
++			"note": "a paren around an annotated expression takes the plain shape, which reads the source's newline after the delimiter"
++		},
++		{
++			"name": "M-EXPR-META-OWN-COMMENT-IGNORED",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "chainJoinExpr",
++			"find": "trivia ? tailCommentExpr(ctx, field, typePath) : macro false",
++			"replace": "macro false",
++			"note": "a block comment after the closing bracket of a metadata no longer holds the source's break before the expression"
++		},
++		{
++			"name": "M-EXPR-META-PAREN-INNER-PROBE-OFF",
++			"type": "anyparse.macro.WriterKwRefLowering",
++			"method": "annotatedParenShape",
++			"find": "_dile(opt.lineWidth + 1, _dc([_indented, _dhl()]), _wrapInner)",
++			"replace": "_wrapInner",
++			"note": "a paren whose own probe yields to the method chain after it stays glued while the metadata inside it breaks"
++		},
++		{
++			"name": "M-EXPR-META-ROW-BREAKS",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "_diwe(opt.lineWidth + 1 - anyparse.core.DocMeasure.flatTokenWidth($nextDoc), _dhl(), _dt(' '))",
++			"replace": "_dhl()",
++			"note": "two metadata before an expression never share a line"
++		},
++		{
++			"name": "M-EXPR-META-ROW-GLUES",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "_diwe(opt.lineWidth + 1 - anyparse.core.DocMeasure.flatTokenWidth($nextDoc), _dhl(), _dt(' '))",
++			"replace": "_dt(' ')",
++			"note": "a metadata too long for the line of the one before it stays on that line"
++		},
++		{
++			"name": "M-EXPR-META-TAIL-ALWAYS-IN-PROBE",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "macro anyparse.core.DocMeasure.hasForcedBreak($doc)",
++			"replace": "macro false",
++			"note": "an expression that breaks anyway is measured whole, so its head leaves the metadata line"
++		},
++		{
++			"name": "M-EXPR-META-TAIL-NEVER-BREAKS",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": ": _dilr(opt.lineWidth + 1, _dc([_dhl(), $doc]), _dc([_dt(' '), $doc]))",
++			"replace": ": _dc([_dt(' '), $doc])",
++			"note": "an expression too long for its metadata line stays on it"
++		},
++		{
++			"name": "M-EXPR-META-TAIL-OUTSIDE-PROBE",
++			"type": "anyparse.macro.WriterMetaLineEndLowering",
++			"method": "fitTailJoinExpr",
++			"find": "macro anyparse.core.DocMeasure.hasForcedBreak($doc)",
++			"replace": "macro true",
++			"note": "the expression stands past the separator's probe, so a call glues its sole argument and breaks after the metadata inside it"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/mutants/anyparse.format.wrap.json b/test/testkit/mutants/anyparse.format.wrap.json
+index d387bb320..775be6d8c 100644
+--- a/test/testkit/mutants/anyparse.format.wrap.json
++++ b/test/testkit/mutants/anyparse.format.wrap.json
+@@ -18,6 +18,14 @@
+ 			"site": "GtEq:0",
+ 			"hash": "081871528b95093dae4aace91ec938be",
+ 			"reason": "a run of width 0 is an operand whose text ends at a line break, which no expression writes, so >= 0 and > 0 answer alike"
++		},
++		{
++			"type": "anyparse.format.wrap.WrapList",
++			"member": "emitOneThreshold",
++			"operator": "condition-false",
++			"site": "Ternary:0",
++			"hash": "f57e036866c63b478450c54105ec6a6f",
++			"reason": "equivalent: the cut builds a group choosing between shapeYY and shapeYN where modeYY == modeYN; equal modes give equal shapes (shapeAt reads the mode alone), so either side of the choice prints the same text"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/core/DocMeasureBreaksAfterHeadTest.hx b/test/unit/core/DocMeasureBreaksAfterHeadTest.hx
+new file mode 100644
+index 000000000..415a55ece
+--- /dev/null
++++ b/test/unit/core/DocMeasureBreaksAfterHeadTest.hx
+@@ -0,0 +1,41 @@
++package unit.core;
++
++import anyparse.core.Doc;
++import anyparse.core.DocMeasure;
++
++/** `DocMeasure.breaksAfterHead`: which docs set their head apart from their tail by a break the line's width decides. */
++@:nullSafety(Strict) final class DocMeasureBreaksAfterHeadTest extends Test {
++
++	private static final HARDLINE: Doc = Line('\n');
++
++	public function new(): Void {
++		super();
++	}
++
++	/** Both spellings of the separator are seen, the one that carries the tail in its sides included, at any depth of a `Concat`. */
++	@:pin('control')
++	@:killer('M-BREAKS-AFTER-HEAD-NEVER')
++	public function testASpaceTheWidthTurnsIntoAHardlineIsSeen(): Void {
++		final tail: Doc = Text('f()');
++		for (separator in [
++			IfResidualLineExceeds(61, HARDLINE, Text(' ')),
++			IfResidualLineExceeds(61, Concat([HARDLINE, tail]), Concat([Text(' '), tail]))
++		]) {
++			Assert.isTrue(DocMeasure.breaksAfterHead(separator));
++			Assert.isTrue(DocMeasure.breaksAfterHead(Concat([Text('@:m'), Concat([separator, tail])])));
++		}
++	}
++
++	/** A forced break, a soft line and a separator inside a nested region belong to another layout. */
++	public function testAnyOtherBreakIsNot(): Void {
++		final separator: Doc = IfResidualLineExceeds(61, HARDLINE, Text(' '));
++		for (other in [
++			Empty,
++			Concat([Text('@:m'), HARDLINE, Text('f()')]),
++			IfResidualLineExceeds(61, Line(' '), Text(' ')),
++			IfLineExceeds(61, HARDLINE, Text(' ')),
++			Nest(1, separator)
++		]) Assert.isFalse(DocMeasure.breaksAfterHead(other));
++	}
++
++}
+diff --git a/test/unit/format/ExprMetaBreakCollapseTest.hx b/test/unit/format/ExprMetaBreakCollapseTest.hx
+new file mode 100644
+index 000000000..a99415f0b
+--- /dev/null
++++ b/test/unit/format/ExprMetaBreakCollapseTest.hx
+@@ -0,0 +1,267 @@
++package unit.format;
++
++import unit.grammar.haxe.HxWriteFixture;
++import unit.grammar.haxe.HxWriteOptionsKit;
++
++/**
++ * Metadata on an expression under `lineEnds.metadataOther: fit`: the width alone decides whether it shares the line of its
++ * expression, so one tree has one layout whatever line breaks its source had. Every expected shape is also a fix-point.
++ */
++@:nullSafety(Strict) final class ExprMetaBreakCollapseTest extends Test {
++
++	private static final WRAPPING: String = '"wrapping": {"maxLineLength": 60, "callParameter": {"defaultWrap": '
++		+ '"fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}';
++
++	private static final FIT: String = '{$WRAPPING, "lineEnds": {"metadataOther": "fit"}}';
++
++	/** The built-in wrapping under the same maximum: a call never opens its own parenthesis and an array stays on one line. */
++	private static final FIT_BUILT_IN_WRAPPING: String = '{"wrapping": {"maxLineLength": 60}, "lineEnds": {"metadataOther": "fit"}}';
++
++	public function new(): Void {
++		super();
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-FIT-UNREAD')
++	public function testAFittingPairInAParenIsOneLine(): Void {
++		assertOneLayout('a = (@:m(Off) (b : T)).first(c, d).second(c, d);', ['a = (\n@:m(Off)\n(b : T)\n).first(c, d).second(c, d);']);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-FIT-UNREAD')
++	public function testAStatementCallJoinsItsMetadata(): Void {
++		assertOneLayout('@:privateAccess f();', ['@:privateAccess\nf();']);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-FIT-UNREAD')
++	public function testAnArgumentJoinsItsMetadata(): Void {
++		assertOneLayout('g(@:m x, y);', ['g(@:m\nx, y);', 'g(\n@:m\nx,\ny\n);']);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-PAREN-AS-ANY')
++	public function testAnOverflowingParenOpensBeforeThePairBreaks(): Void {
++		assertOneLayout('a = (\n\t\t\t@:m(Off) (bbbbbbbbbbbbbbbb : String)\n\t\t).first(c, d).second(c, d);', [
++			'a = (@:m(Off) (bbbbbbbbbbbbbbbb : String)).first(c, d).second(c, d);',
++			'a = (@:m(Off)\n(bbbbbbbbbbbbbbbb : String)).first(c, d).second(c, d);'
++		]);
++		assertOneLayout('a = (\n\t\t\t@:m(Off)\n\t\t\tg(bbbbbbbbbbbbbb, cccccccccccc, dddddddd, e)\n\t\t).first(c, d).second(c, d);', [
++			'a = (@:m(Off) g(bbbbbbbbbbbbbb, cccccccccccc, dddddddd, e)).first(c, d).second(c, d);'
++		]);
++	}
++
++	/** One column past the maximum the method chain after the paren reads as fitting, so the paren asks the metadata's own question. */
++	@:pin('control')
++	@:killer('M-EXPR-META-PAREN-INNER-PROBE-OFF')
++	public function testAParenOneColumnPastTheMaximumOpens(): Void {
++		assertOneLayout(
++			'a = (\n\t\t\t@:m(Off) (b : String)\n\t\t).first(c, d).second(c, d);', ['a = (@:m(Off) (b : String)).first(c, d).second(c, d);']
++		);
++	}
++
++	/** An expression that breaks anyway keeps its paren glued or opens it by width, not by the source's newline after `(`. */
++	@:pin('control')
++	@:killer('M-EXPR-META-PAREN-AS-ANY')
++	public function testAMultiLineExpressionInAParenIgnoresTheSourceNewline(): Void {
++		assertOneLayout(
++			'a = (@:m if (b) c else {\n\t\t\td;\n\t\t});', ['a = (\n@:m\nif (b) c else {\nd;\n}\n);', 'a = (@:m\nif (b) c else {\nd;\n});']
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-TAIL-NEVER-BREAKS')
++	public function testATooLongPairPutsTheMetadataOnItsOwnLine(): Void {
++		assertOneLayout('@:m(Off)\n\t\th(${run(45)});', ['@:m(Off) h(${run(45)});']);
++	}
++
++	/** The writer that keeps no source newline places the pair by the same width. */
++	@:pin('control')
++	@:killer('M-EXPR-META-TAIL-NEVER-BREAKS')
++	public function testThePlainWriterPlacesThePairByWidthToo(): Void {
++		for (statement in ['@:m(Off) h(${run(39)});', '@:m(Off)\n\t\th(${run(45)});'])
++			Assert.equals(wrapped(statement), HxWriteFixture.plainWrite(wrapped(statement), HxWriteOptionsKit.strictJson(FIT)));
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-LIMIT-OFF-BY-ONE')
++	public function testAPairOfExactlyTheMaximumFits(): Void {
++		assertOneLayout('@:m(Off) h(${run(39)});', ['@:m(Off)\nh(${run(39)});']);
++		assertOneLayout('@:m(Off)\n\t\th(${run(40)});', ['@:m(Off) h(${run(40)});']);
++	}
++
++	/** A sole argument too long beside its metadata opens the call, never the call inside it. */
++	@:pin('control')
++	@:killer('M-EXPR-META-TAIL-OUTSIDE-PROBE')
++	public function testATooLongSoleArgumentOpensItsOwnCall(): Void {
++		assertOneLayout('g(\n\t\t\t@:m(Off)\n\t\t\th(bbbbbbbbbbbbb, ccccccccccccc, ddddddddddddd)\n\t\t);', [
++			'g(@:m(Off) h(bbbbbbbbbbbbb, ccccccccccccc, ddddddddddddd));',
++			'g(@:m(Off)\nh(bbbbbbbbbbbbb, ccccccccccccc, ddddddddddddd));'
++		]);
++	}
++
++	/** An expression that breaks anyway is measured to its first break: its head shares the metadata's line. */
++	@:pin('control')
++	@:killer('M-EXPR-META-TAIL-ALWAYS-IN-PROBE')
++	public function testAMultiLineExpressionKeepsItsHeadOnTheMetadataLine(): Void {
++		final config: String = '{$WRAPPING, "lineEnds": {"metadataOther": "fit"}, "sameLine": {"expressionIf": "next"}}';
++		final expected: String = 'return @:m(Off) if (b)\n\t\t\t${run(20)}\n\t\telse\n\t\t\t${run(25)};';
++		assertKept(expected, config);
++		Assert.equals(wrapped(expected), written('return @:m(Off)\nif (b)\n${run(20)}\nelse\n${run(25)};', config));
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-ROW-BREAKS')
++	public function testSeveralMetadataShareOneLineWithTheirExpression(): Void {
++		assertOneLayout('@:m(1) @:n h();', ['@:m(1)\n@:n\nh();', '@:m(1) @:n\nh();', '@:m(1)\n@:n h();']);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-ROW-BREAKS')
++	public function testARowTooLongForItsExpressionStandsAboveIt(): Void {
++		assertOneLayout('@:m(1) @:n\n\t\th(${run(40)});', ['@:m(1) @:n h(${run(40)});', '@:m(1)\n@:n\nh(${run(40)});']);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-ROW-GLUES')
++	public function testAMetadataPastTheMaximumStartsALine(): Void {
++		assertOneLayout('@:${run(25)}\n\t\t@:${run(25)} h();', ['@:${run(25)} @:${run(25)} h();', '@:${run(25)}\n@:${run(25)}\nh();']);
++	}
++
++	@:pin('control')
++	@:killer('M-META-EXPR-GAP-COMMENT-DROPPED')
++	public function testACommentAfterTheMetadataKeepsTheBreak(): Void {
++		assertKept('@:m\n\t\t// c\n\t\tf();');
++		assertKept('@:m // c\n\t\tf();');
++		assertKept('@:m(1) // c\n\t\tf();');
++	}
++
++	/** A comment after the closing bracket of a metadata is the metadata's own, and holds the break after it like one in the gap. */
++	@:pin('control')
++	@:killer('M-EXPR-META-OWN-COMMENT-IGNORED')
++	public function testABlockCommentAfterAMetadataWithArgumentsKeepsTheBreak(): Void {
++		assertKept('@:m(1) /* c */\n\t\tf();');
++		assertKept('@:m(1) /* c */\n\t\t@:n f();');
++		assertKept('@:n @:m(1) /* c */\n\t\tf();');
++		assertKept('@:m(1) /* c */ f();');
++	}
++
++	/** A line comment that closes the line counts into its width. */
++	@:pin('control')
++	@:killer('M-EXPR-META-TAIL-NEVER-BREAKS')
++	public function testATrailingLineCommentCountsIntoTheLine(): Void {
++		assertOneLayout('@:m f(); // ${run(40)}', ['@:m\nf(); // ${run(40)}']);
++		assertOneLayout('@:m\n\t\tf(); // ${run(41)}', ['@:m f(); // ${run(41)}']);
++	}
++
++	/** Every closing bracket and the semicolon after the expression count into the line, where no call opens its parenthesis. */
++	@:pin('control')
++	@:killer('M-WRAP-ANNOTATED-THRESHOLD-REST-IGNORED')
++	public function testEveryCloserOfANestedCallCountsIntoTheLine(): Void {
++		assertClosersCount(FIT_BUILT_IN_WRAPPING);
++	}
++
++	/** The same count where a call rule names a line length below the maximum. */
++	@:pin('control')
++	@:killer('M-WRAP-ANNOTATED-LOW-THRESHOLD-REST-IGNORED')
++	public function testEveryCloserCountsPastALengthBelowTheMaximum(): Void {
++		assertClosersCount(fitWithCallLength(50, 'fillLine'));
++	}
++
++	/** A call narrower than the length its rule names passes the maximum with its closers all the same. */
++	@:pin('control')
++	@:killer('M-WRAP-ANNOTATED-BELOW-THRESHOLD-UNASKED')
++	public function testEveryCloserCountsShortOfALengthBelowTheMaximum(): Void {
++		assertClosersCount(fitWithCallLength(59, 'fillLine'));
++	}
++
++	/** A call without metadata still fits by its own width: the closers after it count for an annotated argument alone. */
++	@:pin('control')
++	@:killer('M-WRAP-PLAIN-LIST-COUNTS-REST')
++	public function testACallWithoutMetadataFitsByItsOwnWidth(): Void {
++		for (length in [50, 59, 90]) assertKept('g(h(k(aaaaaaaa, ${run(33)})));', fitWithCallLength(length, 'onePerLine'));
++	}
++
++	/** Between the length its rule names and the maximum a call keeps the layout of that length, not the one of an overflow. */
++	@:pin('control')
++	@:killer('M-WRAP-LOW-THRESHOLD-AS-OVERFLOW')
++	public function testACallBetweenALengthAndTheMaximumIsNoOverflow(): Void {
++		final config: String = fitWithCallLength(50, 'onePerLine');
++		assertKept('f(aaaa, bbbb, ${run(35)});', config);
++		assertOneLayout('f(\n\t\t\taaaa,\n\t\t\tbbbb,\n\t\t\t${run(38)}\n\t\t);', ['f(aaaa, bbbb, ${run(38)});'], config);
++	}
++
++	/** The same count under the built-in maximum, which the wrapping rules of a call name too. */
++	@:pin('control')
++	@:killer('M-WRAP-ANNOTATED-REST-IGNORED')
++	public function testEveryCloserCountsUnderTheBuiltInMaximum(): Void {
++		final config: String = '{"lineEnds": {"metadataOther": "fit"}}';
++		final head: String = '${run(80)}(h(k(@:m';
++		assertOneLayout('$head ${run(59)})));', ['$head\n${run(59)})));'], config);
++		for (width in 60...63) assertOneLayout('$head\n\t\t${run(width)})));', ['$head ${run(width)})));'], config);
++	}
++
++	/** A list its own rule keeps on one line keeps the pair on it too, past the maximum as well. */
++	@:pin('control')
++	@:killer('M-EXPR-META-FIT-UNREAD')
++	public function testAnArrayKeptOnOneLineKeepsThePairOnIt(): Void {
++		assertOneLayout(
++			'a = [@:m ${run(40)}, ${run(20)}];',
++			['a = [@:m\n${run(40)}, ${run(20)}];', 'a = [\n@:m\n${run(40)},\n${run(20)}\n];'],
++			FIT_BUILT_IN_WRAPPING
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-BLOCK-PLACED')
++	public function testABlockAfterAMetadataKeepsItsPlace(): Void {
++		assertKept('@:privateAccess {\n\t\t\tf();\n\t\t}');
++		assertKept('@:privateAccess\n\t\t{\n\t\t\tf();\n\t\t}');
++	}
++
++	@:pin('control')
++	@:killer('M-EXPR-META-FIT-ANY-POLICY')
++	public function testEveryOtherPolicyKeepsTheSourceBreak(): Void {
++		for (policy in ['none', 'after', 'afterLast']) {
++			final config: String = '{$WRAPPING, "lineEnds": {"metadataOther": "$policy"}}';
++			assertKept('@:m\n\t\tf();', config);
++			assertKept('@:m f();', config);
++		}
++		assertKept('@:m\n\t\tf();', '{$WRAPPING}');
++	}
++
++	private function run(width: Int): String {
++		return [ for (_ in 0...width) 'w' ].join('');
++	}
++
++	/** A nested call that ends exactly at the maximum is one line, and past it by any of its closers the metadata breaks. */
++	private function assertClosersCount(config: String): Void {
++		assertOneLayout('g(h(k(@:m ${run(38)})));', ['g(h(k(@:m\n${run(38)})));'], config);
++		for (width in 39...42) assertOneLayout('g(h(k(@:m\n\t\t${run(width)})));', ['g(h(k(@:m ${run(width)})));'], config);
++	}
++
++	/** `FIT` with call rules that name the line length `length` for a list of four items and lay an overflow out as `overflow`. */
++	private function fitWithCallLength(length: Int, overflow: String): String {
++		return '{"wrapping": {"maxLineLength": 60, "callParameter": {"defaultWrap": "noWrap", "rules": [{"conditions": [{"cond": '
++			+ '"itemCount >= n", "value": 4}, {"cond": "lineLength >= n", "value": $length}], "type": "onePerLine"}, {"conditions": ['
++			+ '{"cond": "exceedsMaxLineLength", "value": 1}], "type": "$overflow"}]}}, "lineEnds": {"metadataOther": "fit"}}';
++	}
++
++	private function assertOneLayout(expected: String, sources: Array<String>, ?config: String): Void {
++		assertKept(expected, config);
++		for (source in sources) Assert.equals(wrapped(expected), written(source, config ?? FIT), 'from $source');
++	}
++
++	private function assertKept(statement: String, ?config: String): Void {
++		Assert.equals(wrapped(statement), written(statement, config ?? FIT));
++	}
++
++	private function written(statement: String, config: String): String {
++		return HxWriteFixture.triviaWrite(wrapped(statement), HxWriteOptionsKit.strictJson(config));
++	}
++
++	private function wrapped(statement: String): String {
++		return 'class C {\n\tfunction f() {\n\t\t$statement\n\t}\n}';
++	}
++
++}
+diff --git a/test/unit/format/ParenReceiverChainOpenTest.hx b/test/unit/format/ParenReceiverChainOpenTest.hx
+new file mode 100644
+index 000000000..179eeeb73
+--- /dev/null
++++ b/test/unit/format/ParenReceiverChainOpenTest.hx
+@@ -0,0 +1,38 @@
++package unit.format;
++
++import unit.grammar.haxe.HxWriteFixture;
++import unit.grammar.haxe.HxWriteOptionsKit;
++
++/**
++ * A method chain of several links whose receiver is a parenthesis too long for its line: the opened parenthesis keeps the
++ * indentation of its statement, and the chain goes on after the closing delimiter.
++ */
++@:nullSafety(Strict) final class ParenReceiverChainOpenTest extends Test {
++
++	private static final CONFIG: String = '{"wrapping": {"maxLineLength": 60, "expressionWrapping": {"defaultWrap": '
++		+ '"fillLineWithLeadingBreak", "rules": [{"conditions": [{"cond": "exceedsMaxLineLength", "value": 0}], "type": "noWrap"}]}}}';
++
++	public function new(): Void {
++		super();
++	}
++
++	@:pin('control')
++	@:killer('M-COLLAPSE-HARD-FLAT-REWRITTEN')
++	public function testAnOpenedReceiverIsIndentedUnderItsStatement(): Void {
++		final inner: String = [ for (_ in 0...40) 'b' ].join('');
++		for (links in ['.first(c, d).second(c, d)', '.first(c, d).second(c, d).third(e)']) {
++			final expected: String = wrapped('a = (\n\t\t\tuntyped $inner\n\t\t)$links;');
++			Assert.equals(expected, written(wrapped('a = (untyped $inner)$links;')));
++			Assert.equals(expected, written(expected));
++		}
++	}
++
++	private function written(source: String): String {
++		return HxWriteFixture.triviaWrite(source, HxWriteOptionsKit.strictJson(CONFIG));
++	}
++
++	private function wrapped(statement: String): String {
++		return 'class C {\n\tfunction f() {\n\t\t$statement\n\t}\n}';
++	}
++
++}
+-- 
+2.43.0
+

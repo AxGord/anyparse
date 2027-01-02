@@ -1,0 +1,20 @@
+build          passed    127.8s
+arms           passed    280.6s  49 not run: killed at the last gate, untouched since; 19 tracks: 19 killed, 0 survived, 0 mismatch, 0 error (M-WRAP-ANNOTATED-REST-IGNORED, M-WRAP-ANNOTATED-THRESHOLD-REST-IGNORED, M-WRAP-ANNOTATED-BELOW-THRESHOLD-UNASKED, M-WRAP-ANNOTATED-LOW-THRESHOLD-REST-IGNORED, M-WRAP-PLAIN-LIST-COUNTS-REST, M-WRAP-LOW-THRESHOLD-AS-OVERFLOW, …); kill run held 2 threads
+suite          passed   1113.9s  2273 tests / 18443 assertions / 0F / 0E, 1 shard(s); whole suite — src/anyparse/grammar/haxe/HxModuleWriteOptions.hx is under src/anyparse/grammar/, …
+lists          passed      3.8s  classes 2057 (+3) pins 10614 (+28) arms 10462 (+20) claims 280 dead 0 bases 6
+corpus         passed      1.0s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   3320.2s  total: 121 mutant(s), 28 killed (4 hung), 65 survived, 1 accepted, 0 equivalent, 27 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 3311s (plan 51s, reach 2743s, render 26s, build 351s, runs 140s), thread-seconds 3681 — resumed: 0 verdict(s)
+fmt            passed    266.2s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed    532.5s  0 new on 247 file(s), base lint reused  waited 1377s
+jvm            passed     32.9s  compiled for --jvm; the round trip and the lint run in a full battery  waited 49s
+infra4         skipped     0.0s  no rule code touched
+scrub          skipped     1.1s  none configured, declared
+artifacts      passed      0.1s  16 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     19.0s  10 functions, 0 unreached
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     85.4s  7 kit(s), 1083 invocations  waited 291s
+typer probes   passed     48.1s
+decisions      passed      0.1s  2 new line(s)
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
