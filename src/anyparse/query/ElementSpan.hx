@@ -594,7 +594,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		source: String, lead: Span, node: QueryNode, host: QueryNode, deleting: Array<QueryNode>, tokens: Array<CommentTok>
 	): Span {
 		if (!deleting.contains(node)) return lead;
-		final heading: Int = headingAboveBlank(source, tokens, lead.from);
+		final heading: Int = headingAboveBlank(source, host, tokens, lead.from);
 		if (heading == lead.from || SourceComments.ownLineCommentAbove(source, tokens, lead.from, false) != heading) return lead;
 		final glued: Int = SourceComments.ownLineCommentAbove(source, tokens, heading, false);
 		final gluedTok: Null<CommentTok> = glued < 0 ? null : tokens.find(t -> t.from == glued);
@@ -867,7 +867,7 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 	 * Where the heading of the member starting at `from` begins: the `//` run directly above it, or, when none sits there, a lone
 	 * `//` line with exactly one blank line between it and `from`. A run of several lines above the blank is not a heading.
 	 */
-	private static function headingAboveBlank(source: String, tokens: Array<CommentTok>, from: Int): Int {
+	private static function headingAboveBlank(source: String, host: QueryNode, tokens: Array<CommentTok>, from: Int): Int {
 		final direct: Int = SourceComments.lineNotesAbove(source, tokens, from);
 		if (direct != from) return direct;
 		final open: Int = SourceComments.ownLineCommentAbove(source, tokens, from, false);
@@ -875,17 +875,22 @@ typedef ElementHit = { node: QueryNode, parent: Null<QueryNode> };
 		if (note == null || !note.isLine) return from;
 		final gap: String = source.substring(note.to, from);
 		final first: Int = gap.indexOf('\n');
-		return first >= 0 && gap.indexOf('\n', first + 1) == gap.lastIndexOf('\n') && opensASection(source, open) ? open : from;
+		return first >= 0 && gap.indexOf('\n', first + 1) == gap.lastIndexOf('\n') && opensASection(source, host, tokens, open)
+			? open : from;
 	}
 
 	/**
-	 * A comment at `open` heads a section when a blank line or the body's
-	 * `{` precedes it; under a member it is that member's trailing note.
+	 * A comment at `open` heads a section of `host` when a blank line stands above it, or when nothing but comments does
+	 * below the `{` `host` opens with; under a member it is that member's trailing note. A host whose parse holds no `{`
+	 * of its own (a conditional region) has no such opening.
 	 */
-	private static function opensASection(source: String, open: Int): Bool {
-		var at: Int = open - 1;
-		while (at >= 0 && SourceText.isSpace(source.fastCodeAt(at))) at--;
-		return at < 0 || source.fastCodeAt(at) == '{'.code || blankLineWithin(source, at, open);
+	private static function opensASection(source: String, host: QueryNode, tokens: Array<CommentTok>, open: Int): Bool {
+		final brace: Null<Span> = host.tokenSpelled('{', source);
+		if (brace != null) {
+			final code: Span = SourceComments.trimTrivia(source, new Span(brace.to, open), tokens);
+			if (code.from == code.to) return true;
+		}
+		return blankLineWithin(source, SourceComments.trimTrivia(source, new Span(0, open), []).to, open);
 	}
 
 	/**

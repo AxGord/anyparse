@@ -506,6 +506,14 @@
 			"site": "And:5",
 			"hash": "26ceb564543527e20d540c9ad71884f3",
 			"reason": "equivalent: a node always has a kind, so it never equals the field-access kind a grammar leaves out"
+		},
+		{
+			"type": "anyparse.query.ElementSpan",
+			"member": "headingAboveBlank",
+			"operator": "drop-left-operand",
+			"site": "And:1",
+			"hash": "863fc336c5fe3d197e46de36cecdeb15",
+			"reason": "The note is a line comment and a member stands below it, so the gap after the note always holds a line break and first is never negative."
 		}
 	]
 }

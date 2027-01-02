@@ -147,6 +147,8 @@
 		"varinit/v1.hx": "class A {\n\tfunction f() {\n\t\tvar x = /* c */ 1;\n\t}\n}\n",
 		"varinit/v2.hx": "class A {\n\tvar f = /* c */ 1;\n\n\tfunction f() {\n\t\tvar y:Int = /* c */ 1;\n\t\tvar a = 1, b = /* d */ 2;\n\t\tvar z = // z\n\t\t\tsomeFunctionCall(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccccccccc, dddddddddddddddddddddddddddddd, eeeeeeeeeeeeeeeeeeee);\n\t\tvar p = // p\n\t\t\t{xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t\tvar q = // q\n\t\t\t[aaaaaaaaaaaaaaaaaaaaaaaa, bbbbbbbbbbbbbbbbbbbbbbbbbbbb, cccccccccccccccccccccccccc, ddddddddddddddddddddddddddd];\n\t\tvar o = /* o */ {xxx: 1, yyyyyyyyyyyyyyyyyyyyyyyyyyyy: 2, zzzzzzzzzzzzzzzzzzzzzzzzzz: 3, wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww: 4};\n\t}\n}\n",
 		"delete/t1.hx": "class T {\n\tpublic static inline final X = 1;\n\t// keep X in sync with Y\n\n\tpublic static inline final UNUSED = 2;\n\n\tpublic static inline final Y = 3;\n}\n",
+		"delete/glued.hx": "class T {\n\tvar X:Int = 1; // was: if (a) {\n\t// note\n\n\tvar UNUSED:Int = 2;\n\n\tvar Z:Int = 3;\n}\n",
+		"delete/brace-line.hx": "class T { // intro {\n\t// Heading\n\n\tvar UNUSED:Int = 2;\n\n\tvar Z:Int = 3;\n}\n",
 		"headc/hxformat.json": "{\"lineEnds\": {\"leftCurlyBeforeHeadComment\": true}}\n",
 		"headc/mixfn.hx": "class C {\n\tfunction f() {\nfunction g():Int /* a */ // b\n{\none();\ntwo();\n}\n\t}\n}\n"
 	},
@@ -2787,6 +2789,46 @@
 				"exit": 0,
 				"out": "b009d5980f922949",
 				"err": "3b8a55ff0e9c787e",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "delete/glued.hx",
+			"argv": [
+				"apq",
+				"remove-member",
+				"--lang-default",
+				"haxe",
+				"delete/glued.hx",
+				"--type",
+				"T",
+				"UNUSED"
+			],
+			"note": "a note glued under a member whose line ends in a comment closing with an opening brace stays when the member below it goes",
+			"expect": {
+				"exit": 0,
+				"out": "7c138d7ab39f2854",
+				"err": "5bf476ba6588a4f9",
+				"files": "e3b0c44298fc1c14"
+			}
+		},
+		{
+			"name": "delete/brace-line.hx",
+			"argv": [
+				"apq",
+				"remove-member",
+				"--lang-default",
+				"haxe",
+				"delete/brace-line.hx",
+				"--type",
+				"T",
+				"UNUSED"
+			],
+			"note": "a heading under the body's own brace line goes with its only member though a comment closes that line",
+			"expect": {
+				"exit": 0,
+				"out": "66cbf2180d6b4495",
+				"err": "14dbb5b5f4b5c2ab",
 				"files": "e3b0c44298fc1c14"
 			}
 		},

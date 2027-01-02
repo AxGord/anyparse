@@ -17951,7 +17951,7 @@
 			"name": "M-SECTION-HEADING-ACROSS-BLANK-TAKES-TRAILING-NOTE",
 			"type": "anyparse.query.ElementSpan",
 			"method": "headingAboveBlank",
-			"find": "&& opensASection(source, open) ? open : from",
+			"find": "&& opensASection(source, host, tokens, open)\n\t\t\t? open : from",
 			"replace": "? open : from",
 			"note": "a note glued under the previous member with one blank line below it is taken as the next member's heading and deleted with it"
 		},
@@ -17959,9 +17959,25 @@
 			"name": "M-SECTION-HEADING-ACROSS-BLANK-NEEDS-NO-OPENER",
 			"type": "anyparse.query.ElementSpan",
 			"method": "opensASection",
-			"find": "source.fastCodeAt(at) == '{'.code || ",
+			"find": "if (code.from == code.to) return true;",
 			"replace": "",
 			"note": "a heading right under the body's opening brace is not taken across a blank line, so the weld refusal stands"
+		},
+		{
+			"name": "M-SECTION-HEADING-OPENER-IN-A-COMMENT",
+			"type": "anyparse.query.ElementSpan",
+			"method": "opensASection",
+			"find": "code.from == code.to",
+			"replace": "true",
+			"note": "the body's brace opens a section whatever code stands below it, so the note under a member whose line ends in a commented brace is deleted with the next one"
+		},
+		{
+			"name": "M-SECTION-HEADING-BRACE-LINE-COMMENT-IS-CODE",
+			"type": "anyparse.query.ElementSpan",
+			"method": "opensASection",
+			"find": "new Span(brace.to, open), tokens)",
+			"replace": "new Span(brace.to, open), [])",
+			"note": "a comment closing the body's brace line counts as code above the heading, so the heading is left behind over the next section"
 		},
 		{
 			"name": "M-ADD-MEMBER-ANY-CONSTRUCT",
