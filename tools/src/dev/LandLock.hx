@@ -40,6 +40,9 @@ import sys.io.File;
 
 	private static inline final MS_PER_SECOND: Int = 1000;
 
+	/** How often `holdUnless` asks again what goes first: each ask starts a process. */
+	private static inline final BLOCKED_POLL_MS: Int = 500;
+
 	/** The pool's command under the workflow plugin's root. */
 	private static final WF_RUN: String = 'scripts/wf-run';
 
@@ -152,6 +155,33 @@ import sys.io.File;
 	/** The `wf-run` of this process: `locate` over its environment. */
 	public static function installed(): Null<String> {
 		return locate(Sys.getEnv('WF_PLUGIN_ROOT'), Sys.getEnv('HOME'));
+	}
+
+	/**
+	 * `work` under the lock, once `blocked`, asked under it, names nothing that goes first. While it names something the lock is let
+	 * go and asked for again when that has passed, since what goes first may need the lock to end. Both waits together take at most
+	 * `waitSeconds`; the rest is as `hold` says.
+	 */
+	public static function holdUnless<T>(
+		wfRun: String, waitSeconds: Int, label: String, say: String -> Void, blocked: () -> Null<String>, work: () -> T,
+		workSeconds: Int = SHORT_WORK
+	): T {
+		final until: Float = Date.now().getTime() + waitSeconds * MS_PER_SECOND;
+		final done: Array<T> = [];
+		while (true) {
+			final left: Int = Math.ceil(Math.max(0, until - Date.now().getTime()) / MS_PER_SECOND);
+			final ahead: Null<String> = hold(wfRun, left, label, say, () -> {
+				final first: Null<String> = blocked();
+				if (first == null) done.push(work());
+				first;
+			}, workSeconds);
+			if (ahead == null) return done[0];
+			say('waiting without the $NAME lock (up to $waitSeconds s in all): $ahead');
+			while (blocked() != null) {
+				if (Date.now().getTime() >= until) throw new LandLockBusy('$ahead, for more than $waitSeconds s');
+				Sleep.pause(BLOCKED_POLL_MS);
+			}
+		}
 	}
 
 	private static function children(dir: String): Array<String> {

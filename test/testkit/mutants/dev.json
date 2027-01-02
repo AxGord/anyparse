@@ -170,6 +170,14 @@
 			"site": "ReturnStmt:0",
 			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
 			"reason": "defensive: without a base the path would be <cache>/null-<suffix>, a file no run writes since a key is a commit, so the answer is null either way"
+		},
+		{
+			"type": "dev.LandLock",
+			"member": "holdUnless",
+			"operator": "boundary-flip",
+			"site": "GtEq:0",
+			"hash": "8eb83e6dd2029db3b754daba5f91f408",
+			"reason": "the two differ only when the clock reads exactly the last millisecond of the wait, and then by one more poll"
 		}
 	]
 }

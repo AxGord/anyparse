@@ -3,14 +3,18 @@ package unit.dev;
 import dev.Battery;
 import dev.Land;
 import dev.LandFormat.FormatTools;
+import dev.LandTrain;
 import dev.LintScope;
 import devkit.Cmd.cmd;
 import haxe.io.Path;
 import sys.FileSystem;
 import sys.io.File;
 
+using StringTools;
+
 /** What a `dev land` run left behind. */
 private typedef Landing = {
+
 	var status: Int;
 	var output: String;
 	var batteries: Int;
@@ -18,6 +22,15 @@ private typedef Landing = {
 	var landed: Bool;
 	var journal: Bool;
 	var slices: Int;
+
+	/** The commit the landing's battery ran on, and main's head after the land. */
+	var judged: String;
+
+	var head: String;
+
+	/** What the landing left on record. */
+	var record: Null<LandRecord>;
+
 }
 
 /**
@@ -61,6 +74,17 @@ private typedef Landing = {
 		Assert.equals(1, run.slices, 'the slice commit is on main once');
 	}
 
+	/** A landing that stood on the judged commit learns from the record which one main got in its place. */
+	@:pin('control')
+	@:killer('M-LAND-TRAIN-CANDIDATE-IS-REBASED')
+	public function testTheRecordOfAFollowedLandingKeepsTheCommitThatWasJudged(): Void {
+		final run: Landing = land([], true, true);
+		Assert.equals(0, run.status, run.output);
+		Assert.equals(run.judged, run.record?.candidate);
+		Assert.equals(run.head, run.record?.landed);
+		Assert.notEquals(run.judged, run.head);
+	}
+
 	/**
 	 * `dev land` of a one-file slice onto a main whose last commits touch
 	 * `onMain`; `moves` has main commit a journal line while the build runs.
@@ -96,6 +120,7 @@ private typedef Landing = {
 			LandLedgerSeam.seedStale(logs);
 			final printed: Array<String> = [];
 			var batteries: Int = 0;
+			var judged: String = '';
 			var built: Int = 0;
 			final base: String = Battery.keyOf(repo, 'HEAD') ?? '';
 			final status: Int = Land.land({
@@ -127,6 +152,7 @@ private typedef Landing = {
 				exec: (words, tree, log) -> {
 					batteries++;
 					LandLedgerSeam.fill(words);
+					judged = cmd('git -C $tree rev-parse HEAD').run().check().out.trim();
 					if (words.indexOf('--repo') >= 0) File.saveContent('$cache/$base-suite.txt', '1 2\n');
 					return Passed;
 				},
@@ -140,7 +166,10 @@ private typedef Landing = {
 				baseLint: FileSystem.exists('$cache/$base-${LintScope.snapshotName()}'),
 				landed: FileSystem.exists('$repo/b.txt'),
 				journal: FileSystem.exists('$repo/docs/journal/log.md'),
-				slices: cmd('git -C $repo log --format=%s').run().lines().filter(subject -> subject == 'side').length
+				slices: cmd('git -C $repo log --format=%s').run().lines().filter(subject -> subject == 'side').length,
+				judged: judged,
+				head: cmd('git -C $repo rev-parse HEAD').run().check().out.trim(),
+				record: new LandTrain(repo).records()[0]
 			};
 		});
 	}

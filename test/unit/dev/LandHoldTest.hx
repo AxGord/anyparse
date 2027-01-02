@@ -19,6 +19,7 @@ import sys.io.File;
 import unit.cli.CliFixture;
 import unit.dev.WorkflowStates.WorkflowState;
 
+using StringTools;
 using Lambda;
 
 /** What a `dev land` run that takes the lock itself left behind. */
@@ -54,6 +55,16 @@ private typedef Landing = {
 
 	private static inline final WAITED_MS: Float = 900;
 	private static inline final WORK_MS: Int = 2500;
+
+	/** More asks than a paced wait of one second makes, its pause being half of one. */
+	private static inline final MANY_ASKS: Int = 10;
+
+	/** The whole wait of a landing that lets another go first, in seconds: more than a slow machine needs. */
+	private static inline final WAIT_SECONDS: Int = 60;
+
+	/** What goes first ends past this many milliseconds: a whole second, which no rounding of the seconds left hides. */
+	private static inline final FIRST_GOES_MS: Int = 1000;
+
 	private static final BRANCH: String = 'batch/hxqb-S1';
 	private static final PIPELINE: String = '.claude/workflows/slice-pipeline.yaml';
 
@@ -170,6 +181,25 @@ private typedef Landing = {
 		Assert.stringContains('lock ended before the work under it did', said[0] ?? '');
 	}
 
+	/** What goes first is read from live processes, so a wait that asked without a pause would start them by the thousand. */
+	@:pin('control')
+	@:killer('M-LAND-LOCK-BLOCKED-POLL-SPINS')
+	public function testAWaitForWhatGoesFirstAsksAtAMeasuredPace(): Void {
+		TempDir.with(dir -> {
+			var asks: Int = 0;
+			var worked: Bool = false;
+			Assert.raises(
+				() -> LandLock.holdUnless(LockRunner.at(dir, []), 1, 'test', line -> {}, () -> {
+					asks++;
+					'another';
+				}, () -> worked = true),
+				LandLockBusy
+			);
+			Assert.isFalse(worked);
+			Assert.isTrue(asks > 1 && asks < MANY_ASKS, 'asked $asks times within a second');
+		});
+	}
+
 	@:pin('control')
 	@:killer('M-LAND-ARGS-LOCK-WAIT-UNREAD')
 	public function testTheWaitIsReadAndNoOptionTakesNoLock(): Void {
@@ -213,7 +243,7 @@ private typedef Landing = {
 
 	public function testWhatTheWorkThrewIsNoRefusalOfTheLock(): Void {
 		final summary: Summary = new Summary();
-		final hold: LandHold = new LandHold((say, work) -> work(), summary, line -> {});
+		final hold: LandHold = new LandHold((say, work) -> work(), () -> null, summary, line -> {});
 		Assert.raises(() -> hold.during(() -> throw new LandLockBusy('thrown by the work')), LandLockBusy);
 		Assert.isFalse(hold.busy);
 		Assert.equals(1, summary.steps().length);
@@ -227,6 +257,27 @@ private typedef Landing = {
 				['WF_PLUGIN_ROOT' => null, 'HOME' => dir.path],
 				() -> Assert.equals(Path.join([installed, 'scripts', 'wf-run']), LandLock.installed())
 			);
+		});
+	}
+
+	/** Both waits share the one budget the caller gave, so nobody waits longer than it was told to. */
+	@:pin('control')
+	@:killer('M-LAND-LOCK-WAITS-HAVE-A-BUDGET-EACH')
+	public function testTheWaitForTheLockGetsWhatTheWaitForWhatGoesFirstLeft(): Void {
+		TempDir.with(dir -> {
+			final budgets: String = dir.file('budgets');
+			final wfRun: String = LockRunner.at(dir, ['echo "$4" >> \'$budgets\'']);
+			var asked: Null<Float> = null;
+			LandLock.holdUnless(wfRun, WAIT_SECONDS, 'test', line -> {}, () -> {
+				final now: Float = Date.now().getTime();
+				final since: Float = asked ?? now;
+				asked = since;
+				now - since > FIRST_GOES_MS ? null : 'another';
+			}, () -> {});
+			final waits: Array<Null<Int>> = File.getContent(budgets).rtrim().split('\n').map(Std.parseInt);
+			Assert.equals(2, waits.length);
+			Assert.equals(WAIT_SECONDS, waits[0]);
+			Assert.isTrue((waits[1] ?? WAIT_SECONDS) < WAIT_SECONDS, 'the second wait was for ${waits[1]} s');
 		});
 	}
 
@@ -277,7 +328,7 @@ private typedef Landing = {
 					branch: BRANCH,
 					logs: logs,
 					message: null,
-					lock: LandHold.ofPool('land S1', 20),
+					lock: LandHold.ofPool('land S1', 20, repo),
 					battery: {
 						allowBlast: false,
 						snapshot: false,

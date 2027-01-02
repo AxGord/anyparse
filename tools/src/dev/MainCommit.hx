@@ -35,9 +35,10 @@ typedef MainCommitLock = {
 
 /**
  * `dev main-commit [--amend] -m <message> <path>…` — the one answer to "how does the parent commit to main without moving it
- * under a landing": the paths are staged and committed whole inside `LandLock`, so a commit waits for a landing in flight and
- * a landing's advance never finds main moved. A tree dirty outside the named paths is refused, and an amend only of a commit
- * that is no landing and is not pushed. `dev decision --commit` is this command's `prelude` over the ledger.
+ * under a landing": the paths are staged and committed whole inside `LandLock`, once no landing is in flight (`LandTrain`), so a
+ * landing's advance never finds main moved; a commit of `TolerantPaths` alone, which a landing follows, waits for the lock only.
+ * A tree dirty outside the named paths is refused, and an amend only of a commit that is no landing and is not pushed.
+ * `dev decision --commit` is this command's `prelude` over the ledger.
  */
 @:nullSafety(Strict) final class MainCommit {
 
@@ -46,6 +47,9 @@ typedef MainCommitLock = {
 
 	/** The trailer a landing writes on its commit, which an amend must not touch. */
 	private static final LANDING_TRAILER: String = 'Slice';
+
+	/** What the lock's holder is called in the pool. */
+	private static final LABEL: String = 'main-commit';
 
 	public static function main(argv: Array<String>): Int {
 		final args: Args = new Args(argv);
@@ -80,9 +84,12 @@ typedef MainCommitLock = {
 		}
 		final wfRun: Null<String> = lock.wfRun ?? LandLock.installed();
 		if (wfRun == null) throw new UsageError('no wf-run found to take the lock through — pass --wf-run <path>, or --unlocked');
-		return LandLock.hold(
-			wfRun, lock.wait, 'main-commit', text -> Sys.println('main-commit: $text'), commitHeld.bind(repo, plan, prelude)
-		);
+		final say: String -> Void = text -> Sys.println('main-commit: $text');
+		final work: () -> Int = commitHeld.bind(repo, plan, prelude);
+		// an amend leaves main no descendant of the commit a landing stands on, whatever its paths are
+		return !plan.amend && TolerantPaths.inside(plan.paths)
+			? LandLock.hold(wfRun, lock.wait, LABEL, say, work)
+			: new LandTrain(repo).givingWay(plan.paths.join(' '), LandLock.holdUnless.bind(wfRun, lock.wait, LABEL, say, _, _), work);
 	}
 
 	/** Whether the changed file `changed` is one of `paths` or lies under one. */

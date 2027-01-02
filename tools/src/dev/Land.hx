@@ -314,6 +314,8 @@ typedef LandOptions = {
 		// the gate of another machine this landing stands on, or null when the slice was gated here
 		final cloud: Null<LandCloud> = LandCloud.of(options, _candidate, _summary);
 		final strays: LandStrays = new LandStrays(_repo, _verdicts);
+		// the landings in flight, this one among them while its steps run
+		final train: LandTrain = new LandTrain(_repo);
 		final steps: Array<LandStep> = strays.admission(options.lock != null)
 			.concat([
 				{ name: 'post-red', step: () -> PostLand.unsettled(cache, _postLand, _repo, _summary.detail) },
@@ -338,10 +340,23 @@ typedef LandOptions = {
 		}
 		final rest: Array<LandStep> = [
 			{ name: 'fmt', step: _format.run },
-			{ name: 'commit', step: commit.bind(message, reapply) }
+			{
+				name: 'commit',
+				step: () -> {
+					final outcome: Outcome = commit(message, reapply);
+					train.made();
+					outcome;
+				}
+			}
 		].concat(LandCloud.ownRows(cloud)).concat([
 			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows, fixes, cloud) },
-			{ name: 'advance', step: () -> _candidate.advance(_summary.detail) },
+			{
+				name: 'advance',
+				step: () -> {
+					train.judged();
+					_candidate.advance(_summary.detail);
+				}
+			},
 			{ name: 'binaries', step: install },
 			{ name: 'prose-refs', step: _prose.run },
 			{ name: 'probe-fold', step: foldNow },
@@ -363,13 +378,16 @@ typedef LandOptions = {
 		final ledger: Null<ExecLedger> = cache == null ? null : ExecLedger.under(cache);
 
 		var left: Null<String> = null;
-		final hold: LandHold = new LandHold(options.lock, _summary, _print);
+		final hold: LandHold = new LandHold(options.lock, train.ahead, _summary, _print);
 		hold.during(() -> {
-			CpuMeter.during(
-				Path.join([_logs, CPU_DIR]), options.unmetered != true, () -> for (s in steps) {
-					if (!_summary.passed()) break;
-					_summary.time(s.name, s.step);
-				}
+			train.during(
+				sliceId(_branch), _candidate,
+				() -> CpuMeter.during(
+					Path.join([_logs, CPU_DIR]), options.unmetered != true, () -> for (s in steps) {
+						if (!_summary.passed()) break;
+						_summary.time(s.name, s.step);
+					}
+				)
 			);
 			left = _candidate.drop();
 		});
@@ -723,7 +741,7 @@ typedef LandOptions = {
 			warm: warming ? (tree, sha) -> BaselineWarm.start(tree, sha, request.cache, recipe) : null,
 			sweep: noBattery ? null : (tree, sha) -> ArmSweep.start(tree, sha, request.cache),
 			cloud: args.cloud,
-			lock: lockWait == null ? null : LandHold.ofPool('land ${sliceId(branch)}', lockWait),
+			lock: lockWait == null ? null : LandHold.ofPool('land ${sliceId(branch)}', lockWait, repo),
 			probeFold: probed == null
 				? null
 				: (tree, slice, note) ->

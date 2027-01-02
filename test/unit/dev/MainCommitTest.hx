@@ -3,10 +3,12 @@ package unit.dev;
 import dev.Decision;
 import dev.LandCandidate;
 import dev.LandLock;
+import dev.LandTrain;
 import dev.MainCommit;
 import devkit.Cmd.cmd;
 import haxe.Exception;
 import haxe.io.Path;
+import js.Node;
 import sys.FileSystem;
 import sys.io.File;
 
@@ -189,6 +191,79 @@ using StringTools;
 		});
 	}
 
+	/** The landing in flight ends once the commit has let the lock go; the mark it left meanwhile is what a landing that opens reads. */
+	@:pin('control')
+	@:killer('M-MAIN-COMMIT-TRAIN-IGNORED', 'M-LAND-LOCK-WAITS-HOLDING', 'M-LAND-TRAIN-COMMIT-UNMARKED', 'M-LAND-TRAIN-MARK-STAYS')
+	public function testACommitWaitsWithoutTheLockForALandingInFlightAndLeavesItsMark(): Void {
+		TempDir.with(dir -> {
+			final repo: String = fixture(dir);
+			final train: LandTrain = new LandTrain(repo);
+			final released: String = dir.file('released');
+			LandTrainSeam.landing(train, 'S0', LandTrainSeam.until(released));
+			File.saveContent(dir.file('main/a.txt'), 'a');
+			final grants: String = dir.file('grants');
+			final wfRun: String = LockRunner.at(dir, ['echo "granted $$(ls \'${train.commits}\' 2>/dev/null)" >> \'$grants\'']);
+			Assert.equals(0, MainCommit.main(['-m', 'x', '--wf-run', wfRun, '--wait', '60', '--repo', repo, 'a.txt']));
+			Assert.equals('granted \ngranted ${Node.process.pid}.json\n', File.getContent(grants));
+			Assert.same(['x', 'base'], subjects(repo));
+			Assert.isNull(train.commitWaiting(), 'a commit that is made holds no landing back');
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-MAIN-COMMIT-TOLERATED-WAITS')
+	public function testACommitOfToleratedPathsGoesBesideALandingInFlight(): Void {
+		TempDir.with(dir -> {
+			final repo: String = fixture(dir);
+			LandTrainSeam.landing(new LandTrain(repo), 'S0', Node.process.pid);
+			final wfRun: String = LockRunner.at(dir, []);
+			final argv: Array<String> = [
+				'--slice',
+				'T-1',
+				'--commit',
+				'--wf-run',
+				wfRun,
+				'--wait',
+				'1',
+				'--repo',
+				repo,
+				'a line'
+			];
+			Assert.equals(0, Decision.main(argv));
+			Assert.same(['decision: T-1 a line', 'base'], subjects(repo));
+		});
+	}
+
+	/** A landing follows a main that grew by tolerated paths, and an amend takes away the commit it stands on. */
+	@:pin('control')
+	@:killer('M-MAIN-COMMIT-AMEND-READS-TOLERATED', 'M-LAND-TRAIN-MARK-STAYS')
+	public function testAnAmendOfToleratedPathsWaitsAndOneThatWaitedTooLongChangesNothing(): Void {
+		TempDir.with(dir -> {
+			final repo: String = fixture(dir);
+			final train: LandTrain = new LandTrain(repo);
+			LandTrainSeam.landing(train, 'S0', Node.process.pid);
+			File.saveContent(Path.join([repo, Decision.LEDGER]), 'head\n---\nmore\n');
+			final wfRun: String = LockRunner.at(dir, []);
+			final argv: Array<String> = [
+				'--amend',
+				'-m',
+				'y',
+				'--wf-run',
+				wfRun,
+				'--wait',
+				'1',
+				'--repo',
+				repo,
+				Decision.LEDGER
+			];
+			final failure: Null<Exception> = refusal(MainCommit.main.bind(argv));
+			Assert.isOfType(failure, LandLockBusy);
+			Assert.stringContains('the landing of S0', failure?.message ?? '');
+			Assert.same(['base'], subjects(repo));
+			Assert.isNull(train.commitWaiting(), 'a commit that gave up holds no landing back');
+		});
+	}
+
 	@:pin('control')
 	@:killer('M-MAIN-COMMIT-DETACHED')
 	public function testADetachedHeadRefusesTheCommitAndTheLockIsReleased(): Void {
@@ -233,6 +308,35 @@ using StringTools;
 			Assert.equals(Path.join([root, 'scripts', 'wf-run']), LandLock.locate(root, dir.path));
 			Assert.notEquals(old, LandLock.locate(null, dir.path));
 			Assert.isNull(LandLock.locate(null, Path.join([dir.path, 'empty'])));
+		});
+	}
+
+	@:pin('control')
+	@:killer('M-MAIN-COMMIT-UNLOCKED-LOCKS')
+	public function testUnlockedCommitsAtOnceBesideALandingInFlightAndLeavesNoMark(): Void {
+		TempDir.with(dir -> {
+			final repo: String = fixture(dir);
+			final train: LandTrain = new LandTrain(repo);
+			LandTrainSeam.landing(train, 'S0', Node.process.pid);
+			File.saveContent(Path.join([repo, 'a.txt']), 'a');
+			final wfRun: String = LockRunner.at(dir, []);
+			final argv: Array<String> = [
+				'-m',
+				'x',
+				'--unlocked',
+				'--wf-run',
+				wfRun,
+				'--wait',
+				'1',
+				'--repo',
+				repo,
+				'a.txt'
+			];
+			Assert.equals(0, MainCommit.main(argv));
+			Assert.same(['x', 'base'], subjects(repo));
+			Assert.isFalse(FileSystem.exists(dir.file('args')), 'the lock is not asked for');
+			Assert.isFalse(FileSystem.exists(train.commits), 'no mark was ever left');
+			Assert.notNull(train.inFlight(), 'the landing is still in flight');
 		});
 	}
 

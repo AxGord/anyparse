@@ -11686,6 +11686,196 @@
 			"find": ".timeout(SHARD_TIMEOUT_MS)",
 			"replace": ".timeout(2 * 60 * 60 * MS_PER_SECOND)",
 			"note": "a suite shard that keeps starting tests on a slow machine is cut by the length of its run"
+		},
+		{
+			"name": "M-LAND-TRAIN-NEVER-OPENS",
+			"type": "dev.LandTrain",
+			"method": "during",
+			"find": "_tell(Open);",
+			"replace": "",
+			"note": "a landing is on record only once its candidate is made, so a commit on main moves it under the steps before"
+		},
+		{
+			"name": "M-LAND-TRAIN-MADE-UNSAID",
+			"type": "dev.LandTrain",
+			"method": "made",
+			"force": "{}",
+			"note": "the record never names the commit the battery judges, so a landing that would stand on it cannot"
+		},
+		{
+			"name": "M-LAND-TRAIN-JUDGED-UNSAID",
+			"type": "dev.LandTrain",
+			"method": "judged",
+			"force": "{}",
+			"note": "a landing whose battery passed reads as one still being judged"
+		},
+		{
+			"name": "M-LAND-TRAIN-THROW-LEAVES-OPEN",
+			"type": "dev.LandTrain",
+			"method": "ending",
+			"find": "end();\n\t\t\tthrow exception;",
+			"replace": "throw exception;",
+			"note": "a landing that throws stays in flight for as long as its process lives"
+		},
+		{
+			"name": "M-LAND-TRAIN-LANDED-READS-FAILED",
+			"type": "dev.LandTrain",
+			"method": "during",
+			"find": "_tell(candidate.advanced ? Landed : Failed)",
+			"replace": "_tell(Failed)",
+			"note": "a landing that moved main reads as one that did not"
+		},
+		{
+			"name": "M-LAND-TRAIN-CANDIDATE-IS-REBASED",
+			"type": "dev.LandTrain",
+			"method": "during",
+			"find": "candidate.rebasedFrom ?? candidate.commit",
+			"replace": "candidate.commit",
+			"note": "the record forgets the commit that was judged once another one is on main, so a landing that stood on it finds no record"
+		},
+		{
+			"name": "M-LAND-TRAIN-DEAD-IN-FLIGHT",
+			"type": "dev.LandTrain",
+			"method": "running",
+			"find": " && ProcessLiveness.alive(pid)",
+			"replace": "",
+			"note": "a killed landing stays in flight and holds every commit off main"
+		},
+		{
+			"name": "M-LAND-TRAIN-OLD-BELIEVED",
+			"type": "dev.LandTrain",
+			"method": "running",
+			"find": "Date.now().getTime() - since < LONGEST_MS && ",
+			"replace": "",
+			"note": "the record of a killed landing comes back to life with the process that takes its pid"
+		},
+		{
+			"name": "M-LAND-TRAIN-PRUNES-STOOD",
+			"type": "dev.LandTrain",
+			"method": "prune",
+			"find": "(candidate == null || !stood.contains(candidate))",
+			"replace": "true",
+			"note": "the record a landing in flight stands on goes before that landing read what main got"
+		},
+		{
+			"name": "M-LAND-TRAIN-PRUNES-NONE",
+			"type": "dev.LandTrain",
+			"method": "during",
+			"find": "prune();",
+			"replace": "",
+			"note": "the records of ended landings pile up for ever"
+		},
+		{
+			"name": "M-LAND-HOLD-AHEAD-IGNORED",
+			"type": "dev.LandHold",
+			"method": "during",
+			"find": "final ahead: Null<String> = _ahead();",
+			"replace": "final ahead: Null<String> = null;",
+			"note": "a landing under its caller's lock runs beside the landing that needs that lock to end"
+		},
+		{
+			"name": "M-LAND-TRAIN-AHEAD-FORGETS-COMMIT",
+			"type": "dev.LandTrain",
+			"method": "ahead",
+			"find": "inFlight() ?? commitWaiting()",
+			"replace": "inFlight()",
+			"note": "a landing under its caller's lock goes before the commit that waits for its turn"
+		},
+		{
+			"name": "M-LAND-HOLD-COMMIT-NOT-LET-FIRST",
+			"type": "dev.LandHold",
+			"method": "ofPool",
+			"find": "train.commitWaiting",
+			"replace": "() -> null",
+			"note": "a landing that opens goes before the commit that waits, so a full queue starves it"
+		},
+		{
+			"name": "M-LAND-LOCK-BLOCKED-TIMEOUT-NOT-BUSY",
+			"type": "dev.LandLock",
+			"method": "holdUnless",
+			"find": "throw new LandLockBusy('$ahead",
+			"replace": "throw new Exception('$ahead",
+			"note": "a wait that ran out on what goes first reads as a failure, not as a lock that was busy"
+		},
+		{
+			"name": "M-LAND-LOCK-WAITS-HOLDING",
+			"type": "dev.LandLock",
+			"method": "holdUnless",
+			"find": "final first: Null<String> = blocked();",
+			"replace": "var first: Null<String> = blocked(); while (first != null) { Sleep.pause(BLOCKED_POLL_MS); first = blocked(); }",
+			"note": "the wait for a landing in flight keeps the lock that landing needs to end"
+		},
+		{
+			"name": "M-MAIN-COMMIT-TRAIN-IGNORED",
+			"type": "dev.MainCommit",
+			"method": "commit",
+			"find": "!plan.amend && TolerantPaths.inside(plan.paths)",
+			"replace": "true",
+			"note": "a commit moves main under a landing in flight, which then fails at its advance"
+		},
+		{
+			"name": "M-MAIN-COMMIT-TOLERATED-WAITS",
+			"type": "dev.MainCommit",
+			"method": "commit",
+			"find": "!plan.amend && TolerantPaths.inside(plan.paths)",
+			"replace": "false",
+			"note": "a commit a landing follows anyway waits for that landing"
+		},
+		{
+			"name": "M-MAIN-COMMIT-AMEND-READS-TOLERATED",
+			"type": "dev.MainCommit",
+			"method": "commit",
+			"find": "!plan.amend && ",
+			"replace": "",
+			"note": "an amend over tolerated paths rewrites the commit a landing in flight stands on"
+		},
+		{
+			"name": "M-LAND-TRAIN-COMMIT-UNMARKED",
+			"type": "dev.LandTrain",
+			"method": "givingWay",
+			"find": "landing != null && !marked",
+			"replace": "false",
+			"note": "a landing that opens never learns of the commit that waits"
+		},
+		{
+			"name": "M-LAND-TRAIN-MARK-STAYS",
+			"type": "dev.LandTrain",
+			"method": "givingWay",
+			"find": "if (FileSystem.exists(mark)) FileSystem.deleteFile(mark);",
+			"replace": "",
+			"note": "a commit that is made or gave up goes on holding landings back"
+		},
+		{
+			"name": "M-LAND-LOCK-BLOCKED-POLL-SPINS",
+			"type": "dev.LandLock",
+			"method": "holdUnless",
+			"find": "Sleep.pause(BLOCKED_POLL_MS);",
+			"replace": "",
+			"note": "a commit that waits for a landing starts processes without a pause until the landing ends"
+		},
+		{
+			"name": "M-LAND-LOCK-WAITS-HAVE-A-BUDGET-EACH",
+			"type": "dev.LandLock",
+			"method": "holdUnless",
+			"find": "hold(wfRun, left, label",
+			"replace": "hold(wfRun, waitSeconds, label",
+			"note": "the wait for the lock starts anew after the wait for what goes first, so a commit waits longer than it was told to"
+		},
+		{
+			"name": "M-LAND-TRAIN-DEAD-MARK-STAYS",
+			"type": "dev.LandTrain",
+			"method": "prune",
+			"find": "FileSystem.deleteFile(markOf(mark.pid));",
+			"replace": "{}",
+			"note": "the marks of killed commits pile up for ever"
+		},
+		{
+			"name": "M-LAND-TRAIN-LIVE-MARK-PRUNED",
+			"type": "dev.LandTrain",
+			"method": "prune",
+			"find": "if (!running(mark.pid, mark.since))",
+			"replace": "",
+			"note": "a landing that opens takes off the mark of a commit that still waits, so the next one goes before it"
 		}
 	]
 }
