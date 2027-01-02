@@ -1,0 +1,1805 @@
+From 4d4c129b8cb520c84ce2bb4bb6878a15760312dc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 15:17:19 +0000
+Subject: [PATCH] string-literal-dup --fix hoists a repeated literal into a
+ private constant named after its own text
+
+The rule had a mechanical finding and no fix: `lint --fix` printed 0 edits and the hoist was typed by hand
+as `extract-constant`. Its `fix` now declares one `private static final` after the opening brace of the
+class and reads it at every occurrence. The member is the one `extract-constant` builds: the construct part
+of that op is split out as `ExtractConstant.privateConstant` and both callers share it.
+
+RepeatedLiteralHoist decides whether a group may be hoisted. The name is the literal's words in
+UPPER_SNAKE, at most four, joined by single separators and accepted by the naming policy's constant rule.
+A group stays, with the reason in `declineReason`, when:
+- the text spells no such name, or is one character long (`"a".code` needs the literal);
+- the name is spelled elsewhere in the file, spelled by an earlier reported literal, or not provably absent
+  from the supertypes;
+- the occurrences are not all in one class, the class takes no static, or its body has no single opening
+  brace (a header with `#if`);
+- a final field already holds the literal;
+- an occurrence must stay a literal: a macro reification, an argument of a macro or of target code, a
+  parameter default, an inline initializer;
+- an occurrence may be read before the constant is set: it sits in a static-init function or initializes a
+  static local, or the class has one of the two that makes a call or an allocation and so may reach any
+  function of the class.
+
+The last question belongs to ConstantDemandScan, which answered half of it for `inline-constant`. `runsCode`
+and `staticInitRunsCode` are now static and take the grammar's shape, since a fix has no files to build the
+scan over, and `runsCodeBeforeStatics` asks them of a whole type. What `inline-constant` reports does not
+change. Still unseen: an occurrence read through a function inside a static-init cycle between classes (the
+compiler warns, WStaticInitOrder) or from the static-init function of another class.
+
+The declaration is an edit that rewrites the brace, not a zero-width insert: the safe pass drops an insert
+that meets another rule's edit at its offset and would keep the reads without their constant. MacroIndex
+takes an index, since a fix is handed one and no files.
+
+A RiskyFix was tried first and refuted: the compiler oracle declines every edit of a file whose code is
+under `#if macro`, which is where the line's repro sits. As a safe fix it also runs wherever safe autofixes
+run, `--write --fix` included.
+
+On a copy of this repository the fix hoisted 1616 of 5061 findings in 525 files, and the test, apq and dev
+builds typecheck afterwards.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFfFmFazWc3mNyMtbUp
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/decisions.md                             |   1 +
+ docs/guide/lint/literals.md                   |  21 +-
+ .../check/common/literals/MacroGate.hx        |   8 +-
+ .../common/literals/RepeatedLiteralHoist.hx   | 209 ++++++++++++
+ .../check/common/literals/StringLiteralDup.hx | 236 +++++++-------
+ .../check/common/members/InlineConstant.hx    |  20 +-
+ src/anyparse/check/scan/ConstantDemandScan.hx |  49 +--
+ src/anyparse/query/ExtractConstant.hx         |  22 +-
+ test/probes/lint-fix/kit.json                 | 113 +++++++
+ .../arms/anyparse.check.common.literals.json  | 222 ++++++++++++-
+ .../arms/anyparse.check.common.members.json   |  10 +-
+ test/testkit/arms/anyparse.check.scan.json    |  20 +-
+ test/testkit/arms/anyparse.query.json         |   4 +-
+ test/unit/check/BuiltinFixClassCensusTest.hx  |   1 -
+ .../literals/RepeatedLiteralHoistTest.hx      | 305 ++++++++++++++++++
+ .../literals/StringLiteralDupCheckTest.hx     |  48 ++-
+ .../members/InlineStringKeepCheckTest.hx      |   8 +
+ 17 files changed, 1095 insertions(+), 202 deletions(-)
+ create mode 100644 src/anyparse/check/common/literals/RepeatedLiteralHoist.hx
+ create mode 100644 test/unit/check/common/literals/RepeatedLiteralHoistTest.hx
+
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 2aa662399..9358cb5bc 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5788,3 +5788,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
+ - scoped anyparse-land lock lets a 2nd land's battery overlap -> no: both candidates open at main HEAD, the 2nd advance refuses after a full battery; a gain needs a candidate stacked on the in-flight one → POOL-LEASE-LOCK-SCOPE
+ - a file lock of dev land's own in place of the pool's anyparse-land -> no: main-commit and release hold the pool's, so a second lock would let them move main mid-land and lose the pool's priority order → LAND-LOCK-IN-PROCESS
++- string-literal-dup --fix is a safe fix, not a RiskyFix: the oracle declines every edit of a file whose code is under `#if macro` (live under no compiled arm), which is where the repro sits; the positions that need a literal are refused structurally → STRING-LITERAL-DUP-FIX-VIA-EXTRACT-CONSTANT
+diff --git a/docs/guide/lint/literals.md b/docs/guide/lint/literals.md
+index e88d21db9..7cc6e63c4 100644
+--- a/docs/guide/lint/literals.md
++++ b/docs/guide/lint/literals.md
+@@ -51,8 +51,25 @@ a `.toString()` call sitting in a position that ALREADY stringifies, so the call
+ 
+ A plain string literal repeated at least `minOccurrences` times (default `3`) in one file — a
+ value that belongs in one named constant so an edit happens once. One finding per value, at its
+-first occurrence, with the count. `Info`, report-only: the constant's NAME is a human's choice, and
+-`apq extract-constant` performs the hoist once it is chosen.
++first occurrence, with the count. `Info`; `--fix` hoists the value the way `apq extract-constant` does.
++
++`--fix` declares one `private static final` at the top of the class and reads it at every occurrence. The
++name is the literal's own words in UPPER_SNAKE (`'base.ref'` -> `BASE_REF`, `'argCount'` -> `ARG_COUNT`):
++at most four words, joined by single `-`, `_`, `.`, `/`, `:` or space characters, and accepted by the
++project's constant naming rule. When the value deserves a better name, run `apq extract-constant --name`
++first or rename the constant afterwards.
++
++The finding stays, with the reason in the `--fix` ledger, when the text spells no such name; when the name is
++already spelled in the file or is not provably absent from the supertypes; when the occurrences are not all in
++one class, or the class may hold no statics; when a `final` field already holds the value; and when an
++occurrence has to stay a literal: in a macro reification, an argument of a macro or of target code
++(`Syntax.code`), a parameter default, an `inline` initializer, the body of `__init__`, or the initializer of a
++static local (`static var k = 'foobar';` in a function), which is set before the class's static fields. It stays
++too when `__init__` or a static local of the class makes a call, since that code may reach an occurrence before the
++constant is set; when the literal is one character long (`"a".code` needs the literal); and when the class body has
++no single opening brace to declare the constant after (a class header with `#if`). Not seen: an occurrence read
++through a function inside a static-init cycle between classes (the compiler warns, `WStaticInitOrder`) or from the
++`__init__` of another class can still find the constant unset.
+ 
+ Literals shorter than `minLength` (default `4`) are exempt, as are interpolated strings, strings in
+ metadata arguments (`@:native('…')`) and entries of a data table — an array or map literal made only
+diff --git a/src/anyparse/check/common/literals/MacroGate.hx b/src/anyparse/check/common/literals/MacroGate.hx
+index d674936f6..abcc9f888 100644
+--- a/src/anyparse/check/common/literals/MacroGate.hx
++++ b/src/anyparse/check/common/literals/MacroGate.hx
+@@ -18,12 +18,14 @@ import haxe.Exception;
+ 	private final _plugin: GrammarPlugin;
+ 	private final _files: Array<{ file: String, source: String }>;
+ 
+-	private var _index: Null<SymbolIndex> = null;
+ 	private var _macros: Null<Map<String, Array<String>>> = null;
++	private var _index: Null<SymbolIndex>;
+ 
+-	public function new(plugin: GrammarPlugin, files: Array<{ file: String, source: String }>) {
++	/** `index`, when given, answers in place of one resolved over `files` — for a fix, which is handed the index and no files. */
++	public function new(plugin: GrammarPlugin, files: Array<{ file: String, source: String }>, ?index: SymbolIndex) {
+ 		_plugin = plugin;
+ 		_files = files;
++		_index = index;
+ 	}
+ 
+ 	/** The qualified paths of the `macro` members named `name`, or null when none is. */
+@@ -77,7 +79,7 @@ import haxe.Exception;
+ 	/** Resolve the index on first demand and project both maps out of it. */
+ 	private function build(): Void {
+ 		if (_macros != null) return;
+-		final index: SymbolIndex = IndexScope.resolution(_files, _plugin);
++		final index: SymbolIndex = _index ?? IndexScope.resolution(_files, _plugin);
+ 		_index = index;
+ 		final macros: Map<String, Array<String>> = [];
+ 		for (info in index.allFiles()) for (type in info.types) for (member in type.members) if (member.isMacro) {
+diff --git a/src/anyparse/check/common/literals/RepeatedLiteralHoist.hx b/src/anyparse/check/common/literals/RepeatedLiteralHoist.hx
+new file mode 100644
+index 000000000..451e6581b
+--- /dev/null
++++ b/src/anyparse/check/common/literals/RepeatedLiteralHoist.hx
+@@ -0,0 +1,209 @@
++package anyparse.check.common.literals;
++
++import anyparse.check.common.literals.ConstantReadSlots.ChildSlot;
++import anyparse.check.common.literals.ConstantReadSlots.ConstantSeams;
++import anyparse.check.common.literals.MacroGate.CallRef;
++import anyparse.check.scan.CheckScan;
++import anyparse.check.scan.ConstantDemandScan;
++import anyparse.check.scan.ConstantFieldScan;
++import anyparse.check.scan.ConstantHoist;
++import anyparse.check.scan.NativeCodeScan;
++import anyparse.query.ExtractConstant;
++import anyparse.query.LexicalRegions.LexRegion;
++import anyparse.query.NamingPolicy;
++import anyparse.query.OccurrenceScan;
++import anyparse.query.RefactorSupport;
++import anyparse.query.SourceComments;
++import anyparse.query.SourceText;
++import anyparse.query.SymbolIndex;
++import anyparse.query.TreePath;
++import haxe.ds.Either;
++
++using anyparse.util.Arrays;
++using anyparse.util.Strings;
++
++/** One plain literal of a repeated group: its node in the file's tree and its span. */
++typedef LiteralOccurrence = { final node: QueryNode; final at: Span; };
++
++/** One constant of a hoist: the offset of its class's opening brace, its declaration, and the edits that read it. */
++typedef HoistedLiteral = { final brace: Int; final member: String; final reads: Array<FixEdit>; };
++
++/** The file a `RepeatedLiteralHoist` works in, and what the run knows about it. */
++typedef HoistSite = {
++	final file: String;
++	final source: String;
++	final tree: QueryNode;
++	final plugin: GrammarPlugin;
++	final support: StringFoldSupport;
++	final policy: NamingPolicy;
++	final index: SymbolIndex;
++	final gate: MacroGate;
++};
++
++/**
++ * The one answer to "may a repeated literal become one constant of its class, and under which name": the name its text spells
++ * and the constant the `extract-constant` op builds for it (`ExtractConstant.privateConstant`), or the reason there is none.
++ *
++ * The name is the literal's own words in UPPER_SNAKE (`base.ref` -> `BASE_REF`): an identifier of more than one character, or a
++ * few of them joined by single separators. Any other text, and one of more than `MAX_NAME_WORDS` words, spells no name.
++ *
++ * The constant is a non-inline `static final`, so a position whose text or compile-time value something reads keeps its
++ * literal: a macro or target-code argument, a reification, a parameter default, an `inline` initializer. One such occurrence
++ * refuses the whole group, since a constant beside a literal it was hoisted for leaves the value in two places.
++ *
++ * The constant is also unset until the static fields of its class are. An occurrence in a static-init function or a static
++ * local is read before that, and so may be any occurrence of a class where one of the two makes a call
++ * (`ConstantDemandScan.runsCodeBeforeStatics`): both refuse the group. Not seen: a read through a function inside a static-init
++ * cycle between classes (the compiler warns, `WStaticInitOrder`) or from the static-init function of another class, and a
++ * property getter that such early code runs without a written call.
++ */
++@:nullSafety(Strict) final class RepeatedLiteralHoist {
++
++	/** Most words a derived name may hold: a longer text is a sentence, and its first words name nothing. */
++	private static inline final MAX_NAME_WORDS: Int = 4;
++
++	/** What may stand between two words of a literal a name is derived from. */
++	private static final WORD_JOINER: EReg = ~/[-_.\/: ]/g;
++
++	/** The modifiers of the constant, as the naming policy reads them. */
++	private static final CONSTANT_MODS: Array<String> = ['private', 'static'];
++
++	private final _site: HoistSite;
++	private final _shape: RefShape;
++	private final _slots: ConstantSeams;
++	private final _quotations: Array<Span>;
++	private final _constantFieldKinds: Array<String>;
++	private final _regions: Array<LexRegion>;
++
++	/** Every reported literal of the file, in document order: the first that spells a name has it, whichever are being fixed. */
++	private final _contents: Array<String>;
++
++	public function new(site: HoistSite, contents: Array<String>) {
++		final shape: RefShape = site.plugin.refShape();
++		_site = site;
++		_contents = contents;
++		_regions = site.plugin.lexicalRegions(site.source);
++		_shape = shape;
++		_slots = {
++			modifierKinds: CheckScan.modifierKinds(shape),
++			inlineKind: shape.inlineModifierKind,
++			metaKinds: site.plugin.metaShape().metaKinds,
++			enumAbstractMetaName: shape.enumAbstractMetaName,
++			enumAbstractDeclKind: shape.enumAbstractDeclKind,
++			conditionalKind: shape.conditionalMemberKind,
++			functionKinds: shape.functionKinds ?? []
++		};
++		_quotations = ReificationScan.quotationSpans(site.tree, site.plugin);
++		_constantFieldKinds = ConstantFieldScan.seams(site.plugin)?.finalFieldKinds ?? [];
++	}
++
++	/** The constant that takes the place of `occurrences`, every one of them the literal `content`, or `Left` with why they stay. */
++	public function hoist(content: String, occurrences: Array<LiteralOccurrence>): Either<String, HoistedLiteral> {
++		final derived: Null<String> = constantName(content);
++		if (derived == null) return Left('the literal\'s text spells no constant name');
++		final name: String = derived;
++		final paths: Array<Array<QueryNode>> = [
++			for (occurrence in occurrences) TreePath.pathAround(_site.tree, occurrence.node) ?? [occurrence.node]
++		];
++		final owner: Null<String> = ownerOf(paths[0]);
++		if (owner == null || paths.exists(path -> ownerOf(path) != owner)) return Left('the occurrences do not all sit in one class');
++		if (occurrences.exists(occurrence -> ReificationScan.insideAny(_quotations, occurrence.at)))
++			return Left('an occurrence sits in a macro reification, whose reader is the code it builds');
++		final refusal: Null<String> = paths.findMap(positionRefusal);
++		if (refusal != null) return Left(refusal);
++		final decl: Null<TypeDeclMatch> = RefactorSupport.uniqueTypeDeclNamed(_site.tree, owner, _shape.classDeclKinds ?? []);
++		if (decl == null || ConstantHoist.staticsForbidden(_site.tree, decl, _site.plugin))
++			return Left('the class takes no static constant');
++		if (ConstantDemandScan.runsCodeBeforeStatics(decl.nameNode, _shape))
++			return Left('the class runs code before its constants are set (a static-init function or a static local that makes a call)');
++		final brace: Null<Int> = RefactorSupport.typeBodyBraceOffset(_site.source, decl, owner, _regions);
++		if (brace == null) return Left('the class body has no single opening brace to declare the constant after');
++		if (!isFree(name, content, owner, occurrences.map(occurrence -> occurrence.at)))
++			return Left('the name the literal spells is not provably free in the class');
++		final at: Int = brace;
++		return switch ExtractConstant.privateConstant(_site.source, occurrences[0].at, name, _site.plugin) {
++			case Left(reason): Left(reason);
++			case Right(member):
++				Right({ brace: at, member: member.text, reads: occurrences.map(occurrence -> { span: occurrence.at, text: name }) });
++		};
++	}
++
++	/**
++	 * The edits of every constant in `hoisted`: its reads, and one edit per class that declares them all after the opening brace.
++	 * The edit rewrites the brace itself and is no zero-width insert: the pass drops an insert that meets another edit at
++	 * its offset and keeps the reads, while an edit with a width makes it defer the whole set.
++	 */
++	public function edits(hoisted: Array<HoistedLiteral>): Array<FixEdit> {
++		final reads: Array<FixEdit> = [ for (literal in hoisted) for (read in literal.reads) read ];
++		final braces: Array<Int> = hoisted.map(literal -> literal.brace).distinct();
++		final declared: Array<FixEdit> = [ for (brace in braces) {
++			final opening: Span = openingSpan(brace);
++			final members: Array<String> = [ for (literal in hoisted) if (literal.brace == brace) literal.member ];
++			{ span: opening, text: [_site.source.substring(opening.from, opening.to)].concat(members).join('\n') };
++		} ];
++		return declared.concat(reads);
++	}
++
++	/**
++	 * The brace at `brace`, and the line comment that follows it on its line, which is about the class and stays above its
++	 * members. A block comment there may be the doc of the first member, so it stays with what follows it.
++	 */
++	private function openingSpan(brace: Int): Span {
++		final notes: Array<CommentTok> = SourceComments.collectCommentTokens(_regions).filter(token -> token.isLine);
++		return new Span(brace, SourceComments.trailingCommentEnd(_site.source, notes, brace + 1));
++	}
++
++	/** The UPPER_SNAKE name `content` spells and the project's constant rule accepts, or null. */
++	private function constantName(content: String): Null<String> {
++		final words: Array<String> = WORD_JOINER.split(content);
++		final rule: Null<NamingRule> = ConstantHoist.constantRule(_site.policy, CONSTANT_MODS);
++		// The compiler reads a literal of one character as syntax in `"a".code`, where a constant has no such field.
++		if (content.length == 1 || words.contains('') || rule == null) return null;
++		final name: String = SourceText.upperSnake(words.join('_'));
++		return name.isIdentifier() && name.split('_').length <= MAX_NAME_WORDS && rule.format.match(name) ? name : null;
++	}
++
++	/** The name of the class `path` runs through, or null. */
++	private function ownerOf(path: Array<QueryNode>): Null<String> {
++		final classKinds: Array<String> = _shape.classDeclKinds ?? [];
++		return path.find(node -> classKinds.contains(node.kind))?.name;
++	}
++
++	/**
++	 * Whether a new member `name` of `owner` for the literal `content` meets nothing of its name: no earlier literal that spells
++	 * it too, no spelling in the file outside the literal's own occurrences `at` (it would be redefined, shadowed or re-bound),
++	 * no member of the supertypes, which the language refuses to repeat.
++	 */
++	private function isFree(name: String, content: String, owner: String, at: Array<Span>): Bool {
++		return _contents.find(other -> constantName(other) == name) == content
++			&& !OccurrenceScan.referencedInRange(_site.source, name, 0, _site.source.length, at)
++			&& _site.index.typing.members.typeProvablyLacksMember(owner, name, _site.file);
++	}
++
++	/** Why the literal at the end of `path`, which runs through a class, may not become a read of a non-inline constant, or null. */
++	private function positionRefusal(path: Array<QueryNode>): Null<String> {
++		if (_constantFieldKinds.contains(path[path.length - 2].kind))
++			return 'a final field already holds the literal: read it at the other occurrences';
++		final paramKinds: Array<String> = _shape.paramKinds ?? [];
++		final staticInitNames: Array<String> = _shape.execution?.staticInitFunctionNames ?? [];
++		final staticLocalKinds: Array<String> = _shape.staticLocalDeclKinds ?? [];
++		for (i in 0...path.length - 1) {
++			final node: QueryNode = path[i];
++			if (paramKinds.contains(node.kind)) return 'an occurrence is a parameter default, which must be a compile-time constant';
++			final slot: ChildSlot = ConstantReadSlots.of(node, false, _slots)[node.children.indexOf(path[i + 1])];
++			if (slot.constant) return 'an occurrence is an inline initializer, which must be a compile-time constant';
++			if (staticInitNames.contains(node.name ?? ''))
++				return 'an occurrence sits in a static-init function, which runs before the constant is set';
++			if (staticLocalKinds.contains(node.kind)) return 'an occurrence initializes a static local, which is set before the constant';
++			if (NativeCodeScan.isCarrier(node, _shape, _site.support)) return 'an occurrence is target code, which must stay a literal';
++		}
++		final calls: Array<CallRef> = [ for (node in path) {
++			final call: Null<CallRef> = MacroGate.callOf(node, _shape.callKind, _shape.fieldAccessKind, _shape.identKind);
++			if (call != null) call;
++		} ];
++		return _site.gate.readsAsSyntax(calls)
++			? 'an occurrence is an argument of a macro or compiler intrinsic, or of a call that may be one, which reads it as syntax'
++			: null;
++	}
++
++}
+diff --git a/src/anyparse/check/common/literals/StringLiteralDup.hx b/src/anyparse/check/common/literals/StringLiteralDup.hx
+index fc5fb602a..9a0f77968 100644
+--- a/src/anyparse/check/common/literals/StringLiteralDup.hx
++++ b/src/anyparse/check/common/literals/StringLiteralDup.hx
+@@ -1,37 +1,46 @@
+ package anyparse.check.common.literals;
+ 
+ import anyparse.check.Check.ConfigAware;
+-import anyparse.check.Check.NoAutofix;
+ import anyparse.check.Check.OptionKeyed;
+ import anyparse.check.Check.VolatileMessage;
+ import anyparse.check.common.literals.LiteralTables.LiteralTableShape;
+ import anyparse.check.common.literals.MacroGate.CallRef;
++import anyparse.check.common.literals.MacroGate.MacroIndex;
++import anyparse.check.common.literals.RepeatedLiteralHoist.HoistedLiteral;
++import anyparse.check.common.literals.RepeatedLiteralHoist.LiteralOccurrence;
++import anyparse.query.IndexScope;
++import anyparse.query.NamingPolicy.NamingSupport;
++import anyparse.query.ParseGate;
+ import anyparse.query.StringFold.StringLiteral;
+ import anyparse.query.SymbolIndex;
+ import anyparse.util.Compare;
+ 
+-/** A pending finding: the anchor span of a repeated literal and its rendered message. */
+-private typedef Finding = { final at: Span; final message: String; };
++using anyparse.util.Groups;
+ 
+-/** The per-file scan ingredients, resolved once per file rather than threaded one by one. */
+-private typedef ScanCtx = {
++/** A reported literal: its content, every occurrence, and the first one's span, which anchors the finding. */
++private typedef LiteralGroup = { final content: String; final occurrences: Array<LiteralOccurrence>; final at: Span; };
++
++/** The grammar's half of a file's scan. */
++private typedef ScanSeams = {
+ 	final support: StringFoldSupport;
+ 	final metaKinds: Array<String>;
+ 	final tables: LiteralTableShape;
+-	final casePatternKind: Null<String>;
+-	final minLen: Int;
+ 	final shape: RefShape;
++};
++
++/** The per-file scan ingredients: the grammar's seams and the file's configuration. */
++private typedef ScanCtx = {
++	final seams: ScanSeams;
++	final minLen: Int;
++	final minOcc: Int;
+ 	final literalMacros: Array<String>;
+ };
+ 
+ /**
+  * Flags a plain string literal that appears three or more times (configurable)
+  * in ONE file — a repeated literal the project rule says to hoist into a single
+- * named constant, so an edit to the value happens in one place. Report-only, and it SAYS so:
+- * like `magic-number` it declares `NoAutofix`, because the constant's NAME is intent a human
+- * supplies. An empty edit set alone reads to `--fix` as a rule with nothing to fix — the
+- * declared reason names `apq extract-constant`, which performs the hoist once the name is
+- * chosen.
++ * named constant, so an edit to the value happens in one place. `--fix` hoists it under the name
++ * its own text spells (see "The autofix").
+  *
+  * ## What is flagged
+  *
+@@ -112,42 +121,16 @@ private typedef ScanCtx = {
+  * `string-literal-dup.minOccurrences` and `string-literal-dup.minLength`
+  * (integer options). An absent or malformed value falls back to the default.
+  *
+- * ## Why there is no autofix — declined on evidence
+- *
+- * The hoist needs a NAME, and the name IS the change: `PNG8`, `TRIM_MODE`,
+- * `WORKSPACE_FOLDER` are decisions about what a value MEANS, and a mechanical
+- * `LITERAL_PNG8` reads worse than the repetition it replaces. That is the same
+- * argument `magic-number` makes. Three more came out of READING every site of a real
+- * tree's report; each is a PRECONDITION a future fixer must clear, not a caveat it may
+- * document.
+- *
+- *  - **An anchor can already be a constant declaration.** A file opens with
+- *    `private static inline final PRELAUNCH_TASK: String = 'default';`, and the other
+- *    occurrences in that group are unrelated uses of the same word in the JSON the file
+- *    emits — so the advisory fires ON the extraction that already happened, and a fixer
+- *    would hoist a constant's own initialiser into a second constant.
+- *  - **A group can sit in a module that declares no type at all** — module-level fields
+- *    and functions (`apq symbols` reports nothing there), so there is no host for a
+- *    `static final`, and the literals are the KEYS of the table immediately below where a
+- *    module-level one would go.
+- *  - **Map-literal keys and wire tokens** — a MIME table, a VS Code `tasks.json` /
+- *    `launch.json` emitter, `:asset` / `:puper` metadata names a build macro reads back.
+- *    The literal IS the format, and naming it hides the correspondence with the file or
+- *    annotation it has to match.
++ * ## The autofix
+  *
+- * The mechanism a caller is likeliest to have heard of — a literal feeding a MACRO
+- * cannot be hoisted, because a macro parameter is `Expr` and a macro wanting a
+- * literal rejects an identifier (`haxe.macro.Expr should be String … For function
+- * argument 'inModule'`) — is real, and is a precondition to gate on when the fixer is
+- * written, not the reason the rule stays report-only.
++ * `--fix` makes the edits `apq extract-constant` makes, under a name read off the literal (`'base.ref'` -> `BASE_REF`), or
++ * leaves the finding with the reason in `declineReason`; `RepeatedLiteralHoist` holds every refusal. What a value MEANS can
++ * still be a better name, so a reader may rename the constant or run `extract-constant` with another one first.
+  *
+- * One shape that is NOT a blocker: a hoisted `static final` is legal in a `case` pattern
+- * — Haxe resolves it as a constant there, and a `static var` in that position is a
+- * compile ERROR (`pattern variables must be lower-case or with 'var ' prefix`), not a
+- * silent capture. Only a lower-case name would capture.
++ * A hoisted `static final` is legal in a `case` pattern: Haxe resolves it as a constant there.
+  */
+ @:nullSafety(Strict)
+-final class StringLiteralDup extends RuleBase implements ConfigAware implements NoAutofix implements VolatileMessage implements OptionKeyed {
++final class StringLiteralDup extends RuleBase implements ConfigAware implements VolatileMessage implements OptionKeyed {
+ 
+ 	/** Least repetitions of a literal before its occurrences are flagged. */
+ 	private static inline final DEFAULT_MIN_OCCURRENCES: Int = 3;
+@@ -158,16 +141,16 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 	/** Longest literal content echoed verbatim in a finding message before it is elided. */
+ 	private static inline final MESSAGE_PREVIEW: Int = 40;
+ 
++	/** This check's stable id — named once so the literal is not itself a repeated string. */
++	private static inline final RULE_ID: String = 'string-literal-dup';
++
+ 	/**
+ 	 * The tail of a finding message, shared by the builder and by `messageIdentity` so the
+ 	 * mask anchor cannot drift from the wording it points at. Read BACKWARDS from, because
+ 	 * the repetition count precedes it — anchoring on ` repeated ` instead would also mask a
+ 	 * digit run inside a literal that happens to spell that word.
+ 	 */
+-	private static inline final REPEAT_TAIL: String = ' times — extract into a named constant';
+-
+-	/** This check's stable id — named once so the literal is not itself a repeated string. */
+-	private static inline final RULE_ID: String = 'string-literal-dup';
++	private static final REPEAT_TAIL: String = ' times — extract into a named constant';
+ 
+ 	private static final MIN_LENGTH_KEY: String = 'minLength';
+ 	private static final MIN_OCCURRENCES_KEY: String = 'minOccurrences';
+@@ -191,79 +174,106 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 	}
+ 
+ 	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
+-		// Both shape lookups are per-RUN, not per-file, and both build a fresh struct on every
+-		// call — `refShape()` a 227-field one. Hoisted out of the loop for that reason; only
+-		// `minLen` below is genuinely per-file, since it comes from the discovered config.
+-		final metaKinds: Array<String> = plugin.metaShape().metaKinds;
+-		final shape: RefShape = plugin.refShape();
+-		final support: Null<StringFoldSupport> = plugin.stringFoldSupport();
+-		// The data-table vocabulary (`LiteralTables`), resolved once per run like the shape it reads.
+-		final tables: LiteralTableShape = LiteralTables.shapeOf(shape, support);
+-		return RunScan.collectWith(files, plugin, support, (entry, tree, folds, violations) -> {
+-			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, entry.file);
+-			final minOcc: Int = positiveOr(config.intOption(RULE_ID, MIN_OCCURRENCES_KEY), DEFAULT_MIN_OCCURRENCES);
+-			final ctx: ScanCtx = {
+-				support: folds,
+-				metaKinds: metaKinds,
+-				tables: tables,
+-				casePatternKind: shape.plainCasePatternKind,
+-				minLen: positiveOr(config.intOption(RULE_ID, MIN_LENGTH_KEY), DEFAULT_MIN_LENGTH),
+-				shape: shape,
+-				literalMacros: config.stringListOption(RULE_ID, LITERAL_MACROS_KEY) ?? []
+-			};
+-			scanFile(violations, entry.file, entry.source, tree, ctx, minOcc);
++		return RunScan.collectWith(files, plugin, seamsOf(plugin), (entry, tree, seams, violations) -> {
++			for (group in groupsOf(tree, entry.source, scanCtx(entry.file, seams))) violations.push({
++				file: entry.file,
++				span: group.at,
++				rule: RULE_ID,
++				severity: Severity.Info,
++				message: 'string literal ${preview(group.content)} repeated ${group.occurrences.length}$REPEAT_TAIL'
++			});
+ 		});
+ 	}
+ 
+-	/** No mechanical autofix — the constant's name is intent a human supplies (like `magic-number`). */
++	/**
++	 * Hoist each finding's literal into a constant of its class. A literal that stays carries the reason in its finding's
++	 * `declineReason` (`RepeatedLiteralHoist`).
++	 */
+ 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+-		return [];
+-	}
+-
+-	public function noAutofixReason(): String {
+-		return 'the constant needs a NAME, and which one says what the occurrences have in common is the author\'s call — once it is'
+-			+ ' chosen, `apq extract-constant <file> --type <Type> --name <NAME> --literal <text>` performs the whole hoist';
++		final seams: Null<ScanSeams> = seamsOf(plugin);
++		final naming: Null<NamingSupport> = plugin.namingSupport();
++		final resolution: Null<SymbolIndex> = IndexScope.resolutionIndexOf(plugin) ?? index;
++		final parsed: Null<QueryNode> = ParseGate.parseOrNull(plugin, source);
++		if (violations.length == 0 || seams == null || naming == null || resolution == null || parsed == null) return [];
++		// Re-bound: strict null safety does not narrow a local inside an anonymous structure literal.
++		final scope: SymbolIndex = resolution;
++		final tree: QueryNode = parsed;
++		final file: String = RunScan.oneFile(violations, RULE_ID);
++		final groups: Array<LiteralGroup> = groupsOf(tree, source, scanCtx(file, seams));
++		final hoist: RepeatedLiteralHoist = new RepeatedLiteralHoist({
++			file: file,
++			source: source,
++			tree: tree,
++			plugin: plugin,
++			support: seams.support,
++			policy: naming.policyFor(file),
++			index: scope,
++			gate: new MacroGate(new MacroIndex(plugin, [], scope), [], file, seams.support)
++		}, groups.map(group -> group.content));
++		final findings: Map<String, Violation> = RunScan.findingsBySpan(violations);
++		final hoisted: Array<HoistedLiteral> = [];
++		for (group in groups) {
++			final finding: Null<Violation> = findings['${group.at.from}:${group.at.to}'];
++			if (finding != null) switch hoist.hoist(group.content, group.occurrences) {
++				case Left(reason):
++					finding.declineReason = reason;
++				case Right(literal):
++					hoisted.push(literal);
++			}
++		}
++		return hoist.edits(hoisted);
+ 	}
+ 
+ 	public function acceptedOptions(): Array<String> {
+ 		return [MIN_OCCURRENCES_KEY, MIN_LENGTH_KEY, LITERAL_MACROS_KEY];
+ 	}
+ 
++	/** What `file`'s configuration adds to the grammar's seams. */
++	private function scanCtx(file: String, seams: ScanSeams): ScanCtx {
++		final config: LintConfig = LintConfig.resolveWith(_resolveConfig, file);
++		return {
++			seams: seams,
++			minLen: positiveOr(config.intOption(RULE_ID, MIN_LENGTH_KEY), DEFAULT_MIN_LENGTH),
++			minOcc: positiveOr(config.intOption(RULE_ID, MIN_OCCURRENCES_KEY), DEFAULT_MIN_OCCURRENCES),
++			literalMacros: config.stringListOption(RULE_ID, LITERAL_MACROS_KEY) ?? []
++		};
++	}
++
+ 	/** A configured value when it is a positive integer, else the built-in default (a zero / negative option is ignored). */
+ 	private static inline function positiveOr(value: Null<Int>, fallback: Int): Int {
+ 		return value != null && value > 0 ? value : fallback;
+ 	}
+ 
++	/** The grammar's half of a scan, resolved once per run; null for a grammar with no string literal. */
++	private static function seamsOf(plugin: GrammarPlugin): Null<ScanSeams> {
++		final support: Null<StringFoldSupport> = plugin.stringFoldSupport();
++		final shape: RefShape = plugin.refShape();
++		return support == null ? null : {
++			support: support,
++			metaKinds: plugin.metaShape().metaKinds,
++			tables: LiteralTables.shapeOf(shape, support),
++			shape: shape
++		};
++	}
++
+ 	/**
+-	 * Collect every eligible plain literal grouped by its content, then emit one
+-	 * `Info` for each group whose size reaches `minOcc`, anchored at the group's
+-	 * FIRST occurrence (the SonarQube-S1192 idiom): the message carries the total
+-	 * count, so a single advisory names the whole duplication rather than N
+-	 * redundant per-site copies. Findings are span-sorted so the report is
+-	 * deterministic regardless of map iteration order.
++	 * Every eligible plain literal of the file whose content occurs at least `minOcc` times, one group per content anchored at
++	 * its FIRST occurrence (the SonarQube-S1192 idiom: one advisory names the whole duplication). Ordered by anchor, so the
++	 * report and the fix are deterministic regardless of map iteration order.
+ 	 */
+-	private static function scanFile(
+-		out: Array<Violation>, file: String, source: String, tree: QueryNode, ctx: ScanCtx, minOcc: Int
+-	): Void {
+-		final groups: Map<String, Array<Span>> = [];
+-		collect(tree, source, ctx, false, false, groups);
+-		final findings: Array<Finding> = [
+-			for (content => spans in groups)
+-				if (spans.length >= minOcc)
+-					{ at: earliest(spans), message: 'string literal ${preview(content)} repeated ${spans.length}$REPEAT_TAIL' }
++	private static function groupsOf(tree: QueryNode, source: String, ctx: ScanCtx): Array<LiteralGroup> {
++		final byContent: Map<String, Array<LiteralOccurrence>> = [];
++		collect(tree, source, ctx, false, false, byContent);
++		final groups: Array<LiteralGroup> = [
++			for (content => occurrences in byContent)
++				if (occurrences.length >= ctx.minOcc) { content: content, occurrences: occurrences, at: occurrences[0].at }
+ 		];
+-		findings.sort((a, b) -> Compare.compareInt(a.at.from, b.at.from));
+-		for (finding in findings) out.push({
+-			file: file,
+-			span: finding.at,
+-			rule: RULE_ID,
+-			severity: Severity.Info,
+-			message: finding.message
+-		});
++		groups.sort((a, b) -> Compare.compareInt(a.at.from, b.at.from));
++		return groups;
+ 	}
+ 
+ 	/**
+-	 * Walk `node`, recording each eligible plain literal's span under its content
++	 * Walk `node`, recording each eligible plain literal under its content
+ 	 * key. `inMeta` is sticky: once a `metaKinds` node is entered, every literal in
+ 	 * its subtree is a contract token and is skipped, and so is every literal in the
+ 	 * ARGUMENTS of a call `literalMacros` lists (a macro reads them as syntax, and an
+@@ -271,23 +281,20 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 	 * `minLen`, or interpolated / non-literal (`literalOf` null), is not recorded.
+ 	 */
+ 	private static function collect(
+-		node: QueryNode, source: String, ctx: ScanCtx, inMeta: Bool, inPattern: Bool, groups: Map<String, Array<Span>>
++		node: QueryNode, source: String, ctx: ScanCtx, inMeta: Bool, inPattern: Bool, groups: Map<String, Array<LiteralOccurrence>>
+ 	): Void {
+-		final here: Bool = inMeta || ctx.metaKinds.contains(node.kind);
++		final seams: ScanSeams = ctx.seams;
++		final here: Bool = inMeta || seams.metaKinds.contains(node.kind);
+ 		// Sticky, like `inMeta`: once inside a case PATTERN, no descendant collection literal is
+ 		// a data table. The literals themselves stay candidates — `case 'aaaa':` is a real
+ 		// occurrence — only the table gate is switched off.
+-		final pattern: Bool = inPattern || node.kind == ctx.casePatternKind;
++		final pattern: Bool = inPattern || node.kind == seams.shape.plainCasePatternKind;
+ 		if (!here) {
+-			final literal: Null<StringLiteral> = ctx.support.literalOf(node, source);
++			final literal: Null<StringLiteral> = seams.support.literalOf(node, source);
+ 			final span: Null<Span> = node.span;
+ 			if (literal != null && span != null && literal.content.length >= ctx.minLen) {
+ 				final at: Span = span;
+-				final bucket: Null<Array<Span>> = groups[literal.content];
+-				if (bucket == null)
+-					groups[literal.content] = [at];
+-				else
+-					bucket.push(at);
++				groups.push(literal.content, { node: node, at: at });
+ 			}
+ 		}
+ 		// A data table's entries are not candidates, and the whole run is skipped rather than
+@@ -296,7 +303,7 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 		// inside another — which the seam's own contract rules out (a PLAIN literal carries no
+ 		// interpolated expression, and an interpolated one is not `literalOf`-positive).
+ 		if (isTable(node, source, ctx, pattern)) return;
+-		final callee: Null<CallRef> = MacroGate.callOf(node, ctx.shape.callKind, ctx.shape.fieldAccessKind, ctx.shape.identKind);
++		final callee: Null<CallRef> = MacroGate.callOf(node, seams.shape.callKind, seams.shape.fieldAccessKind, seams.shape.identKind);
+ 		final argsSkipped: Bool = here || (callee != null && MacroGate.listsCall(ctx.literalMacros, callee));
+ 		for (i => child in node.children) collect(child, source, ctx, i > 0 ? argsSkipped : here, pattern, groups);
+ 	}
+@@ -311,7 +318,7 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 	 * never sets the flag.
+ 	 */
+ 	private static function isTable(node: QueryNode, source: String, ctx: ScanCtx, inPattern: Bool): Bool {
+-		return !inPattern && LiteralTables.isCollectionTable(node, source, ctx.tables);
++		return !inPattern && LiteralTables.isCollectionTable(node, source, ctx.seams.tables);
+ 	}
+ 
+ 	/** `content` quoted for a message, elided to `MESSAGE_PREVIEW` characters so a long literal does not bloat the report. */
+@@ -320,11 +327,4 @@ final class StringLiteralDup extends RuleBase implements ConfigAware implements
+ 		return '\'$shown\'';
+ 	}
+ 
+-	/** The document-earliest span of a group — the first occurrence the single finding anchors to. */
+-	private static function earliest(spans: Array<Span>): Span {
+-		var first: Span = spans[0];
+-		for (span in spans) if (span.from < first.from) first = span;
+-		return first;
+-	}
+-
+ }
+diff --git a/src/anyparse/check/common/members/InlineConstant.hx b/src/anyparse/check/common/members/InlineConstant.hx
+index 0d73ddd81..0e6c21b50 100644
+--- a/src/anyparse/check/common/members/InlineConstant.hx
++++ b/src/anyparse/check/common/members/InlineConstant.hx
+@@ -31,6 +31,7 @@ private typedef RunFacts = {
+ 	final macroConsumed: Array<String>;
+ 	final proof: InitProof;
+ 	final demand: ConstantDemandScan;
++	final shape: RefShape;
+ };
+ 
+ /**
+@@ -228,13 +229,13 @@ private typedef ModifierRun = {
+ @:nullSafety(Strict) final class InlineConstant extends RuleBase {
+ 
+ 	/** The `final` keyword the member host span starts at — `inline ` is inserted immediately before it. */
+-	private static inline final FINAL_KEYWORD: String = 'final';
++	private static final FINAL_KEYWORD: String = 'final';
+ 
+ 	/** The `var` keyword a `static inline var` host span starts at - swapped to `final`. */
+-	private static inline final VAR_KEYWORD: String = 'var';
++	private static final VAR_KEYWORD: String = 'var';
+ 
+ 	/** The modifier a String constant's flag span starts at - deleted through to the next word. */
+-	private static inline final INLINE_KEYWORD: String = 'inline';
++	private static final INLINE_KEYWORD: String = 'inline';
+ 
+ 	public function new() {
+ 		super(
+@@ -255,7 +256,8 @@ private typedef ModifierRun = {
+ 			reflected: reflected,
+ 			macroConsumed: macroConsumed,
+ 			proof: proof,
+-			demand: ConstantDemandScan.of(files, plugin, seams)
++			demand: ConstantDemandScan.of(files, plugin, seams),
++			shape: plugin.refShape()
+ 		};
+ 		// Built for ONE question — `transitivelyCarriesBuildMacro` in `scanContainer` — and asked over the
+ 		// resolution scope: what a supertype MEANS does not depend on which directory is linted. This rule
+@@ -428,12 +430,12 @@ private typedef ModifierRun = {
+ 		var earlierInitRunsCode: Bool = false;
+ 		final isMember: (QueryNode) -> Bool = child -> seams.members.contains(child.kind);
+ 		MemberBranchScan.eachMember(branch, container, isMember, (member, _, _) -> {
+-			if (facts.demand.staticInitRunsCode(member)) earlierInitRunsCode = true;
++			if (ConstantDemandScan.staticInitRunsCode(member, facts.shape)) earlierInitRunsCode = true;
+ 		});
+ 		MemberBranchScan.eachMember(branch, container, isMember, (member, run, certain) -> {
+ 			final kind: String = member.kind;
+ 			final mods: ModifierRun = modifierRunOf(run, source, seams);
+-			final initRunsCode: Bool = runsCodeInStaticInit(member, mods, seams, facts.demand);
++			final initRunsCode: Bool = runsCodeInStaticInit(member, mods, seams, facts.shape);
+ 			final precededByCode: Bool = earlierInitRunsCode;
+ 			earlierInitRunsCode = earlierInitRunsCode || initRunsCode;
+ 			// A modifier run only SOME builds see cannot answer `static` / `inline`, both of which
+@@ -722,12 +724,10 @@ private typedef ModifierRun = {
+ 	}
+ 
+ 	/** Whether `member` is a static field whose initializer may run code, reading a later constant before it is assigned. */
+-	private static function runsCodeInStaticInit(
+-		member: QueryNode, mods: ModifierRun, seams: ConstantFieldSeams, demand: ConstantDemandScan
+-	): Bool {
++	private static function runsCodeInStaticInit(member: QueryNode, mods: ModifierRun, seams: ConstantFieldSeams, shape: RefShape): Bool {
+ 		if (!mods.isStatic || !(seams.finalFieldKinds.contains(member.kind) || seams.mutableFieldKinds.contains(member.kind))) return false;
+ 		final init: Null<QueryNode> = ConstantFieldScan.initializerOf(member);
+-		return init != null && demand.runsCode(init);
++		return init != null && ConstantDemandScan.runsCode(init, shape);
+ 	}
+ 
+ }
+diff --git a/src/anyparse/check/scan/ConstantDemandScan.hx b/src/anyparse/check/scan/ConstantDemandScan.hx
+index 5dc7bbe46..aad2f4043 100644
+--- a/src/anyparse/check/scan/ConstantDemandScan.hx
++++ b/src/anyparse/check/scan/ConstantDemandScan.hx
+@@ -65,11 +65,13 @@ private enum DemandSpelling {
+  * initializer, and a `staticInitFunctionNames` function, which runs before them all. A direct read is the bound: no
+  * walk through the calls those make. `runsCode` answers the indirect form, an earlier initializer that may reach the
+  * field through a call, and `staticInitRunsCode` the same through a static-init function of the constant's own type.
++ * `runsCodeBeforeStatics` asks of a whole type whether any such code, a static local's initializer included, may reach its
++ * functions before its first static field is set.
+  *
+  * Still unseen: a read through a function inside a static-init cycle between classes (the compiler warns on such a
+  * cycle, `WStaticInitOrder`); a static-init function of ANOTHER type reaching the constant through a function; a
+  * property getter run by an earlier static initializer; a macro that types its argument and needs a constant. See
+- * `InlineConstant` for the rule that consults this.
++ * `InlineConstant` for the rule that consults this; `RepeatedLiteralHoist` asks `runsCodeBeforeStatics` alone.
+  */
+ @:nullSafety(Strict) final class ConstantDemandScan {
+ 
+@@ -82,20 +84,10 @@ private enum DemandSpelling {
+ 	/** Simple type name -> the member names its declarations in the scope declare. */
+ 	private final _typeMembers: Map<String, Array<String>>;
+ 
+-	private final _callKinds: Array<String>;
+-	private final _staticInitFunctionNames: Array<String>;
+-
+-	private function new(out: DemandOut, callKinds: Array<String>, staticInitFunctionNames: Array<String>) {
++	private function new(out: DemandOut) {
+ 		_spelled = out.spelled;
+ 		_handed = out.handed;
+ 		_typeMembers = out.typeMembers;
+-		_callKinds = callKinds;
+-		_staticInitFunctionNames = staticInitFunctionNames;
+-	}
+-
+-	/** Whether the initializer `init` holds a call or an allocation, so running it may reach any field of the type. */
+-	public inline function runsCode(init: QueryNode): Bool {
+-		return MemberKinds.subtreeContainsAnyKind(init, _callKinds);
+ 	}
+ 
+ 	/**
+@@ -115,11 +107,6 @@ private enum DemandSpelling {
+ 		return names(_handed[name], name, typeName);
+ 	}
+ 
+-	/** Whether `member` is a static-init function holding a call or an allocation: it runs before every initializer. */
+-	public function staticInitRunsCode(member: QueryNode): Bool {
+-		return _staticInitFunctionNames.contains(member.name ?? '') && runsCode(member);
+-	}
+-
+ 	/** Whether one of `spellings` may name the constant `name` of the type `typeName`. */
+ 	private function names(spellings: Null<Array<DemandSpelling>>, name: String, typeName: Null<String>): Bool {
+ 		if (spellings == null) return false;
+@@ -136,11 +123,31 @@ private enum DemandSpelling {
+ 		return false;
+ 	}
+ 
++	/** Whether the initializer `init` holds a call or an allocation, so running it may reach any field of the type. */
++	public static function runsCode(init: QueryNode, shape: RefShape): Bool {
++		return MemberKinds.subtreeContainsAnyKind(init, [ for (kind in [shape.callKind, shape.newExprKind]) if (kind != null) kind ]);
++	}
++
++	/** Whether `member` is a static-init function holding a call or an allocation: it runs before every initializer. */
++	public static function staticInitRunsCode(member: QueryNode, shape: RefShape): Bool {
++		return (shape.execution?.staticInitFunctionNames ?? []).contains(member.name ?? '') && runsCode(member, shape);
++	}
++
++	/**
++	 * Whether `type` holds code that runs before its first static field is set and may reach any of its functions: a
++	 * static-init function or a static local, with a call or an allocation in it.
++	 */
++	public static function runsCodeBeforeStatics(type: QueryNode, shape: RefShape): Bool {
++		return staticInitRunsCode(type, shape)
++			|| ((shape.staticLocalDeclKinds ?? []).contains(type.kind) && runsCode(type, shape))
++			|| type.children.exists(child -> runsCodeBeforeStatics(child, shape));
++	}
++
+ 	/** Every spelling the demanding positions of the run's whole scope (`scopeFiles`, not only the linted files) hold. */
+ 	public static function of(files: Array<ScopeFile>, plugin: GrammarPlugin, constants: ConstantFieldSeams): ConstantDemandScan {
+ 		final shape: RefShape = plugin.refShape();
+ 		final functionKinds: Array<String> = shape.functionKinds ?? [];
+-		final staticInitFunctionNames: Array<String> = shape.execution?.staticInitFunctionNames ?? [];
++
+ 		final seams: DemandSeams = {
+ 			shape: shape,
+ 			constants: constants,
+@@ -148,7 +155,7 @@ private enum DemandSpelling {
+ 			paramKinds: shape.paramKinds ?? [],
+ 			moduleValueKinds: [ for (k in shape.moduleValueDeclKinds) if (!functionKinds.contains(k)) k ],
+ 			staticLocalKinds: shape.staticLocalDeclKinds ?? [],
+-			staticInitFunctionNames: staticInitFunctionNames,
++			staticInitFunctionNames: shape.execution?.staticInitFunctionNames ?? [],
+ 			constructorName: shape.constructorName,
+ 			callKind: shape.callKind,
+ 			targetCodeNames: (shape.execution?.targetCodeCalls ?? []).map(c -> c.member),
+@@ -160,9 +167,7 @@ private enum DemandSpelling {
+ 			final tree: Null<QueryNode> = ParseGate.parseOrNull(plugin, entry.source);
+ 			if (tree != null) walk(tree, entry.source, seams, null, out);
+ 		}
+-		final call: Null<String> = shape.callKind;
+-		final alloc: Null<String> = shape.newExprKind;
+-		return new ConstantDemandScan(out, [ for (kind in [call, alloc]) if (kind != null) kind ], staticInitFunctionNames);
++		return new ConstantDemandScan(out);
+ 	}
+ 
+ 	/** Record the demanding positions under `node`, inside the type named `enclosing` (null at module level). */
+diff --git a/src/anyparse/query/ExtractConstant.hx b/src/anyparse/query/ExtractConstant.hx
+index b620201e3..bd2bc3541 100644
+--- a/src/anyparse/query/ExtractConstant.hx
++++ b/src/anyparse/query/ExtractConstant.hx
+@@ -6,6 +6,7 @@ import anyparse.query.GrammarPlugin.RefShape;
+ import anyparse.query.LexicalRegions.LexRegion;
+ import anyparse.query.RefactorSupport.TypeDeclMatch;
+ import anyparse.runtime.Span;
++import haxe.ds.Either;
+ 
+ using anyparse.util.Strings;
+ using Lambda;
+@@ -81,17 +82,28 @@ enum ExtractIntoResult {
+ 		final insertAt: Int = firstMemberStart(source, declNN, shape, plugin.lexicalRegions(source));
+ 		if (insertAt < 0) return Err('type "$typeName" has no member to anchor the constant before');
+ 
+-		final build: Null<Constructs> = plugin.constructs();
+-		if (build == null) return Err('the grammar builds no constructs');
+-		final token: Null<Built> = build.copied(source, occurrences[0], Expression);
+-		final member: Null<Built> = token == null ? null : stringConstant(build, [Private, Static], name, token);
+-		if (member == null) return Err('the grammar cannot spell the constant');
++		final member: Built = switch privateConstant(source, occurrences[0], name, plugin) {
++			case Left(message): return Err(message);
++			case Right(built): built;
++		};
+ 		final edits: Array<{ span: Span, text: String }> = [{ span: new Span(insertAt, insertAt), text: '${member.text}\n' }];
+ 		for (occ in occurrences) edits.push({ span: occ, text: name });
+ 
+ 		return CanonicalEdit.canonicalize(source, edits, reformat, plugin, optsJson);
+ 	}
+ 
++	/**
++	 * The `private static final` constant `name` holding a copy of the string literal at `literal`, built through the grammar's
++	 * `Constructs`; `Left` names what the grammar cannot do. Shared with the `string-literal-dup` fix, which places it itself.
++	 */
++	public static function privateConstant(source: String, literal: Span, name: String, plugin: GrammarPlugin): Either<String, Built> {
++		final build: Null<Constructs> = plugin.constructs();
++		if (build == null) return Left('the grammar builds no constructs');
++		final token: Null<Built> = build.copied(source, literal, Expression);
++		final member: Null<Built> = token == null ? null : stringConstant(build, [Private, Static], name, token);
++		return member == null ? Left('the grammar cannot spell the constant') : Right(member);
++	}
++
+ 	/**
+ 	 * Extract every occurrence of the plain `literal` (single- or double-quoted) across `scopeFiles` into a shared `public static
+ 	 * final` named `name` on the constants module `moduleClass` (package `modulePkg`). Each occurrence becomes `<moduleClass>.<name>`;
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e771..4320e1ea9 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -6047,6 +6047,119 @@
+ 					true
+ 				]
+ 			}
++		},
++		{
++			"name": "SLD1",
++			"note": "a repeated literal that also initializes a static local stays: the local is set before the static fields, so a hoisted constant would be read unset; the program must print what it printed",
++			"argv": [
++				"apq",
++				"lint",
++				"--lang-default",
++				"haxe",
++				"Main.hx",
++				"--rule",
++				"string-literal-dup",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"Main.hx": "class Main {\n\tstatic function main() {\n\t\ttrace(\"foobar\");\n\t\ttrace(\"foobar\");\n\t\tstatic var k = \"foobar\";\n\t\ttrace(k);\n\t}\n}\n",
++				"apq.json": "{}\n"
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "5678d39b7d2354fe",
++				"files": "e3b0c44298fc1c14",
++				"compiles": [
++					true,
++					true
++				],
++				"sameRun": [
++					true,
++					true
++				]
++			}
++		},
++		{
++			"name": "SLD2",
++			"note": "a repeated literal in a function that __init__ calls stays: on js __init__ runs before the static fields are set and the hoisted constant would be undefined; compiled and run on js, where interp would print the right values",
++			"argv": [
++				"apq",
++				"lint",
++				"--lang-default",
++				"haxe",
++				"Main.hx",
++				"--rule",
++				"string-literal-dup",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"Main.hx": "class Main {\n\tstatic function __init__() {\n\t\tsetup();\n\t}\n\n\tstatic function setup()\n\t\ttrace(\"foobar\", \"foobar\" + \"x\", \"foobar\".length);\n\n\tstatic function main() {}\n}\n",
++				"apq.json": "{}\n"
++			},
++			"compile": {
++				"args": [
++					"-cp",
++					".",
++					"-main",
++					"Main",
++					"-js",
++					"main.js",
++					"--cmd",
++					"node main.js"
++				],
++				"defines": [
++					[]
++				],
++				"run": true
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "5678d39b7d2354fe",
++				"files": "e3b0c44298fc1c14",
++				"compiles": [
++					true
++				],
++				"sameRun": [
++					true
++				]
++			}
++		},
++		{
++			"name": "SLD3",
++			"note": "a repeated literal in a function that the initializer of a static local calls stays: the call runs before the static fields are set; the program must print what it printed",
++			"argv": [
++				"apq",
++				"lint",
++				"--lang-default",
++				"haxe",
++				"Main.hx",
++				"--rule",
++				"string-literal-dup",
++				"--no-oracle",
++				"--fix"
++			],
++			"files": {
++				"Main.hx": "class Main {\n\tstatic function mk():String\n\t\treturn \"foobar\" + \"x\";\n\n\tstatic function main() {\n\t\tstatic var k = mk();\n\t\ttrace(k, \"foobar\", \"foobar\");\n\t}\n}\n",
++				"apq.json": "{}\n"
++			},
++			"expect": {
++				"exit": 0,
++				"out": "e3b0c44298fc1c14",
++				"err": "5678d39b7d2354fe",
++				"files": "e3b0c44298fc1c14",
++				"compiles": [
++					true,
++					true
++				],
++				"sameRun": [
++					true,
++					true
++				]
++			}
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.common.literals.json b/test/testkit/arms/anyparse.check.common.literals.json
+index 9b76ff7bd..a9e6eba93 100644
+--- a/test/testkit/arms/anyparse.check.common.literals.json
++++ b/test/testkit/arms/anyparse.check.common.literals.json
+@@ -3,13 +3,6 @@
+ 		"Mutation arms cutting the types of package anyparse.check.common.literals. Format and rules: docs/testing.md, Declared arms."
+ 	],
+ 	"arms": [
+-		{
+-			"name": "M-STRING-LITERAL-DUP-REASON-MUTE",
+-			"type": "anyparse.check.common.literals.StringLiteralDup",
+-			"method": "noAutofixReason",
+-			"force": "''",
+-			"note": "the rule declares `NoAutofix` with an empty sentence, so `--fix` reports it as report-only without saying that `apq extract-constant` does the hoist"
+-		},
+ 		{
+ 			"name": "M-STRING-LITERAL-DUP-TABLE-ARITY",
+ 			"type": "anyparse.check.common.literals.LiteralTables",
+@@ -358,6 +351,221 @@
+ 			"find": "if (literal) return;",
+ 			"replace": "if (literal && planned != null) return;",
+ 			"note": "a chain inside a `${ … }` block of a literal is folded, an interpolation inside an interpolation"
++		},
++		{
++			"name": "M-STRING-LITERAL-DUP-FIX-DEAF",
++			"type": "anyparse.check.common.literals.StringLiteralDup",
++			"method": "fix",
++			"force": "[]",
++			"note": "the rule reports a repeated literal and `--fix` leaves it for a hand-run `extract-constant`"
++		},
++		{
++			"name": "M-LITERAL-HOIST-LONG-NAME",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "constantName",
++			"find": " && name.split('_').length <= MAX_NAME_WORDS",
++			"replace": "",
++			"note": "a whole sentence becomes a constant name"
++		},
++		{
++			"name": "M-LITERAL-HOIST-TWO-CLASSES",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "hoist",
++			"find": " || paths.exists(path -> ownerOf(path) != owner)",
++			"replace": "",
++			"note": "the constant is declared in the first class and read in another one, where it does not exist"
++		},
++		{
++			"name": "M-LITERAL-HOIST-QUOTED",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "hoist",
++			"find": "ReificationScan.insideAny(_quotations, occurrence.at)",
++			"replace": "false",
++			"note": "a literal inside a `macro` quotation becomes a name the built code resolves somewhere else"
++		},
++		{
++			"name": "M-LITERAL-HOIST-GENERIC",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "hoist",
++			"find": " || ConstantHoist.staticsForbidden(_site.tree, decl, _site.plugin)",
++			"replace": "",
++			"note": "a static constant is declared in a type the language forbids statics in"
++		},
++		{
++			"name": "M-LITERAL-HOIST-TWIN-NAME",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "isFree",
++			"find": "_contents.find(other -> constantName(other) == name) == content",
++			"replace": "true",
++			"note": "two literals that spell one name are both declared under it"
++		},
++		{
++			"name": "M-LITERAL-HOIST-NAME-IN-FILE",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "isFree",
++			"find": "!OccurrenceScan.referencedInRange(_site.source, name, 0, _site.source.length, at)",
++			"replace": "true",
++			"note": "the constant takes a name the file already spells, redefining a member or re-binding a read"
++		},
++		{
++			"name": "M-LITERAL-HOIST-INHERITED-NAME",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "isFree",
++			"find": "_site.index.typing.members.typeProvablyLacksMember(owner, name, _site.file)",
++			"replace": "true",
++			"note": "the constant repeats the name of an inherited member, which the compiler rejects"
++		},
++		{
++			"name": "M-LITERAL-HOIST-HELD",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "_constantFieldKinds.contains(path[path.length - 2].kind)",
++			"replace": "false",
++			"note": "the initializer of an existing constant is hoisted into a second constant"
++		},
++		{
++			"name": "M-LITERAL-HOIST-PARAM-DEFAULT",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "paramKinds.contains(node.kind)",
++			"replace": "false",
++			"note": "a parameter default reads a non-inline constant, which does not compile"
++		},
++		{
++			"name": "M-LITERAL-HOIST-INLINE-INIT",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "if (slot.constant)",
++			"replace": "if (false)",
++			"note": "an inline initializer reads a non-inline constant, which does not compile"
++		},
++		{
++			"name": "M-LITERAL-HOIST-STATIC-INIT",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "staticInitNames.contains(node.name ?? '')",
++			"replace": "false",
++			"note": "`__init__` reads the constant before it is set"
++		},
++		{
++			"name": "M-LITERAL-HOIST-TARGET-CODE",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "NativeCodeScan.isCarrier(node, _shape, _site.support)",
++			"replace": "false",
++			"note": "the text of a target-code call becomes a name the target compiler is not given"
++		},
++		{
++			"name": "M-LITERAL-HOIST-MACRO-ARG",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "_site.gate.readsAsSyntax(calls)",
++			"replace": "false",
++			"note": "a macro that matches a string constant is handed an identifier"
++		},
++		{
++			"name": "M-LITERAL-HOIST-ZERO-WIDTH",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "edits",
++			"find": "span: opening,",
++			"replace": "span: new Span(opening.to, opening.to),",
++			"note": "the declaration is a zero-width insert, which the pass drops beside another edit while it keeps the reads"
++		},
++		{
++			"name": "M-LITERAL-HOIST-BRACE-NOTE",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "openingSpan",
++			"find": "SourceComments.trailingCommentEnd(_site.source, notes, brace + 1)",
++			"replace": "brace + 1",
++			"note": "a comment after the opening brace ends up behind the new constant"
++		},
++		{
++			"name": "M-MACRO-INDEX-DEAF",
++			"type": "anyparse.check.common.literals.MacroGate.MacroIndex",
++			"method": "build",
++			"find": "_index ?? IndexScope.resolution(_files, _plugin)",
++			"replace": "IndexScope.resolution(_files, _plugin)",
++			"note": "the index a fix hands over is ignored, and a macro of the run is read as an ordinary function"
++		},
++		{
++			"name": "M-LITERAL-HOIST-DOC-AS-NOTE",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "openingSpan",
++			"find": ".filter(token -> token.isLine)",
++			"replace": "",
++			"note": "a doc comment opening on the brace's line is taken for a note about the class, and the constant comes between it and its member"
++		},
++		{
++			"name": "M-LITERAL-HOIST-NO-QUOTATIONS",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "new",
++			"find": "_quotations = ReificationScan.quotationSpans(site.tree, site.plugin);",
++			"replace": "_quotations = [];",
++			"note": "the hoist knows no macro quotation of the file, so a literal inside one is hoisted"
++		},
++		{
++			"name": "M-MACRO-INDEX-UNSTORED",
++			"type": "anyparse.check.common.literals.MacroGate.MacroIndex",
++			"method": "new",
++			"find": "_index = index;",
++			"replace": "_index = null;",
++			"note": "the index handed to the constructor is dropped, and a macro of the run is read as an ordinary function"
++		},
++		{
++			"name": "M-LITERAL-HOIST-FORMAT",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "constantName",
++			"find": " && rule.format.match(name)",
++			"replace": "",
++			"note": "the constant is declared under a name the project's naming rule reports at once"
++		},
++		{
++			"name": "M-LITERAL-HOIST-NON-IDENTIFIER",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "constantName",
++			"find": "name.isIdentifier() && ",
++			"replace": "",
++			"note": "under a lax constant format a text with braces or a leading digit becomes a name that does not parse"
++		},
++		{
++			"name": "M-STRING-LITERAL-DUP-UNSORTED",
++			"type": "anyparse.check.common.literals.StringLiteralDup",
++			"method": "groupsOf",
++			"find": "groups.sort((a, b) -> Compare.compareInt(a.at.from, b.at.from));",
++			"replace": "",
++			"note": "the findings come in the order the map of contents iterates in"
++		},
++		{
++			"name": "M-STRING-LITERAL-DUP-TABLE-UNFOLDED",
++			"type": "anyparse.check.common.literals.StringLiteralDup",
++			"method": "seamsOf",
++			"find": "LiteralTables.shapeOf(shape, support)",
++			"replace": "LiteralTables.shapeOf(shape, null)",
++			"note": "a table entry in single quotes is read as an expression, so its collection is no table"
++		},
++		{
++			"name": "M-LITERAL-HOIST-STATIC-LOCAL",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "positionRefusal",
++			"find": "staticLocalKinds.contains(node.kind)",
++			"replace": "false",
++			"note": "a static local is initialized from a constant that is not set yet"
++		},
++		{
++			"name": "M-LITERAL-HOIST-EARLY-CODE",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "hoist",
++			"find": "ConstantDemandScan.runsCodeBeforeStatics(decl.nameNode, _shape)",
++			"replace": "false",
++			"note": "a function that `__init__` or a static local calls reads the constant before it is set"
++		},
++		{
++			"name": "M-LITERAL-HOIST-ONE-CHARACTER",
++			"type": "anyparse.check.common.literals.RepeatedLiteralHoist",
++			"method": "constantName",
++			"find": "content.length == 1 || ",
++			"replace": "",
++			"note": "`\"a\".code` becomes `A.code`, which does not compile"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.common.members.json b/test/testkit/arms/anyparse.check.common.members.json
+index 0f6f36736..084d95ef8 100644
+--- a/test/testkit/arms/anyparse.check.common.members.json
++++ b/test/testkit/arms/anyparse.check.common.members.json
+@@ -1131,7 +1131,7 @@
+ 			"name": "M-INLSTR-INIT-FUNCTION-RUNS",
+ 			"type": "anyparse.check.common.members.InlineConstant",
+ 			"method": "scanContainer",
+-			"find": "if (facts.demand.staticInitRunsCode(member)) earlierInitRunsCode = true;",
++			"find": "if (ConstantDemandScan.staticInitRunsCode(member, facts.shape)) earlierInitRunsCode = true;",
+ 			"replace": "",
+ 			"note": "a __init__ calling a helper does not hold, and the plain form reads the constant unset"
+ 		},
+@@ -2396,6 +2396,14 @@
+ 			"find": "} else if (a.rank != Accessor && a.rank != StaticAccessor) {",
+ 			"replace": "}\n\tif (a.rank != Accessor && a.rank != StaticAccessor) {",
+ 			"note": "the members of one ranked block take the inline-leads sub-order, so an inline constant passes a plain one inside its #if"
++		},
++		{
++			"name": "M-INLSTR-EARLIER-PLAIN-INIT",
++			"type": "anyparse.check.common.members.InlineConstant",
++			"method": "runsCodeInStaticInit",
++			"find": " && ConstantDemandScan.runsCode(init, shape)",
++			"replace": "",
++			"note": "an earlier static field initialized by a plain value holds the constant, as if its initializer ran code"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.scan.json b/test/testkit/arms/anyparse.check.scan.json
+index 01c81a8d6..02772ab89 100644
+--- a/test/testkit/arms/anyparse.check.scan.json
++++ b/test/testkit/arms/anyparse.check.scan.json
+@@ -1301,7 +1301,7 @@
+ 			"name": "M-DEMAND-INIT-RUNS-BODY",
+ 			"type": "anyparse.check.scan.ConstantDemandScan",
+ 			"method": "staticInitRunsCode",
+-			"find": " && runsCode(member)",
++			"find": " && runsCode(member, shape)",
+ 			"replace": "",
+ 			"note": "a __init__ that calls nothing holds every constant of its type"
+ 		},
+@@ -1309,7 +1309,7 @@
+ 			"name": "M-DEMAND-INIT-ONLY-INIT",
+ 			"type": "anyparse.check.scan.ConstantDemandScan",
+ 			"method": "staticInitRunsCode",
+-			"find": "_staticInitFunctionNames.contains(member.name ?? '') && ",
++			"find": "(shape.execution?.staticInitFunctionNames ?? []).contains(member.name ?? '') && ",
+ 			"replace": "",
+ 			"note": "any function holding a call counts as running at static-init time"
+ 		},
+@@ -3194,6 +3194,22 @@
+ 			"find": "\n\t\t\t&& BranchChain.hasElse(link)",
+ 			"replace": "",
+ 			"note": "the last rung of a chain, which has no else, is refused"
++		},
++		{
++			"name": "M-DEMAND-EARLY-INIT",
++			"type": "anyparse.check.scan.ConstantDemandScan",
++			"method": "runsCodeBeforeStatics",
++			"find": "staticInitRunsCode(type, shape)",
++			"replace": "false",
++			"note": "a type whose `__init__` calls a helper counts as running no code before its static fields"
++		},
++		{
++			"name": "M-DEMAND-EARLY-STATIC-LOCAL",
++			"type": "anyparse.check.scan.ConstantDemandScan",
++			"method": "runsCodeBeforeStatics",
++			"find": "((shape.staticLocalDeclKinds ?? []).contains(type.kind) && runsCode(type, shape))",
++			"replace": "false",
++			"note": "a static local initialized by a call counts as running no code before the static fields"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..d86964107 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -18007,8 +18007,8 @@
+ 			"name": "M-EXTRACT-CONSTANT-UNSPELLABLE-REFUSAL",
+ 			"type": "anyparse.query.ExtractConstant",
+ 			"method": "extractConstant",
+-			"find": "if (member == null) return Err('the grammar cannot spell the constant');",
+-			"replace": "if (member == null) return Ok(source);",
++			"find": "case Left(message): return Err(message);",
++			"replace": "case Left(message): return Ok(source);",
+ 			"note": "a constant the grammar cannot spell leaves the source unchanged and reports success"
+ 		},
+ 		{
+diff --git a/test/unit/check/BuiltinFixClassCensusTest.hx b/test/unit/check/BuiltinFixClassCensusTest.hx
+index 5b6aefb4c..028623b61 100644
+--- a/test/unit/check/BuiltinFixClassCensusTest.hx
++++ b/test/unit/check/BuiltinFixClassCensusTest.hx
+@@ -194,7 +194,6 @@ class BuiltinFixClassCensusTest extends Test {
+ 			'refusal-assert-ignores-message',
+ 			'shadowing-case-binder',
+ 			'static-init-order',
+-			'string-literal-dup',
+ 			'substr-negative-start',
+ 			'swallowed-exception',
+ 			'thread-safety',
+diff --git a/test/unit/check/common/literals/RepeatedLiteralHoistTest.hx b/test/unit/check/common/literals/RepeatedLiteralHoistTest.hx
+new file mode 100644
+index 000000000..c99ecf751
+--- /dev/null
++++ b/test/unit/check/common/literals/RepeatedLiteralHoistTest.hx
+@@ -0,0 +1,305 @@
++package unit.check.common.literals;
++
++import anyparse.check.Check.FixEdit;
++import anyparse.check.common.literals.StringLiteralDup;
++import unit.cli.CliFixture;
++
++/**
++ * The `string-literal-dup` fix (`RepeatedLiteralHoist`): a repeated literal becomes the constant `extract-constant` builds,
++ * named after its own text, and every shape where that would not compile, would change what runs or would name nothing
++ * leaves the source as it is with the reason in the finding.
++ */
++class RepeatedLiteralHoistTest extends Test {
++
++	private static final THRICE: String = 'trace("foobar"); trace("foobar"); trace("foobar");';
++	private static final TWICE: String = 'trace("foobar"); trace("foobar");';
++
++	/** An argument name repeated in object literals of a macro-built entry, the shape a code generator writes. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-FIX-DEAF')
++	public function testARepeatedLiteralBecomesTheConstantItsTextNames(): Void {
++		final src: String = '#if macro\nclass C {\n\tfunction f() {\n\t\ta({name: \'source\'});\n\t\ta({name: \'source\'});\n'
++			+ '\t\ta({name: \'source\'});\n\t}\n}\n#end';
++		Assert.equals(
++			'#if macro\nclass C {\nprivate static final SOURCE: String = \'source\';\n\tfunction f() {\n\t\ta({name: SOURCE});\n'
++			+ '\t\ta({name: SOURCE});\n\t\ta({name: SOURCE});\n\t}\n}\n#end',
++			normalized(CheckFixture.fixedSource(new StringLiteralDup(), src))
++		);
++	}
++
++	/** The whole `lint --fix` run: two constants declared in one pass, a `case` pattern among the reads, and nothing left to report. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-FIX-DEAF')
++	public function testLintFixHoistsEveryLiteralOfAClassAtOnce(): Void {
++		final src: String = 'class C {\n\tfunction f(s:String):Int {\n\t\ttrace("base.ref", "other");\n\t\ttrace("base.ref", "other");\n'
++			+ '\t\treturn switch s {\n\t\t\tcase "base.ref": 1;\n\t\t\tcase "other": 2;\n\t\t\tcase _: 3;\n\t\t};\n\t}\n}\n';
++		final after: Null<String> = CheckFixture.lintFixed(new StringLiteralDup(), [{ file: 'C.hx', source: src }]).files['C.hx'];
++		if (after == null) {
++			Assert.fail('no file left');
++			return;
++		}
++		Assert.stringContains('private static final BASE_REF:String = "base.ref";', after);
++		Assert.stringContains('private static final OTHER:String = "other";', after);
++		Assert.stringContains('case BASE_REF: 1;', after);
++		Assert.stringContains('case OTHER: 2;', after);
++		Assert.equals(0, CheckFixture.violations(new StringLiteralDup(), after).length);
++	}
++
++	/** The name is the literal's words, whatever joins them; camelCase opens a word too. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-FIX-DEAF')
++	public function testTheNameIsTheWordsOfTheText(): Void {
++		for (text => name in [
++			'base.ref' => 'BASE_REF',
++			'base-ref' => 'BASE_REF',
++			'text/plain' => 'TEXT_PLAIN',
++			'not found' => 'NOT_FOUND',
++			'one two three four' => 'ONE_TWO_THREE_FOUR',
++			'argCount' => 'ARG_COUNT',
++			'FOO_BAR' => 'FOO_BAR'
++		]) Assert.stringContains('trace($name);', fixed(method('trace("$text"); trace("$text"); trace("$text");')));
++	}
++
++	/** A text that is no run of words, one that opens with a digit and a sentence name nothing. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-LONG-NAME')
++	public function testATextThatSpellsNoNameStays(): Void {
++		for (text in ['a {b}', ':meta', '42px', 'one two three four five'])
++			declines(method('trace("$text"); trace("$text"); trace("$text");'), 'spells no constant name');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-TWO-CLASSES')
++	public function testOccurrencesInTwoClassesStay(): Void {
++		declines('${method(TWICE)}\nclass D {\n\tfunction f() { trace("foobar"); }\n}', 'one class');
++	}
++
++	/** A module-level function and an abstract hold no private constant of a class. */
++	@:pin('guard')
++	public function testOccurrencesOutsideAClassStay(): Void {
++		declines('function f() { $THRICE }', 'one class');
++		declines('abstract A(String) {\n\tfunction f() { $THRICE }\n}', 'one class');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-QUOTED')
++	@:killer('M-LITERAL-HOIST-NO-QUOTATIONS')
++	public function testALiteralInAMacroQuotationStays(): Void {
++		declines(method('$TWICE final e = macro g("foobar");'), 'reification');
++	}
++
++	/** A macro of the run's own files, which only the index the fix is handed knows, called by name and through its type. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-MACRO-ARG')
++	@:killer('M-MACRO-INDEX-DEAF')
++	@:killer('M-MACRO-INDEX-UNSTORED')
++	public function testAMacroArgumentStays(): Void {
++		for (call in ['t("foobar");', 'C.t("foobar");'])
++			declines(method('$TWICE $call', 'macro static function t(e:Expr) return e;'), 'argument of a macro');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-TARGET-CODE')
++	public function testATargetCodeArgumentStays(): Void {
++		declines(method('$TWICE Syntax.code("foobar");'), 'target code');
++		declines(method('$TWICE __define_feature__("foobar");'), 'target code');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-PARAM-DEFAULT')
++	public function testAParameterDefaultStays(): Void {
++		declines(method(TWICE, 'function g(a:String = "foobar") {}'), 'parameter default');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-INLINE-INIT')
++	public function testAnInlineInitializerStays(): Void {
++		declines(method(TWICE, 'static inline var A:String = "foobar" + "x";'), 'inline initializer');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-HELD')
++	public function testALiteralAConstantAlreadyHoldsStays(): Void {
++		declines(method(TWICE, 'static final KIND:String = "foobar";'), 'final field already holds');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-STATIC-INIT')
++	public function testALiteralReadBeforeTheStaticsAreSetStays(): Void {
++		declines(method(TWICE, 'static function __init__() { done = "foobar"; }'), 'sits in a static-init function');
++	}
++
++	/** A static local is set before the static fields of its class, each binding of one declaration included. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-STATIC-LOCAL')
++	public function testAStaticLocalStays(): Void {
++		declines(method('$TWICE static var k = "foobar"; trace(k);'), 'initializes a static local');
++		declines(method('$TWICE static var j = 1, k = "foobar"; trace(k);'), 'initializes a static local');
++	}
++
++	/** A call in `__init__` may reach an occurrence written in any function of the class; an `__init__` that calls nothing reaches none. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-EARLY-CODE')
++	@:killer('M-DEMAND-EARLY-INIT')
++	public function testAClassWhoseStaticInitFunctionMakesACallStays(): Void {
++		declines(method(THRICE, 'static function __init__() { setup(); }'), 'runs code before its constants');
++		Assert.stringContains('trace(FOOBAR);', fixed(method(THRICE, 'static function __init__() { done = true; }')));
++	}
++
++	/** The same for the initializer of a static local, by a call or an allocation; one that makes neither reaches nothing. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-EARLY-CODE')
++	@:killer('M-DEMAND-EARLY-STATIC-LOCAL')
++	public function testAClassWhoseStaticLocalMakesACallStays(): Void {
++		for (value in ['mk()', 'new C()']) declines(method('$THRICE static var k = $value; trace(k);'), 'runs code before its constants');
++		Assert.stringContains('trace(FOOBAR);', fixed(method('$THRICE static var k = 1; trace(k);')));
++	}
++
++	/** One character is syntax to the compiler in `"a".code`, so it names nothing even where the configuration reports it. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-ONE-CHARACTER')
++	public function testAOneCharacterLiteralStays(): Void {
++		final src: String = method('trace("a".code, "a".code, "a".code);');
++		Assert.equals(src, CheckFixture.fixedUnder(new StringLiteralDup(), src, '{"rules":{"string-literal-dup":{"minLength":1}}}'));
++		Assert.stringContains(
++			'trace(AB);',
++			CheckFixture.fixedUnder(
++				new StringLiteralDup(), method('trace("ab"); trace("ab"); trace("ab");'), '{"rules":{"string-literal-dup":{"minLength":1}}}'
++			)
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-GENERIC')
++	public function testAClassThatMayHoldNoStaticStays(): Void {
++		declines('@:generic class C<T> {\n\tfunction f() { $THRICE }\n}', 'takes no static');
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-NAME-IN-FILE')
++	public function testANameTheFileSpellsStays(): Void {
++		declines(method('final FOOBAR = 1; $THRICE'), 'not provably free');
++	}
++
++	/** A supertype the run cannot read may declare the name, and one it can read does. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-INHERITED-NAME')
++	public function testAnInheritedNameStays(): Void {
++		declines('class C extends Unknown {\n\tfunction f() { $THRICE }\n}', 'not provably free');
++		final run: FixRun = CheckFixture.fixRun(new StringLiteralDup(), [
++			{ file: 'C.hx', source: 'class C extends B {\n\tfunction f() { $THRICE }\n}' },
++			{ file: 'B.hx', source: 'class B {\n\tvar FOOBAR:Int;\n}' }
++		]);
++		Assert.equals(0, run.edits.length);
++	}
++
++	/** Two literals that spell one name: the first has it, also when only the second is being fixed. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-TWIN-NAME')
++	public function testTheSecondLiteralOfANameStays(): Void {
++		final src: String = method(
++			'trace("foo-bar"); trace("foo-bar"); trace("foo-bar"); trace("foo_bar"); trace("foo_bar"); trace("foo_bar");'
++		);
++		final check: StringLiteralDup = new StringLiteralDup();
++		final found: Array<Violation> = CheckFixture.violations(check, src);
++		Assert.equals(2, found.length);
++		Assert.equals(0, CheckFixture.fixOf(check, src, [found[1]]).length);
++		Assert.stringContains('not provably free', found[1].declineReason ?? '');
++		final after: String = fixed(src);
++		Assert.stringContains('trace(FOO_BAR);', after);
++		Assert.stringContains('trace("foo_bar");', after);
++	}
++
++	/** An insert with no width would be dropped beside another rule's edit at its offset while the reads are kept. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-ZERO-WIDTH')
++	public function testEveryEditHasAWidth(): Void {
++		final edits: Array<FixEdit> = CheckFixture.edits(new StringLiteralDup(), method(THRICE));
++		Assert.equals(4, edits.length);
++		for (edit in edits) Assert.isTrue(edit.span.from < edit.span.to);
++	}
++
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-BRACE-NOTE')
++	public function testACommentAfterTheBraceStaysAboveTheConstant(): Void {
++		final after: String = fixed('class C { // note\n\tfunction f() { $THRICE }\n}');
++		Assert.stringContains('class C { // note\nprivate static final FOOBAR', after);
++	}
++
++	/** A block comment on the brace's line may document the first member, so the constant does not come between them. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-DOC-AS-NOTE')
++	public function testADocOnTheBraceLineStaysWithItsMember(): Void {
++		final after: String = fixed('class C { /** Runs. */\n\tfunction f() { $THRICE }\n}');
++		Assert.stringContains('/** Runs. */\n\tfunction f()', after);
++	}
++
++	/** Each class of a module gets its own constants and none of another's. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-FIX-DEAF')
++	public function testEachClassDeclaresItsOwnConstants(): Void {
++		final after: String = fixed(
++			'${method(THRICE)}\nclass D {\n\tfunction f() { trace("barfoo"); trace("barfoo"); trace("barfoo"); }\n}'
++		);
++		Assert.equals(2, after.split('private static final FOOBAR').length);
++		Assert.equals(2, after.split('private static final BARFOO').length);
++		Assert.isTrue(after.indexOf('final FOOBAR') < after.indexOf('class D'));
++		Assert.isTrue(after.indexOf('final BARFOO') > after.indexOf('class D'));
++	}
++
++	/** The project's own constant format decides, and a text it admits that is no identifier still names nothing. */
++	@:pin('control')
++	@:killer('M-LITERAL-HOIST-FORMAT')
++	@:killer('M-LITERAL-HOIST-NON-IDENTIFIER')
++	public function testTheNameObeysTheProjectConstantFormat(): Void {
++		#if (sys || nodejs)
++		for (format => text in ['^[A-Z]+$$' => 'base.ref', '.' => 'a {b}']) {
++			final src: String = method('trace("$text"); trace("$text"); trace("$text");');
++			final dir: String = CliFixture.writeDir('literalhoist', [
++				{ name: 'C.hx', source: src },
++				{ name: 'checkstyle.json', source: '{"checks":[{"type":"ConstantName","props":{"format":"$format"}}]}' }
++			]);
++			final run: FixRun = CheckFixture.fixRun(new StringLiteralDup(), [{ file: '$dir/C.hx', source: src }]);
++			CliFixture.removeDir(dir);
++			Assert.equals(0, run.edits.length, format);
++			Assert.same(['the literal\'s text spells no constant name'], run.violations.map(finding -> finding.declineReason));
++		}
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** The fix reads the same thresholds and exemptions as the report. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-FIX-DEAF')
++	public function testTheFixFollowsTheConfiguration(): Void {
++		final src: String = method(TWICE);
++		Assert.equals(src, fixed(src));
++		Assert.stringContains(
++			'trace(FOOBAR);', CheckFixture.fixedUnder(new StringLiteralDup(), src, '{"rules":{"string-literal-dup":{"minOccurrences":2}}}')
++		);
++	}
++
++	/** The class `C` whose function runs `stmts`, with `member` beside it. */
++	private function method(stmts: String, member: String = ''): String {
++		return 'class C {\n\t$member\n\tfunction f() { $stmts }\n}';
++	}
++
++	private function fixed(source: String): String {
++		return normalized(CheckFixture.fixedSource(new StringLiteralDup(), source));
++	}
++
++	/** `source` with the member spelled one way, whatever spacing the grammar's printer gives a type annotation. */
++	private function normalized(source: String): String {
++		return source.replace('FOOBAR:String', 'FOOBAR: String').replace('SOURCE:String', 'SOURCE: String');
++	}
++
++	/** The fix leaves `source` alone and says why: the one finding's reason holds `reason`. */
++	private function declines(source: String, reason: String): Void {
++		final run: FixRun = CheckFixture.fixRun(new StringLiteralDup(), [{ file: 'C.hx', source: source }]);
++		Assert.equals(1, run.violations.length, source);
++		Assert.equals(0, run.edits.length, source);
++		if (run.violations.length == 1) Assert.stringContains(reason, run.violations[0].declineReason ?? '', source);
++	}
++
++}
+diff --git a/test/unit/check/common/literals/StringLiteralDupCheckTest.hx b/test/unit/check/common/literals/StringLiteralDupCheckTest.hx
+index 7af9cdfb1..c3d4e9073 100644
+--- a/test/unit/check/common/literals/StringLiteralDupCheckTest.hx
++++ b/test/unit/check/common/literals/StringLiteralDupCheckTest.hx
+@@ -1,6 +1,5 @@
+ package unit.check.common.literals;
+ 
+-import anyparse.check.Check.NoAutofix;
+ import anyparse.check.LintConfig;
+ import anyparse.check.Severity;
+ import anyparse.check.common.literals.StringLiteralDup;
+@@ -18,31 +17,10 @@ import sys.io.File;
+  * DATA-TABLE criterion, in the shape a lowered threshold could not have expressed: a collection
+  * literal of only literals is a table at ANY arity and in the map spelling too, while one mixing an
+  * identifier with its literals stays logic.
+- * Report-only — `fix` yields no edits (the constant's name is intent).
++ * The fix is pinned in `RepeatedLiteralHoistTest`.
+  */
+ class StringLiteralDupCheckTest extends Test {
+ 
+-	/**
+-	 * An empty edit set is the SAME answer a check with no autofix and one whose gate declined here
+-	 * give, and this rule gave it while declaring neither — so `--fix` reported it as a rule that had
+-	 * nothing to fix, while the work is real and `apq extract-constant` performs it. The pin is the
+-	 * pair: no edits AND a declared reason that names the op which does the hoist. The twin
+-	 * `anon-type-dup` is the second instance — same shape, its own sentence, so a reason hard-coded
+-	 * for one of them fails the other. Killed by arm `M-STRING-LITERAL-DUP-REASON-MUTE`.
+-	 */
+-	@:pin('control')
+-	@:killer('M-STRING-LITERAL-DUP-REASON-MUTE')
+-	public function testReportOnlyIsDeclaredAndPointsAtExtractConstant(): Void {
+-		final check: StringLiteralDup = new StringLiteralDup();
+-		final src: String = body('trace("hello"); trace("hello"); trace("hello");');
+-		final vs: Array<Violation> = violations(src);
+-		Assert.equals(1, vs.length);
+-		Assert.equals(0, CheckFixture.fixOf(check, src, vs).length);
+-		Assert.isTrue(check is NoAutofix);
+-		final reason: String = check.noAutofixReason();
+-		Assert.isTrue(reason.contains('extract-constant'));
+-	}
+-
+ 	public function testThreeOccurrencesFlagged(): Void {
+ 		// Three plain "hello" (5 chars >= minLength) -> ONE finding at the first occurrence.
+ 		final vs: Array<Violation> = violations(body('trace("hello"); trace("hello"); trace("hello");'));
+@@ -58,6 +36,24 @@ class StringLiteralDupCheckTest extends Test {
+ 		Assert.equals(0, violations(body('trace("hello"); trace("hello");')).length);
+ 	}
+ 
++	/** The findings of a file come in document order, whatever order the contents hash in. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-UNSORTED')
++	public function testFindingsComeInDocumentOrder(): Void {
++		final vs: Array<Violation> =
++			violations(body('trace("zzzz"); trace("zzzz"); trace("zzzz"); trace("1234"); trace("1234"); trace("1234");'));
++		Assert.equals(2, vs.length);
++		Assert.stringContains('zzzz', vs[0].message);
++		Assert.stringContains('1234', vs[1].message);
++	}
++
++	/** Single-quoted entries make a data table like double-quoted ones. */
++	@:pin('control')
++	@:killer('M-STRING-LITERAL-DUP-TABLE-UNFOLDED')
++	public function testASingleQuotedTableIsData(): Void {
++		Assert.equals(0, violations(body("g(['haxe', 'java']); g(['haxe', 'java']); g(['haxe', 'java']);")).length);
++	}
++
+ 	public function testMinLengthBoundary(): Void {
+ 		// "abc" (3 chars) is below the default minLength (4) -> exempt; "abcd" (4) flags.
+ 		Assert.equals(0, violations(body('trace("abc"); trace("abc"); trace("abc");')).length);
+@@ -130,12 +126,6 @@ class StringLiteralDupCheckTest extends Test {
+ 		Assert.equals(8, cfg.intOption('string-literal-dup', 'minLength'));
+ 	}
+ 
+-	public function testFixReturnsEmpty(): Void {
+-		// Report-only: the constant's name is intent a human supplies, like magic-number.
+-		final src: String = body('trace("hello"); trace("hello"); trace("hello");');
+-		final check: StringLiteralDup = new StringLiteralDup();
+-		Assert.equals(0, CheckFixture.edits(check, src).length);
+-	}
+ 
+ 	public function testSkipParseNoCrash(): Void {
+ 		Assert.equals(0, violations('class Bad { function f() { trace("hello"); trace("hello"); trace("hello"').length);
+diff --git a/test/unit/check/common/members/InlineStringKeepCheckTest.hx b/test/unit/check/common/members/InlineStringKeepCheckTest.hx
+index 4c50ea6be..40f0aa340 100644
+--- a/test/unit/check/common/members/InlineStringKeepCheckTest.hx
++++ b/test/unit/check/common/members/InlineStringKeepCheckTest.hx
+@@ -27,6 +27,14 @@ class InlineStringKeepCheckTest extends Test {
+ 		Assert.equals(1, violations("class C { static inline final S: String = 'x'; static function __init__() { var v = 1; } }").length);
+ 	}
+ 
++	/** An earlier static field whose initializer calls nothing, or that has none, runs no code that could reach the constant. */
++	@:pin('control')
++	@:killer('M-INLSTR-EARLIER-PLAIN-INIT')
++	public function testEarlierPlainInitializerDoesNotHoldString(): Void {
++		for (field in ['static var u = 1;', 'static var u: Int;'])
++			Assert.equals(1, violations('class C { $field static inline final S: String = \'x\'; }').length, field);
++	}
++
+ 	/** A call inside an ordinary function runs at no static-init time. */
+ 	@:pin('control')
+ 	@:killer('M-DEMAND-INIT-ONLY-INIT')
+-- 
+2.43.0
+

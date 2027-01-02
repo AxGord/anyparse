@@ -1,0 +1,20 @@
+build          passed    131.5s
+suite          passed   2474.8s  17828 tests / 437618 assertions / 0F / 0E, 1 shard(s); impact — 1074 class(es) the change reaches
+lists          passed      3.2s  classes 2058 (+1) pins 10642 (+29) arms 10503 (+29) claims 280 dead 0 bases 6  waited 37s
+corpus         passed   3123.7s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   4039.0s  total: 312 mutant(s), 161 killed (0 hung), 65 survived, 0 accepted, 0 equivalent, 78 not compiled, 8 left to an arm, 0 unchecked, 0 error — wall 4023s (plan 12s, reach 3132s, render 28s, build 351s, runs 500s), thread-seconds 3982 — resumed: 0 verdict(s)
+fmt            passed    160.9s  0 of 4711 file(s) would be rewritten
+lint           passed   1251.5s  0 new on 1795 file(s)  waited 5600s
+jvm            passed     36.0s  compiled for --jvm; the round trip and the lint run in a full battery
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.3s  none configured, declared
+artifacts      passed      0.1s  17 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     20.6s  16 functions, 0 unreached, 2 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     91.3s  7 kit(s), 1086 invocations  waited 224s
+typer probes   passed     44.4s
+arms           skipped     0.0s  81 arms killed at the last gate, untouched since
+decisions      passed      0.0s  1 new line(s)
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
