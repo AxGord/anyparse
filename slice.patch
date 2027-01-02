@@ -1,0 +1,1647 @@
+From d584538e47ac974fe4bb66d969a7516f1878990c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 16:31:56 +0000
+Subject: [PATCH] unused-callback-parameter spells an unread void parameter of
+ an anonymous function _, and the read proof it shares with unused-loop-binder
+ is one component
+
+void is an ordinary parameter name to Haxe, so function(void) declares a parameter that reads like a type and comes out as $void on js. The callee fixes the signature, so the parameter cannot go; the new rule renames it to _ (the user, 2026-12-30, asked for it), on by default as Info with a fix. The names that say nothing are its names option (void by default); every, off by default, covers each unread parameter whatever its name.
+
+Only the name token is edited, so the written type, the ? and the default stay. A parameter keeps its name when the body reads it in any form (interpolation, a nested function, macro code, an untyped subtree, target code in a string) and when the body reads a _ bound outside the function, another parameter included, which the renamed one would hide. A named function, a method and a quoted function are not touched.
+
+Whether a body reads the binder in front of it was answered by private functions of unused-loop-binder. They move to check.scan.BinderReads, which both rules call, and their mutation arms move with them. One answer changes there, for both rules: a _ read as $_ in a string, spelled in an unparsed #if region or spelled in a target code string was missed, so the renamed binder captured it and the program could read another value; such a body now keeps the name.
+
+The cli and lint-fix probe kits are recorded again because the rule census of a --fix run counts one rule more.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFcw7XdUD9rpNRW4EQD
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/guide/lint/loops.md                      |   2 +-
+ docs/guide/lint/unused.md                     |  26 ++
+ docs/guide/rule-options.md                    |   1 +
+ docs/lint-rules.md                            |   3 +-
+ .../check/common/loops/UnusedLoopBinder.hx    | 188 +-------------
+ .../common/unused/UnusedCallbackParameter.hx  | 169 +++++++++++++
+ src/anyparse/check/scan/BinderReads.hx        | 185 ++++++++++++++
+ test/probes/cli/kit.json                      |   4 +-
+ test/probes/lint-fix/kit.json                 |  10 +-
+ .../arms/anyparse.check.common.loops.json     | 111 +-------
+ .../arms/anyparse.check.common.naming.json    |   8 +
+ .../arms/anyparse.check.common.unused.json    |  80 ++++++
+ test/testkit/arms/anyparse.check.json         |   7 +
+ test/testkit/arms/anyparse.check.scan.json    | 133 ++++++++++
+ test/testkit/builtin-census.json              |   1 +
+ .../mutants/anyparse.check.common.loops.json  |   8 +
+ .../mutants/anyparse.check.common.unused.json |  40 +++
+ test/unit/check/ReportScopeAgreementTest.hx   |   1 +
+ .../common/loops/UnusedLoopBinderCheckTest.hx |   8 +
+ .../unused/UnusedCallbackParameterTest.hx     | 239 ++++++++++++++++++
+ 20 files changed, 931 insertions(+), 293 deletions(-)
+ create mode 100644 src/anyparse/check/common/unused/UnusedCallbackParameter.hx
+ create mode 100644 src/anyparse/check/scan/BinderReads.hx
+ create mode 100644 test/unit/check/common/unused/UnusedCallbackParameterTest.hx
+
+diff --git a/docs/guide/lint/loops.md b/docs/guide/lint/loops.md
+index 629a5bd..e49d357 100644
+--- a/docs/guide/lint/loops.md
++++ b/docs/guide/lint/loops.md
+@@ -114,7 +114,7 @@ a `while (x.indexOf(S) != -1) x = x.replace(S, B);` loop — redundant BY CONSTR
+ 
+ ## `unused-loop-binder`
+ 
+-a `for` binder (statement or comprehension) that nothing in the loop body reads; `Info`, DEFAULT OFF (like `redundant-property-access` and the other loop rewrites), `--fix` spells it `_`: `for (i in 0...n)` → `for (_ in 0...n)`, an unread VALUE `for (k => v in m)` → `for (k => _ in m)`. An unread KEY is dropped outright (`for (k => v in xs)` → `for (v in xs)`, both unread → `for (_ in xs)`) only when `ValueIterationProof` proves it: the iterable is a std `Array` or `List` (`RefShape.valueIterationTypes` — their `iterator()` and `keyValueIterator()` walk the same index / node chain, so values, order and mutation behaviour agree) that no project type, `import` of another module or import alias (`as` / `in`, `RefShape.importAliasKinds`) rebinds, and not a local or parameter WRITTEN anywhere in its scope (closures included) — a value loop over a local re-reads the local each step while the key-value iterator captured it once, so `for (k => v in zs) { zs = …; }` diverges; a field is cached by both. A std map under the same gates (`RefShape.keyedIterationTypes`, vetoed when a non-std type extends a class it may hold) qualifies too when, at fix time, `MemberReach` proves the loop body cannot change it — the shared proof `redundant-map-iter-key` uses; its finding says the drop is conditional, and a map the reach cannot prove is renamed instead. Any other iterable gets `for (_ => v in m)` / `for (_ => _ in m)`. RESIDUAL: an alias declared in an ambient `import.hx`. "Unread" is decided by BINDING: every occurrence of the name in the body (outside comments and inert literals, not a dotted member tail) must be a declaration token of an inner binding or a reference `Refs` resolves to a binding INSIDE the body, so a shadowing re-declaration frees the binder and a read of the binder itself, or of a name the resolver cannot bind, keeps it — except an unbound name inside a case PATTERN, which is a pattern binder or the wildcard. A structure field NAME (`{ i: 1 }`) is a label, not a read. Refused on sight of the name: a `$name` / `${…}` interpolation, an unparsed `#if` region, a `macro` reification, an `untyped` subtree, a native-code carrier (`NativeCodeScan`: `__js__` / `Syntax.code` / `@:functionCode` …), and a closure or local function (a closure mentioning the name counts as a read, whatever it binds). `_` is itself a readable binder, so the rename is also refused when the body reads a `_` bound outside the loop or one the resolver cannot bind (an inherited field `_`); `case _:` does not count. ONE OWNER PER BINDER: a key already spelled `_` is `redundant-map-iter-key`'s to drop (statement loops only — nobody drops one from a comprehension), while this rule still renames such a loop's unread VALUE, the two edits composing to `for (_ in xs)` / `for (_ => _ in m)`; a loop `dead-binder-counter-loop` claims (`DeadBinderCounterLoop.claimer`) is left to it, since its rewrite drops the counter and the binder together — with that rule disabled such a loop is reported by neither (a missed finding, not a wrong edit); `prefer-value-loop` / `prefer-keyvalue-loop` match only a READ index and `unused-local` never looks at a loop binder, so neither overlaps. `naming` / `no-underscore-prefix` do not flag a bare `_` binder
++a `for` binder (statement or comprehension) that nothing in the loop body reads; `Info`, DEFAULT OFF (like `redundant-property-access` and the other loop rewrites), `--fix` spells it `_`: `for (i in 0...n)` → `for (_ in 0...n)`, an unread VALUE `for (k => v in m)` → `for (k => _ in m)`. An unread KEY is dropped outright (`for (k => v in xs)` → `for (v in xs)`, both unread → `for (_ in xs)`) only when `ValueIterationProof` proves it: the iterable is a std `Array` or `List` (`RefShape.valueIterationTypes` — their `iterator()` and `keyValueIterator()` walk the same index / node chain, so values, order and mutation behaviour agree) that no project type, `import` of another module or import alias (`as` / `in`, `RefShape.importAliasKinds`) rebinds, and not a local or parameter WRITTEN anywhere in its scope (closures included) — a value loop over a local re-reads the local each step while the key-value iterator captured it once, so `for (k => v in zs) { zs = …; }` diverges; a field is cached by both. A std map under the same gates (`RefShape.keyedIterationTypes`, vetoed when a non-std type extends a class it may hold) qualifies too when, at fix time, `MemberReach` proves the loop body cannot change it — the shared proof `redundant-map-iter-key` uses; its finding says the drop is conditional, and a map the reach cannot prove is renamed instead. Any other iterable gets `for (_ => v in m)` / `for (_ => _ in m)`. RESIDUAL: an alias declared in an ambient `import.hx`. "Unread" is decided by BINDING: every occurrence of the name in the body (outside comments and inert literals, not a dotted member tail) must be a declaration token of an inner binding or a reference `Refs` resolves to a binding INSIDE the body, so a shadowing re-declaration frees the binder and a read of the binder itself, or of a name the resolver cannot bind, keeps it — except an unbound name inside a case PATTERN, which is a pattern binder or the wildcard. A structure field NAME (`{ i: 1 }`) is a label, not a read. Refused on sight of the name: a `$name` / `${…}` interpolation, an unparsed `#if` region, a `macro` reification, an `untyped` subtree, a native-code carrier (`NativeCodeScan`: `__js__` / `Syntax.code` / `@:functionCode` …), and a closure or local function (a closure mentioning the name counts as a read, whatever it binds). `_` is itself a readable binder, so the rename is also refused when the body reads a `_` bound outside the loop or one the resolver cannot bind (an inherited field `_`); a `_` in an interpolation, in an unparsed `#if` region or in target code counts as such a read, `case _:` does not. ONE OWNER PER BINDER: a key already spelled `_` is `redundant-map-iter-key`'s to drop (statement loops only — nobody drops one from a comprehension), while this rule still renames such a loop's unread VALUE, the two edits composing to `for (_ in xs)` / `for (_ => _ in m)`; a loop `dead-binder-counter-loop` claims (`DeadBinderCounterLoop.claimer`) is left to it, since its rewrite drops the counter and the binder together — with that rule disabled such a loop is reported by neither (a missed finding, not a wrong edit); `prefer-value-loop` / `prefer-keyvalue-loop` match only a READ index and `unused-local` never looks at a loop binder, so neither overlaps. `naming` / `no-underscore-prefix` do not flag a bare `_` binder
+ 
+ ## `while-true-condition`
+ 
+diff --git a/docs/guide/lint/unused.md b/docs/guide/lint/unused.md
+index fef3198..9c8feb8 100644
+--- a/docs/guide/lint/unused.md
++++ b/docs/guide/lint/unused.md
+@@ -22,6 +22,32 @@ an assignment that stores the value its own guard has just compared equal: `if (
+ 
+ a LOCAL variable assigned to itself (`x = x`), a provable no-op — flagged only when `x` resolves to a local declaration; a field / property self-assignment (`p = p` or `this.x = this.x`) may invoke a setter and is left alone; `--fix` deletes a flagged local self-assignment
+ 
++## `unused-callback-parameter`
++
++A parameter of an anonymous function that its body never reads and whose name says nothing. `void` is an
++ordinary parameter name to Haxe, so `function(void)` declares a parameter called `void`; `_` says plainly
++that the argument is ignored. `Info`, `--fix` renames the parameter and keeps its written type, `?` and default.
++
++```haxe
++req.addListener('end', function(void): Void { done(); });  // before
++req.addListener('end', function(_): Void { done(); });     // after --fix
++```
++
++- `"names": ["void"]` (default): the names that say nothing. The list replaces the default one.
++- `"every": false` (default): with `true`, every unread parameter becomes `_`. A name such as `event`
++  tells the reader what is passed, so this is a choice for the project to make.
++
++Any mention in the body counts as a read: string interpolation, a nested function, `macro` code, an `untyped`
++expression, a `__js__` string. A comment, a plain string, an object field label and a name the body declares
++anew are not reads. An inner function with its own `void` counts too, so the outer parameter follows
++in the next pass. The parameter also keeps its name when the body reads another `_`, which the new name would
++hide (`(_, void) -> use(_)`). A `_` in a string interpolation, in an `#if` region the parser leaves unparsed and in a
++target code string (`js.Syntax.code('_')`) counts as such a read. A `_` beside another `_` is fine: `(_, _) -> x` compiles.
++
++Never touched: a method, a local function, a function expression with a name, and a function inside `macro` code.
++[`unused-parameter`](#unused-parameter) judges methods and local functions. With `every`, check lambdas passed to a
++macro call that uses their parameter names: the rule cannot see that use.
++
+ ## `unused-case-binder`
+ 
+ a switch case-pattern BINDER that neither the arm's guard nor its body ever reads — dead weight the wildcard should replace; `Warning` (the rank `unused-local` and `unused-parameter` carry), `--fix` rewrites it. `case _data:` becomes `case _:`, `case Node(x, y): use(y);` becomes `case Node(_, y): use(y);`, `case var q:` becomes `case _:`, and an unread `=`-capture head is DROPPED outright (`case q = P(v):` becomes `case P(v):`). A binder counts as unread only when the number of nodes MENTIONING its name anywhere in the whole arm — pattern, guard, body, a nested switch's own labels — equals the number of BINDER occurrences the pattern scan found, so a guard read (`case x if (x > 0):`), a `'$x'` string-interpolation read and a nested re-binding of the same name all block the fix; the count is deliberately coarse, since over-counting can only REFUSE. Or-pattern alternatives are unbound TOGETHER — Haxe requires `case A(x), B(x):` to bind the same set in every alternative, so one finding carries every occurrence's edit and `case A(_), B(_):` stays legal, while an alternative that still reads the name blocks the whole group. Binder positions are a WHITELIST (shared with `redundant-case-body` in `CasePatternScan`): an identifier, a `var x` capture, an `=`-capture's left slot, a constructor call's ARGUMENTS (never its callee), an array element, a structure field's VALUE (never its label), a parenthesised sub-pattern, and an extractor's RIGHT side — its left side is an EXPRESSION evaluated on the subject, so identifiers there are reads. Constant leaves (a dotted path, a string / numeric / boolean / null literal, a negated numeric) bind nothing; anything else makes the scan REFUSE the arm, so an unmodelled grammar shape can never read as "binds nothing". The family SPELLING assumption `prefer-case-guard` and `collapse-nested-switch` already make — a bare identifier is a capture binder unless it opens with an uppercase ASCII letter — is not universally true in Haxe: a LOWERCASE `enum` / `enum abstract` value AND any `static inline` field resolve unqualified in a pattern too (the latter both inside its own type and through a static import), so `case one:` may denote a CONSTANT — and widening a constant to `_` would change what the arm matches while still COMPILING, the one failure mode a compiler oracle could not catch. Two gates bound that, and both apply ONLY to bare identifiers (a `var x` capture and an `=`-capture head are binders by syntax): (1) NO DECLARED CONSTANT of that name — `CasePatternScan.declaredConstantNames` collects, from every file of the project (the run and the declared `resolutionRoots`), each member of an exhaustiveness-checked type (`bareConstructorTypeKinds`), each member of ANY abstract or alias declaration (`aliasingDeclKinds` — which is what reaches a legacy `@:enum abstract`, projected as a plain abstract with no marker the scan can read), and each STATIC member of any type, so a single-file run refuses what a project-wide one does wherever the roots are declared (without them it sees only its own files and refuses less); (2) a binder that IS THE WHOLE PATTERN must sit in the LAST arm of its switch and be that arm's only pattern. Under the binder reading the arm is a catch-all and `_` is exactly equivalent — Haxe compiles a bare capture to a wildcard plus a binding, so the two decide identically for every subject, `null` included (checked on `--interp` and `-js`); under the constant reading the arm list compiles today, which for an `enum` / `enum abstract` subject means the compiler proved it EXHAUSTIVE, so at the last position `_` covers precisely the values the constant did. Both readings agree without knowing which holds — a NON-final position has no such agreement (`case one: a; case two: b;` would turn `two` into dead code) and neither does a subject the compiler does not check for exhaustiveness (a `String` switch), which is exactly what gate 1 has to carry. A NESTED bare identifier rests on the spelling assumption plus gate 1 alone: the rule's one documented residual, a constant declared OUTSIDE the project. It is NOT the residual the sibling rules carry — `prefer-case-guard` excludes bare lowercase identifiers from its whitelist outright and its own residual is a hard compile error, not a silent behaviour change. An arm holding a conditional-compilation region or a macro reification is skipped outright, and the walk never descends into a reification subtree. Seam-driven via `CasePatternScan.seamsOf` (a required kind unset → no-op, report and fix alike). Idempotent: every flagged name becomes `_`, which is never a binder
+diff --git a/docs/guide/rule-options.md b/docs/guide/rule-options.md
+index 979264f..9adea18 100644
+--- a/docs/guide/rule-options.md
++++ b/docs/guide/rule-options.md
+@@ -40,6 +40,7 @@ regenerate it instead of editing it.
+ | `trivial-getter` | `members` | `maxBypassWrites` `closedWorld` |
+ | `unstored-property` | `members` | `closedWorld` |
+ | `unused-enum-abstract-value` | `members` | `fix` |
++| `unused-callback-parameter` | `unused` | `names` `every` |
+ | `unused-parameter` | `unused` | `renameSilence` |
+ | `unused-return-value` | `unused` | `allow` |
+ | `case-pattern-separator` | `control` | `style` |
+diff --git a/docs/lint-rules.md b/docs/lint-rules.md
+index 92fb618..59a249e 100644
+--- a/docs/lint-rules.md
++++ b/docs/lint-rules.md
+@@ -10,7 +10,7 @@ Generated by `apq lint --list-rules --format markdown` from the rule registry; a
+ | [`nullsafety`](#nullsafety) | 19 | null: flow-sensitive and declared proofs, safe navigation, null coalescing |
+ | [`types`](#types) | 25 | type positions, casts, is-checks, Dynamic, exception types |
+ | [`members`](#members) | 28 | fields, accessors, modifiers, visibility, member order, signatures |
+-| [`unused`](#unused) | 12 | dead declarations and dead code |
++| [`unused`](#unused) | 13 | dead declarations and dead code |
+ | [`control`](#control) | 50 | branching: if / else, ternaries, switch, boolean logic, guards, conditional-compilation regions |
+ | [`loops`](#loops) | 29 | loops and the collection / map idioms they spell |
+ | [`literals`](#literals) | 9 | strings, interpolation, magic numbers |
+@@ -169,6 +169,7 @@ dead declarations and dead code.
+ | [`never-passed-parameter`](guide/lint/unused.md#never-passed-parameter) | any | on | trailing optional / defaulted parameter that no call of a private method or local function passes |
+ | [`redundant-guarded-assignment`](guide/lint/unused.md#redundant-guarded-assignment) | any | on | an if or a last else-if link whose whole branch stores the value its guard compared equal: if (x == C) x = C; |
+ | [`self-assignment`](guide/lint/unused.md#self-assignment) | any | on | a local variable assigned to itself (x = x) |
++| [`unused-callback-parameter`](guide/lint/unused.md#unused-callback-parameter) | any | on | a parameter of an anonymous function named void (or another name that says nothing) and never read — replaceable with _ |
+ | [`unused-case-binder`](guide/lint/unused.md#unused-case-binder) | any | on | a switch case-pattern binder never read in the arm's guard or body — replaceable with _ |
+ | [`unused-local`](guide/lint/unused.md#unused-local) | any | on | local var/final declared but never referenced in its scope |
+ | [`unused-parameter`](guide/lint/unused.md#unused-parameter) | any | on | function parameter declared but never referenced in its body |
+diff --git a/src/anyparse/check/common/loops/UnusedLoopBinder.hx b/src/anyparse/check/common/loops/UnusedLoopBinder.hx
+index 6d7e416..ee62c5c 100644
+--- a/src/anyparse/check/common/loops/UnusedLoopBinder.hx
++++ b/src/anyparse/check/common/loops/UnusedLoopBinder.hx
+@@ -2,35 +2,20 @@ package anyparse.check.common.loops;
+ 
+ import anyparse.check.Check.DefaultOff;
+ import anyparse.check.common.loops.ValueIterationProof.ValueIteration;
+-import anyparse.check.scan.NativeCodeScan;
++import anyparse.check.scan.BinderReads;
+ import anyparse.query.CanonicalEdit;
+-import anyparse.query.CasePatterns;
+-import anyparse.query.CondRegionScan;
+ import anyparse.query.LexicalRegions;
+ import anyparse.query.MemberReach;
+ import anyparse.query.OccurrenceScan;
+-import anyparse.query.Refs;
+-import anyparse.query.SourceComments;
+-import anyparse.query.SourceText;
+-import anyparse.query.StringFold.StringFoldSupport;
+ import anyparse.query.SymbolIndex;
+-import anyparse.query.TokenSpans;
+ import anyparse.query.TypeInfoProvider;
+ 
+ /** The grammar seams the check reads. */
+ private typedef Seams = {
+-
+ 	final shape: RefShape;
+ 	final loopKinds: Array<String>;
+ 	final valueBinderKinds: Array<String>;
+ 	final opaqueKinds: Array<String>;
+-
+-	/** The kinds whose subtree's mention of a name counts as a read however the tree resolves it. */
+-	final hazardKinds: Array<String>;
+-
+-	/** The case-branch kind and the kind each of its patterns projects as; either unset leaves no pattern exempt. */
+-	final caseBranchKind: Null<String>;
+-
+ };
+ 
+ /** The per-file facts every gate reads. */
+@@ -40,26 +25,11 @@ private typedef FileCtx = {
+ 	final source: String;
+ 	final file: String;
+ 	final s: Seams;
+-	final plugin: GrammarPlugin;
+-
+-	/** Comments, regexes and non-interpolating literals — bytes that can neither bind nor read a name. */
+-	final inert: Array<Span>;
+-
+-	final comments: Array<Span>;
++	final reads: BinderReads;
+ 
+ 	/** The file's lexical regions: a comment gate over header text reads these, so a `//` in a string is no comment. */
+ 	final regions: Array<LexRegion>;
+ 
+-	/** Every string literal; an occurrence inside one that is not inert sits in an interpolating literal. */
+-	final strings: Array<Span>;
+-
+-	/** Structure field names (`{ i: 1 }`, `{ i:Int }`): a label reachable only through a receiver, never a read. */
+-	final fieldNames: Array<Span>;
+-
+-	/** Every case pattern (see `collectPatternSpans`). */
+-	final patterns: Array<Span>;
+-
+-	final fold: Null<StringFoldSupport>;
+ 	final index: () -> Null<SymbolIndex>;
+ 	final types: () -> BindingTypes;
+ 	final importMap: () -> Map<String, String>;
+@@ -102,18 +72,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+  *
+  * ## What counts as a read
+  *
+- * Decided per BINDING: every occurrence of the name in the body (outside comments and inert
+- * literals, not a dotted member tail) must be an inner declaration token (`Refs` `Decl`) or a
+- * reference resolved to a binding INSIDE the body, so a shadowing re-declaration frees the binder
+- * and a read of the binder itself, or of anything unresolvable, keeps it. Refused on sight of the
+- * name: an interpolating literal, an unparsed `#if` region, a `macro` reification (no hit covers
+- * it), an `untyped` subtree, a native-code carrier (`NativeCodeScan`), and a closure or local
+- * function — a closure mentioning the name is a READ, whatever it binds.
+- *
+- * `_` is itself a readable binder (`for (_ in xs) trace(_)` compiles), so the rename is refused
+- * when the body reads a `_` declared outside the loop or one the resolver cannot bind (an inherited
+- * field); an unbound `_` inside a case pattern is the wildcard pattern and reads nothing. A structure
+- * field NAME (`{ i: 1 }`) is a label, not a read.
++ * `BinderReads` answers it, and refuses the rename where the body reads a `_` bound outside the loop.
+  *
+  * ## One owner per binder
+  *
+@@ -130,9 +89,6 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 	/** This check's stable id. */
+ 	private static inline final RULE_ID: String = 'unused-loop-binder';
+ 
+-	/** The wildcard binder name. */
+-	private static final WILDCARD: String = '_';
+-
+ 	public function new() {
+ 		super(RULE_ID, 'a for-loop binder the body never reads — replaceable with _ (or a dropped key)', RuleCategory.Loops);
+ 	}
+@@ -181,27 +137,15 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		});
+ 	}
+ 
+-	/** Whether `inner` lies within `outer`. */
+-	private static inline function within(inner: Span, outer: Span): Bool {
+-		return inner.from >= outer.from && inner.to <= outer.to;
+-	}
+-
+ 	/** The loop kinds and the kinds the read gates consult, or null when the grammar names no iteration binding (a no-op). */
+ 	private static function seamsOf(plugin: GrammarPlugin): Null<Seams> {
+ 		final shape: RefShape = plugin.refShape();
+ 		final loopKinds: Array<String> = shape.iterationBindingKinds ?? [];
+-		if (loopKinds.length == 0) return null;
+-		final opaqueKinds: Array<String> = shape.opaqueKinds ?? [];
+-		final hazardKinds: Array<String> = [
+-			for (kinds in [shape.untypedKinds, shape.lambdaKinds, shape.localFunctionKinds]) if (kinds != null) for (k in kinds) k
+-		];
+-		return {
++		return loopKinds.length == 0 ? null : {
+ 			shape: shape,
+ 			loopKinds: loopKinds,
+ 			valueBinderKinds: shape.iterationValueBinderKinds ?? [],
+-			opaqueKinds: opaqueKinds,
+-			hazardKinds: hazardKinds,
+-			caseBranchKind: shape.caseBranchKind
++			opaqueKinds: shape.opaqueKinds ?? []
+ 		};
+ 	}
+ 
+@@ -211,21 +155,13 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 	): FileCtx {
+ 		final regions: Array<LexRegion> = plugin.lexicalRegions(source);
+ 		final types: () -> BindingTypes = memo(RunScan.bindingTypesOf.bind(plugin, source));
+-		final patterns: Array<Span> = [];
+-		collectPatternSpans(tree, s, patterns);
+ 		return {
+ 			root: tree,
+ 			source: source,
+ 			file: file,
+ 			s: s,
+-			plugin: plugin,
+-			inert: OccurrenceScan.inertRegions(source, regions),
+-			comments: SourceComments.collectCommentRegions(regions),
++			reads: new BinderReads(plugin, tree, source, regions),
+ 			regions: regions,
+-			strings: [ for (r in regions) if (r.kind == StringLit) new Span(r.from, r.to) ],
+-			fieldNames: OccurrenceScan.structureFieldNameSpans(tree, source, s.shape),
+-			patterns: patterns,
+-			fold: plugin.stringFoldSupport(),
+ 			index: index,
+ 			types: types,
+ 			importMap: memo(RunScan.importMapOf.bind(plugin, source, file)),
+@@ -242,18 +178,6 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		};
+ 	}
+ 
+-	/**
+-	 * The span of every case PATTERN in `node`'s subtree. A `_` there is the wildcard pattern, which
+-	 * the resolver leaves unbound like a read of an unresolvable name; it reads nothing.
+-	 */
+-	private static function collectPatternSpans(node: QueryNode, s: Seams, out: Array<Span>): Void {
+-		if (node.kind == s.caseBranchKind) for (c in node.children) {
+-			final span: Null<Span> = c.span;
+-			if (CasePatterns.isElement(c, s.shape) && span != null) out.push(span);
+-		}
+-		for (c in node.children) collectPatternSpans(c, s, out);
+-	}
+-
+ 	/** Every unread binder in the file, in document order. */
+ 	private static function collect(ctx: FileCtx): Array<Candidate> {
+ 		final out: Array<Candidate> = [];
+@@ -292,9 +216,9 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		final iterSpan: Null<Span> = iterable.span;
+ 		final bodySpan: Null<Span> = body.span;
+ 		if (iterSpan == null || bodySpan == null) return;
+-		if (wildcardBoundOutside(ctx, bodySpan)) return;
++		if (ctx.reads.wildcardBoundOutside(body, bodySpan)) return;
+ 		final valueSpan: Null<Span> = valueBinder?.span;
+-		if (keyName == WILDCARD) {
++		if (keyName == BinderReads.WILDCARD) {
+ 			// A discarded KEY is `redundant-map-iter-key`'s to drop; only an unread value is this rule's.
+ 			if (valueBinder != null && valueSpan != null) valueCandidate(ctx, body, bodySpan, valueBinder.name, valueSpan, out);
+ 			return;
+@@ -302,7 +226,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		final keyToken: Null<Span> = OccurrenceScan.binderTokenSpan(ctx.source, loopSpan.from, valueSpan?.from ?? iterSpan.from, keyName);
+ 		// The token is located in the header text, so a comment before it could hold a decoy.
+ 		if (keyToken == null || LexicalRegions.commentIntersects(loopSpan.from, keyToken.from, ctx.regions)) return;
+-		final keyUnread: Bool = unread(ctx, keyName, body, bodySpan);
++		final keyUnread: Bool = ctx.reads.unread(keyName, body, bodySpan);
+ 		if (valueBinder == null || valueSpan == null) {
+ 			if (keyUnread) out.push(renamed(keyToken, 'loop binder \'$keyName\' is never read; rename it to _'));
+ 		} else {
+@@ -315,7 +239,8 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		ctx: FileCtx, iterable: QueryNode, body: QueryNode, bodySpan: Span, unreadKey: Null<String>, keyToken: Span,
+ 		valueName: Null<String>, valueSpan: Span, out: Array<Candidate>
+ 	): Void {
+-		if (unreadKey != null) out.push(keyCandidate(ctx, iterable, bodySpan, unreadKey, keyToken, valueSpan, valueName ?? WILDCARD));
++		if (unreadKey != null)
++			out.push(keyCandidate(ctx, iterable, bodySpan, unreadKey, keyToken, valueSpan, valueName ?? BinderReads.WILDCARD));
+ 		valueCandidate(ctx, body, bodySpan, valueName, valueSpan, out);
+ 	}
+ 
+@@ -323,7 +248,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 	private static function valueCandidate(
+ 		ctx: FileCtx, body: QueryNode, bodySpan: Span, valueName: Null<String>, valueSpan: Span, out: Array<Candidate>
+ 	): Void {
+-		if (valueName != null && valueName != WILDCARD && unread(ctx, valueName, body, bodySpan))
++		if (valueName != null && valueName != BinderReads.WILDCARD && ctx.reads.unread(valueName, body, bodySpan))
+ 			out.push(renamed(valueSpan, 'value binder \'$valueName\' is never read; rename it to _'));
+ 	}
+ 
+@@ -342,7 +267,7 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 			span: keyToken,
+ 			message: message,
+ 			edit: { span: drop, text: '' },
+-			fallback: { span: keyToken, text: WILDCARD },
++			fallback: { span: keyToken, text: BinderReads.WILDCARD },
+ 			keyed: keyed
+ 		};
+ 		return switch kind {
+@@ -361,97 +286,12 @@ private typedef KeyedLoop = { final iterable: QueryNode; final body: Span; };
+ 		return {
+ 			span: span,
+ 			message: message,
+-			edit: { span: span, text: WILDCARD },
++			edit: { span: span, text: BinderReads.WILDCARD },
+ 			fallback: null,
+ 			keyed: null
+ 		};
+ 	}
+ 
+-	/**
+-	 * Whether no occurrence of `name` in `body` reads the loop's binding of it — see the type doc's
+-	 * "What counts as a read". Every uncertainty answers false.
+-	 */
+-	private static function unread(ctx: FileCtx, name: String, body: QueryNode, bodySpan: Span): Bool {
+-		final shape: RefShape = ctx.s.shape;
+-		if (CondRegionScan.opaqueCondRegionMentioning(body, ctx.source, name, shape) != null) return false;
+-		if (hazardMentions(ctx, body, name) || interpolates(body, name, shape.stringInterpIdentKind)) return false;
+-		final occurrences: Array<Int> = occurrencesIn(ctx, name, bodySpan);
+-		if (occurrences.length == 0) return true;
+-		final covered: Array<Int> = [];
+-		// A reification or an interpolation hides its reads from the tree, so an occurrence
+-		// the hits do not account for, or one inside an interpolating literal, is a read.
+-		for (hit in Refs.find(name, ctx.root, shape)) if (within(hit.span, bodySpan)) {
+-			if (hit.kind == RefKind.Decl) {
+-				final token: Null<Span> = OccurrenceScan.binderTokenSpan(ctx.source, hit.span.from, hit.span.to, name);
+-				if (token != null) covered.push(token.from);
+-				continue;
+-			}
+-			if (boundOutside(ctx, hit, bodySpan)) return false;
+-			covered.push(hit.span.from);
+-		}
+-		return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, ctx.strings));
+-	}
+-
+-	/**
+-	 * Whether the body reads a `_` bound OUTSIDE it. Renaming a binder to `_` would make that read
+-	 * resolve to the loop instead.
+-	 */
+-	private static function wildcardBoundOutside(ctx: FileCtx, bodySpan: Span): Bool {
+-		return occurrencesIn(ctx, WILDCARD, bodySpan).length > 0
+-			&& Refs.find(WILDCARD, ctx.root, ctx.s.shape)
+-				.exists(hit -> within(hit.span, bodySpan) && hit.kind != RefKind.Decl && boundOutside(ctx, hit, bodySpan));
+-	}
+-
+-	/**
+-	 * Whether the reference `hit` reads something declared OUTSIDE the body — the loop binder, an
+-	 * outer binding, or a name the resolver cannot bind (an inherited field, a static import). An
+-	 * unbound name inside a case PATTERN is the exception: that is a pattern binder or the wildcard,
+-	 * and reads nothing. `unread` and `wildcardBoundOutside` both ask this, so they cannot disagree.
+-	 */
+-	private static function boundOutside(ctx: FileCtx, hit: RefHit, bodySpan: Span): Bool {
+-		final bound: Null<Span> = hit.bindingSpan;
+-		return bound == null ? !OccurrenceScan.offsetWithinAny(hit.span.from, ctx.patterns) : !within(bound, bodySpan);
+-	}
+-
+-	/**
+-	 * Whether a subtree whose mention of `name` counts as a read however it resolves — a closure, an
+-	 * `untyped` subtree, a native-code carrier — spells `name` anywhere in its RAW text, string
+-	 * arguments included. A reification needs no entry: `Refs` projects no hit inside one, so the
+-	 * coverage test in `unread` already refuses every occurrence there.
+-	 */
+-	private static function hazardMentions(ctx: FileCtx, node: QueryNode, name: String): Bool {
+-		final span: Null<Span> = node.span;
+-		if (
+-			span != null
+-			&& (ctx.s.hazardKinds.contains(node.kind) || NativeCodeScan.isCarrier(node, ctx.s.shape, ctx.fold))
+-			&& SourceText.mentionsIdent(ctx.source, span, name)
+-		)
+-			return true;
+-		return node.children.exists(c -> hazardMentions(ctx, c, name));
+-	}
+-
+-	/**
+-	 * The start of every word-boundary occurrence of `name` in `span` that the compiler can read as a
+-	 * simple name: outside comments and inert literals, and not the member tail of a dotted access.
+-	 */
+-	private static function occurrencesIn(ctx: FileCtx, name: String, span: Span): Array<Int> {
+-		return [
+-			for (at in TokenSpans.codeWordOffsets(ctx.source, span.from, span.to, name, ctx.plugin))
+-				if (OccurrenceScan.referencedUnqualifiedInRange(
+-					ctx.source, name, at, at + name.length, ctx.fieldNames, ctx.comments, ctx.inert
+-				))
+-					at
+-		];
+-	}
+-
+-	/**
+-	 * Whether the subtree holds a `$name` string-interpolation read of `name`. The token reader sees no code
+-	 * word there (the `$` form has no hole), so only the tree can answer it; it is a read however the binder resolves.
+-	 */
+-	private static function interpolates(node: QueryNode, name: String, interpKind: Null<String>): Bool {
+-		return (node.kind == interpKind && node.name == name) || node.children.exists(c -> interpolates(c, name, interpKind));
+-	}
+-
+ 	/** `iterable` with what typing it as a standard container reads of the file. */
+ 	private static function iteratedValue(ctx: FileCtx, iterable: QueryNode): IteratedValue {
+ 		final types: BindingTypes = ctx.types();
+diff --git a/src/anyparse/check/common/unused/UnusedCallbackParameter.hx b/src/anyparse/check/common/unused/UnusedCallbackParameter.hx
+new file mode 100644
+index 0000000..2262319
+--- /dev/null
++++ b/src/anyparse/check/common/unused/UnusedCallbackParameter.hx
+@@ -0,0 +1,169 @@
++package anyparse.check.common.unused;
++
++import anyparse.check.Check.ConfigAware;
++import anyparse.check.Check.OptionKeyed;
++import anyparse.check.scan.BinderReads;
++import anyparse.query.LexicalRegions;
++import anyparse.query.OccurrenceScan;
++import anyparse.query.SymbolIndex;
++
++/** The grammar seams the check reads. */
++private typedef Seams = { final lambdaKinds: Array<String>; final paramKinds: Array<String>; };
++
++/** One file's walk: what it reads, and the parameter names it asks about. */
++private typedef Scan = {
++
++	final source: String;
++	final seams: Seams;
++	final regions: () -> Array<LexRegion>;
++
++	/** Built on the first parameter asked about, since most files have none. */
++	final reads: () -> BinderReads;
++
++	final asked: (name: String) -> Bool;
++
++};
++
++/** An unread parameter; `span` is its name token. */
++private typedef UnreadParameter = { var span: Span; final name: String; };
++
++/**
++ * Flags a parameter of an ANONYMOUS function (`function(void): Void …`, `void -> …`, `(void, e) -> …`) that
++ * the body never reads and whose name says nothing, and spells it `_`. The callee fixes the signature, so
++ * the parameter cannot go; `_` says it is ignored, where `void` is an ordinary parameter name that reads
++ * like a type. `Info`: the program does not change.
++ *
++ * Which names say nothing is the `names` option (default `["void"]`). Every other name may tell the reader
++ * what the caller passes, so an unread one is kept unless the project sets `every`.
++ *
++ * `BinderReads` answers what a read is, and refuses the rename where the body reads a `_` bound outside the
++ * function — another parameter of it included, which the renamed one would hide. Only the name token is
++ * edited: the written type, the `?` and the default stay. A `_` beside another is legal, since the compiler
++ * lets a later parameter hide an earlier one of the same name.
++ *
++ * A function with a name, a function expression's included, is never touched. Neither is a quoted one: the
++ * linter drops a finding inside a quotation (`ReificationScan`). A macro CALL that reads the parameter names
++ * of a lambda it is handed is not seen, which is a reason `every` is opt-in.
++ */
++@:nullSafety(Strict) final class UnusedCallbackParameter extends RuleBase implements ConfigAware implements OptionKeyed {
++
++	private static inline final RULE_ID: String = 'unused-callback-parameter';
++
++	/** The option listing the names that say nothing about the value they hold. */
++	private static final NAMES_KEY: String = 'names';
++
++	/** The option asking about every unread parameter, whatever its name. */
++	private static final EVERY_KEY: String = 'every';
++
++	private static final DEFAULT_NAMES: Array<String> = ['void'];
++
++	/** The linter's memoised per-file config resolver; null when run outside it (falls back to `LintConfig.discover`). */
++	private var _resolveConfig: Null<(String) -> LintConfig> = null;
++
++	public function new() {
++		super(
++			RULE_ID,
++			'a parameter of an anonymous function named void (or another name that says nothing) and never read — replaceable with _',
++			RuleCategory.Unused
++		);
++	}
++
++	public function setConfigResolver(resolve: Null<(String) -> LintConfig>): Void {
++		_resolveConfig = resolve;
++	}
++
++	public function acceptedOptions(): Array<String> {
++		return [NAMES_KEY, EVERY_KEY];
++	}
++
++	public function run(files: Array<{ file: String, source: String }>, plugin: GrammarPlugin): Array<Violation> {
++		return RunScan.collectWith(files, plugin, readSeams(plugin), (entry, tree, seams, violations) -> {
++			final config: LintConfig = LintConfig.resolveWith(_resolveConfig, entry.file);
++			final every: Bool = config.boolOption(RULE_ID, EVERY_KEY) ?? false;
++			final names: Array<String> = config.stringListOption(RULE_ID, NAMES_KEY) ?? DEFAULT_NAMES;
++			for (p in unreadIn(tree, entry.source, plugin, seams, name -> every || names.contains(name))) violations.push({
++				file: entry.file,
++				span: p.span,
++				rule: RULE_ID,
++				severity: Severity.Info,
++				message: 'callback parameter \'${p.name}\' is never read; rename it to _'
++			});
++		});
++	}
++
++	/** Spell every flagged parameter `_`, re-derived from the tree so a stale span produces no edit. */
++	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
++		final flagged: Array<String> = [ for (v in violations) {
++			final span: Null<Span> = v.span;
++			if (span != null) source.substring(span.from, span.to);
++		} ];
++		return RunScan.matchedEdits(
++			plugin, source, readSeams(plugin), violations, index,
++			(tree, seams, _, _) -> unreadIn(tree, source, plugin, seams, name -> flagged.contains(name)),
++			p -> [{ span: p.span, text: BinderReads.WILDCARD }]
++		);
++	}
++
++	/** The kinds the walk consults; a grammar that names none of either has no finding. */
++	private static function readSeams(plugin: GrammarPlugin): Seams {
++		final shape: RefShape = plugin.refShape();
++		return { lambdaKinds: shape.lambdaKinds ?? [], paramKinds: shape.paramKinds ?? [] };
++	}
++
++	/** Every unread parameter of an anonymous function in `tree` whose name is `asked` about, in document order. */
++	private static function unreadIn(
++		tree: QueryNode, source: String, plugin: GrammarPlugin, seams: Seams, asked: (name: String) -> Bool
++	): Array<UnreadParameter> {
++		final regions: () -> Array<LexRegion> = ElementSpan.lazyRegions(source, plugin);
++		var known: Null<BinderReads> = null;
++		function readsOnce(): BinderReads {
++			final read: Null<BinderReads> = known;
++			if (read != null) return read;
++			final fresh: BinderReads = new BinderReads(plugin, tree, source, regions());
++			known = fresh;
++			return fresh;
++		}
++		final out: Array<UnreadParameter> = [];
++		walk({
++			source: source,
++			seams: seams,
++			regions: regions,
++			reads: readsOnce,
++			asked: asked
++		}, tree, out);
++		return out;
++	}
++
++	private static function walk(scan: Scan, node: QueryNode, out: Array<UnreadParameter>): Void {
++		if (scan.seams.lambdaKinds.contains(node.kind)) collectUnread(scan, node, out);
++		for (c in node.children) walk(scan, c, out);
++	}
++
++	/** The unread parameters of the anonymous function `fn`: its leading parameter children, judged against its last child, the body. */
++	private static function collectUnread(scan: Scan, fn: QueryNode, out: Array<UnreadParameter>): Void {
++		final body: QueryNode = fn.children[fn.children.length - 1];
++		final bodySpan: Null<Span> = body.span;
++		if (bodySpan == null) return;
++		for (param in fn.children) {
++			if (!scan.seams.paramKinds.contains(param.kind)) break;
++			final name: Null<String> = param.name;
++			if (name == null || name == BinderReads.WILDCARD || !scan.asked(name)) continue;
++			final token: Null<Span> = nameToken(scan, param, name);
++			if (token == null) continue;
++			// Re-bound to non-null locals: the narrowing does not reach into the struct literal.
++			final span: Span = token;
++			final unread: String = name;
++			final reads: BinderReads = scan.reads();
++			if (reads.unread(unread, body, bodySpan) && !reads.wildcardBoundOutside(body, bodySpan)) out.push({ span: span, name: unread });
++		}
++	}
++
++	/** The name token of `param`, or null when a comment in front of it could hold a decoy. */
++	private static function nameToken(scan: Scan, param: QueryNode, name: String): Null<Span> {
++		final span: Null<Span> = param.span;
++		if (span == null) return null;
++		final token: Null<Span> = OccurrenceScan.binderTokenSpan(scan.source, span.from, span.to, name);
++		return token == null || LexicalRegions.commentIntersects(span.from, token.from, scan.regions()) ? null : token;
++	}
++
++}
+diff --git a/src/anyparse/check/scan/BinderReads.hx b/src/anyparse/check/scan/BinderReads.hx
+new file mode 100644
+index 0000000..e175b43
+--- /dev/null
++++ b/src/anyparse/check/scan/BinderReads.hx
+@@ -0,0 +1,185 @@
++package anyparse.check.scan;
++
++import anyparse.query.CasePatterns;
++import anyparse.query.CondRegionScan;
++import anyparse.query.LexicalRegions;
++import anyparse.query.OccurrenceScan;
++import anyparse.query.Refs;
++import anyparse.query.SourceComments;
++import anyparse.query.SourceText;
++import anyparse.query.StringFold.StringFoldSupport;
++import anyparse.query.TokenSpans;
++
++/**
++ * The one answer to "does nothing in this body read the binder declared in front of it, and would spelling
++ * that binder `_` capture a read", over one file: a loop's binder and its body, an anonymous function's
++ * parameter and its body.
++ *
++ * ## What counts as a read
++ *
++ * Decided per BINDING: every occurrence of the name in the body (outside comments and inert
++ * literals, not a dotted member tail) must be an inner declaration token (`Refs` `Decl`) or a
++ * reference resolved to a binding INSIDE the body, so a shadowing re-declaration frees the binder
++ * and a read of the binder itself, or of anything unresolvable, keeps it. Refused on sight of the
++ * name: an interpolating literal, an unparsed `#if` region, a `macro` reification (no hit covers
++ * it), an `untyped` subtree, a native-code carrier (`NativeCodeScan`), and a closure or local
++ * function — a closure mentioning the name is a READ, whatever it binds. A structure field NAME
++ * (`{ i: 1 }`) is a label, not a read.
++ *
++ * ## The wildcard is a binder too
++ *
++ * `_` is itself readable (`for (_ in xs) trace(_)` compiles), so a binder in front of a body that
++ * reads a `_` declared outside it, or one the resolver cannot bind (an inherited field), must keep
++ * its name (`wildcardBoundOutside`). Target code that spells `_` counts as such a read: no node shows
++ * which one it names. An unbound `_` inside a case pattern is the wildcard pattern and
++ * reads nothing.
++ */
++@:nullSafety(Strict) final class BinderReads {
++
++	/** The name that declares a binder nothing reads. */
++	public static final WILDCARD: String = '_';
++
++	/** Every case pattern (see `collectPatternSpans`). */
++	private final _patterns: Array<Span> = [];
++
++	private final _plugin: GrammarPlugin;
++	private final _shape: RefShape;
++	private final _root: QueryNode;
++	private final _source: String;
++	private final _fold: Null<StringFoldSupport>;
++
++	/** The kinds whose subtree's mention of a name counts as a read however the tree resolves it. */
++	private final _hazardKinds: Array<String>;
++
++	/** Comments, regexes and non-interpolating literals — bytes that can neither bind nor read a name. */
++	private final _inert: Array<Span>;
++
++	private final _comments: Array<Span>;
++
++	/** Every string literal; an occurrence inside one that is not inert sits in an interpolating literal. */
++	private final _strings: Array<Span>;
++
++	/** Structure field names (`{ i: 1 }`, `{ i:Int }`): a label reachable only through a receiver, never a read. */
++	private final _fieldNames: Array<Span>;
++
++	/** Every `_` of the file the resolver knows, interpolated ones included. */
++	private final _wildcards: Array<RefHit>;
++
++	/** The reads of the file `root` was parsed from; `regions` are `source`'s lexical regions. */
++	public function new(plugin: GrammarPlugin, root: QueryNode, source: String, regions: Array<LexRegion>) {
++		final shape: RefShape = plugin.refShape();
++		_plugin = plugin;
++		_shape = shape;
++		_root = root;
++		_source = source;
++		_fold = plugin.stringFoldSupport();
++		_hazardKinds = hazardKindsOf(shape);
++		_inert = OccurrenceScan.inertRegions(source, regions);
++		_comments = SourceComments.collectCommentRegions(regions);
++		_strings = [ for (r in regions) if (r.kind == StringLit) new Span(r.from, r.to) ];
++		_fieldNames = OccurrenceScan.structureFieldNameSpans(root, source, shape);
++		_wildcards = Refs.find(WILDCARD, root, shape);
++		collectPatternSpans(root, shape, _patterns);
++	}
++
++	/**
++	 * Whether no occurrence of `name` in `body` reads the binding of it in front of the body — see the type
++	 * doc's "What counts as a read". Every uncertainty answers false.
++	 */
++	public function unread(name: String, body: QueryNode, bodySpan: Span): Bool {
++		if (CondRegionScan.opaqueCondRegionMentioning(body, _source, name, _shape) != null) return false;
++		if (hazardMentions(body, name, _hazardKinds) || interpolates(body, name, _shape.stringInterpIdentKind)) return false;
++		final occurrences: Array<Int> = occurrencesIn(name, bodySpan);
++		final covered: Array<Int> = [];
++		// A reification or an interpolation hides its reads from the tree, so an occurrence
++		// the hits do not account for, or one inside an interpolating literal, is a read.
++		for (hit in Refs.find(name, _root, _shape)) if (within(hit.span, bodySpan)) {
++			if (hit.kind == RefKind.Decl) {
++				final token: Null<Span> = OccurrenceScan.binderTokenSpan(_source, hit.span.from, hit.span.to, name);
++				if (token != null) covered.push(token.from);
++			} else {
++				if (boundOutside(hit, bodySpan)) return false;
++				covered.push(hit.span.from);
++			}
++		}
++		return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, _strings));
++	}
++
++	/**
++	 * Whether the body reads a `_` bound OUTSIDE it, or may do so in an unparsed `#if` region or in target
++	 * code. Renaming a binder to `_` would make that read resolve to the renamed binder instead.
++	 */
++	public function wildcardBoundOutside(body: QueryNode, bodySpan: Span): Bool {
++		return CondRegionScan.opaqueCondRegionMentioning(body, _source, WILDCARD, _shape) != null
++			|| _wildcards.exists(hit -> within(hit.span, bodySpan) && boundOutside(hit, bodySpan))
++			|| hazardMentions(body, WILDCARD, []);
++	}
++
++	/**
++	 * Whether the reference `hit` reads something declared OUTSIDE the body — the binder in front of it, an
++	 * outer binding, or a name the resolver cannot bind (an inherited field, a static import). An
++	 * unbound name inside a case PATTERN is the exception: that is a pattern binder or the wildcard,
++	 * and reads nothing. `unread` and `wildcardBoundOutside` both ask this, so they cannot disagree.
++	 */
++	private function boundOutside(hit: RefHit, bodySpan: Span): Bool {
++		final bound: Null<Span> = hit.bindingSpan;
++		return bound == null ? !OccurrenceScan.offsetWithinAny(hit.span.from, _patterns) : !within(bound, bodySpan);
++	}
++
++	/**
++	 * Whether a subtree whose mention of `name` counts as a read however it resolves — one of `kinds`, or a
++	 * native-code carrier whatever the kinds — spells `name` anywhere in its RAW text, string
++	 * arguments included. A reification needs no entry: `Refs` projects no hit inside one, so the
++	 * coverage test in `unread` already refuses every occurrence there.
++	 */
++	private function hazardMentions(node: QueryNode, name: String, kinds: Array<String>): Bool {
++		final span: Null<Span> = node.span;
++		if (
++			span != null
++			&& (kinds.contains(node.kind) || NativeCodeScan.isCarrier(node, _shape, _fold))
++			&& SourceText.mentionsIdent(_source, span, name)
++		)
++			return true;
++		return node.children.exists(c -> hazardMentions(c, name, kinds));
++	}
++
++	/**
++	 * The start of every word-boundary occurrence of `name` in `span` that the compiler can read as a
++	 * simple name: outside comments and inert literals, and not the member tail of a dotted access.
++	 */
++	private function occurrencesIn(name: String, span: Span): Array<Int> {
++		return [
++			for (at in TokenSpans.codeWordOffsets(_source, span.from, span.to, name, _plugin))
++				if (OccurrenceScan.referencedUnqualifiedInRange(_source, name, at, at + name.length, _fieldNames, _comments, _inert)) at
++		];
++	}
++
++	/** Whether `inner` lies within `outer`. */
++	private static inline function within(inner: Span, outer: Span): Bool {
++		return inner.from >= outer.from && inner.to <= outer.to;
++	}
++
++	/**
++	 * Whether the subtree holds a `$name` string-interpolation read of `name`. The token reader sees no code
++	 * word there (the `$` form has no hole), so only the tree can answer it; it is a read however the binder resolves.
++	 */
++	private static function interpolates(node: QueryNode, name: String, interpKind: Null<String>): Bool {
++		return (node.kind == interpKind && node.name == name) || node.children.exists(c -> interpolates(c, name, interpKind));
++	}
++
++	/**
++	 * The span of every case PATTERN in `node`'s subtree. A `_` there is the wildcard pattern, which
++	 * the resolver leaves unbound like a read of an unresolvable name; it reads nothing.
++	 */
++	private static function collectPatternSpans(node: QueryNode, shape: RefShape, out: Array<Span>): Void {
++		final span: Null<Span> = node.span;
++		if (span != null && CasePatterns.isElement(node, shape)) out.push(span);
++		for (c in node.children) collectPatternSpans(c, shape, out);
++	}
++
++	/** The kinds `_hazardKinds` holds in a grammar of this `shape`. */
++	private static function hazardKindsOf(shape: RefShape): Array<String> {
++		return [ for (kinds in [shape.untypedKinds, shape.lambdaKinds, shape.localFunctionKinds]) if (kinds != null) for (k in kinds) k ];
++	}
++
++}
+diff --git a/test/probes/cli/kit.json b/test/probes/cli/kit.json
+index 7ab3516..fe99172 100644
+--- a/test/probes/cli/kit.json
++++ b/test/probes/cli/kit.json
+@@ -9371,7 +9371,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "1b86b9bfd17c754c",
++				"err": "8eb55a1bf8c4166b",
+ 				"files": "d0b6574a899a4117"
+ 			}
+ 		},
+@@ -9401,7 +9401,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "1b86b9bfd17c754c",
++				"err": "8eb55a1bf8c4166b",
+ 				"files": "d0b6574a899a4117"
+ 			}
+ 		},
+diff --git a/test/probes/lint-fix/kit.json b/test/probes/lint-fix/kit.json
+index 666b4e7..4348fba 100644
+--- a/test/probes/lint-fix/kit.json
++++ b/test/probes/lint-fix/kit.json
+@@ -1246,7 +1246,7 @@
+ 			"expect": {
+ 				"exit": 3,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "9896b6768b77f5d8",
++				"err": "15b4a60722fd234e",
+ 				"files": "90fc96979480c2c1",
+ 				"compiles": [
+ 					true,
+@@ -1822,7 +1822,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "4911e4e3cbeea868",
++				"err": "51f9bc64828567eb",
+ 				"files": "5ac73425cffbf6fb",
+ 				"compiles": [
+ 					false,
+@@ -3754,7 +3754,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "006bbb77b3670fd9",
++				"err": "0da2cf8ae747013d",
+ 				"files": "76bedd72fe22d0dd",
+ 				"compiles": [
+ 					false,
+@@ -3786,7 +3786,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "d78c9904571d3193",
++				"err": "b70ae9c62ada41f7",
+ 				"files": "30b4ebb515165d96",
+ 				"compiles": [
+ 					false,
+@@ -3818,7 +3818,7 @@
+ 			"expect": {
+ 				"exit": 0,
+ 				"out": "e3b0c44298fc1c14",
+-				"err": "dd2d9f5f095564c3",
++				"err": "af5b2ad612ae1fb8",
+ 				"files": "a6c39517dc80ef01",
+ 				"compiles": [
+ 					false,
+diff --git a/test/testkit/arms/anyparse.check.common.loops.json b/test/testkit/arms/anyparse.check.common.loops.json
+index a8d620b..72127c7 100644
+--- a/test/testkit/arms/anyparse.check.common.loops.json
++++ b/test/testkit/arms/anyparse.check.common.loops.json
+@@ -252,95 +252,10 @@
+ 			"name": "M-ULB-WILDCARD-KEY-ADMITTED",
+ 			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+ 			"method": "loopCandidates",
+-			"find": "if (keyName == WILDCARD) {",
++			"find": "if (keyName == BinderReads.WILDCARD) {",
+ 			"replace": "if (false) {",
+ 			"note": "a key already spelled `_` is judged like any other, so `for (_ in xs)` is reported as unread and a discarded key is taken from redundant-map-iter-key"
+ 		},
+-		{
+-			"name": "M-ULB-OUTER-WILDCARD-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "wildcardBoundOutside",
+-			"force": "false",
+-			"note": "a body read of an outer `_` is ignored, so the renamed binder captures it"
+-		},
+-		{
+-			"name": "M-ULB-SHADOW-COUNTED-AS-READ",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "unread",
+-			"find": "\t\t\tcovered.push(hit.span.from);\n",
+-			"replace": "",
+-			"note": "a read of an inner shadow is left unaccounted, so a binder the body only shadows is kept as though read"
+-		},
+-		{
+-			"name": "M-ULB-OUTER-BINDING-AS-SHADOW",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "boundOutside",
+-			"find": ": !within(bound, bodySpan);",
+-			"replace": ": false;",
+-			"note": "a read resolving to the loop binder itself counts as a shadow, so a binder read before its re-declaration is renamed"
+-		},
+-		{
+-			"name": "M-ULB-INTERP-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "unread",
+-			"find": " || interpolates(body, name, shape.stringInterpIdentKind)",
+-			"replace": "",
+-			"note": "a `$i` interpolation read has no code word for the token reader, so the tree's interpolation node is the only thing that keeps the binder"
+-		},
+-		{
+-			"name": "M-ULB-INTERP-LITERAL-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "unread",
+-			"find": "return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, ctx.strings));",
+-			"replace": "return occurrences.foreach(at -> covered.contains(at));",
+-			"note": "an occurrence inside an interpolating literal is trusted once resolved, so a `${i}` read of a shadow no longer refuses"
+-		},
+-		{
+-			"name": "M-ULB-COVERAGE-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "unread",
+-			"find": "return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, ctx.strings));",
+-			"replace": "return occurrences.foreach(at -> !OccurrenceScan.offsetWithinAny(at, ctx.strings));",
+-			"note": "an occurrence no hit accounts for is trusted, so a read inside a macro reification is renamed away"
+-		},
+-		{
+-			"name": "M-ULB-OPAQUE-COND-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "unread",
+-			"find": [
+-				"if (CondRegionScan.opaqueCondRegionMentioning(body, ctx.source, name, shape) != null) return false;",
+-				"return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, ctx.strings));"
+-			],
+-			"replace": [
+-				"",
+-				"return true;"
+-			],
+-			"note": "an unparsed `#if` region spelling the name is trusted as empty, although nothing inside it projects for the scan to see"
+-		},
+-		{
+-			"name": "M-ULB-NATIVE-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "hazardMentions",
+-			"find": " || NativeCodeScan.isCarrier(node, ctx.s.shape, ctx.fold)",
+-			"replace": "",
+-			"note": "target code pasted as a string is not read, so a binder a `Syntax.code` body names is renamed and only the target build fails"
+-		},
+-		{
+-			"name": "M-ULB-UNTYPED-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "seamsOf",
+-			"find": "shape.untypedKinds, ",
+-			"replace": "",
+-			"note": "an untyped subtree is trusted to resolve like typed code, so a binder it mentions is judged by the resolver alone"
+-		},
+-		{
+-			"name": "M-ULB-CLOSURE-BLIND",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "seamsOf",
+-			"find": "shape.lambdaKinds, ",
+-			"replace": "",
+-			"note": "a closure mentioning the name is judged by the resolver alone, so a lambda whose own parameter shadows the binder lets the rename through"
+-		},
+ 		{
+ 			"name": "M-ULB-COUNTER-CLAIM-BLIND",
+ 			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+@@ -356,30 +271,6 @@
+ 			"replace": "case _: null;",
+ 			"note": "the key prefix is dropped over any iterable, so a Map loop whose body removes an entry switches to the iterator that yields its stale value"
+ 		},
+-		{
+-			"name": "M-ULB-PATTERN-WILDCARD-UNEXEMPT",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "boundOutside",
+-			"find": "!OccurrenceScan.offsetWithinAny(hit.span.from, ctx.patterns)",
+-			"replace": "true",
+-			"note": "a `_` nested in a case pattern (`Some(_)`, `_ | 1`) counts as a read of an outer `_`, so every loop whose body matches one is refused"
+-		},
+-		{
+-			"name": "M-ULB-UNBOUND-WILDCARD-ADMITTED",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "boundOutside",
+-			"find": "!OccurrenceScan.offsetWithinAny(hit.span.from, ctx.patterns)",
+-			"replace": "false",
+-			"note": "a `_` the resolver cannot bind (an inherited field) counts as no read, so the renamed binder captures it"
+-		},
+-		{
+-			"name": "M-ULB-FIELD-NAME-AS-READ",
+-			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+-			"method": "occurrencesIn",
+-			"find": "ctx.fieldNames",
+-			"replace": "[]",
+-			"note": "an object-literal field name spelling the binder counts as a read, so the binder is kept"
+-		},
+ 		{
+ 			"name": "M-ULB-WILDCARD-KEY-VALUE-BLIND",
+ 			"type": "anyparse.check.common.loops.UnusedLoopBinder",
+diff --git a/test/testkit/arms/anyparse.check.common.naming.json b/test/testkit/arms/anyparse.check.common.naming.json
+index d072a63..ece8c71 100644
+--- a/test/testkit/arms/anyparse.check.common.naming.json
++++ b/test/testkit/arms/anyparse.check.common.naming.json
+@@ -536,6 +536,14 @@
+ 			"find": "LibrarySurface.CLOSED_WORLD_KEY",
+ 			"replace": "NamingOptions.CATCH_VAR_OPTION",
+ 			"note": "the key the gate reads for naming is said to be unknown"
++		},
++		{
++			"name": "M-SHADOWING-PARAM-DISCARD-REPORTED",
++			"type": "anyparse.check.common.naming.ShadowingLocal",
++			"method": "reportableParam",
++			"find": " && !name.startsWith('_')",
++			"replace": "",
++			"note": "a parameter spelled `_` inside a function that has one is reported as shadowing it, so the name a discard takes is a finding"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.common.unused.json b/test/testkit/arms/anyparse.check.common.unused.json
+index 3f62e28..e0dba13 100644
+--- a/test/testkit/arms/anyparse.check.common.unused.json
++++ b/test/testkit/arms/anyparse.check.common.unused.json
+@@ -696,6 +696,86 @@
+ 			"find": "if (!IfExpressionChain.elseRebinds(node, ctx.source, ctx.dangling)) live.resize(0);",
+ 			"replace": "live.resize(0);",
+ 			"note": "an initial value read where neither arm runs is reported dead"
++		},
++		{
++			"name": "M-UCBP-NAMES-IGNORED",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "collectUnread",
++			"find": " || !scan.asked(name)",
++			"replace": "",
++			"note": "the name list and the option are not asked, so every unread callback parameter is reported, one whose name tells what is passed included"
++		},
++		{
++			"name": "M-UCBP-NAMES-OPTION-DEAD",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "run",
++			"find": "config.stringListOption(RULE_ID, NAMES_KEY) ?? DEFAULT_NAMES",
++			"replace": "DEFAULT_NAMES",
++			"note": "the configured name list is ignored, so a project's own empty name is kept"
++		},
++		{
++			"name": "M-UCBP-EVERY-OPTION-DEAD",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "run",
++			"find": "config.boolOption(RULE_ID, EVERY_KEY) ?? false",
++			"replace": "false",
++			"note": "the opt-in is ignored, so an unread parameter with a telling name is never reported"
++		},
++		{
++			"name": "M-UCBP-WILDCARD-REPORTED",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "collectUnread",
++			"find": "name == BinderReads.WILDCARD || ",
++			"replace": "",
++			"note": "a parameter already spelled `_` is reported and replaced by itself on every run of the option"
++		},
++		{
++			"name": "M-UCBP-READ-BLIND",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "collectUnread",
++			"find": "reads.unread(unread, body, bodySpan) && ",
++			"replace": "",
++			"note": "a parameter the body reads is renamed from under its read"
++		},
++		{
++			"name": "M-UCBP-WILDCARD-CAPTURED",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "collectUnread",
++			"find": " && !reads.wildcardBoundOutside(body, bodySpan)",
++			"replace": "",
++			"note": "a body reading the `_` of another parameter or function reads the renamed parameter instead"
++		},
++		{
++			"name": "M-UCBP-NAMED-FUNCTIONS-JUDGED",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "readSeams",
++			"find": "shape.lambdaKinds ?? []",
++			"replace": "(shape.lambdaKinds ?? []).concat(shape.functionKinds ?? []).concat([shape.namedFnExprKind ?? ''])",
++			"note": "a method, a local function and a named function expression are judged like a callback, so a declared signature is renamed"
++		},
++		{
++			"name": "M-UCBP-DECOY-COMMENT",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "nameToken",
++			"find": "token == null || LexicalRegions.commentIntersects(span.from, token.from, scan.regions()) ? null : token",
++			"replace": "token",
++			"note": "the name is taken from a comment in front of the parameter, so the comment is edited and the parameter stays"
++		},
++		{
++			"name": "M-UCBP-WHOLE-PARAMETER-REPLACED",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "collectUnread",
++			"find": "final span: Span = token;",
++			"replace": "final span: Span = param.span ?? token;",
++			"note": "the whole parameter is replaced, so its written type, `?` and default are lost"
++		},
++		{
++			"name": "M-UCBP-ID-LOST",
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"method": "new",
++			"find": "RULE_ID,",
++			"replace": "'callback-parameter',",
++			"note": "the rule is registered under an id its findings and its config entry do not use"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.json b/test/testkit/arms/anyparse.check.json
+index c7225e2..0493211 100644
+--- a/test/testkit/arms/anyparse.check.json
++++ b/test/testkit/arms/anyparse.check.json
+@@ -1030,6 +1030,13 @@
+ 			"find": "setWindow(narrow?.window)",
+ 			"replace": "setWindow(null)",
+ 			"note": "no check hears of the run's window, so a rule that reports one finding per type anchors it outside the asked lines"
++		},
++		{
++			"name": "M-QUOTED-FINDINGS-KEPT",
++			"type": "anyparse.check.ReificationScan",
++			"method": "withoutQuoted",
++			"force": "violations",
++			"note": "a finding inside a macro quotation is reported and fixed like ordinary code, so the macro is handed other data"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.scan.json b/test/testkit/arms/anyparse.check.scan.json
+index 01c81a8..63e003b 100644
+--- a/test/testkit/arms/anyparse.check.scan.json
++++ b/test/testkit/arms/anyparse.check.scan.json
+@@ -3194,6 +3194,139 @@
+ 			"find": "\n\t\t\t&& BranchChain.hasElse(link)",
+ 			"replace": "",
+ 			"note": "the last rung of a chain, which has no else, is refused"
++		},
++		{
++			"name": "M-ULB-OUTER-WILDCARD-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "wildcardBoundOutside",
++			"force": "false",
++			"note": "a body read of an outer `_` is ignored, so the renamed binder captures it"
++		},
++		{
++			"name": "M-ULB-SHADOW-COUNTED-AS-READ",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "unread",
++			"find": "\t\t\tcovered.push(hit.span.from);\n",
++			"replace": "",
++			"note": "a read of an inner shadow is left unaccounted, so a binder the body only shadows is kept as though read"
++		},
++		{
++			"name": "M-ULB-OUTER-BINDING-AS-SHADOW",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "boundOutside",
++			"find": ": !within(bound, bodySpan);",
++			"replace": ": false;",
++			"note": "a read resolving to the loop binder itself counts as a shadow, so a binder read before its re-declaration is renamed"
++		},
++		{
++			"name": "M-ULB-INTERP-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "unread",
++			"find": " || interpolates(body, name, _shape.stringInterpIdentKind)",
++			"replace": "",
++			"note": "a `$i` interpolation read has no code word for the token reader, so the tree's interpolation node is the only thing that keeps the binder"
++		},
++		{
++			"name": "M-ULB-INTERP-LITERAL-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "unread",
++			"find": "return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, _strings));",
++			"replace": "return occurrences.foreach(at -> covered.contains(at));",
++			"note": "an occurrence inside an interpolating literal is trusted once resolved, so a `${i}` read of a shadow no longer refuses"
++		},
++		{
++			"name": "M-ULB-COVERAGE-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "unread",
++			"find": "return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, _strings));",
++			"replace": "return occurrences.foreach(at -> !OccurrenceScan.offsetWithinAny(at, _strings));",
++			"note": "an occurrence no hit accounts for is trusted, so a read inside a macro reification is renamed away"
++		},
++		{
++			"name": "M-ULB-OPAQUE-COND-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "unread",
++			"find": [
++				"if (CondRegionScan.opaqueCondRegionMentioning(body, _source, name, _shape) != null) return false;",
++				"return occurrences.foreach(at -> covered.contains(at) && !OccurrenceScan.offsetWithinAny(at, _strings));"
++			],
++			"replace": [
++				"",
++				"return true;"
++			],
++			"note": "an unparsed `#if` region spelling the name is trusted as empty, although nothing inside it projects for the scan to see"
++		},
++		{
++			"name": "M-ULB-NATIVE-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "hazardMentions",
++			"find": " || NativeCodeScan.isCarrier(node, _shape, _fold)",
++			"replace": "",
++			"note": "target code pasted as a string is not read, so a binder a `Syntax.code` body names is renamed and only the target build fails"
++		},
++		{
++			"name": "M-ULB-UNTYPED-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "hazardKindsOf",
++			"find": "shape.untypedKinds, ",
++			"replace": "",
++			"note": "an untyped subtree is trusted to resolve like typed code, so a binder it mentions is judged by the resolver alone"
++		},
++		{
++			"name": "M-ULB-CLOSURE-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "hazardKindsOf",
++			"find": "shape.lambdaKinds, ",
++			"replace": "",
++			"note": "a closure mentioning the name is judged by the resolver alone, so a lambda whose own parameter shadows the binder lets the rename through"
++		},
++		{
++			"name": "M-ULB-PATTERN-WILDCARD-UNEXEMPT",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "boundOutside",
++			"find": "!OccurrenceScan.offsetWithinAny(hit.span.from, _patterns)",
++			"replace": "true",
++			"note": "a `_` nested in a case pattern (`Some(_)`, `_ | 1`) counts as a read of an outer `_`, so every loop whose body matches one is refused"
++		},
++		{
++			"name": "M-ULB-UNBOUND-WILDCARD-ADMITTED",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "boundOutside",
++			"find": "!OccurrenceScan.offsetWithinAny(hit.span.from, _patterns)",
++			"replace": "false",
++			"note": "a `_` the resolver cannot bind (an inherited field) counts as no read, so the renamed binder captures it"
++		},
++		{
++			"name": "M-ULB-FIELD-NAME-AS-READ",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "occurrencesIn",
++			"find": "_fieldNames",
++			"replace": "[]",
++			"note": "an object-literal field name spelling the binder counts as a read, so the binder is kept"
++		},
++		{
++			"name": "M-BINDER-READS-NO-WILDCARDS",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "new",
++			"find": "Refs.find(WILDCARD, root, shape)",
++			"replace": "[]",
++			"note": "no `_` of the file is known, so a binder is renamed over a body that reads another `_`, an interpolated one included"
++		},
++		{
++			"name": "M-BINDER-READS-WILDCARD-REGION-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "wildcardBoundOutside",
++			"find": "CondRegionScan.opaqueCondRegionMentioning(body, _source, WILDCARD, _shape) != null\n\t\t\t|| ",
++			"replace": "",
++			"note": "a `_` read in an unparsed `#if` region has no node, so the renamed binder captures it"
++		},
++		{
++			"name": "M-BINDER-READS-WILDCARD-NATIVE-BLIND",
++			"type": "anyparse.check.scan.BinderReads",
++			"method": "wildcardBoundOutside",
++			"find": "\n\t\t\t|| hazardMentions(body, WILDCARD, [])",
++			"replace": "",
++			"note": "target code pasted as a string is not asked for `_`, so the renamed binder captures the one it spells and the program reads another argument"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/builtin-census.json b/test/testkit/builtin-census.json
+index fbbf24c..fe5b0bc 100644
+--- a/test/testkit/builtin-census.json
++++ b/test/testkit/builtin-census.json
+@@ -245,6 +245,7 @@
+ 	"unreachable-catch",
+ 	"unresolved-type-name",
+ 	"unstored-property",
++	"unused-callback-parameter",
+ 	"unused-case-binder",
+ 	"unused-enum-abstract-value",
+ 	"unused-import",
+diff --git a/test/testkit/mutants/anyparse.check.common.loops.json b/test/testkit/mutants/anyparse.check.common.loops.json
+index b649223..994afef 100644
+--- a/test/testkit/mutants/anyparse.check.common.loops.json
++++ b/test/testkit/mutants/anyparse.check.common.loops.json
+@@ -90,6 +90,14 @@
+ 			"site": "Or:0",
+ 			"hash": "fcf7bf1a1d4ccbdb4db00648e7add34a",
+ 			"reason": "the dropped test excludes a `set` call as a receiver: `m.set(k, v)` returns Void, so `m.set(k, v).get(x)` is no program the compiler takes"
++		},
++		{
++			"type": "anyparse.check.common.loops.UnusedLoopBinder",
++			"member": "seamsOf",
++			"operator": "condition-false",
++			"site": "Ternary:0",
++			"hash": "e8168a5ae2c92032a4b4c086d96dafb5",
++			"reason": "equivalent: with no iteration binding kind the walk matches no loop, so the findings are empty either way; the null only spares a grammar without loops the walk"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/mutants/anyparse.check.common.unused.json b/test/testkit/mutants/anyparse.check.common.unused.json
+index cef0675..4173408 100644
+--- a/test/testkit/mutants/anyparse.check.common.unused.json
++++ b/test/testkit/mutants/anyparse.check.common.unused.json
+@@ -18,6 +18,46 @@
+ 			"site": "IfStmt:0",
+ 			"hash": "d759cc02a1f7c99c33aa51b40cd7a334",
+ 			"reason": "equivalent: the condition is a memo, reading the types again pushes the same answer behind the one the closure reads"
++		},
++		{
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"member": "fix",
++			"operator": "argument-null",
++			"site": "IdentExpr:12",
++			"hash": "5eba7bf666621ec5e00a0d2686297ba5",
++			"reason": "equivalent: matchedEdits only hands the index to the find callback, and this callback ignores it, since an unread parameter is judged from the tree alone"
++		},
++		{
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"member": "unreadIn",
++			"operator": "initializer-null",
++			"site": "IdentExpr:3",
++			"hash": "904052f03c70ce4c4a539a410e9f7ed6",
++			"reason": "speed only: readsOnce keeps the BinderReads of the file for the next parameter; one built again from the same tree and source answers the same"
++		},
++		{
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"member": "unreadIn",
++			"operator": "delete-statement",
++			"site": "IfStmt:0",
++			"hash": "b27a53f35463e912fbddcb430d1d2fd8",
++			"reason": "speed only: readsOnce keeps the BinderReads of the file for the next parameter; one built again from the same tree and source answers the same"
++		},
++		{
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"member": "unreadIn",
++			"operator": "delete-statement",
++			"site": "ReturnStmt:0",
++			"hash": "0bad3db65f6e376d3fca1c7a511068ee",
++			"reason": "speed only: readsOnce keeps the BinderReads of the file for the next parameter; one built again from the same tree and source answers the same"
++		},
++		{
++			"type": "anyparse.check.common.unused.UnusedCallbackParameter",
++			"member": "unreadIn",
++			"operator": "delete-statement",
++			"site": "ExprStmt:0",
++			"hash": "0fc5caaca3dadab8c277f9a285b55303",
++			"reason": "speed only: readsOnce keeps the BinderReads of the file for the next parameter; one built again from the same tree and source answers the same"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/ReportScopeAgreementTest.hx b/test/unit/check/ReportScopeAgreementTest.hx
+index bc0f19d..5342d74 100644
+--- a/test/unit/check/ReportScopeAgreementTest.hx
++++ b/test/unit/check/ReportScopeAgreementTest.hx
+@@ -724,6 +724,7 @@ private typedef Project = {
+ 		'unresolved-type-name',
+ 		'unstored-property',
+ 
++		'unused-callback-parameter',
+ 		'unused-local',
+ 		'unused-loop-binder',
+ 		'while-true-condition',
+diff --git a/test/unit/check/common/loops/UnusedLoopBinderCheckTest.hx b/test/unit/check/common/loops/UnusedLoopBinderCheckTest.hx
+index c9c2c84..c87eda7 100644
+--- a/test/unit/check/common/loops/UnusedLoopBinderCheckTest.hx
++++ b/test/unit/check/common/loops/UnusedLoopBinderCheckTest.hx
+@@ -131,6 +131,14 @@ using StringTools;
+ 		Assert.equals(0, violations(wrap('for (_ in xs) g();')).length);
+ 		// A discarded key belongs to `redundant-map-iter-key`; a read value leaves nothing for this rule.
+ 		Assert.equals(0, violations(wrap('for (_ => v in m) g(v);')).length);
++		Assert.equals(0, violations(wrap('for (k => _ in m) g(k);')).length);
++	}
++
++	/** `$_` reads the outer `_`, and so may a `_` in an unparsed region or in target code. */
++	public function testAWildcardTheTokensDoNotShowRefuses(): Void {
++		Assert.equals(0, violations(wrap('for (_ in xs) for (i in xs) trace(\'$$_\');')).length);
++		Assert.equals(0, violations(wrap('for (_ in xs) for (i in xs) { #if js if (c) { g(_); } else #end g(); }')).length);
++		Assert.equals(0, violations(wrap('for (_ in xs) for (i in xs) js.Syntax.code(\'_\');')).length);
+ 	}
+ 
+ 	/** A discarded key is `redundant-map-iter-key`'s, but its unread VALUE is this rule's — renamed, never dropped here. */
+diff --git a/test/unit/check/common/unused/UnusedCallbackParameterTest.hx b/test/unit/check/common/unused/UnusedCallbackParameterTest.hx
+new file mode 100644
+index 0000000..3ce06a7
+--- /dev/null
++++ b/test/unit/check/common/unused/UnusedCallbackParameterTest.hx
+@@ -0,0 +1,239 @@
++package unit.check.common.unused;
++
++import anyparse.check.Check;
++import anyparse.check.LintConfig;
++import anyparse.check.Linter;
++import anyparse.check.Severity;
++import anyparse.check.common.unused.UnusedCallbackParameter;
++
++/**
++ * The `unused-callback-parameter` check: a parameter of an anonymous function that the body never reads and
++ * whose name says nothing (`void`, or a name the project lists) becomes `_`; under `every`, any unread one does.
++ */
++@:nullSafety(Strict) class UnusedCallbackParameterTest extends Test {
++
++	private static final EVERY: String = '{"rules": {"unused-callback-parameter": {"every": true}}}';
++
++	public function testUnreadVoidOfAnAnonymousFunctionRenamed(): Void {
++		final src: String = wrap('untyped req.addListener(\'end\', function(void):Void { g(); });');
++		final vs: Array<Violation> = violations(src);
++		Assert.equals(1, vs.length);
++		if (vs.length != 1) return;
++		Assert.equals('unused-callback-parameter', vs[0].rule);
++		Assert.equals(Severity.Info, vs[0].severity);
++		Assert.equals('callback parameter \'void\' is never read; rename it to _', vs[0].message);
++		Assert.equals(wrap('untyped req.addListener(\'end\', function(_):Void { g(); });'), applyFix(src));
++	}
++
++	public function testUnreadVoidOfALambdaRenamed(): Void {
++		Assert.equals(wrap('h(_ -> g());'), applyFix(wrap('h(void -> g());')));
++		Assert.equals(wrap('h((_) -> g());'), applyFix(wrap('h((void) -> g());')));
++		Assert.equals(wrap('h((e, _) -> g(e));'), applyFix(wrap('h((e, void) -> g(e));')));
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-WHOLE-PARAMETER-REPLACED')
++	public function testWrittenTypeAndDefaultStay(): Void {
++		Assert.equals(wrap('h(function(_:Int, ?e:Int = 3) return 1);'), applyFix(wrap('h(function(void:Int, ?e:Int = 3) return 1);')));
++		Assert.equals(wrap('h(function(?_:Int = 3) return 1);'), applyFix(wrap('h(function(?void:Int = 3) return 1);')));
++		Assert.equals(wrap('h((_:Int, e) -> 1);'), applyFix(wrap('h((void:Int, e) -> 1);')));
++	}
++
++	public function testRenamedBesideAnExistingWildcard(): Void {
++		Assert.equals(wrap('h((_, _) -> 1);'), applyFix(wrap('h((_, void) -> 1);')));
++		Assert.equals(wrap('h((_, _) -> 1);'), applyFix(wrap('h((void, void) -> 1);')));
++	}
++
++	/** `_` is a readable name: the renamed parameter would hide the one the body reads. */
++	@:pin('control')
++	@:killer('M-UCBP-WILDCARD-CAPTURED')
++	public function testReadOfAnotherWildcardRefuses(): Void {
++		Assert.equals(0, violations(wrap('h((_, void) -> g(_));')).length);
++		Assert.equals(0, violations(wrap('h(_ -> void -> g(_));')).length);
++		Assert.equals(0, violations(wrap('h(void -> { switch (req) { case 1: g(_); case _: } });')).length, 'an inherited one');
++	}
++
++	@:pin('control')
++	@:killer('M-BINDER-READS-NO-WILDCARDS')
++	public function testAnInterpolatedWildcardRefuses(): Void {
++		Assert.equals(0, violations(wrap('h((_, void) -> g(\'$$_\'));')).length);
++		Assert.equals(0, violations(wrap('h((_, void) -> g(\'$${_}\'));')).length);
++		Assert.equals(1, violations(wrap('h(void -> h(_ -> \'$$_\'));')).length, 'bound inside the body');
++	}
++
++	/** No node shows what an unparsed region reads, so a `_` spelled there may be the other parameter. */
++	@:pin('control')
++	@:killer('M-BINDER-READS-WILDCARD-REGION-BLIND')
++	public function testAWildcardInAnUnparsedRegionRefuses(): Void {
++		Assert.equals(0, violations(wrap('h((_, void) -> { #if js if (c) { g(_); } else #end g(); });')).length);
++	}
++
++	/** Target code names the other parameter by its text, so no node shows the read the new name would take over. */
++	@:pin('control')
++	@:killer('M-BINDER-READS-WILDCARD-NATIVE-BLIND')
++	public function testAWildcardInTargetCodeRefuses(): Void {
++		for (call in [
++			'h((void, _) -> js.Syntax.code(\'_\'));',
++			'h((_, void) -> js.Syntax.code(\'_\'));',
++			'h((void, _) -> untyped __js__(\'_\'));',
++			'h(_ -> void -> js.Syntax.code(\'_\'));'
++		]) Assert.equals(0, violations(wrap(call)).length, call);
++		Assert.equals(1, violations(wrap('h(void -> js.Syntax.code(\'x\'));')).length, 'no wildcard in the target code');
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-READ-BLIND')
++	public function testAnyReadKeepsTheName(): Void {
++		for (body in [
++			'g(void)',
++			'g(\'$$void\')',
++			'g(\'$${void}\')',
++			'g(() -> void)',
++			'{ function inner() return void; inner(); }',
++			'g(macro trace(void))',
++			'g(macro $$v{void})',
++			'untyped g(void)',
++			'untyped __js__(\'void\')',
++			'js.Syntax.code(\'console.log(void)\')',
++			'{ #if js g(void); #end }',
++			'{ #if js if (c) { g(void); } else #end g(); }',
++			'{ #if js if (c) { g(\'$$void\'); } else #end g(); }'
++		]) Assert.equals(0, violations(wrap('h(void -> $body);')).length, body);
++		for (intrinsic in ['__js__', '__call__'])
++			Assert.equals(0, violations(wrap('untyped h(void -> $intrinsic(\'void\'));')).length, '$intrinsic under an outer untyped');
++	}
++
++	/** Each function is judged by its own body: the same name read before or behind it is another binding. */
++	public function testAReadOfTheSameNameElsewhereDoesNotKeepTheName(): Void {
++		Assert.equals(
++			wrap('final void:Int = 1; h(_ -> { final void:Int = 2; g(void); }); g(void);'),
++			applyFix(wrap('final void:Int = 1; h(void -> { final void:Int = 2; g(void); }); g(void);'))
++		);
++		Assert.equals(
++			wrap('final _:Int = 1; g(_); h(_ -> h(_ -> 1)); g(_);'), applyFix(wrap('final _:Int = 1; g(_); h(void -> h(_ -> 1)); g(_);'))
++		);
++	}
++
++	/** A word that reads no parameter: an ordinary string, a comment, the label of a structure field, a name the body declares anew. */
++	public function testAWordThatIsNoReadDoesNotKeepTheName(): Void {
++		for (body in [
++			'g(\'void\')',
++			'g(\'$$other\')',
++			'{ /* void */ g(); }',
++			'g({ void: 1 })',
++			'{ final void:Int = 1; g(void); }'
++		]) Assert.equals(wrap('h(_ -> $body);'), applyFix(wrap('h(void -> $body);')), body);
++	}
++
++	/** The inner function's own `void` reads as a mention, so the outer one follows in the next pass. */
++	public function testNestedFunctionsSettleInTwoPasses(): Void {
++		final once: String = applyFix(wrap('h(void -> void -> g());'));
++		Assert.equals(wrap('h(void -> _ -> g());'), once);
++		Assert.equals(wrap('h(_ -> _ -> g());'), applyFix(once));
++		Assert.equals(0, violations(applyFix(once)).length);
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-NAMES-IGNORED')
++	public function testATellingNameIsKeptByDefault(): Void {
++		Assert.equals(0, violations(wrap('h(e -> g());')).length);
++		Assert.equals(1, violations(wrap('h((e, void) -> g());')).length);
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-NAMES-OPTION-DEAD')
++	public function testTheNamesOptionReplacesTheList(): Void {
++		final json: String = '{"rules": {"unused-callback-parameter": {"names": ["dummy"]}}}';
++		Assert.equals(wrap('h((_, void) -> g());'), CheckFixture.fixedUnder(rule(), wrap('h((dummy, void) -> g());'), json));
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-EVERY-OPTION-DEAD')
++	public function testEveryUnreadParameterUnderTheOption(): Void {
++		Assert.equals(wrap('h((_, x, _) -> g(x));'), CheckFixture.fixedUnder(rule(), wrap('h((e, x, _i) -> g(x));'), EVERY));
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-WILDCARD-REPORTED')
++	public function testAWildcardIsNoFinding(): Void {
++		Assert.equals(0, everyViolation(wrap('h((_, x) -> g(x));')).length);
++	}
++
++	/** The written return type and the body are children of the function too, and neither is a parameter. */
++	public function testOnlyAParameterIsJudged(): Void {
++		Assert.equals(0, everyViolation(wrap('h(() -> x.y);')).length);
++		Assert.equals(0, everyViolation(wrap('h(function():Int return 1);')).length);
++	}
++
++	public function testAcceptsItsOptions(): Void {
++		Assert.same(['names', 'every'], rule().acceptedOptions());
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-NAMED-FUNCTIONS-JUDGED')
++	public function testANamedFunctionIsNotTouched(): Void {
++		Assert.equals(0, violations('class C {\n\tpublic function f(void:Int):Void {}\n}').length);
++		Assert.equals(0, violations(wrap('function loc(void:Int):Void g();')).length);
++		Assert.equals(0, violations(wrap('h(function named(void:Int):Void g());')).length);
++	}
++
++	@:pin('control')
++	@:killer('M-QUOTED-FINDINGS-KEPT')
++	public function testAQuotedFunctionIsNotTouched(): Void {
++		Assert.equals(0, violations(wrap('h(macro (void -> 1));')).length);
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-DECOY-COMMENT')
++	public function testACommentInFrontOfTheNameRefuses(): Void {
++		Assert.equals(0, violations(wrap('h(function(? /* void */ void:Int) return 1);')).length);
++	}
++
++	/** The name this rule writes is a discard to the rules that judge parameter names, so no two fixes alternate. */
++	@:pin('control')
++	@:killer('M-SHADOWING-PARAM-DISCARD-REPORTED')
++	public function testTheWrittenNameIsNoFindingOfTheNamingRules(): Void {
++		final fixed: String = applyFix(wrap('h((_, void) -> h(_ -> 1));'));
++		Assert.equals(wrap('h((_, _) -> h(_ -> 1));'), fixed);
++		for (id in [
++			'no-underscore-prefix',
++			'naming',
++			'unused-callback-parameter',
++			'shadowing-parameter'
++		]) {
++			final other: Null<Check> = Linter.byId(id);
++			Assert.notNull(other, id);
++			if (other != null) Assert.same([], CheckFixture.violations(other, fixed).map(v -> v.message), id);
++		}
++	}
++
++	@:pin('control')
++	@:killer('M-UCBP-ID-LOST')
++	public function testRegistered(): Void {
++		CheckFixture.assertRegistered('unused-callback-parameter');
++	}
++
++	private function rule(): UnusedCallbackParameter {
++		return new UnusedCallbackParameter();
++	}
++
++	private function violations(src: String): Array<Violation> {
++		return CheckFixture.violations(rule(), src);
++	}
++
++	/** The findings under the `every` option. */
++	private function everyViolation(src: String): Array<Violation> {
++		final check: UnusedCallbackParameter = rule();
++		check.setConfigResolver(_ -> LintConfig.parse(EVERY));
++		return CheckFixture.violations(check, src);
++	}
++
++	private function applyFix(src: String): String {
++		return CheckFixture.fixedSource(rule(), src);
++	}
++
++	private static function wrap(body: String): String {
++		return 'class C {\n\tfunction f(req:Any):Void {\n\t\t$body\n\t}\n}';
++	}
++
++}
+-- 
+2.43.0
+
