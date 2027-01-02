@@ -1,0 +1,1 @@
+{"v":1,"task":"PREFER-COMPARE-STRUCTURAL-OPERANDS","run":"2027-01-01T21:43:01.593Z","workflow":"slice-pipeline","state":"work_spawn","child":{"workflow":"slice-worker","state":"gate_exhausted"},"since":"2027-01-02T11:47:52.097Z","limit_s":1800,"changed":"2027-01-02T11:48:35.056Z"}
