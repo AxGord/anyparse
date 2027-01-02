@@ -3,11 +3,12 @@ package dev;
 import anyparse.core.PoolLease;
 import anyparse.grammar.json.JValueParser;
 import anyparse.grammar.json.JsonFormat;
+import dev.BaseSnapshot.CarriedLint;
+import dev.BaseSnapshot.ClosingBase;
 import dev.ForkFmt.ForkVerdict;
 import dev.GateReuse.GateOffer;
 import dev.JvmProbeRow.ProbeRun;
 import dev.JvmProbeRow.RedFiling;
-import dev.LintScope.WholeReport;
 import dev.Shard.ShardRun;
 import dev.Shard.Tally;
 import dev.ShardPlan;
@@ -52,7 +53,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
  */
 @:nullSafety(Strict) final class Battery {
 
-	public static inline final USAGE: String = 'usage: dev battery [-n <N>] [--quick] [--snapshot] [--allow <row>]... [--base <key> | --no-base] [--cache <dir>] [--allow-blast] [--keep] '
+	public static inline final USAGE: String = 'usage: dev battery [-n <N>] [--quick] [--snapshot] [--allow <row>]... [--base <key> | --no-base] [--base-signal <file>] [--cache <dir>] [--allow-blast] [--keep] '
 		+ '[--client <tree> | --no-client] [--jvm | --no-jvm] [--queue <queue.yaml>] [--reuse <gate-record.json> [--reuse-impact <class-list-file>]] [--only <class-list-file>] [--repo <tree>]';
 
 	/** The characters of HEAD a snapshot is keyed by. */
@@ -102,11 +103,15 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	/** Where the build's and the branches' threads come from; a branch's own process takes none. */
 	private final _mode: LeaseMode;
 
+	/** The base's snapshot, which each row that compares with it reads through this and may have to wait for. */
+	private final _base: BaseSnapshot;
+
 	/** Whether this branch's suite step ended green: the corpus step reads a sweep only a green suite wrote. */
 	private var _suiteGreen: Bool = false;
 
 	private function new(plan: BatteryPlan, mode: LeaseMode) {
 		_plan = plan;
+		_base = new BaseSnapshot(plan);
 		_mode = mode;
 	}
 
@@ -124,7 +129,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final started: Float = Timer.stamp();
 		CpuMeter.begin(workFile(CPU_DIR));
 		final base: Null<String> = _plan.base;
-		Sys.println(startLine(_plan.repo, _plan.head, base, _plan.cache));
+		Sys.println(startLine(_plan.repo, _plan.head, base, _plan.cache, _plan.arrival));
 		// the branches run the code this run started with, not the `dev.js` the build is about to replace
 		final self: String = workFile('dev.js');
 		File.copy(FileSystem.fullPath(js.Node.__filename), self);
@@ -164,12 +169,15 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 
 	/** A `--rows` process: run `rows` in order and leave their steps and readings for the run that started it. */
 	private function runBranch(rows: Array<String>): Int {
+		// a row that waits for the base gives threads back for the rows after it, never for itself
+		final held: Array<Null<Int>> = [];
 		for (name in rows) {
 			Sys.println('\n=== $name ===');
 			final run: () -> Outcome = step(name);
+			held.push(_base.threads);
 			_summary.time(name, () -> waive(name, _plan.allow, run(), _summary.detail));
 		}
-		BatteryBranch.carryThreads(_summary.steps(), rows, BatteryBranch.branchHeld(_plan.ownLease, PoolLease.threads()));
+		for (i => name in rows) BatteryBranch.carryThreads(_summary.steps(), [name], BatteryBranch.branchHeld(_plan.ownLease, held[i]));
 		Branches.leave(branchReport(rows), _plan.run, _summary, _readings);
 		if (_plan.ownLease && branchThreads(rows, _plan.quick, _plan.client != null) == null)
 			Branches.record(LeaseHistory.under(_plan.cache), 'battery ${_plan.head}', rows, PoolLease.threads(), _summary);
@@ -211,15 +219,19 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 */
 	private function finish(started: Float, span: Null<Float>): Int {
 		Sys.println('');
+		final closing: ClosingBase = span == null ? { suite: null, unread: null } : _base.closing(_summary.phase);
 		if (span != null) {
-			for (line in totalsLines(_readings, _plan.base, _plan.baseSuite)) Sys.println(line);
+			for (line in totalsLines(_readings, _plan.base, closing.suite)) Sys.println(line);
+			if (closing.unread != null) Sys.println('battery: nothing compared — ${closing.unread}');
 			Sys.println('');
 		}
 		Sys.println(_summary.table());
 		// the battery's own rows leave its process only through a ledger: the land's file when it handed one, which it cuts its step by
 		final file: Null<String> = _plan.ledger;
 		final ledger: ExecLedger = file == null ? ExecLedger.under(_plan.cache) : new ExecLedger(file);
-		for (row in ExecLedger.ofBattery(_summary.steps(), _plan.gate?.timings ?? [], Date.now().getTime())) ledger.record(row);
+		// a row that waited for its base carries a wait without starting a branch, so the ledger is told the branches
+		final real: Null<Array<Array<String>>> = _plan.arrival == null ? null : branches();
+		for (row in ExecLedger.ofBattery(_summary.steps(), _plan.gate?.timings ?? [], Date.now().getTime(), real)) ledger.record(row);
 		ledger.record(ExecLedger.spanRow(
 			_summary.steps(), (Timer.stamp() - started) * MS_PER_SECOND, Date.now().getTime(),
 			BatteryBranch.spanHeld(_plan.ownLease, PoolLease.threads())
@@ -237,7 +249,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			);
 		}
 		// a snapshot is a reading, not a verdict: a red tip is the next landing's base all the same
-		final refused: Null<String> = _plan.snapshot && span != null ? snapshot() : null;
+		final refused: Null<String> = _plan.snapshot && span != null ? snapshot(closing.unread) : null;
 		if (refused != null) Sys.println('battery: no snapshot — $refused');
 		final suffix: String = _summary.waitedSuffix();
 		if (!_summary.passed() || refused != null) {
@@ -250,11 +262,11 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 
 	/**
 	 * This HEAD as the next run's "before" arm: the lint snapshots, the corpus sweep and the suite's counts, keyed by the
-	 * commit. Answers why it could not be written, or null.
+	 * commit. `unread` is why the base left no snapshot, if it left none. Answers why it could not be written, or null.
 	 */
-	private function snapshot(): Null<String> {
+	private function snapshot(unread: Null<String>): Null<String> {
 		final refused: Null<String> = keepSnapshot(
-			_plan.cache, _plan.head, _plan.work, _readings, file -> hxq(sweepRead().concat(['--save', file])).run(), _plan.base
+			_plan.cache, _plan.head, _plan.work, _readings, file -> hxq(sweepRead().concat(['--save', file])).run(), _plan.base, unread
 		);
 		// the table goes with the snapshot so a land on this commit can tell a row red here from one its branch turned red
 		if (refused == null) {
@@ -322,7 +334,8 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final only: Null<Array<String>> = _plan.only;
 		if (only != null && !only.contains(ShardPlan.CORPUS_CLASS))
 			return Skipped('the impact suite ran no corpus case — the whole suite after the land runs it');
-		final base: Null<String> = baseFile('sweep.json');
+		final unread: Null<String> = _base.await(_summary.waited);
+		final base: Null<String> = unread == null ? _base.file('sweep.json') : null;
 		final sweep: Result = hxq(sweepRead().concat(base == null ? [] : ['--prev', base])).run();
 		final text: String = sweep.out + sweep.err;
 		Sys.print(text);
@@ -331,6 +344,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		_readings[SWEEP_PASS] = counts[0];
 		_readings[SWEEP_FAIL] = counts[1];
 		_readings[SWEEP_SKIP] = counts[2];
+		if (unread != null) return NotRun(unread);
 		_summary.detail('${counts[0]} pass / ${counts[1]} fail / ${counts[2]} skip-parse, against ${_plan.base ?? 'no base'}');
 		return corpusRegressed(text) ? Failed('the corpus regressed against ${_plan.base} — see the Δ line above') : Passed;
 	}
@@ -400,12 +414,11 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 * The lint of the files `LintScope` names for this landing (the whole of `GateTree.TREE_SCOPE` when the scope is null), with the
 	 * base's findings carried for every other file, and of the client tree, at once. A whole one is offered as the base lint of the next
 	 * gate on this commit, and a green one as the commit's lint verdict, which `dev post-land` then does not read again; a carried
-	 * report never is.
+	 * report never is. A scoped lint whose base left no report to carry did not run, whatever it found itself.
 	 */
 	private function lint(): Outcome {
 		final client: Null<String> = _plan.client;
-		final baseReport: Null<String> = baseFile(LintScope.snapshotName());
-		final scope: Null<Array<String>> = baseReport == null ? null : _plan.lintScope;
+		final scope: Null<Array<String>> = _base.lintScope();
 		final args: Null<Array<String>> = LintScope.lintArgs(scope);
 		final ownHeap: String = workFile('lint-heap');
 		final clientHeap: String = workFile('lint-heap-client');
@@ -424,10 +437,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		], { tree: _plan.repo, sha: _plan.head, wallMs: wallMs }, _summary.detail);
 		final report: Null<Result> = own == 0 ? null : runs[0];
 		final text: String = report?.out ?? '[]';
-		final carriedReport: WholeReport = LintScope.whole(
-			baseReport, scope, text, file -> FileSystem.exists(Path.join([_plan.repo, file])),
-			dir -> LintScope.hxFilesBelow(_plan.repo, dir), () -> hxq(LintScope.RULE_LISTING).run().out
-		);
+		final carriedReport: CarriedLint = _base.carry(scope, text, () -> hxq(LintScope.RULE_LISTING).run().out, _summary.waited);
 		final whole: Null<String> = carriedReport.report;
 		if (scope != null) _summary.detail('lint scoped to ${scope.length} file(s), the rest is ${_plan.base ?? 'the base'}\'s');
 		if (carriedReport.why != null) why.push(carriedReport.why);
@@ -453,6 +463,8 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 				why.push('lint of $client/src ${LintHeap.endOf(clientRun)}');
 			}
 		}
+		final absent: Null<String> = carriedReport.absent;
+		if (absent != null) return NotRun(why.concat([absent]).join('; '));
 		return why.length == 0 ? Passed : Failed(why.join('; '));
 	}
 
@@ -461,6 +473,8 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 * flag for a slice that adds code) and 2 a comparison that could not run, which no flag waives.
 	 */
 	private function blast(): Outcome {
+		final unread: Null<String> = _base.await(_summary.waited);
+		if (unread != null) return NotRun(unread);
 		final runs: Array<BlastRun> = [];
 		final arms: Array<BlastArm> = [{ label: 'anyparse', root: _plan.repo, snapshot: LintScope.snapshotName() }];
 		final client: Null<String> = _plan.client;
@@ -469,7 +483,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			arms.push({ label: 'client', root: root, snapshot: LintScope.CLIENT_SNAPSHOT });
 		}
 		for (arm in arms) {
-			final old: Null<String> = baseFile(arm.snapshot);
+			final old: Null<String> = _base.file(arm.snapshot);
 			if (old == null) {
 				Sys.println('blast ${arm.label}: no cached baseline at ${_plan.base ?? ''} — nothing to compare');
 				continue;
@@ -489,14 +503,6 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			runs.push({ label: arm.label, status: diff.status });
 		}
 		return blastOutcome(runs, _plan.allowBlast, _plan.base);
-	}
-
-	/** The base snapshot's file ending `suffix`, or null when there is no base or it lacks that file. */
-	private function baseFile(suffix: String): Null<String> {
-		final base: Null<String> = _plan.base;
-		if (base == null) return null;
-		final file: String = Path.join([_plan.cache, '$base-$suffix']);
-		return FileSystem.exists(file) ? file : null;
 	}
 
 	/** Where the branch running `rows` leaves its report. */
@@ -619,6 +625,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		final shards: Int = shardCount(args.option('-n') ?? args.option('--shards') ?? '${Shard.DEFAULT_SHARDS}');
 		final baseOption: Null<String> = args.option('--base');
 		final noBase: Bool = args.flag('--no-base');
+		final signalFile: Null<String> = args.option('--base-signal');
 		final cacheOption: Null<String> = args.option('--cache');
 		final clientOption: Null<String> = args.option('--client');
 		final snapshot: Bool = args.flag('--snapshot');
@@ -644,6 +651,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 		FileSystem.createDirectory(cacheDir);
 		final cache: String = FileSystem.fullPath(cacheDir);
 		final base: Null<String> = baseOf(baseOption, noBase, repo);
+		final arrival: Null<BaseSignal> = BaseSnapshot.signalOf(signalFile, base, Date.now().getTime());
 		final dirs: TmpLifecycle = TmpLifecycle.fromEnv();
 		final work: String = dirs.claimAfterSweep(WORK_PREFIX, repo);
 		final mode: LeaseMode = Lease.ofEnvironment();
@@ -654,6 +662,7 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			cache: cache,
 			head: cmd('git -C $repo rev-parse --short=$KEY_LENGTH HEAD').text().trim(),
 			base: base,
+			arrival: arrival,
 			baseSuite: base == null ? null : suiteCounts(Path.join([cache, '$base-suite.txt'])),
 			only: onlyFile == null ? null : File.getContent(onlyFile).split('\n').filter(line -> line != ''),
 			shards: shards,
@@ -784,10 +793,12 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 	 * The snapshot of the commit `head` in `cache`, from what this run read: a file is written only when its row produced its
 	 * reading, whatever the verdict was; a row that read nothing leaves the commit's earlier file in place, since a weaker
 	 * reading never replaces a kept one. The suite's counts file goes last — it is what says a snapshot exists.
-	 * `saveSweep` writes the corpus sweep to the file it is given. Answers why it could not be written, or null.
+	 * `saveSweep` writes the corpus sweep to the file it is given. An impact run takes the rest from the snapshot `carried`, so it
+	 * leaves none when that one never came (`unread`). Answers why it could not be written, or null.
 	 */
 	public static function keepSnapshot(
-		cache: String, head: String, work: String, readings: Map<String, Int>, saveSweep: String -> Result, ?carried: String
+		cache: String, head: String, work: String, readings: Map<String, Int>, saveSweep: String -> Result, ?carried: String,
+		?unread: String
 	): Null<String> {
 		final key: String = Path.join([cache, head]);
 		final lint: String = Path.join([work, 'lint-anyparse.json']);
@@ -799,15 +810,22 @@ typedef BlastRun = { var label: String; var status: Null<Int>; }
 			if (!save.ok) return 'the corpus sweep could not be saved: ${save.firstError()}';
 		}
 		if (readings.exists(TESTS)) File.saveContent('$key-suite.txt', '${readings[TESTS] ?? 0} ${readings[ASSERTIONS] ?? 0}\n');
-		if (readings.exists(IMPACT) && carried != null) carryOver(Path.join([cache, carried]), key, readings.exists(SWEEP_PASS));
+		if (!readings.exists(IMPACT) || carried == null) return null;
+		if (unread != null) return 'nothing to carry from the base $carried: $unread';
+		carryOver(Path.join([cache, carried]), key, readings.exists(SWEEP_PASS));
 		return null;
 	}
 
-	/** The line that opens a run: the snapshot it compares against, or why it compares nothing. */
-	public static function startLine(repo: String, head: String, base: Null<String>, cache: String): String {
+	/**
+	 * The line that opens a run: the snapshot it compares against, where
+	 * it is still to come from (`arrival`), or why it compares nothing.
+	 */
+	public static function startLine(repo: String, head: String, base: Null<String>, cache: String, ?arrival: BaseSignal): String {
 		final opening: String = 'battery: repo $repo at $head, ';
 		return if (base == null)
 			'${opening}no cached baseline (first run — use --snapshot)'
+		else if (arrival != null)
+			'${opening}comparing against $base once ${arrival.file} says its snapshot is complete'
 		else if (FileSystem.exists(Path.join([cache, '$base-suite.txt'])))
 			'${opening}comparing against $base'
 		else

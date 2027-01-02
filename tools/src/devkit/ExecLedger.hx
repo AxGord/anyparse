@@ -98,11 +98,13 @@ typedef LedgerRow = {
 	}
 
 	/**
-	 * The rows the battery leaves in the ledger: its own `steps`, then the rows of a taken gate's `gateLines`, which are this land's
-	 * to carry — what the gate cost is recorded with the land that took it over.
+	 * The rows the battery leaves in the ledger: its own `steps`, of the `branches` they ran in when given (`ofSteps`), then the rows of
+	 * a taken gate's `gateLines`, which are this land's to carry — what the gate cost is recorded with the land that took it over.
 	 */
-	public static function ofBattery(steps: Array<Step>, gateLines: Array<String>, at: Float): Array<LedgerRow> {
-		return ofSteps(BATTERY_ROW, steps, at).concat(decodeAll(gateLines));
+	public static function ofBattery(
+		steps: Array<Step>, gateLines: Array<String>, at: Float, ?branches: Array<Array<String>>
+	): Array<LedgerRow> {
+		return ofSteps(BATTERY_ROW, steps, at, branches).concat(decodeAll(gateLines));
 	}
 
 	/** The rows `lines` record, in order; a line that names no row is skipped. */

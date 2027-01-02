@@ -18,6 +18,13 @@ package dev;
 	@:optional
 	var baseSuite: Null<Array<Int>>;
 
+	/**
+	 * Where the run still making the base's snapshot says it is there
+	 * (`--base-signal`), or null: the snapshot is as it stands at the start.
+	 */
+	@:optional
+	var arrival: Null<BaseSignal>;
+
 	/** The test classes the suite row runs instead of every class (`--only`), or null for the whole suite. */
 	@:optional
 	var only: Null<Array<String>>;

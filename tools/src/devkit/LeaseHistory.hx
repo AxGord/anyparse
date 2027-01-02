@@ -46,9 +46,12 @@ using StringTools;
 		_log.append('$key\t$threads\t${Math.round(ms)}', MAX_LINES, bounded);
 	}
 
-	/** A run of `key` that began with this process and ends now, on the `threads` its lease granted (none: not recorded). */
-	public function recordLived(key: String, threads: Null<Int>): Void {
-		if (threads != null) record(key, threads, Node.process.uptime() * MS_PER_SECOND);
+	/**
+	 * A run of `key` that began with this process and ends now, on the `threads` its lease granted (none: not recorded), less the
+	 * `waitedMs` it stood waiting for another run: that time says nothing of the size.
+	 */
+	public function recordLived(key: String, threads: Null<Int>, waitedMs: Float = 0): Void {
+		if (threads != null) record(key, threads, Node.process.uptime() * MS_PER_SECOND - waitedMs);
 	}
 
 	/**

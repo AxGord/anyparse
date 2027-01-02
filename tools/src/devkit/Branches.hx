@@ -267,11 +267,14 @@ typedef BranchNeeds = {
 
 	/**
 	 * What a branch the pool leased `threads` threads leaves in `history` as it ends, which took as long as this process has
-	 * lived: its time on that many threads, unless a step of it did not end fit (a failed run's time says nothing).
+	 * lived less what its steps waited: its time on that many threads,
+	 * unless a step of it did not end fit (a failed run's time says nothing).
 	 */
 	public static function record(history: LeaseHistory, label: String, rows: Array<String>, threads: Null<Int>, summary: Summary): Void {
 		if (threads == null || summary.unfit().length > 0) return;
-		history.recordLived(timingKey(label, rows), threads);
+		// the branch's own steps carry only their waits inside it; its lease wait is set by the run that started it
+		final waited: Float = summary.steps().fold((step: Step, sum: Float) -> sum + (step.wait ?? 0), 0);
+		history.recordLived(timingKey(label, rows), threads, waited);
 	}
 
 	/** The threads every branch of `branches` but the heavy one holds, as `demand` names them. */

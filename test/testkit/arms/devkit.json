@@ -705,6 +705,46 @@
 			"find": "parsed < 0 || '$parsed' != value",
 			"replace": "parsed < 0",
 			"note": "a number with a tail is read as its leading digits: 2x lands are two, and a wait of 4h is four seconds"
+		},
+		{
+			"name": "M-BRANCHES-RECORD-COUNTS-WAIT",
+			"type": "devkit.Branches",
+			"method": "record",
+			"find": "threads, waited)",
+			"replace": "threads)",
+			"note": "a branch's wait for its base is recorded as the time its size takes, so the pool sizes the next one by it"
+		},
+		{
+			"name": "M-EXECLEDGER-OFBATTERY-BRANCHES",
+			"type": "devkit.ExecLedger",
+			"method": "ofBattery",
+			"find": "steps, at, branches",
+			"replace": "steps, at",
+			"note": "a lint that waited for its base is filed as a branch of its own, apart from the cpu its branch used"
+		},
+		{
+			"name": "M-SUMMARY-WAIT-IN-STEP-TIME",
+			"type": "devkit.Summary",
+			"method": "measured",
+			"find": "* MS_PER_SECOND - _waited)",
+			"replace": "* MS_PER_SECOND)",
+			"note": "a row's wait for another run counts as its own work, so the ledger reads a slow lint"
+		},
+		{
+			"name": "M-SUMMARY-WAIT-STALE",
+			"type": "devkit.Summary",
+			"method": "measured",
+			"find": "_waited = 0;",
+			"replace": "",
+			"note": "the wait of one step is taken off the next one too"
+		},
+		{
+			"name": "M-SUMMARY-WAIT-UNSHOWN",
+			"type": "devkit.Summary",
+			"method": "measured",
+			"find": "if (_waited > 0) recorded.wait = _waited;",
+			"replace": "",
+			"note": "a row that waited says nothing of it, and its time no longer adds up to the wall"
 		}
 	]
 }

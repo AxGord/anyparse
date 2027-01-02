@@ -34,7 +34,10 @@ typedef Step = {
 	/** The lines that decide a step that failed or did not run; empty when it set none. */
 	var excerpt: Array<String>;
 
-	/** How long the branch that ran the step waited for its pool lease before it, in milliseconds; set on the branch's first step only. */
+	/**
+	 * How long the step waited, in milliseconds, which `ms` leaves out: on a branch's first step the wait of the branch for its pool
+	 * lease, on any other the step's own wait for another run (`Summary.waited`).
+	 */
 	@:optional
 	var wait: Float;
 
@@ -91,6 +94,9 @@ typedef Step = {
 	/** The lines the step `time` is running has set so far (`excerpt`). */
 	private var _excerpt: Array<String> = [];
 
+	/** How long the step `time` is running has only waited so far, in milliseconds (`waited`). */
+	private var _waited: Float = 0;
+
 	public function new() {}
 
 	/** Inside a step `time` runs: the reading its row shows when the step passes (a count, a gate line). */
@@ -140,6 +146,11 @@ typedef Step = {
 	/** Record `step` as it is, with the readings (`wait`, `cpu`, `threads`) a branch measured for it. */
 	public inline function addStep(step: Step): Void {
 		_steps.push(step);
+	}
+
+	/** Inside a step `time` runs: `ms` of it were a wait for another run, which its row shows as a wait and not as its own time. */
+	public inline function waited(ms: Float): Void {
+		_waited += ms;
 	}
 
 	/** Record `name` as ended with `outcome` after `ms` milliseconds, with `note` shown beside a pass and `excerpt` under a failure. */
@@ -232,11 +243,12 @@ typedef Step = {
 		_note = '';
 		_excerpt = [];
 		_held = null;
+		_waited = 0;
 		final outcome: Outcome = try step() catch (exception: Exception) NotRun(exception.message);
 		final recorded: Step = {
 			name: name,
 			outcome: outcome,
-			ms: (Timer.stamp() - started) * MS_PER_SECOND,
+			ms: Math.max(0, (Timer.stamp() - started) * MS_PER_SECOND - _waited),
 			note: _note,
 			excerpt: _excerpt
 		};
@@ -244,6 +256,7 @@ typedef Step = {
 		final held: Null<Int> = _held;
 		if (used != null) recorded.cpu = used;
 		if (held != null) recorded.threads = held;
+		if (_waited > 0) recorded.wait = _waited;
 		return recorded;
 	}
 

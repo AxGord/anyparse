@@ -130,6 +130,46 @@
 			"site": "Ternary:5",
 			"hash": "cf89ccb0e513c50b5aec23ef20ecc858",
 			"reason": "equivalent: with no base key the other branch names the file null plus the rows suffix in the cache, which nothing writes, so LandRedOwner.read finds no kept table either way"
+		},
+		{
+			"type": "dev.BaseSnapshot",
+			"member": "await",
+			"operator": "boundary-flip",
+			"site": "Lt:0",
+			"hash": "4b5bdd606c35f7edf201b394f2f9bd6b",
+			"reason": "equivalent: the two differ only at the very millisecond the time ends, where the wait loop below then runs no pass and the answer is the same"
+		},
+		{
+			"type": "dev.BaseSnapshot",
+			"member": "await",
+			"operator": "boundary-flip",
+			"site": "Lt:1",
+			"hash": "6b48257a76d9b6f8ebd5984fe3daf6dc",
+			"reason": "equivalent: the two differ only at the very millisecond the time ends, one more pause before the same answer"
+		},
+		{
+			"type": "dev.BaseSnapshot",
+			"member": "file",
+			"operator": "condition-false",
+			"site": "IfStmt:0",
+			"hash": "03b0451ecaaa33ea63537be1c00c37cf",
+			"reason": "defensive: without a base the path would be <cache>/null-<suffix>, a file no run writes since a key is a commit, so the answer is null either way"
+		},
+		{
+			"type": "dev.BaseSnapshot",
+			"member": "file",
+			"operator": "delete-statement",
+			"site": "IfStmt:0",
+			"hash": "03b0451ecaaa33ea63537be1c00c37cf",
+			"reason": "defensive: without a base the path would be <cache>/null-<suffix>, a file no run writes since a key is a commit, so the answer is null either way"
+		},
+		{
+			"type": "dev.BaseSnapshot",
+			"member": "file",
+			"operator": "delete-statement",
+			"site": "ReturnStmt:0",
+			"hash": "fd7ac7e65361fdd53aca60b561ea3c97",
+			"reason": "defensive: without a base the path would be <cache>/null-<suffix>, a file no run writes since a key is a commit, so the answer is null either way"
 		}
 	]
 }

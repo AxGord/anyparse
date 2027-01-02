@@ -11406,6 +11406,278 @@
 			"find": "if (slices.contains(id)) return sha;",
 			"replace": "{}",
 			"note": "a slice that landed with another patch, as one merged or formatted on the way does, is landed a second time"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-CLOSING-AT-START",
+			"type": "dev.BaseSnapshot",
+			"method": "closing",
+			"find": "if (_plan.arrival == null) return",
+			"replace": "return",
+			"note": "the closing totals of a run whose base arrived late name no base and no delta"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-EXPIRED-IS-COMPLETE",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "return 'the snapshot of the base ${_plan.base} did not arrive in time: no ${signal.file}'",
+			"replace": "return null",
+			"note": "a base that never came compares as a complete one, so the rows that need it skip and the run passes"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-FAILED-IS-COMPLETE",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "failed == '' ? null",
+			"replace": "true ? null",
+			"note": "a base whose run failed compares as a complete one over the half of its files it left"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-HELD-LEASE-SHRUNK",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "_plan.ownLease && ",
+			"replace": "",
+			"note": "a branch that runs under its caller's lease gives that lease back under every other branch"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-LATE-LINTS-WHOLE",
+			"type": "dev.BaseSnapshot",
+			"method": "lintScope",
+			"find": "_plan.arrival == null && ",
+			"replace": "",
+			"note": "a base still being made reads as one without a lint report, so an impact land lints the whole tree"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-NO-REPORT-CARRIED",
+			"type": "dev.BaseSnapshot",
+			"method": "carry",
+			"find": "if (scope != null && report == null)",
+			"replace": "if (false)",
+			"note": "the lint of a few files is kept as the report of the whole tree when the arrived base holds none"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-REASONLESS-IS-COMPLETE",
+			"type": "dev.BaseSnapshot",
+			"method": "leave",
+			"find": "failed != null && why == '' ? 'no reason given' : why",
+			"replace": "why",
+			"note": "a base that failed with no reason leaves the signal of a complete one"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-SIGNAL-IN-PLACE",
+			"type": "dev.BaseSnapshot",
+			"method": "leave",
+			"find": "FileSystem.rename(staged, file);",
+			"replace": "File.copy(staged, file);",
+			"note": "the signal is written in place, so a row can read a failed base's signal while it is still empty and take it for complete"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-SIGNAL-WITHOUT-BASE",
+			"type": "dev.BaseSnapshot",
+			"method": "signalOf",
+			"find": "if (file != null && base == null)",
+			"replace": "if (false)",
+			"note": "a run told to compare nothing takes a signal to wait for and waits for no base"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-WAIT-KEEPS-LEASE",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "if (_plan.ownLease && threads != null && Lease.shrink(1)) threads = 1;",
+			"replace": "",
+			"note": "a branch waits for its base on every thread it leased, and the base's own battery may be queued for those"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-PAUSE-PAST-THE-BOUND",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "signal.by - now()",
+			"replace": "signal.by - began",
+			"note": "every look after the first pauses a whole second, so the wait runs past its bound"
+		},
+		{
+			"name": "M-BATTERY-BLAST-WITHOUT-BASE-PASSES",
+			"type": "dev.Battery",
+			"method": "blast",
+			"find": "if (unread != null) return NotRun(unread);",
+			"replace": "",
+			"note": "a blast whose awaited base never came is skipped as if the run had no base"
+		},
+		{
+			"name": "M-BATTERY-CORPUS-READS-FAILED-BASE",
+			"type": "dev.Battery",
+			"method": "corpus",
+			"find": "unread == null ? _base.file('sweep.json') : null",
+			"replace": "_base.file('sweep.json')",
+			"note": "a corpus is compared with the half-written sweep of a base whose run failed"
+		},
+		{
+			"name": "M-BATTERY-CORPUS-FAILED-BASE-DROPS-READINGS",
+			"type": "dev.Battery",
+			"method": "corpus",
+			"find": "_readings[SWEEP_PASS] = counts[0];",
+			"replace": "if (unread != null) return NotRun(unread);\n_readings[SWEEP_PASS] = counts[0];",
+			"note": "a run whose base failed loses the counts of its own corpus, and its snapshot has no sweep"
+		},
+		{
+			"name": "M-BATTERY-CORPUS-WITHOUT-BASE-PASSES",
+			"type": "dev.Battery",
+			"method": "corpus",
+			"find": "if (unread != null) return NotRun(unread);",
+			"replace": "",
+			"note": "a corpus whose awaited base never came passes uncompared"
+		},
+		{
+			"name": "M-BATTERY-LATE-BASE-READS-MISSING",
+			"type": "dev.Battery",
+			"method": "startLine",
+			"find": "else if (arrival != null)",
+			"replace": "else if (arrival != null && head == '')",
+			"note": "a run whose base is still being made opens with nothing compared"
+		},
+		{
+			"name": "M-BATTERY-LINT-WITHOUT-BASE-PASSES",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "if (absent != null) return NotRun(why.concat([absent]).join('; '));",
+			"replace": "",
+			"note": "a scoped lint with nothing to carry passes, so the land is judged on a few files"
+		},
+		{
+			"name": "M-BATTERY-LINT-RED-UNSAID-WITHOUT-BASE",
+			"type": "dev.Battery",
+			"method": "lint",
+			"find": "NotRun(why.concat([absent]).join('; '))",
+			"replace": "NotRun(absent)",
+			"note": "a scoped lint that is red itself names only the missing base, and its own red is lost"
+		},
+		{
+			"name": "M-BATTERY-NOTHING-TO-CARRY-KEPT",
+			"type": "dev.Battery",
+			"method": "keepSnapshot",
+			"find": "if (unread != null) return",
+			"replace": "if (false) return",
+			"note": "an impact run copies the files of a base that failed as its own snapshot, and the next land compares with them"
+		},
+		{
+			"name": "M-BATTERY-WHOLE-RUN-NEEDS-BASE",
+			"type": "dev.Battery",
+			"method": "keepSnapshot",
+			"find": "if (!readings.exists(IMPACT) || carried == null) return null;",
+			"replace": "if (carried == null || !readings.exists(IMPACT) && unread == null) return null;",
+			"note": "a whole run, which carries nothing, refuses its own snapshot because its base failed"
+		},
+		{
+			"name": "M-BATTERY-SIGNAL-NOT-PLANNED",
+			"type": "dev.Battery",
+			"method": "main",
+			"find": "arrival: arrival,",
+			"replace": "arrival: null,",
+			"note": "--base-signal is read and dropped, so the run compares with whatever files stand"
+		},
+		{
+			"name": "M-BATTERY-THREADS-AFTER-BASE-WAIT",
+			"type": "dev.Battery",
+			"method": "runBranch",
+			"find": "held.push(_base.threads);",
+			"replace": "held.push(PoolLease.threads());",
+			"note": "a row that runs after a wait is filed under the threads the wait gave back"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-PLAN-WITHOUT-SIGNAL",
+			"type": "dev.BaseSnapshot",
+			"method": "new",
+			"find": "_plan = plan;",
+			"replace": "plan.arrival = null; _plan = plan;",
+			"note": "the base is read as it stands at the start though a signal was named, so a row compares with nothing"
+		},
+		{
+			"name": "M-BATTERY-BASE-WITHOUT-SIGNAL",
+			"type": "dev.Battery",
+			"method": "new",
+			"find": "_base = new BaseSnapshot(plan);",
+			"replace": "plan.arrival = null; _base = new BaseSnapshot(plan);",
+			"note": "a branch drops the signal its plan carries, so its lint widens to the whole tree"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-UNLEASED-ASKS",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "threads != null && ",
+			"replace": "",
+			"note": "a branch the pool leased nothing asks the pool to shrink a lease it does not hold"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-EXPIRED-WAITS",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": " && began < signal.by",
+			"replace": "",
+			"note": "every row after the wait is over gives threads back and reports a wait again"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-WAIT-NOT-POLLED",
+			"type": "dev.BaseSnapshot",
+			"method": "await",
+			"find": "while (",
+			"replace": "if (false) while (",
+			"note": "a base that comes a moment after the wait began is given up at once"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-WHOLE-LINT-WAITS",
+			"type": "dev.BaseSnapshot",
+			"method": "carry",
+			"find": "scope == null ? null : await(waited)",
+			"replace": "await(waited)",
+			"note": "a lint of the whole tree, which carries nothing, waits for the base and fails with it"
+		},
+		{
+			"name": "M-BATTERY-CORPUS-LATE-BASE-UNREAD",
+			"type": "dev.Battery",
+			"method": "corpus",
+			"find": "unread == null ? _base.file('sweep.json') : null",
+			"replace": "null",
+			"note": "the corpus of a run whose base came passes uncompared"
+		},
+		{
+			"name": "M-BASE-SNAPSHOT-CLOSING-REREAD",
+			"type": "dev.BaseSnapshot",
+			"method": "closing",
+			"find": "if (_plan.arrival == null) return { suite: _plan.baseSuite, unread: null };",
+			"replace": "",
+			"note": "a run without a signal closes on counts read at its end, which a snapshot rewritten beside it moved"
+		},
+		{
+			"name": "M-BATTERY-LEDGER-WITHOUT-BRANCHES",
+			"type": "dev.Battery",
+			"method": "finish",
+			"find": "_plan.arrival == null ? null : branches()",
+			"replace": "null",
+			"note": "a lint that waited for its base is filed as a branch of its own in the land ledger"
+		},
+		{
+			"name": "M-BATTERY-NO-BASE-UNSAID",
+			"type": "dev.Battery",
+			"method": "finish",
+			"find": "if (closing.unread != null) Sys.println('battery: nothing compared — ${closing.unread}');",
+			"replace": "",
+			"note": "the closing totals of a run whose base failed give no reason for having no delta"
+		},
+		{
+			"name": "M-BATTERY-STOPPED-RUN-KEPT",
+			"type": "dev.Battery",
+			"method": "finish",
+			"find": "_plan.snapshot && span != null",
+			"replace": "_plan.snapshot",
+			"note": "a run stopped by its build leaves a snapshot of rows it never ran"
+		},
+		{
+			"name": "M-BATTERY-DRIVE-DROPS-SIGNAL",
+			"type": "dev.Battery",
+			"method": "drive",
+			"find": "_plan.cache, _plan.arrival)",
+			"replace": "_plan.cache)",
+			"note": "a run that waits for its base opens with nothing compared"
 		}
 	]
 }

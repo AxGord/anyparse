@@ -1,11 +1,13 @@
 package unit.dev;
 
 import anyparse.grammar.json.JsonFormat;
+import dev.BaseSignal;
 import dev.Battery;
 import dev.BatteryPlan;
 import dev.BatteryPlanWriter;
 import dev.GateTree;
 import dev.LintHeap;
+import devkit.BranchReportJson;
 import devkit.BranchReportJsonParser;
 import devkit.Cmd.cmd;
 import devkit.StepRecord;
@@ -14,12 +16,14 @@ import sys.FileSystem;
 import sys.io.File;
 
 /**
- * The land a stand-in battery runs for: the classes of its impact suite (every one when absent), its base's snapshot, the files its
- * lint is scoped to and the client tree.
+ * The land a stand-in battery runs for: the classes of its impact suite (every one when absent), its base's snapshot and the signal
+ * that one arrives by, the files its lint is scoped to, the client tree and whether the branch runs under a lease of its own.
  */
 typedef StandInLand = {
 	final ?only: Array<String>;
 	final ?base: String;
+	final ?arrival: BaseSignal;
+	final ?ownLease: Bool;
 	final ?lintScope: Array<String>;
 	final ?client: String;
 }
@@ -55,8 +59,7 @@ typedef StandInLand = {
 
 	/** Run the battery's row `row` on `tree` for `land`, its work and cache directories under `dir`: what the row left. */
 	public static function battery(dir: TempDir, tree: String, row: String, ?land: StandInLand): StepRecord {
-		Assert.equals(0, runBattery(dir, tree, row, land ?? {}));
-		return BranchReportJsonParser.parse(File.getContent(dir.file('work/branch-$row.json'))).steps[0];
+		return branch(dir, tree, [row], land ?? {}).steps[0];
 	}
 
 	/** A slice gate's tree: a git repository with one commit, its logs beside it, and `stub` as its engine. */
@@ -99,6 +102,12 @@ typedef StandInLand = {
 		File.saveContent(Path.join([tree, LintHeap.PROBE]), PROBE_1000);
 	}
 
+	/** Run the battery's branch `rows` on `tree` for `land`, its work and cache directories under `dir`: the report it left. */
+	public static function branch(dir: TempDir, tree: String, rows: Array<String>, land: StandInLand): BranchReportJson {
+		Assert.equals(0, runBattery(dir, tree, rows.join(','), land));
+		return BranchReportJsonParser.parse(File.getContent(dir.file('work/branch-${rows[0]}.json')));
+	}
+
 	private static function runBattery(dir: TempDir, tree: String, row: String, land: StandInLand): Int {
 		final work: String = dir.file('work');
 		FileSystem.createDirectory(work);
@@ -109,6 +118,7 @@ typedef StandInLand = {
 			cache: dir.file('cache'),
 			head: 'h1',
 			base: land.base,
+			arrival: land.arrival,
 			baseSuite: null,
 			only: land.only,
 			shards: 1,
@@ -121,7 +131,7 @@ typedef StandInLand = {
 			jvmFull: false,
 			lintScope: land.lintScope,
 			run: 'r',
-			ownLease: false
+			ownLease: land.ownLease ?? false
 		};
 		File.saveContent(Path.join([work, 'plan.json']), BatteryPlanWriter.write(plan, JsonFormat.instance.compactWriteOptions));
 		return Battery.main(['--rows', row, '--plan', Path.join([work, 'plan.json'])]);
