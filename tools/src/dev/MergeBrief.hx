@@ -52,12 +52,12 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 	}
 
 	/**
-	 * The brief for landing `branch` in `repo` with `places` left, written under `logs`; answers its path. `queue` is the
-	 * queue file whose lines name the slices, or null; `cloud` is what the landing was given of a slice gated on another
-	 * machine, or null for one gated here.
+	 * The brief for landing `branch` onto the commit `onto` of `repo` with `places` left, written under `logs`; answers its
+	 * path. `queue` is the queue file whose lines name the slices, or null; `cloud` is what the landing was given of a slice
+	 * gated on another machine, or null for one gated here.
 	 */
 	public static function write(
-		repo: String, branch: String, logs: String, places: Array<MergePlace>, queue: Null<String>, cloud: Null<CloudAsk>
+		repo: String, onto: String, branch: String, logs: String, places: Array<MergePlace>, queue: Null<String>, cloud: Null<CloudAsk>
 	): String {
 		final queueText: String = queue != null && FileSystem.exists(queue) ? File.getContent(queue) : '';
 		final theirsId: String = Land.sliceId(branch);
@@ -67,14 +67,14 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 			: 'a fix round of $theirsId — rebase `$branch` onto HEAD with this brief and gate it again';
 		final file: String = Path.join([logs, 'merge-brief.md']);
 		File.saveContent(
-			file, text(repo, branch, places, queueText, place -> {
+			file, text(repo, onto, branch, places, queueText, place -> {
 				final choices: Array<String> = CHOICES.map(choice ->
 					'- $choice: `$again --resolve \'${place.path}#${place.key}=$choice\'`\n'
 				);
 				return '${choices.join('')}- none fits: $unfit\n';
 			})
 		);
-		if (cloud != null) File.saveContent(Path.join([logs, ROUND]), text(repo, branch, places, '', _ -> ''));
+		if (cloud != null) File.saveContent(Path.join([logs, ROUND]), text(repo, onto, branch, places, '', _ -> ''));
 		return file;
 	}
 
@@ -122,22 +122,24 @@ typedef MergePlace = { final path: String; final key: String; final sides: Strin
 	}
 
 	/**
-	 * What both sides did to each of `places`, with the lines of `queueText` that name the slices; `after` is what stands below a place.
+	 * What `onto` and `branch` did to each of `places`, with the lines of `queueText` that name the slices; `after` is what
+	 * stands below a place.
 	 */
 	private static function text(
-		repo: String, branch: String, places: Array<MergePlace>, queueText: String, after: (place: MergePlace) -> String
+		repo: String, onto: String, branch: String, places: Array<MergePlace>, queueText: String, after: (place: MergePlace) -> String
 	): String {
 		final base: String = git(repo, ['rev-parse', '--short', '$branch^']).out.trim();
+		final ours: String = git(repo, ['rev-parse', '--short', onto]).out.trim();
 		final theirsId: String = Land.sliceId(branch);
 		final out: StringBuf = new StringBuf();
-		out.add('# Merge brief: `$branch` onto `${git(repo, ['rev-parse', '--short', 'HEAD']).out.trim()}` (base `$base`)\n\n');
+		out.add('# Merge brief: `$branch` onto `$ours` (base `$base`)\n\n');
 		out.add('Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n');
 		final paths: Array<String> = places.map(place -> place.path).distinct();
 		for (path in paths) {
-			final oursIds: Array<String> = sliceIds(repo, '$base..HEAD', path);
+			final oursIds: Array<String> = sliceIds(repo, '$base..$ours', path);
 			out.add('\n## `$path`\n\n');
-			out.add('Ours (HEAD) since the base — slices ${oursIds.length == 0 ? 'none named' : oursIds.join(', ')}:\n\n');
-			out.add(fenced(changed(repo, '$base..HEAD', path)));
+			out.add('Ours (`$ours`) since the base — slices ${oursIds.length == 0 ? 'none named' : oursIds.join(', ')}:\n\n');
+			out.add(fenced(changed(repo, '$base..$ours', path)));
 			for (id in oursIds) out.add(queueLine(queueText, id));
 			out.add('\nTheirs (`$branch`, slice $theirsId):\n\n');
 			out.add(fenced(changed(repo, '$base..$branch', path)));

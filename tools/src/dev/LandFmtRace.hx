@@ -59,20 +59,20 @@ typedef BatteryRow = { final name: String; final label: String; final why: Strin
 	}
 
 	/**
-	 * `verdict` of the battery log at `log` against the checked-out commit of `repo` and `branch`: the branch's own files are
-	 * what it changed since their merge base, the moved ones what the checked-out commit changed since it. Null when the log
-	 * is unread or git cannot say.
+	 * `verdict` of the battery log at `log` against `onto`, the commit of `repo` the landing stands on, and `branch`: the branch's
+	 * own files are what it changed since their merge base, the moved ones what `onto` changed since it. Null when the log is
+	 * unread or git cannot say.
 	 */
-	public static function read(repo: String, branch: String, log: String): Null<String> {
+	public static function read(repo: String, onto: String, branch: String, log: String): Null<String> {
 		if (!FileSystem.exists(log)) return null;
-		final own: Null<Array<String>> = changedSince(repo, branch, branch);
-		final moved: Null<Array<String>> = changedSince(repo, branch, 'HEAD');
+		final own: Null<Array<String>> = changedSince(repo, onto, branch, branch);
+		final moved: Null<Array<String>> = changedSince(repo, onto, branch, onto);
 		return own != null && moved != null ? verdict(File.getContent(log), own, moved) : null;
 	}
 
-	/** The files `tip` changed since the merge base of the checked-out commit of `repo` and `branch`; null when git cannot say. */
-	public static function changedSince(repo: String, branch: String, tip: String): Null<Array<String>> {
-		final base: Result = cmd('git -C $repo merge-base HEAD $branch').run();
+	/** The files `tip` changed since the merge base of `onto` and `branch` in `repo`; null when git cannot say. */
+	public static function changedSince(repo: String, onto: String, branch: String, tip: String): Null<Array<String>> {
+		final base: Result = cmd('git -C $repo merge-base $onto $branch').run();
 		if (!base.ok) return null;
 		final from: String = base.out.trim();
 		final changed: Result = cmd('git -C $repo diff --name-only --no-renames $from $tip').run();

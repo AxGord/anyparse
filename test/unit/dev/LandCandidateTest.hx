@@ -122,10 +122,50 @@ private typedef Run = {
 		});
 	}
 
-	/** `main` of a scratch repository with the ledger and a source file, and a candidate of one commit over it. */
-	private static function advance(
-		dir: TempDir, during: (repo: String) -> Void, ?after: (repo: String) -> Void, ?alsoPath: String, alsoContent: String = ''
-	): Run {
+	@:pin('control')
+	@:killer('M-LAND-STAND-READ-AGAIN')
+	public function testTheCommitALandingStandsOnIsReadOnceWhateverMainTakesAfter(): Void {
+		TempDir.with(dir -> {
+			final repo: String = scaffold(dir);
+			final began: String = revision(repo, 'HEAD');
+			final candidate: LandCandidate = new LandCandidate(repo, Path.join([dir.path, 'candidate']));
+			Assert.equals(began, candidate.stand());
+			commitFile(repo, 'src/x.hx', 'class X {}\n');
+			Assert.equals(began, candidate.stand());
+			Assert.isTrue(candidate.open().match(Passed));
+			Assert.equals(began, revision(candidate.tree, 'HEAD'));
+		});
+	}
+
+	/** The guard of `advance` is main's real head, so a main that is not at the given commit does not move. */
+	@:pin('control')
+	@:killer('M-LAND-STAND-ON-MAIN', 'M-LAND-CANDIDATE-ONTO-DROPPED')
+	public function testALandingGivenACommitStandsOnItAndMainStaysGuarded(): Void {
+		TempDir.with(dir -> {
+			final repo: String = scaffold(dir);
+			final head: String = revision(repo, 'HEAD');
+			final given: String = revision(repo, 'HEAD~1');
+			final candidate: LandCandidate = new LandCandidate(repo, Path.join([dir.path, 'candidate']), 'HEAD~1');
+			Assert.isTrue(candidate.open().match(Passed));
+			Assert.equals(given, candidate.stand());
+			Assert.equals(given, revision(candidate.tree, 'HEAD'));
+			commitFile(candidate.tree, 'b.txt', 'b\n');
+			Assert.notEquals('', candidate.made());
+			Assert.isTrue(candidate.advance(_ -> {}).match(Failed(_)));
+			Assert.equals(head, revision(repo, 'HEAD'));
+		});
+	}
+
+	public function testARevisionThatNamesNoCommitOpensNoTree(): Void {
+		TempDir.with(dir -> {
+			final candidate: LandCandidate = new LandCandidate(scaffold(dir), Path.join([dir.path, 'candidate']), 'no-such-branch');
+			Assert.stringContains('no candidate tree of', reason(candidate.open()));
+			Assert.isFalse(FileSystem.exists(candidate.tree));
+		});
+	}
+
+	/** `main` of a scratch repository under `dir` with the ledger, a journal and a source file; answers its path. */
+	private static function scaffold(dir: TempDir): String {
 		final repo: String = Path.join([dir.path, 'main']);
 		FileSystem.createDirectory(repo);
 		git(repo, ['init', '--quiet', '--initial-branch', 'main']);
@@ -133,6 +173,18 @@ private typedef Run = {
 		commitFile(repo, 'docs/decisions.md', 'head\n---\n');
 		commitFile(repo, 'docs/journal/log.md', 'first\n');
 		commitFile(repo, 'src/a.hx', 'class A {}\n');
+		return repo;
+	}
+
+	private static function revision(repo: String, rev: String): String {
+		return cmd('git -C $repo rev-parse $rev').run().check().out.trim();
+	}
+
+	/** A candidate of one commit over the `main` of `scaffold`, advanced once `during` has run there. */
+	private static function advance(
+		dir: TempDir, during: (repo: String) -> Void, ?after: (repo: String) -> Void, ?alsoPath: String, alsoContent: String = ''
+	): Run {
+		final repo: String = scaffold(dir);
 		if (after != null) after(repo);
 		final candidate: LandCandidate = new LandCandidate(repo, Path.join([dir.path, 'candidate']));
 		Assert.isTrue(candidate.open().match(Passed));
@@ -140,7 +192,7 @@ private typedef Run = {
 		if (alsoPath != null) File.saveContent('${candidate.tree}/$alsoPath', alsoContent);
 		git(candidate.tree, ['add', '.']);
 		git(candidate.tree, ['commit', '--quiet', '-m', 'land']);
-		final judged: String = cmd('git -C ${candidate.tree} rev-parse HEAD').run().out.trim();
+		final judged: String = revision(candidate.tree, 'HEAD');
 		Assert.notEquals('', candidate.made());
 		during(repo);
 		final notes: Array<String> = [];
@@ -151,8 +203,8 @@ private typedef Run = {
 			judged: judged,
 			rebasedFrom: candidate.rebasedFrom,
 			commit: candidate.commit ?? '',
-			head: cmd('git -C $repo rev-parse HEAD').run().out.trim(),
-			treeHead: cmd('git -C ${candidate.tree} rev-parse HEAD').run().out.trim(),
+			head: revision(repo, 'HEAD'),
+			treeHead: revision(candidate.tree, 'HEAD'),
 			subject: cmd('git -C $repo log -1 --format=%s').run().out.trim(),
 			parents: cmd('git -C $repo rev-list --parents -n 1 HEAD').run().out.trim().split(' ').length - 1,
 			files: [ for (path in cmd('git -C $repo ls-files').run().lines()) path => File.getContent('$repo/$path') ],

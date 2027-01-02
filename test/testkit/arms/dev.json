@@ -296,9 +296,9 @@
 			"name": "M-LAND-LANDED-BY-PATCH-PASSES",
 			"type": "dev.Land",
 			"method": "landedAs",
-			"find": "if (line.startsWith('- ')) return 'a commit with the same patch';",
-			"replace": "{}",
-			"note": "a branch whose patch the checked-out branch holds under a commit without the trailer is landed a second time"
+			"find": "own.length == 0",
+			"replace": "false",
+			"note": "a branch whose patch the history it lands on holds under a commit without the trailer is landed a second time"
 		},
 		{
 			"name": "M-LAND-MAIN-BINARIES-STALE",
@@ -7994,7 +7994,7 @@
 			"name": "M-LAND-CLOUD-BASELINE-NEVER",
 			"type": "dev.LandCloud",
 			"method": "infra",
-			"find": "if (gateOf(candidate.tree).ruleCodeMoved())",
+			"find": "if (gateOf(_candidate.tree).ruleCodeMoved())",
 			"replace": "if (false)",
 			"note": "a slice of rule code gated in the cloud reaches the infra row with no baseline of the private trees recorded"
 		},
@@ -11270,6 +11270,142 @@
 			"find": "'--facts', ",
 			"replace": "",
 			"note": "the oracle row stores the verdicts alone, so the lint after it compiles every configuration again for the typed facts"
+		},
+		{
+			"name": "M-LAND-STAND-READ-AGAIN",
+			"type": "dev.LandCandidate",
+			"method": "stand",
+			"find": "if (before == '') before",
+			"replace": "before",
+			"note": "a main that moves while the landing runs changes the commit its later steps compare with"
+		},
+		{
+			"name": "M-LAND-STAND-ON-MAIN",
+			"type": "dev.LandCandidate",
+			"method": "stand",
+			"find": "main(['rev-parse', _onto])",
+			"replace": "main(['rev-parse', 'HEAD'])",
+			"note": "a landing given a commit stands on main's head all the same"
+		},
+		{
+			"name": "M-LAND-SHAPE-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "shape",
+			"find": "'${_candidate.stand()}..$_branch'",
+			"replace": "'HEAD..$_branch'",
+			"note": "a branch stacked on another is counted with the commits below it and refused"
+		},
+		{
+			"name": "M-LAND-LANDED-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "landedAs",
+			"find": "final onto: String = _candidate.stand();",
+			"replace": "final onto: String = 'HEAD';",
+			"note": "a branch is refused as landed by a commit the landing does not stand on"
+		},
+		{
+			"name": "M-LAND-BASE-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "ensureBase",
+			"find": "final head: String = _candidate.stand();",
+			"replace": "final head: String = git(['rev-parse', 'HEAD']).out.trim();",
+			"note": "the battery compares the candidate with a commit it did not grow from"
+		},
+		{
+			"name": "M-LAND-FMT-RACE-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "LandFmtRace.read(_repo, _candidate.stand(), ",
+			"replace": "LandFmtRace.read(_repo, 'HEAD', ",
+			"note": "a file main changed after the commit the landing stands on is called a race of this landing"
+		},
+		{
+			"name": "M-LAND-RED-OWNER-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "runBattery",
+			"find": "_repo, _candidate.stand(), _branch, log,\n",
+			"replace": "_repo, 'HEAD', _branch, log,\n",
+			"note": "a stacked branch is sent the fix list of the commit below it"
+		},
+		{
+			"name": "M-LAND-BRIEF-ASKS-MAIN",
+			"type": "dev.Land",
+			"method": "pick",
+			"find": "_repo, _candidate.stand(), _branch, _logs",
+			"replace": "_repo, 'HEAD', _branch, _logs",
+			"note": "the merge brief describes main's side from a commit the pick was not made on"
+		},
+		{
+			"name": "M-MERGE-BRIEF-ASKS-MAIN",
+			"type": "dev.MergeBrief",
+			"method": "text",
+			"find": "'--short', onto]",
+			"replace": "'--short', 'HEAD']",
+			"note": "the brief lists what main took after the commit the landing stands on"
+		},
+		{
+			"name": "M-LAND-CLOUD-ADMIT-ASKS-MAIN",
+			"type": "dev.LandCloud",
+			"method": "admit",
+			"find": "final onto: String = _candidate.stand();",
+			"replace": "final onto: String = git(['rev-parse', 'HEAD']).out.trim();",
+			"note": "a record is admitted by main's history and not by the one the landing stands on"
+		},
+		{
+			"name": "M-LAND-CLOUD-MOVED-ASKS-MAIN",
+			"type": "dev.LandCloud",
+			"method": "take",
+			"find": "final now: String = _candidate.stand();",
+			"replace": "final now: String = git(['rev-parse', 'HEAD']).out.trim();",
+			"note": "the land says main moved on since the gate though it stands on the gate's base"
+		},
+		{
+			"name": "M-LAND-CLOUD-GATE-ASKS-MAIN",
+			"type": "dev.LandCloud",
+			"method": "gateOf",
+			"find": "base: _candidate.stand(),",
+			"replace": "base: git(['rev-parse', 'HEAD']).out.trim(),",
+			"note": "the rows this machine runs measure the candidate against a commit it did not grow from"
+		},
+		{
+			"name": "M-LAND-CLOUD-BASELINE-ASKS-MAIN",
+			"type": "dev.LandCloud",
+			"method": "inBase",
+			"find": "Path.join([_logs, 'base']), _candidate.stand())",
+			"replace": "Path.join([_logs, 'base']))",
+			"note": "the infra baseline is taken of main's head and not of the commit the landing stands on"
+		},
+		{
+			"name": "M-LAND-ONTO-NOT-HANDED",
+			"type": "dev.Land",
+			"method": "new",
+			"find": ", options.onto)",
+			"replace": ")",
+			"note": "the commit a landing is given never reaches the candidate, so it stands on main's head"
+		},
+		{
+			"name": "M-LAND-CANDIDATE-ONTO-DROPPED",
+			"type": "dev.LandCandidate",
+			"method": "new",
+			"find": "_onto = onto;",
+			"replace": "_onto = 'HEAD';",
+			"note": "a candidate made on a given commit grows from main's head"
+		},
+		{
+			"name": "M-LAND-CLOUD-OWN-STAND",
+			"type": "dev.LandCloud",
+			"method": "new",
+			"find": "_candidate = candidate;",
+			"replace": "_candidate = new LandCandidate(_repo, candidate.tree);",
+			"note": "the rows of a slice gated elsewhere read a commit of their own and not the landing's"
+		},
+		{
+			"name": "M-LAND-LANDED-BY-TRAILER-PASSES",
+			"type": "dev.Land",
+			"method": "landedAs",
+			"find": "if (slices.contains(id)) return sha;",
+			"replace": "{}",
+			"note": "a slice that landed with another patch, as one merged or formatted on the way does, is landed a second time"
 		}
 	]
 }

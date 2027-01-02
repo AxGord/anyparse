@@ -122,6 +122,14 @@
 			"site": "Gt:0",
 			"hash": "319655defb1d3862af153b2bd3e8fe73",
 			"reason": "with no names to look for a scan of the prose files finds nothing; the test only saves reading them"
+		},
+		{
+			"type": "dev.Land",
+			"member": "runBattery",
+			"operator": "condition-false",
+			"site": "Ternary:5",
+			"hash": "cf89ccb0e513c50b5aec23ef20ecc858",
+			"reason": "equivalent: with no base key the other branch names the file null plus the rows suffix in the cache, which nothing writes, so LandRedOwner.read finds no kept table either way"
 		}
 	]
 }

@@ -73,6 +73,11 @@ typedef LandOptions = {
 	var repo: String;
 
 	var branch: String;
+
+	/** The revision the landing stands on (`LandCandidate.stand`); main's HEAD when absent. */
+	@:optional
+	var onto: String;
+
 	var logs: String;
 	var message: Null<String>;
 
@@ -253,7 +258,7 @@ typedef LandOptions = {
 
 	private final _postLand: Null<PostLandStart>;
 
-	/** The snapshot key of the commit the checked-out branch was at when the landing began, or null before the base step. */
+	/** The snapshot key of the commit the landing stands on, or null before the base step. */
 	private var _base: Null<String> = null;
 
 	/** Whether the battery's suite ran only the classes the merge reaches, so the whole suite still has to run. */
@@ -271,7 +276,7 @@ typedef LandOptions = {
 		_exec = options.exec;
 		_merged = options.merged;
 		_print = options.print;
-		_candidate = new LandCandidate(options.repo, Path.join([options.logs, 'candidate']));
+		_candidate = new LandCandidate(options.repo, Path.join([options.logs, 'candidate']), options.onto);
 		_format = new LandFormat(_candidate.tree, options.format, _summary);
 		_prose = new LandProse(options.repo, options.skills, Path.join([options.logs, 'prose-refs.txt']), _summary);
 		_trailers = options.trailers ?? [];
@@ -307,7 +312,7 @@ typedef LandOptions = {
 		// the logs outlive an attempt: an earlier land's battery rows and fix list are never this one's
 		for (file in [batteryRows, baseRows, fixes]) if (FileSystem.exists(file)) FileSystem.deleteFile(file);
 		// the gate of another machine this landing stands on, or null when the slice was gated here
-		final cloud: Null<LandCloud> = LandCloud.of(options, _summary);
+		final cloud: Null<LandCloud> = LandCloud.of(options, _candidate, _summary);
 		final strays: LandStrays = new LandStrays(_repo, _verdicts);
 		final steps: Array<LandStep> = strays.admission(options.lock != null)
 			.concat([
@@ -334,7 +339,7 @@ typedef LandOptions = {
 		final rest: Array<LandStep> = [
 			{ name: 'fmt', step: _format.run },
 			{ name: 'commit', step: commit.bind(message, reapply) }
-		].concat(LandCloud.ownRows(cloud, _candidate)).concat([
+		].concat(LandCloud.ownRows(cloud)).concat([
 			{ name: 'battery', step: () -> runBattery(battery, claimed -> landing = claimed, batteryRows, fixes, cloud) },
 			{ name: 'advance', step: () -> _candidate.advance(_summary.detail) },
 			{ name: 'binaries', step: install },
@@ -396,12 +401,12 @@ typedef LandOptions = {
 	}
 
 	/**
-	 * The branch carries exactly one commit the checked-out one lacks, and it is not a merge: a history of one commit per
-	 * slice is what makes a landing a plain pick, and a branch of several is for its author to squash.
+	 * The branch carries exactly one commit that the one the landing stands on lacks, and it is not a merge: a history of one
+	 * commit per slice is what makes a landing a plain pick, and a branch of several is for its author to squash.
 	 */
 	private function shape(): Outcome {
 		if (!git(['rev-parse', '-q', '--verify', '$_branch^{commit}']).ok) return Failed('no branch `$_branch` here');
-		final ahead: Array<String> = git(['rev-list', '--parents', 'HEAD..$_branch']).lines();
+		final ahead: Array<String> = git(['rev-list', '--parents', '${_candidate.stand()}..$_branch']).lines();
 		if (ahead.length == 0) return Failed('`$_branch` has no commit the checked-out branch lacks');
 		if (ahead.length > 1)
 			return Failed(
@@ -414,25 +419,27 @@ typedef LandOptions = {
 	}
 
 	/**
-	 * The commit of the checked-out branch that landed the branch's commit, or null: one carrying this slice's `Slice`
-	 * trailer, or — for a landing made without the trailer — one with the same patch. A landing makes a new commit, so the
-	 * branch is never an ancestor of the branch it landed on.
+	 * The commit in the history the landing stands on that landed the branch's commit, or null: one carrying this slice's
+	 * `Slice` trailer, or — for a landing made without the trailer — one with the same patch. A landing makes a new commit, so
+	 * the branch is never an ancestor of the branch it landed on.
 	 */
 	private function landedAs(): Null<String> {
 		final id: String = sliceId(_branch);
-		for (sha in git(['log', 'HEAD', '--fixed-strings', '--grep', 'Slice: $id', '--format=%h']).lines()) {
+		final onto: String = _candidate.stand();
+		for (sha in git(['log', onto, '--fixed-strings', '--grep', 'Slice: $id', '--format=%h']).lines()) {
 			final slices: Array<String> = git(['log', '-1', '--format=%(trailers:key=Slice,valueonly)', sha]).lines().map(l -> l.trim());
 			if (slices.contains(id)) return sha;
 		}
-		for (line in git(['cherry', 'HEAD', _branch]).lines()) if (line.startsWith('- ')) return 'a commit with the same patch';
-		return null;
+		// the branch's commits whose patch no commit on the other side has; `shape` has read both revisions already
+		final own: Array<String> = git(['rev-list', '--right-only', '--cherry-pick', '$onto...$_branch']).lines();
+		return own.length == 0 ? 'a commit with the same patch' : null;
 	}
 
 	/**
-	 * The candidate tree opened at main's HEAD and `git cherry-pick --no-commit` of the branch's commit in it, with the grammar
-	 * merge driver named and the places `--resolve` settled handed to it; every file it merged is a detail line, and a conflict
-	 * it leaves fails the step with a brief. A conflict with no place the driver names has none, and a slice gated on another
-	 * machine is then told to rebase and gate again.
+	 * The candidate tree opened at the commit the landing stands on and `git cherry-pick --no-commit` of the branch's commit in
+	 * it, with the grammar merge driver named and the places `--resolve` settled handed to it; every file it merged is a detail
+	 * line, and a conflict it leaves fails the step with a brief. A conflict with no place the driver names has none, and a
+	 * slice gated on another machine is then told to rebase and gate again.
 	 */
 	private function pick(reapply: Null<LandSweep>, cloud: Null<CloudAsk>): Outcome {
 		final opened: Outcome = _candidate.open();
@@ -455,7 +462,9 @@ typedef LandOptions = {
 		final conflict: () -> Outcome = () -> {
 			final left: String = 'git could not merge ${unmerged.join(', ')}';
 			if (places.length == 0) return Failed(cloud == null ? left : '$left — rebase the slice on main and gate it again');
-			final brief: String = MergeBrief.write(_repo, _branch, _logs, places, _queue ?? Path.join([_repo, MergeBrief.QUEUE]), cloud);
+			final brief: String = MergeBrief.write(
+				_repo, _candidate.stand(), _branch, _logs, places, _queue ?? Path.join([_repo, MergeBrief.QUEUE]), cloud
+			);
 			return Failed('$left — ${places.length} place(s) to choose, brief $brief');
 		};
 		return reapply?.defer(unmerged, conflict) ?? conflict();
@@ -556,11 +565,12 @@ typedef LandOptions = {
 		final log: String = Path.join([_logs, 'battery.log']);
 		return switch _exec(flags, _candidate.tree, log) {
 			case Failed(failure):
-				final race: Null<String> = LandFmtRace.read(_repo, _branch, log);
+				final race: Null<String> = LandFmtRace.read(_repo, _candidate.stand(), _branch, log);
 				if (race != null) _verdicts.push(race);
 				final base: Null<String> = _base;
 				final owned: RedOwnership = LandRedOwner.read(
-					_repo, _branch, log, base == null ? null : Path.join([request.cache, base + LandRedOwner.ROWS_SUFFIX])
+					_repo, _candidate.stand(), _branch, log,
+					base == null ? null : Path.join([request.cache, base + LandRedOwner.ROWS_SUFFIX])
 				);
 				for (line in owned.lines) _verdicts.push(line);
 				final list: Null<String> = owned.fixes;
@@ -589,7 +599,7 @@ typedef LandOptions = {
 	 */
 	private function ensureBase(request: Null<BatteryRequest>, rows: String): Outcome {
 		if (request == null) return Skipped(NO_BATTERY);
-		final head: String = git(['rev-parse', 'HEAD']).out.trim();
+		final head: String = _candidate.stand();
 		_base = Battery.keyOf(_repo, head);
 		final base: Null<String> = _base;
 		return base == null ? Passed : baseSnapshot(request, base, head, rows);

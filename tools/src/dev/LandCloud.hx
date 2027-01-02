@@ -69,14 +69,18 @@ typedef CloudAsk = {
 
 	private final _ask: CloudAsk;
 
+	/** The land's candidate, which holds the commit it stands on. */
+	private final _candidate: LandCandidate;
+
 	/** The land's table. */
 	private final _summary: Summary;
 
-	private function new(options: LandOptions, ask: CloudAsk, summary: Summary) {
+	private function new(options: LandOptions, ask: CloudAsk, candidate: LandCandidate, summary: Summary) {
 		_repo = options.repo;
 		_branch = options.branch;
 		_logs = Path.join([FileSystem.absolutePath(options.logs), 'cloud']);
 		_ask = ask;
+		_candidate = candidate;
 		_summary = summary;
 		record = Path.join([_logs, GateReuse.FILE]);
 	}
@@ -90,7 +94,8 @@ typedef CloudAsk = {
 		final read: Null<GateRecord> = GateReuse.read(offered);
 		if (read == null) return Failed('no gate record at $offered');
 		final gate: GateRecord = read;
-		return switch rootOf(gate, head(), PrivateDeclaration.declared(), base -> TolerantPaths.ancestor(_repo, base, 'HEAD')) {
+		final onto: String = _candidate.stand();
+		return switch rootOf(gate, onto, PrivateDeclaration.declared(), base -> TolerantPaths.ancestor(_repo, base, onto)) {
 			case NotGot(why): Failed(why);
 			case Got(base): admitOn(gate, base);
 		};
@@ -103,7 +108,7 @@ typedef CloudAsk = {
 		FileSystem.createDirectory(_logs);
 		GateReuse.write(record, gate);
 		final waived: String = gate.allow.length == 0 ? '' : ', waived there: ${gate.allow.join(', ')}';
-		final now: String = head();
+		final now: String = _candidate.stand();
 		final moved: String = now == base ? '' : ', main moved on to ${GateTree.short(now)} since';
 		_summary.detail('gated elsewhere as ${GateTree.short(gate.tip ?? '')} on ${GateTree.short(base)}$moved$waived');
 	}
@@ -129,11 +134,11 @@ typedef CloudAsk = {
 	}
 
 	/**
-	 * The `infra4` row over `candidate`. A slice that moved rule code is compared with the base engine's lints of the infra
+	 * The `infra4` row over the candidate. A slice that moved rule code is compared with the base engine's lints of the infra
 	 * trees, recorded here as a `--baseline` run over the base records them.
 	 */
-	private function infra(candidate: LandCandidate): Outcome {
-		if (gateOf(candidate.tree).ruleCodeMoved()) {
+	private function infra(): Outcome {
+		if (gateOf(_candidate.tree).ruleCodeMoved()) {
 			if (_ask.infra.length == 0) return NotRun('rule code moved and no infra tree is named — pass --warm-infra <dir>');
 			switch inBase(baseline) {
 				case NotGot(why):
@@ -142,7 +147,7 @@ typedef CloudAsk = {
 			}
 		}
 		// a gate tree reads its baseline when it is made
-		final compared: GateTree = gateOf(candidate.tree);
+		final compared: GateTree = gateOf(_candidate.tree);
 		// the logs outlive an attempt: why an earlier land found no base lint is never this one's
 		BaseLint.reset(compared);
 		return judged(INFRA_ROW, compared, gate -> new GateLint(gate, true, Lease.ofEnvironment()).infraOutcome());
@@ -158,9 +163,9 @@ typedef CloudAsk = {
 		return run.ok ? Got(log) : NotGot('no baseline of the infra trees: ${run.firstError()} — $log');
 	}
 
-	/** `body` over a detached tree of main's HEAD, dropped after it. */
+	/** `body` over a detached tree of the commit the landing stands on, dropped after it. */
 	private function inBase(body: LandCandidate -> BaseGot<String>): BaseGot<String> {
-		final tree: LandCandidate = new LandCandidate(_repo, Path.join([_logs, 'base']));
+		final tree: LandCandidate = new LandCandidate(_repo, Path.join([_logs, 'base']), _candidate.stand());
 		return switch tree.open() {
 			case Passed:
 				final got: BaseGot<String> = body(tree);
@@ -170,13 +175,13 @@ typedef CloudAsk = {
 		};
 	}
 
-	/** The gate over `tree` against main's HEAD, its logs and readings beside the land's. */
+	/** The gate over `tree` against the commit the landing stands on, its logs and readings beside the land's. */
 	private function gateOf(tree: String): GateTree {
 		return new GateTree({
 			tree: tree,
 			logs: _logs,
 			baseline: false,
-			base: head(),
+			base: _candidate.stand(),
 			frozen: [],
 			infra: _ask.infra,
 			arms: [],
@@ -207,10 +212,6 @@ typedef CloudAsk = {
 		return Battery.waive(name, _ask.allow, quoted, _summary.detail);
 	}
 
-	/** The commit main is at. */
-	private function head(): String {
-		return git(['rev-parse', 'HEAD']).out.trim();
-	}
 
 	private function git(words: Array<String>): Result {
 		return cmd('git -C $_repo $words').run();
@@ -249,10 +250,10 @@ typedef CloudAsk = {
 		};
 	}
 
-	/** The gate of another machine the landing of `options` stands on, or null when the slice was gated here. */
-	public static function of(options: LandOptions, summary: Summary): Null<LandCloud> {
+	/** The gate of another machine the landing of `options` in `candidate` is offered, or null when the slice was gated here. */
+	public static function of(options: LandOptions, candidate: LandCandidate, summary: Summary): Null<LandCloud> {
 		final ask: Null<CloudAsk> = options.cloud;
-		return ask == null ? null : new LandCloud(options, ask, summary);
+		return ask == null ? null : new LandCloud(options, ask, candidate, summary);
 	}
 
 	/** The step that refuses or takes the record of `cloud`, before the branch is read; none without one. */
@@ -260,19 +261,19 @@ typedef CloudAsk = {
 		return cloud == null ? [] : [{ name: 'cloud', step: cloud.admit }];
 	}
 
-	/** The rows this machine runs for `cloud` over the committed `candidate`; none without one. */
-	public static function ownRows(cloud: Null<LandCloud>, candidate: LandCandidate): Array<LandStep> {
+	/** The rows this machine runs for `cloud` over the committed candidate; none without one. */
+	public static function ownRows(cloud: Null<LandCloud>): Array<LandStep> {
 		if (cloud == null) return [];
 		final held: LandCloud = cloud;
 		return [
-			{ name: SCRUB_ROW, step: () -> held.judged(SCRUB_ROW, held.gateOf(candidate.tree), ScrubRow.outcome) },
-			{ name: INFRA_ROW, step: held.infra.bind(candidate) }
+			{ name: SCRUB_ROW, step: () -> held.judged(SCRUB_ROW, held.gateOf(held._candidate.tree), ScrubRow.outcome) },
+			{ name: INFRA_ROW, step: held.infra }
 		];
 	}
 
 	/**
-	 * The commit the gate of `gate` ran on, or why its record admits no landing onto main at `head` whatever its branch holds:
-	 * `declared` is whether this machine has nothing private, `holds` whether main's history has a commit.
+	 * The commit the gate of `gate` ran on, or why its record admits no landing onto the commit `head` whatever its branch holds:
+	 * `declared` is whether this machine has nothing private, `holds` whether the history of `head` has a commit.
 	 */
 	public static function rootOf(gate: GateRecord, head: String, declared: Bool, holds: String -> Bool): BaseGot<String> {
 		final base: Null<String> = gate.base;

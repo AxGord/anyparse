@@ -8,14 +8,14 @@ import sys.FileSystem;
 using StringTools;
 
 /**
- * The one answer to "where is a landing made and judged before main moves": a detached worktree of the commit the main
- * checkout is at, in which `dev land` picks, builds, commits and runs the battery. Main's checkout moves only in `advance`,
- * a fast-forward to the candidate commit, so a landing that stops anywhere before it leaves main's branch, index and files
- * as they were, never mid-pick.
+ * The one answer to "where is a landing made and judged before main moves" and to "which commit does a landing stand on": a
+ * detached worktree of that commit (`stand`), in which `dev land` picks, builds, commits and runs the battery. Main's checkout
+ * moves only in `advance`, a fast-forward to the candidate commit, so a landing that stops anywhere before it leaves main's
+ * branch, index and files as they were, never mid-pick.
  */
 @:nullSafety(Strict) final class LandCandidate {
 
-	/** The commit main was at when the tree was opened: the candidate's parent, and the only commit main may move from. */
+	/** The commit `stand` read, empty before its first call: the candidate's parent, and the only commit main may move from. */
 	public var before(default, null): String = '';
 
 	/** The candidate commit, or null before `made`. */
@@ -33,18 +33,32 @@ using StringTools;
 	/** The main checkout. */
 	private final _repo: String;
 
-	public function new(repo: String, tree: String) {
+	/** The revision the landing stands on, as it was given. */
+	private final _onto: String;
+
+	/** A landing of `repo` made in `tree` and standing on the revision `onto`, main's HEAD when none is given. */
+	public function new(repo: String, tree: String, onto: String = 'HEAD') {
 		_repo = repo;
+		_onto = onto;
 		this.tree = tree;
 	}
 
-	/** A detached tree of main's HEAD at `tree`, whatever an earlier run left there dropped first. */
+	/**
+	 * The commit the landing stands on, which its branch check, its base, its rows and its brief all read here. The first call
+	 * reads it, so it must come after the landing holds its lock; every later one answers the same commit wherever main is.
+	 */
+	public function stand(): String {
+		if (before == '') before = main(['rev-parse', _onto]).out.trim();
+		return before;
+	}
+
+	/** A detached tree of the commit the landing stands on at `tree`, whatever an earlier run left there dropped first. */
 	public function open(): Outcome {
-		before = main(['rev-parse', 'HEAD']).out.trim();
+		final onto: String = stand();
 		final left: Null<String> = drop();
 		if (left != null) return Failed('the tree ${tree} an earlier landing left cannot be removed: $left');
-		final added: Result = main(['worktree', 'add', '--force', '--detach', tree, before]);
-		return added.ok ? Passed : Failed('no candidate tree of ${short(before)}: ${added.firstError()}');
+		final added: Result = main(['worktree', 'add', '--force', '--detach', tree, onto]);
+		return added.ok ? Passed : Failed('no candidate tree of ${short(onto)}: ${added.firstError()}');
 	}
 
 	/** `git` in the candidate tree. */

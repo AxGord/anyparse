@@ -117,6 +117,10 @@ private typedef Setup = {
 	@:optional
 	var moved: Map<String, String>;
 
+	/** The revision the landing is told to stand on; main's HEAD when absent. */
+	@:optional
+	var onto: String;
+
 	/** Whether the commit the gate ran on was taken off main and made anew. */
 	@:optional
 	var rewound: Bool;
@@ -681,6 +685,36 @@ if (a[2] === "merge-file") {
 		Assert.isFalse(run.baseLeft);
 	}
 
+	/**
+	 * Main took the slice's very rule file and another since the commit the landing stands on: against main's head the
+	 * candidate moves no rule code, and a baseline taken there would hold both files.
+	 */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-GATE-ASKS-MAIN', 'M-LAND-CLOUD-BASELINE-ASKS-MAIN', 'M-LAND-CLOUD-MOVED-ASKS-MAIN', 'M-LAND-CLOUD-OWN-STAND')
+	public function testTheRowsRunHereCompareWithTheCommitTheLandingStandsOn(): Void {
+		final rule: String = 'src/anyparse/check/X.txt';
+		final run: Landing = land({
+			added: rule,
+			infra: ['/infra/one'],
+			moved: [rule => 'b\n', TOOK => 'c\n'],
+			onto: 'HEAD~1'
+		});
+		Assert.stringContains('--infra-tree=/infra/one without the slice', run.calls);
+		Assert.isFalse(run.calls.contains('over $TOOK'), run.calls);
+		Assert.isFalse(run.output.contains('main moved on to'), run.output);
+	}
+
+	/** The gate's base is off main, and the commit the landing stands on still holds it. */
+	@:pin('control')
+	@:killer('M-LAND-CLOUD-ADMIT-ASKS-MAIN')
+	public function testARecordIsAdmittedByTheCommitTheLandingStandsOn(): Void {
+		Assert.equals(0, land({ rewound: true }).builds);
+		final run: Landing = land({ rewound: true, onto: 'HEAD@{1}' });
+		Assert.isFalse(run.output.contains('does not hold'), run.output);
+		Assert.equals(1, run.builds, run.output);
+		Assert.isFalse(run.landed);
+	}
+
 	/** A landing starts every process under time(1) to read its cpu, unless it is told not to. */
 	@:pin('control')
 	@:killer('M-CPU-METER-UNASKED')
@@ -714,6 +748,7 @@ if (a[2] === "merge-file") {
 			final go: Array<String> -> Int = resolve -> Land.land({
 				repo: repo,
 				branch: BRANCH,
+				onto: shape.onto,
 				logs: logs,
 				message: null,
 				resolve: resolve,
@@ -738,7 +773,7 @@ if (a[2] === "merge-file") {
 				exec: (words, tree, log) -> {
 					if (words.contains('--repo')) {
 						FileSystem.createDirectory('$dir/cache');
-						File.saveContent('$dir/cache/${dev.Battery.keyOf(repo, 'HEAD')}-suite.txt', '1 2\n');
+						File.saveContent('$dir/cache/${dev.Battery.keyOf(repo, shape.onto ?? 'HEAD')}-suite.txt', '1 2\n');
 					} else {
 						for (word in words) flags.push(word);
 						for (row in GateReuse.offer(new BatteryAsk(new Args(words)), tree, line -> {}).rows) taken.push(row);

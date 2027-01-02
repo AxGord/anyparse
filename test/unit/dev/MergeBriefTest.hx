@@ -10,9 +10,12 @@ import sys.io.File;
 
 	private static final BRANCH: String = 'batch/hxqb-S2';
 
-	/** The brief of a round leaves out what only this machine can use: the choices and the queue. */
+	/**
+	 * The brief of a round leaves out what only this machine can use: the choices and the queue. What main took after the commit
+	 * the landing stands on is in neither.
+	 */
 	@:pin('control')
-	@:killer('M-MERGE-BRIEF-SLICES-UNNAMED')
+	@:killer('M-MERGE-BRIEF-SLICES-UNNAMED', 'M-MERGE-BRIEF-ASKS-MAIN')
 	public function testEachPlaceStandsUnderWhatBothSidesDidToItsFile(): Void {
 		TempDir.with(scratch -> {
 			final repo: String = LiveGitTree.make(scratch);
@@ -32,18 +35,22 @@ import sys.io.File;
 			File.saveContent('$repo/bin/apq.js', 'console.log(process.argv.slice(2).join(" "));\n');
 			File.saveContent(queue, '- [x] S1 the first\n- [>] S2 the second\n');
 			final head: String = CloudResultFixture.git(repo, ['rev-parse', '--short', 'HEAD']);
+			changes(repo, 'one.txt', 'later', 'landed after\n\nSlice: S9');
 			final base: String = CloudResultFixture.git(repo, ['rev-parse', '--short', '$BRANCH^']);
 			final again: String = 'node bin/dev.js land $BRANCH --cloud \'/c\' --resolve';
 			function whole(first: String, second: String, below: (place: String) -> String): String {
-				return '# Merge brief: `$BRANCH` onto `$head` (base `$base`)\n\nEach place below was changed by both sides differently; '
-					+ '`apq merge-file` merged everything else.\n\n## `one.txt`\n\nOurs (HEAD) since the base — slices S1:\n\n```\nchanged '
-					+ '$base..HEAD one.txt\n```\n$first\nTheirs (`$BRANCH`, slice S2):\n\n```\nchanged $base..$BRANCH one.txt\n```\n$second'
-					+ '\n### `A.f` — both edited\n\n${below('one.txt#A.f')}\n### `A.g` — added twice\n\n${below('one.txt#A.g')}'
-					+ '\n## `two.txt`\n\nOurs (HEAD) since the base — slices none named:\n\n```\nchanged $base..HEAD two.txt\n```\n'
-					+ '\nTheirs (`$BRANCH`, slice S2):\n\n```\nchanged $base..$BRANCH two.txt\n```\n$second'
-					+ '\n### `B` — both edited\n\n${below('two.txt#B')}';
+				return '# Merge brief: `$BRANCH` onto `$head` (base `$base`)\n\n'
+					+ 'Each place below was changed by both sides differently; `apq merge-file` merged everything else.\n\n## `one.txt`\n\n'
+					+ 'Ours (`$head`) since the base — slices S1:\n\n```\nchanged $base..$head one.txt\n```\n$first\nTheirs (`$BRANCH'
+					+ '`, slice S2):\n\n```\nchanged $base..$BRANCH one.txt\n```\n$second\n### `A.f` — both edited\n\n'
+					+ below('one.txt#A.f')
+					+ '\n### `A.g` — added twice\n\n'
+					+ below('one.txt#A.g')
+					+ '\n## `two.txt`\n\nOurs (`$head`) since the base — slices none named:\n\n```\nchanged $base..$head two.txt\n```\n\n'
+					+ 'Theirs (`$BRANCH`, slice S2):\n\n```\nchanged $base..$BRANCH two.txt\n```\n$second\n### `B` — both edited\n\n'
+					+ below('two.txt#B');
 			}
-			final file: String = MergeBrief.write(repo, BRANCH, logs, [
+			final file: String = MergeBrief.write(repo, head, BRANCH, logs, [
 				{ path: 'one.txt', key: 'A.f', sides: 'both edited' },
 				{ path: 'one.txt', key: 'A.g', sides: 'added twice' },
 				{ path: 'two.txt', key: 'B', sides: 'both edited' }

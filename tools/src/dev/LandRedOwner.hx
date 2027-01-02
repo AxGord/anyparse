@@ -125,13 +125,13 @@ enum RedOwner {
 	}
 
 	/**
-	 * `judge` of the battery log at `log` of a land of `branch` in `repo`, against the base's kept table `rows` (null when the land
-	 * compares with no base). Judges nothing when the log is unread.
+	 * `judge` of the battery log at `log` of a land of `branch` onto the commit `onto` of `repo`, against the base's kept table
+	 * `rows` (null when the land compares with no base). Judges nothing when the log is unread.
 	 */
-	public static function read(repo: String, branch: String, log: String, rows: Null<String>): RedOwnership {
+	public static function read(repo: String, onto: String, branch: String, log: String, rows: Null<String>): RedOwnership {
 		if (!FileSystem.exists(log)) return { lines: [], fixes: null };
 		final base: Null<String> = rows != null && FileSystem.exists(rows) ? File.getContent(rows) : null;
-		return judge(File.getContent(log), log, LandFmtRace.changedSince(repo, branch, branch) ?? [], base);
+		return judge(File.getContent(log), log, LandFmtRace.changedSince(repo, onto, branch, branch) ?? [], base);
 	}
 
 	/** The files the `red files:` lines of the section of the row `row` in `log` name, each once. */
