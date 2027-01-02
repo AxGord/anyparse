@@ -1,0 +1,558 @@
+From 45b49a0823a51413f2de3bd2db19c26b5e221c9a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 22:20:47 +0000
+Subject: [PATCH] a cloud session asks one command whether its machine is
+ ready, and the command waits for the state of the workflow engine
+
+The workflow server writes /opt/wf-market/engine-state as it starts, beside the first turn of the session. The brief had
+the session `cat` that file and stop when it was missing, so a session that looked early stopped on a healthy machine.
+
+tools/cloud/engine-ready.sh waits for a whole first line of the file up to a limit, then asks for the node version, the
+engine's trust in the workflow file and the full history of the clone, and fetches what the history lacks. Each refusal
+has an exit code of its own and its cause after `not ready:`. The brief runs it in place of the four outputs a session
+had to judge itself, and asks for the workflow tools after it, when the server is about to answer.
+
+setup.sh prints its pinned node version for `--node-version`, before it touches anything, so that no other script reads
+its text. The test that the brief points at the pin is gone with the sentence; the refusal of another node is tested on
+the script instead.
+
+The tests of the two engine scripts put their stand-ins of node, npm, git and the like in place through one helper,
+unit.dev.ToolStandIn.
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ test/unit/dev/CloudBriefTest.hx       |  21 ++-
+ test/unit/dev/CloudEngineFreshTest.hx |  18 +--
+ test/unit/dev/CloudEngineReadyTest.hx | 177 ++++++++++++++++++++++++++
+ test/unit/dev/CloudSetupScriptTest.hx |  31 ++++-
+ test/unit/dev/ToolStandIn.hx          |  26 ++++
+ tools/cloud/README.md                 |  20 ++-
+ tools/cloud/brief.md                  |   5 +-
+ tools/cloud/engine-ready.sh           |  62 +++++++++
+ tools/cloud/setup.sh                  |   9 +-
+ 9 files changed, 332 insertions(+), 37 deletions(-)
+ create mode 100644 test/unit/dev/CloudEngineReadyTest.hx
+ create mode 100644 test/unit/dev/ToolStandIn.hx
+ create mode 100755 tools/cloud/engine-ready.sh
+
+diff --git a/test/unit/dev/CloudBriefTest.hx b/test/unit/dev/CloudBriefTest.hx
+index abf7778b8..6397a66c8 100644
+--- a/test/unit/dev/CloudBriefTest.hx
++++ b/test/unit/dev/CloudBriefTest.hx
+@@ -4,7 +4,6 @@ import anyparse.grammar.json.JValueParser;
+ import dev.CloudBrief;
+ import dev.CloudResult;
+ import dev.CloudRound;
+-import dev.LandCloud;
+ import dev.QueueFile;
+ import dev.ReconFacts;
+ import dev.Repo;
+@@ -60,12 +59,6 @@ using StringTools;
+ 		Assert.stringContains('The owner\'s look is the normal end of a READY run', text);
+ 	}
+ 
+-	/** The version is written in one place, so the template may only point there. */
+-	@:pin('guard')
+-	public function testTheTemplatePointsAtTheNodePin(): Void {
+-		Assert.stringContains('`${LandCloud.NODE_PIN}` of `${LandCloud.SETUP}`', template());
+-	}
+-
+ 	@:pin('control')
+ 	@:killer('M-CLOUD-BRIEF-TAKES-ANY-LINE')
+ 	public function testALineTheBriefCannotCarryIsRefusedWithTheReason(): Void {
+@@ -162,12 +155,16 @@ using StringTools;
+ 		});
+ 	}
+ 
+-	/** A session on an old engine must end before it pays for the build of the tools. */
++	/**
++	 * A session on an old engine must end before it pays for the build of the tools, and one that looks for the engine's state
++	 * itself may look before the server has written it.
++	 */
+ 	@:pin('guard')
+-	public function testTheTemplateReadsTheEngineStateBeforeItBuilds(): Void {
+-		final text: String = template();
+-		final state: Int = text.indexOf('`cat /opt/wf-market/engine-state`');
+-		Assert.isTrue(state >= 0 && state < text.indexOf('`haxe tools/dev.hxml`'));
++	public function testTheBriefHasTheMachineJudgedByOneCommandBeforeItBuilds(): Void {
++		final text: String = brief(LINE);
++		final judged: Int = text.indexOf('`bash tools/cloud/engine-ready.sh slice-pipeline`');
++		Assert.isTrue(judged >= 0 && judged < text.indexOf('`haxe tools/dev.hxml`'));
++		for (own in ['engine-state', 'node -v', 'trust-cli.js', '--is-shallow-repository']) Assert.isFalse(text.contains(own), own);
+ 	}
+ 
+ 	/** The brief of a line this clone sent back names the pushed commit, and the session takes the input before the claim. */
+diff --git a/test/unit/dev/CloudEngineFreshTest.hx b/test/unit/dev/CloudEngineFreshTest.hx
+index c9f8a2cb1..09660a897 100644
+--- a/test/unit/dev/CloudEngineFreshTest.hx
++++ b/test/unit/dev/CloudEngineFreshTest.hx
+@@ -99,7 +99,7 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 			final old: String = installed(dir);
+ 			publish(dir);
+ 			final master: String = published(dir);
+-			standIn(dir, 'npm', 'echo no compiler >&2; exit 1');
++			ToolStandIn.put(dir, 'npm', 'echo no compiler >&2; exit 1');
+ 			staleAt(dir, old, master, 'no compiler');
+ 		});
+ 	}
+@@ -112,7 +112,7 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 			final old: String = installed(dir);
+ 			publish(dir);
+ 			final master: String = published(dir);
+-			standIn(dir, 'mv', 'case "$1" in */new) echo no room >&2; exit 1;; esac; exec /bin/mv "$@"');
++			ToolStandIn.put(dir, 'mv', 'case "$1" in */new) echo no room >&2; exit 1;; esac; exec /bin/mv "$@"');
+ 			staleAt(dir, old, master, 'the new build could not replace it: no room');
+ 		});
+ 	}
+@@ -220,7 +220,7 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 		final copy: String = dir.file('market/workflow');
+ 		cmd('git clone -q $origin $copy').check();
+ 		File.saveContent('$copy/.mcp.json', 'ours');
+-		standIn(dir, 'npm', NPM);
++		ToolStandIn.put(dir, 'npm', NPM);
+ 		for (step in ['ci', 'run']) Command.of([dir.file('bin/npm'), step]).at(copy).input('').check();
+ 	}
+ 
+@@ -271,9 +271,8 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 	 * The script without the machine's git config: a `safe.directory` set there lifts the refusal one test asks for.
+ 	 */
+ 	private function start(dir: TempDir, marker: String = 'true'): Command {
+-		final path: String = Sys.getEnv('PATH') ?? '';
+ 		return Command.of(['bash', '${Repo.ofScript() ?? '.'}/$SCRIPT'])
+-			.env('PATH', '${dir.file('bin')}:$path')
++			.env('PATH', ToolStandIn.path(dir))
+ 			.env('CLAUDE_CODE_REMOTE', marker)
+ 			.env('MCP_TIMEOUT', '')
+ 			.env('ENGINE_MARKET', dir.file('market'))
+@@ -285,7 +284,7 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 	/** Puts a `timeout` in place that logs the limit and the step it was given, then runs the step; answers the log. */
+ 	private function logSteps(dir: TempDir): String {
+ 		final log: String = dir.file('timeout.log');
+-		standIn(dir, 'timeout', 'echo "$$3 $$4 $$5" >> "$log"; shift 3; exec "$$@"');
++		ToolStandIn.put(dir, 'timeout', 'echo "$$3 $$4 $$5" >> "$log"; shift 3; exec "$$@"');
+ 		return log;
+ 	}
+ 
+@@ -296,11 +295,4 @@ private typedef Step = { final seconds: Int; final name: String; }
+ 		} ];
+ 	}
+ 
+-	private function standIn(dir: TempDir, tool: String, body: String): Void {
+-		FileSystem.createDirectory(dir.file('bin'));
+-		final path: String = dir.file('bin/$tool');
+-		File.saveContent(path, '#!/bin/sh\n$body\n');
+-		cmd('chmod +x $path').check();
+-	}
+-
+ }
+diff --git a/test/unit/dev/CloudEngineReadyTest.hx b/test/unit/dev/CloudEngineReadyTest.hx
+new file mode 100644
+index 000000000..8706d0920
+--- /dev/null
++++ b/test/unit/dev/CloudEngineReadyTest.hx
+@@ -0,0 +1,177 @@
++package unit.dev;
++
++import dev.LandCloud;
++import dev.Repo;
++import devkit.Cmd.cmd;
++import devkit.Command;
++import devkit.Result;
++import sys.FileSystem;
++import sys.io.File;
++
++using StringTools;
++
++/**
++ * `tools/cloud/engine-ready.sh`, the one command that judges a cloud session's machine, in a clone of a scratch repository
++ * with a `node` stand-in that gives the version and the answer of the trust check.
++ */
++@:nullSafety(Strict) final class CloudEngineReadyTest extends Test {
++
++	private static inline final SCRIPT: String = 'tools/cloud/engine-ready.sh';
++
++	/** The server writes its state after the session has asked for it, and the file may be there before its line is. */
++	@:pin('guard')
++	public function testItWaitsForAMarkerThatIsNotWrittenYet(): Void {
++		for (begun in [false, true]) withMachine((dir, repo) -> {
++			if (begun) mark(dir, '');
++			final late: String = '(sleep 2; echo "fresh: abc" > "${marker(dir)}") > /dev/null 2>&1 & exec "$$@"';
++			final run: Result = ready(dir, repo).env('ENGINE_READY_LIMIT', '60').under(['bash', '-c', late, 'bash']).run();
++			Assert.equals(0, run.status, run.out + run.err);
++			Assert.stringContains('fresh: abc', run.out);
++		});
++	}
++
++	/** The whole state is printed, since the account of a stopped run quotes it. */
++	@:pin('guard')
++	public function testAnEngineThatIsNotMasterIsRefusedWithItsState(): Void {
++		for (state in [
++			'STALE: installed a, master b; not built: first\nsecond',
++			'unknown: master could not be read'
++		]) withMachine((dir, repo) -> {
++			mark(dir, '$state\n');
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(3, run.status);
++			Assert.equals('not ready: $state\n', run.out);
++		});
++	}
++
++	@:pin('guard')
++	public function testNoMarkerAtTheLimitHasACodeOfItsOwn(): Void {
++		withMachine((dir, repo) -> {
++			final run: Result = ready(dir, repo).env('ENGINE_READY_LIMIT', '1').run();
++			Assert.equals(4, run.status);
++			Assert.stringContains('not ready: no state of the engine in ${marker(dir)} after 1s', run.out);
++			Assert.equals('', run.err);
++		});
++	}
++
++	@:pin('guard')
++	public function testAnotherNodeIsRefusedWithBothVersions(): Void {
++		withMachine((dir, repo) -> {
++			mark(dir, 'fresh: abc\n');
++			node(dir, 'v1.2.3', 'exit 0');
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(5, run.status);
++			Assert.stringContains('not ready: node is v1.2.3, ', run.out);
++			Assert.stringContains(pinned(dir), run.out);
++		});
++	}
++
++	/** The engine is asked about the file of the workflow the session is told to run. */
++	@:pin('guard')
++	public function testAWorkflowTheEngineMayNotRunIsRefusedWithItsReason(): Void {
++		withMachine((dir, repo) -> {
++			mark(dir, 'fresh: abc\n');
++			node(dir, pinned(dir), 'echo "$$*: not trusted" >&2; exit 1');
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(6, run.status);
++			Assert.stringContains('not ready: ${dir.file('market')}/workflow/build/trust-cli.js --check ', run.out);
++			Assert.stringContains('/repo/.claude/workflows/slice-pipeline.yaml: not trusted', run.out);
++		});
++	}
++
++	@:pin('guard')
++	public function testTheHistoryAShallowCloneLacksIsFetched(): Void {
++		withMachine((dir, _) -> {
++			mark(dir, 'fresh: abc\n');
++			final repo: String = shallow(dir);
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(0, run.status, run.out + run.err);
++			Assert.equals('false', shallowness(repo));
++			Assert.stringContains('history: 2 commits', run.out);
++		});
++	}
++
++	/** A remote may refuse to lift the limit of a clone and still give a depth past the whole history. */
++	@:pin('guard')
++	public function testAHistoryTheFirstFetchDoesNotBringIsFetchedByDepth(): Void {
++		withMachine((dir, _) -> {
++			mark(dir, 'fresh: abc\n');
++			final repo: String = shallow(dir);
++			ToolStandIn.put(dir, 'git', 'case "$$*" in *--unshallow*) exit 1;; esac\nPATH=$${PATH#*:}\nexec git "$$@"');
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(0, run.status, run.out + run.err);
++			Assert.equals('false', shallowness(repo));
++			Assert.stringContains('history: 2 commits', run.out);
++		});
++	}
++
++	@:pin('guard')
++	public function testAHistoryThatCannotBeFetchedIsRefused(): Void {
++		withMachine((dir, _) -> {
++			mark(dir, 'fresh: abc\n');
++			final repo: String = shallow(dir);
++			FileSystem.rename(dir.file('live'), dir.file('gone'));
++			final run: Result = ready(dir, repo).run();
++			Assert.equals(7, run.status);
++			Assert.stringContains('not ready: the history of ', run.out);
++		});
++	}
++
++	/**
++	 * Gives `body` a machine where only the marker is missing, and the session's full clone on it. The `id` stand-in keeps the
++	 * setup, which is asked for its node version, from ever installing on a cloud machine that runs this test.
++	 */
++	private function withMachine(body: (dir: TempDir, repo: String) -> Void): Void {
++		TempDir.with(dir -> {
++			final origin: String = LiveGitTree.make(dir);
++			File.saveContent('$origin/b.hx', 'class B {}\n');
++			LiveGitTree.commit(origin, 'next');
++			final repo: String = dir.file('repo');
++			cmd('git clone -q $origin $repo').check();
++			FileSystem.createDirectory(dir.file('market'));
++			ToolStandIn.put(dir, 'id', 'echo 1000');
++			node(dir, pinned(dir), 'exit 0');
++			body(dir, repo);
++		});
++	}
++
++	private function shallow(dir: TempDir): String {
++		final origin: String = 'file://${dir.file('live')}';
++		final repo: String = dir.file('cut');
++		cmd('git clone -q --depth 1 $origin $repo').check();
++		Assert.equals('true', shallowness(repo));
++		return repo;
++	}
++
++	private function shallowness(repo: String): String {
++		return cmd('git rev-parse --is-shallow-repository').at(repo).text().trim();
++	}
++
++	private function ready(dir: TempDir, repo: String): Command {
++		return script(dir, [SCRIPT, 'slice-pipeline']).at(repo).env('ENGINE_MARKET', dir.file('market'));
++	}
++
++	/** A script of this repository with its arguments, where the stand-ins come first. */
++	private function script(dir: TempDir, words: Array<String>): Command {
++		return Command.of(['bash', '${Repo.ofScript() ?? '.'}/${words[0]}'].concat(words.slice(1))).env('PATH', ToolStandIn.path(dir));
++	}
++
++	private function marker(dir: TempDir): String {
++		return dir.file('market/engine-state');
++	}
++
++	private function mark(dir: TempDir, state: String): Void {
++		File.saveContent(marker(dir), state);
++	}
++
++	/** A `node` that is `version` and runs every script as `body`. */
++	private function node(dir: TempDir, version: String, body: String): Void {
++		ToolStandIn.put(dir, 'node', 'if [ "$$1" = -v ]; then echo $version; exit; fi\n$body');
++	}
++
++	/** The version the setup installs, as the setup itself gives it. */
++	private function pinned(dir: TempDir): String {
++		return script(dir, [LandCloud.SETUP, '--node-version']).run().out.trim();
++	}
++
++}
+diff --git a/test/unit/dev/CloudSetupScriptTest.hx b/test/unit/dev/CloudSetupScriptTest.hx
+index f3034b2a9..ca91f21d5 100644
+--- a/test/unit/dev/CloudSetupScriptTest.hx
++++ b/test/unit/dev/CloudSetupScriptTest.hx
+@@ -32,15 +32,32 @@ import sys.io.File;
+ 		Assert.stringContains('\nreadonly ${LandCloud.NODE_PIN}=v', File.getContent(script()));
+ 	}
+ 
++	/** What judges a session's machine asks for the pinned version here. The stand-ins keep a broken answer from installing. */
++	@:pin('guard')
++	public function testItTellsItsNodeVersionAndDoesNothingElse(): Void {
++		TempDir.with(dir -> {
++			final run: Result = runs(dir, 'Darwin', '1000', ['--node-version']);
++			Assert.equals(0, run.status);
++			Assert.equals('', run.err);
++			Assert.stringContains('\nreadonly ${LandCloud.NODE_PIN}=${run.out}', File.getContent(script()));
++			Assert.isTrue(run.out.length > 1, 'a version');
++		});
++	}
++
++	/** The script on a machine of this system and user, with `dir` as its home. */
++	private function runs(dir: TempDir, system: String, user: String, words: Array<String>): Result {
++		standIn(dir.file('uname'), system);
++		standIn(dir.file('id'), user);
++		final path: String = Sys.getEnv('PATH') ?? '';
++		return Command.of(['bash', script()].concat(words))
++			.env('PATH', '${dir.path}:$path')
++			.env('HOME', dir.path)
++			.run();
++	}
++
+ 	private function refuses(system: String, user: String): Void {
+ 		TempDir.with(dir -> {
+-			standIn(dir.file('uname'), system);
+-			standIn(dir.file('id'), user);
+-			final path: String = Sys.getEnv('PATH') ?? '';
+-			final run: Result = Command.of(['bash', script()])
+-				.env('PATH', '${dir.path}:$path')
+-				.env('HOME', dir.path)
+-				.run();
++			final run: Result = runs(dir, system, user, []);
+ 			Assert.equals(1, run.status);
+ 			Assert.stringContains('cloud-setup: refused', run.err);
+ 			Assert.equals('', run.out);
+diff --git a/test/unit/dev/ToolStandIn.hx b/test/unit/dev/ToolStandIn.hx
+new file mode 100644
+index 000000000..23682f378
+--- /dev/null
++++ b/test/unit/dev/ToolStandIn.hx
+@@ -0,0 +1,26 @@
++package unit.dev;
++
++import devkit.Cmd.cmd;
++import sys.FileSystem;
++import sys.io.File;
++
++/** The one answer to "how does a test put a shell script of its own in the place of a tool a script under test calls". */
++@:nullSafety(Strict) final class ToolStandIn {
++
++	/** The directory of `dir` that holds its stand-ins. */
++	private static inline final BIN: String = 'bin';
++
++	/** Makes the shell text `body` the tool `tool` of `dir`, over an earlier stand-in of it. */
++	public static function put(dir: TempDir, tool: String, body: String): Void {
++		FileSystem.createDirectory(dir.file(BIN));
++		final path: String = dir.file('$BIN/$tool');
++		File.saveContent(path, '#!/bin/sh\n$body\n');
++		cmd('chmod +x $path').check();
++	}
++
++	/** The `PATH` that finds the stand-ins of `dir` before the tools of the machine. */
++	public static function path(dir: TempDir): String {
++		return '${dir.file(BIN)}:${Sys.getEnv('PATH') ?? ''}';
++	}
++
++}
+diff --git a/tools/cloud/README.md b/tools/cloud/README.md
+index b191b6780..0d5747e5d 100644
+--- a/tools/cloud/README.md
++++ b/tools/cloud/README.md
+@@ -63,7 +63,8 @@ installed copy, which then starts `/opt/wf-market/engine-fresh.sh`, a copy of th
+ | `unknown:` | the installed commit; it or `master` could not be read |
+ | no file | the refresh was cut or broke off, or the session has no `CLAUDE_CODE_REMOTE=true` |
+ 
+-The brief reads that file as its first step and stops the run on anything but `fresh:`.
++The server starts beside the session's first turn, so a session that looks at once may find no file on a healthy machine.
++The brief therefore reads it through `engine-ready.sh` (§ The check of the machine), which waits for it.
+ 
+ **The time.** Claude Code gives a server `MCP_TIMEOUT` (30 seconds unless the environment sets it, in milliseconds) and
+ does not try a late one again: the session would go on without the workflow tools. So all steps of the refresh share one
+@@ -77,6 +78,23 @@ the swap, and these are then of the snapshot's day.
+ 
+ The script reaches the machine with the setup, so a change to it needs a new snapshot (§ Caching and the log).
+ 
++## The check of the machine
++
++`engine-ready.sh <workflow>`, from the repository's copy, is the first step of the brief. It prints one line for each check
++that passed and ends with an exit code, so that the session has nothing to interpret. The first failure ends it, with the
++cause after `not ready:`.
++
++| Exit | Meaning |
++|---|---|
++| 0 | all of the below hold |
++| 3 | `engine-state` does not start with `fresh:`; the whole file follows |
++| 4 | no `engine-state` within five minutes (`ENGINE_READY_LIMIT` sets other seconds) |
++| 5 | node is not the version `setup.sh` pins, which `setup.sh --node-version` prints |
++| 6 | the engine may not run the workflow of this repository: no trust record |
++| 7 | the clone is shallow and the rest of its history could not be fetched |
++
++Any other exit means that the script itself broke.
++
+ ## The brief of a session
+ 
+ `node bin/dev.js cloud-brief <ID>` prints what a cloud session is told for one line of the queue: `brief.md` of this
+diff --git a/tools/cloud/brief.md b/tools/cloud/brief.md
+index b5824eefb..34960dd12 100644
+--- a/tools/cloud/brief.md
++++ b/tools/cloud/brief.md
+@@ -9,9 +9,8 @@ Hard rules
+ - Wait by events only. An agent or a workflow command in the background wakes you when it ends: end your turn and wait. An agent's hand-back is its end: act on it at once, never wait for a second notice. No sleep loops, no polling. A gate may take hours on this machine: that is expected.
+ 
+ 1. Preparation, in the repository's directory, which `git rev-parse --show-toplevel` prints and which is `<repo>` below (print each result and its wall time):
+-   - The workflow engine first, before anything is built: load the `mcp__plugin_workflow_wf__` tools (`ToolSearch` waits for a server that is still starting), then `cat /opt/wf-market/engine-state`. Its first word must be `fresh:`. When it is `STALE:` or `unknown:`, when there is no such file, or when the tools do not come, this session has not got the engine's master: go to step 5 at once. The first line of the file, which names the commits, goes into the reason of the stop (`--stopped`), the whole file into the account below the table.
+-   - `node -v` must be the `NODE_VERSION` of `tools/cloud/setup.sh`; `node /opt/wf-market/workflow/build/trust-cli.js --list` must name `<repo>`. If either is wrong, go to step 5 and report it.
+-   - Full history: `git rev-parse --is-shallow-repository` must print `false`; otherwise `git fetch --unshallow origin main || git fetch --depth=1000000 origin main`, then `git rev-list --count HEAD` must count thousands.
++   - The machine first, before anything is built: `bash tools/cloud/engine-ready.sh {{WORKFLOW}}`, one call in the foreground with the Bash tool's `timeout` at 600000. It waits by itself, up to five minutes, for the workflow server to say which engine this session got, then it checks the node version, the engine's trust in the repository and the history of the clone, and fetches what the history lacks. Its exit code is the verdict: 0, go on; any other, go to step 5 at once. Then the line that begins with `not ready:` is the reason of the stop (`--stopped`), and the whole output goes into the account below the table. Check none of these by a command of your own, before it or after it.
++   - Then load the `mcp__plugin_workflow_wf__` tools with `ToolSearch`. When it finds none, the server is still connecting: search again, up to three times. When they still do not come, go to step 5.
+    - The machine image holds an OLD local `main`, and the workflow measures the slice against it. Move it: `git fetch origin main && git checkout -B main origin/main`. Then `git rev-parse HEAD main origin/main` must print one commit three times, and `git status --short` must be empty. From then on the workflow moves local `main` itself, before each sync of the slice (`dev main-pull`, a fast-forward, never a push): never move it by hand after this point. This clone is yours alone: a stale ref or leftover of this clone is yours to put right, here and later, without asking.
+    - rsync: `command -v rsync || { apt-get update; apt-get install -y rsync; }`, then `rsync --version` must answer. Without it a test of the suite is red.
+    - Build the tools once, before the next point and step 2, which need them: `haxe tools/dev.hxml`, `haxe bin/apq-js.hxml`, `haxe test-js.hxml`.
+diff --git a/tools/cloud/engine-ready.sh b/tools/cloud/engine-ready.sh
+new file mode 100755
+index 000000000..eb16ce5a7
+--- /dev/null
++++ b/tools/cloud/engine-ready.sh
+@@ -0,0 +1,62 @@
++#!/bin/bash
++# Judges by its exit code whether a cloud machine may start a run, so that no session has to read raw output for it.
++# brief.md runs it in the repository's directory, README.md beside it lists the codes.
++# Argument: the workflow the session is to run.
++set -u -o pipefail
++
++readonly WORKFLOW=${1:?the workflow the session is to run}
++readonly MARKET=${ENGINE_MARKET:-/opt/wf-market}
++readonly STATE=$MARKET/engine-state
++# In seconds. The server writes the state within its own start time, or never.
++readonly LIMIT=${ENGINE_READY_LIMIT:-300}
++
++refuse() {
++	local code=$1
++	shift
++	echo "not ready: $*"
++	exit "$code"
++}
++
++# The server writes the state as it starts, beside the session's first turn: no file yet says nothing. `read` takes a whole
++# line alone, so a file just created is waited for too.
++engine() {
++	local line
++	until read -r line 2> /dev/null < "$STATE"; do
++		[ "$SECONDS" -lt "$LIMIT" ] || refuse 4 "no state of the engine in $STATE after ${LIMIT}s: its server did not start, or its refresh broke off"
++		sleep 1
++	done
++	case $line in
++		fresh:*) echo "engine: $line (waited ${SECONDS}s)" ;;
++		*) refuse 3 "$(cat "$STATE")" ;;
++	esac
++}
++
++pinned_node() {
++	local pinned found
++	pinned=$(bash "$(dirname "$0")/setup.sh" --node-version 2>&1)
++	found=$(node -v 2>&1)
++	[ "$found" = "$pinned" ] || refuse 5 "node is $found, the setup pins $pinned"
++	echo "node: $found"
++}
++
++trusted() {
++	local said
++	said=$(node "$MARKET/workflow/build/trust-cli.js" --check "$repo/.claude/workflows/$WORKFLOW.yaml" 2>&1) || refuse 6 "$said"
++	echo "trust: the engine may run $WORKFLOW of $repo"
++}
++
++whole() { [ "$(git rev-parse --is-shallow-repository)" = false ]; }
++
++full_history() {
++	local said=
++	whole || said=$(git fetch -q --unshallow origin main 2>&1) || said=$(git fetch -q --depth=1000000 origin main 2>&1)
++	whole || refuse 7 "the history of $repo is cut and was not fetched: $said"
++	echo "history: $(git rev-list --count HEAD) commits"
++}
++
++export GIT_TERMINAL_PROMPT=0
++repo=$(git rev-parse --show-toplevel) || exit 1
++engine
++pinned_node
++trusted
++full_history
+diff --git a/tools/cloud/setup.sh b/tools/cloud/setup.sh
+index 3cf095da6..2c055c293 100755
+--- a/tools/cloud/setup.sh
++++ b/tools/cloud/setup.sh
+@@ -2,7 +2,8 @@
+ # Prepares a Claude cloud machine for this repository. The setup script of the claude.ai environment only calls this
+ # file; README.md beside it says how. Shell, because it runs before Haxe is installed.
+ # It must work as a single downloaded file: read nothing from the repository.
+-# Argument: the directory a cloud session keeps the repository in, whether or not it is there yet.
++# Argument: the directory a cloud session keeps the repository in, whether or not it is there yet; or `--node-version`, which
++# only prints the version pinned below.
+ set -eu -o pipefail
+ 
+ readonly LOG=/opt/cloud-setup.log
+@@ -19,6 +20,12 @@ readonly ENGINE_URL=https://github.com/AxGord/claude-workflow.git
+ readonly ENGINE_FRESH_URL=https://raw.githubusercontent.com/AxGord/anyparse/main/tools/cloud/engine-fresh.sh
+ readonly POOL_BUDGET=4
+ 
++# Before the guard, because this answer touches nothing.
++if [ "${1:-}" = --node-version ]; then
++	echo "$NODE_VERSION"
++	exit
++fi
++
+ # It replaces directories under /opt and the pool config in $HOME, which on a developer's machine are someone's own.
+ if [ "$(uname -s)" != Linux ] || [ "$(id -u)" != 0 ]; then
+ 	echo 'cloud-setup: refused, this is not a cloud machine (needs Linux and root)' >&2
+-- 
+2.43.0
+

@@ -1,0 +1,20 @@
+build          passed    145.7s
+suite          passed    343.2s  236 tests / 8022 assertions / 0F / 0E, 1 shard(s); impact — 167 class(es) the change reaches; 143 kept from 82ef650a6
+lists          passed      3.8s  classes 2055 (+1) pins 10594 (+8) arms 10442 claims 280 dead 0 bases 6
+corpus         skipped     0.0s  the impact suite ran no corpus case — the land runs it
+mutation-auto  passed   1441.0s  total: 105 mutant(s), 18 killed (0 hung), 65 survived, 0 accepted, 0 equivalent, 22 not compiled, 0 left to an arm, 0 unchecked, 0 error — wall 1431s (plan 11s, render 22s, build 1293s, runs 105s), thread-seconds 1528 — resumed: 0 verdict(s)
+fmt            passed      2.0s  0 of 5 file(s) would be rewritten
+lint           passed    609.4s  0 new on 216 file(s), base lint reused  waited 345s
+jvm            skipped     0.0s  neither src/ nor the probe changed
+infra4         skipped     0.0s  no rule code touched
+scrub          skipped     1.5s  none configured, declared
+artifacts      passed      0.1s  9 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          skipped     0.0s  no source file changed
+workflows      skipped     0.0s  no workflow file changed
+kits           skipped     0.0s  neither the engine nor a kit changed
+typer probes   skipped     0.0s  neither the engine nor a probe changed
+arms           skipped     0.0s  no arm selected
+decisions      skipped     0.0s  docs/decisions.md untouched
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s
