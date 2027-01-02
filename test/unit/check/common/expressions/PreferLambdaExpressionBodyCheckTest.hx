@@ -418,6 +418,28 @@ class PreferLambdaExpressionBodyCheckTest extends Test {
 	}
 
 	/**
+	 * The same refusal for a lone `return`: behind other arguments, a value too long for the head line keeps its braces, because
+	 * the collapse breaks the enclosing argument list. The short twin fits the head line and is flagged, so length alone decides,
+	 * under the writer's defaults as under the repository's `hxformat.json`.
+	 */
+	@:pin('control')
+	@:killer('M-LAMBDA-LAYOUT-PROBE-OFF')
+	public function testLongLoneReturnBehindOtherArgumentsRefused(): Void {
+		final source: String -> String = value ->
+			'class C {\n\tfunction f():Int {\n\t\treturn Oracle.endingCompiles(compiler, early, oracles, () -> {\n'
+				+ '\t\t\treturn $value;\n\t\t});\n\t}\n}';
+		final long: String = 'FixDriver.runLintFix(files, activeChecks, plugin, resolveConfig, applyEnablement, resolution, verifiable, '
+			+ 'windowOf, ledger, budget)';
+		Assert.equals(0, violations(source(long)).length);
+		Assert.equals(1, violations(source('FixDriver.dryRun(files)')).length);
+		final file: String = Path.join([_trees.withFormatConfig('defaults', '{}'), 'C.hx']);
+		final underDefaults: String -> Array<Violation> = value ->
+			CheckFixture.violationsIn(new PreferLambdaExpressionBody(), [{ file: file, source: source(value) }]);
+		Assert.equals(0, underDefaults(long).length);
+		Assert.equals(1, underDefaults('FixDriver.dryRun(files)').length);
+	}
+
+	/**
 	 * DE-BRACE IN PLACE. The body is too wide for the head line, so it stays one line down and
 	 * the collapse removes exactly the braces: the head loses its ` {`, the closing `});`
 	 * becomes `);`, and no interior line moves — line-neutral either way, head two

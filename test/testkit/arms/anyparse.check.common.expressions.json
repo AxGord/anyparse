@@ -488,6 +488,13 @@
 			"note": "the code ends where the line's FIRST comment opens, so a block comment inside the code hides its `;` and the collapse is refused"
 		},
 		{
+			"name": "M-LAMBDA-LAYOUT-PROBE-OFF",
+			"type": "anyparse.check.common.expressions.PreferLambdaExpressionBody",
+			"method": "paysForItself",
+			"force": "true",
+			"note": "the rendering is never measured, so a lone return too long for the head line is flagged although its collapse opens the enclosing argument list"
+		},
+		{
 			"name": "M-JOIN-RETURN-LAMBDA-EXPECTATION-OFF",
 			"type": "anyparse.check.common.expressions.JoinReturn",
 			"method": "judgeOf",

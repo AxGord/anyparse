@@ -459,18 +459,10 @@ private typedef Match = { var span: Span; var text: String; }
 	}
 
 	/**
-	 * Whether collapsing `m` — and nothing else — makes the file read BETTER under the writer,
-	 * measured rather than assumed. Both clauses must hold:
-	 *
-	 * 1. the AFTER rendering is STRICTLY shorter than the BEFORE one — the collapse must
-	 *    remove at least one line;
-	 * 2. at the FIRST line where the two renderings diverge, the AFTER line is longer once
-	 *    trimmed — the collapse must pull content UP onto the lambda's head line, never push
-	 *    it off.
-	 *
-	 * `firstDivergence` cannot answer -1 below: clause 1 has already established that the two
-	 * renderings differ in length, and -1 means identical. A writer failure — including the
-	 * documented `CommentLossException` — folds to null and REFUSES.
+	 * Whether collapsing `m` — and nothing else — pays for itself in the writer's own rendering, as the class doc's
+	 * writer-probe precondition states it. This is the gate that keeps a lone `return` too long for the head line in its
+	 * braces when the lambda follows other arguments: without them the writer breaks the argument list, and the head line
+	 * loses more than its brace.
 	 */
 	private static function paysForItself(
 		plugin: GrammarPlugin, source: String, m: Match, optsJson: Null<String>, before: Array<String>
@@ -503,8 +495,8 @@ private typedef Match = { var span: Span; var text: String; }
 	 * braces themselves live on — the head (already checked) and the closing line, where a `}`
 	 * disappears — plus the one `;` the emitted body drops.
 	 *
-	 * The value arms are exempt by construction: they return earlier, because their whole point
-	 * is to pull content UP onto the head line.
+	 * A value arm that pulls its content UP onto the head line never gets here. A `return` whose value stays on a line of
+	 * its own does, and is refused: the dropped keyword changes that line.
 	 */
 	private static function interiorSurvives(plugin: GrammarPlugin, before: Array<String>, after: Array<String>, divergence: Int): Bool {
 		// A pure de-brace deletes two TOKENS, not lines: the `{` leaves the head line and the `}`
