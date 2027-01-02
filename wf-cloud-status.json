@@ -1,0 +1,1 @@
+{"v":1,"task":"JOIN-MAP-WRITES","run":"2027-01-01T13:41:37.282Z","workflow":"slice-pipeline","state":"fixes","child":{"workflow":"slice-worker","state":"implement"},"since":"2027-01-02T08:57:40.173Z","limit_s":1800,"changed":"2027-01-02T08:57:56.547Z"}
