@@ -1,0 +1,2310 @@
+From 9910dd886b63706a76bc043d91b1562ab03a33ce Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 14:13:06 +0000
+Subject: [PATCH] join-branch-call: join array literals that differ in one
+ element
+
+A value-position ternary, or an if-expression ending in an else, whose branches are array
+literals of one length differing in exactly one element becomes one literal with the condition
+at that element: `c ? [a, x] : [a, y]` is `[a, c ? x : y]`. The parentheses that held the
+conditional go. It is an arm of join-branch-call, whose varyingIndex stays the one answer to
+"the branches differ in one place"; BranchedArray holds what is particular to a literal.
+
+Refused: a comprehension, a spread or a map entry as an element, literals of different lengths,
+several differing elements, a comment or conditional compilation inside, a differing element
+over several lines, an impure element before the differing one, and one the condition names or
+may write.
+
+Where the position writes the element type (ElementFit.writesElement) --fix joins directly. A
+parameter typed by a type parameter the call infers writes none: the operand binder now says
+which of a callee's type parameters a call leaves to its arguments (Located.inferred), binds the
+enclosing type's own to themselves for a call on the instance, and lets only the arguments before
+the one asked for bind a static method's.
+
+Elsewhere the site is a risky-arm finding: each differing element must be known, from the
+compiler's facts or as written, to have the one type, and the build judges the rewrite. The
+build alone is no proof, since it lets an Array<Int> into an Array<Dynamic>.
+
+RefShape gains spreadKind, so its size grant in apq.json goes up by the one member. The rule's
+two findings in the writer macros are joined; their region is compiled by no configured oracle,
+so they are joined by a structural rewrite. JoinOverrideChain.fix loses a local that the
+duplicate-code finding moved to once join-branch-call stopped sharing those statements.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFdzP1ASmhPj1HJEXde
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ apq.json                                      |   2 +-
+ docs/decisions.md                             |   1 +
+ docs/guide/lint/control.md                    |  11 +
+ docs/lint-rules.md                            |   2 +-
+ .../check/common/control/BranchedArray.hx     | 303 +++++++++++
+ .../check/common/control/JoinBranchCall.hx    | 182 +++++--
+ .../common/expressions/JoinOverrideChain.hx   |   4 +-
+ src/anyparse/check/scan/ElementFit.hx         |  23 +
+ src/anyparse/check/scan/IfExpressionChain.hx  |  10 +-
+ src/anyparse/check/scan/OperandBinder.hx      |  30 +-
+ src/anyparse/check/scan/OperandCallees.hx     |  56 +-
+ .../check/scan/WrittenTypeIdentity.hx         |   3 +-
+ .../grammar/haxe/query/HaxeRefShape.hx        |   1 +
+ src/anyparse/macro/WriterPolicyLowering.hx    |   9 +-
+ src/anyparse/macro/WriterStarEmitLowering.hx  |   9 +-
+ src/anyparse/query/DeclaredNullity.hx         |   5 +
+ src/anyparse/query/GrammarPlugin.hx           |   6 +
+ .../arms/anyparse.check.common.control.json   | 320 ++++++++++++
+ test/testkit/arms/anyparse.check.scan.json    | 106 +++-
+ test/testkit/arms/anyparse.query.json         |   7 +
+ .../anyparse.check.common.control.json        |  15 +
+ test/unit/check/BuiltinFixClassCensusTest.hx  |   1 +
+ .../control/JoinBranchArrayElementTest.hx     | 493 ++++++++++++++++++
+ test/unit/check/scan/ElementFitTest.hx        | 154 ++++++
+ 24 files changed, 1650 insertions(+), 103 deletions(-)
+ create mode 100644 src/anyparse/check/common/control/BranchedArray.hx
+ create mode 100644 test/testkit/mutants/anyparse.check.common.control.json
+ create mode 100644 test/unit/check/common/control/JoinBranchArrayElementTest.hx
+ create mode 100644 test/unit/check/scan/ElementFitTest.hx
+
+diff --git a/apq.json b/apq.json
+index 239b64d5e..cdd4d20aa 100644
+--- a/apq.json
++++ b/apq.json
+@@ -506,7 +506,7 @@
+ 				"ReachGraph <= 98 members: C2 moved its library-call predicates out (`LibraryCalls`, `ReachProject.declarationOf`); every member left reads the graph growth state.",
+ 				"TypedFactsMacro <= 57 members: C2 moved its type-string printer out (`TypedFactsTypeStrings`); what is left is the fact-record writer, every member of it reading the same fields.",
+ 				"CallGraph <= 67 members: its members are the public question surface 86 files read (C2 and B9 measured it); N13 moved `collectEdges` out (`CallGraphEdges.collect`) and kept that surface unchanged on purpose.",
+-				"RefShape <= 327 members / 3600 lines: the grammar vocabulary a plugin hands every check, one slot per seam a check reads, so it grows a slot at a time. A class only because, as a structure typedef (which this rule does not size), it outgrew the JVM constructor-argument limit (J0, docs/testing.md); nesting its slots in groups is the decomposition, and it moves the read of every consumer.",
++				"RefShape <= 328 members / 3600 lines: the grammar vocabulary a plugin hands every check, one slot per seam a check reads, so it grows a slot at a time. A class only because, as a structure typedef (which this rule does not size), it outgrew the JVM constructor-argument limit (J0, docs/testing.md); nesting its slots in groups is the decomposition, and it moves the read of every consumer.",
+ 				"HxModuleWriteOptions <= 324 members: a record of one writer's knobs with no behaviour of its own, so its size is the option count; a split would turn every generated read into a chain and every clone into several."
+ 			]
+ 		},
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 2aa662399..60eff74c5 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5788,3 +5788,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
+ - scoped anyparse-land lock lets a 2nd land's battery overlap -> no: both candidates open at main HEAD, the 2nd advance refuses after a full battery; a gain needs a candidate stacked on the in-flight one → POOL-LEASE-LOCK-SCOPE
+ - a file lock of dev land's own in place of the pool's anyparse-land -> no: main-commit and release hold the pool's, so a second lock would let them move main mid-land and lose the pool's priority order → LAND-LOCK-IN-PROCESS
++- array literals differing in one element are an arm of join-branch-call, not a rule of their own: what differs is one answer (varyingIndex). The compiling build is no proof of the element type, since an Array<Int> fits an Array<Dynamic>; the compiler facts decide first. → JOIN-BRANCH-ARRAY-ELEMENT
+diff --git a/docs/guide/lint/control.md b/docs/guide/lint/control.md
+index 194034611..f7fc0931e 100644
+--- a/docs/guide/lint/control.md
++++ b/docs/guide/lint/control.md
+@@ -127,6 +127,17 @@ a two-branch conditional whose condition's top-level node is a logical NOT — a
+ 
+ the CALL member of the same family: an `if / else if / … / else` chain whose every branch is the SAME call differing in exactly ONE argument, collapsible to a single call with an if-expression argument — `if (i < 10) items.push('a$i'); else if (i < 100) items.push('b$i'); else items.push('c$i');` → `items.push(if (i < 10) 'a$i' else if (i < 100) 'b$i' else 'c$i');`; `Info`, `--fix` rewrites it (the receiver, the method and every other argument are written once instead of N times). Disjoint from the assignment siblings by construction — a branch statement is either an assignment or a call. The 2-branch case IS claimed here (unlike the assignment family, which reserves it for the ternary rule): this rule always emits the if-expression form and `prefer-ternary-expression` downgrades a 2-branch one to `c ? a : b` on the next `--fix` pass, so one run still lands on the ternary — in VALUE position that ordering has to be enforced, since both rules match the same span and `Cli.computeFileLintEdits` keeps the check that comes first in `Linter.builtins()` (the ternary, which would write the callee twice and settle there); `prefer-ternary-expression` therefore asks `JoinBranchCall.claims` and declines, exactly as `prefer-if-expression-chain` defers to `PreferSwitchExpression.claims`. BOTH `if` POSITIONS are claimed: in STATEMENT position each branch and the terminal must be exactly one call statement (braced or unbraced), in VALUE position — an if-expression, `final e = if (a) push(x) else if (b) push(y) else push(z);` → `final e = push(if (a) x else if (b) y else z);` — each branch is a bare call EXPRESSION (a BRACED value branch is deliberately out of scope: it parses as a block expression, which `blockStmtKind` does not name, so it refuses cleanly — the kind IS nameable, `ControlFlowSupport.blockKinds()` carries `BlockExpr`, so this is an unclaimed shape rather than an unreachable one; with `ifExpressionKinds` unset only the statement position is claimed). The rebuilt text carries a `;` only in statement position, because the terminator belongs to whichever node owns it — an `if` statement owns its own, an if-expression is a child of the `final` / `return` / argument node that owns the `;` (the expression's own span is no guide: like every expression span it runs on through the trailing trivia, and can even cover a comment written past the last branch value, which `droppedComment` then refuses the site over). Every call must have the same argument count and a textually identical (whitespace-normalized) callee; ZERO varying arguments (identical branches — `tail-merge` / `duplicate-code` territory) and two or more both disqualify. The HOISTED parts — the callee and every common argument — move from AFTER the conditions to BEFORE them, so they must be provably pure (`PurityScan`: a getter read, an instance call or a `new` refuses), and so must every CONDITION, since one that can WRITE would be observed by those reads only in the original order. A non-terminal branch holding an else-less conditional is refused (its open `if` would absorb the emitted ` else `); the terminal is exempt — what follows its value is `)` or `, next)`, neither of which can continue an `if`. A comment outside the copied spans (a header keyword, the braces, another branch's repeated callee) is a safe miss
+ 
++The same question for data: a value-position ternary, or an if-expression ending in an `else`, whose branches are array literals of one length differing in exactly ONE element becomes one literal with the condition at that element — `c ? [x] : [y]` → `[c ? x : y]`, `c ? [a, x] : [a, y]` → `[a, c ? x : y]`, `if (c) [x] else [y]` → `[if (c) x else y]`. The parentheses that held the conditional go, and the differing elements keep their place under the condition, so null narrowing stays. Elements before the differing one are evaluated before the condition once joined: each must be pure, and one that reads storage needs pure conditions that do not name it.
++
++Left alone: a comprehension, a spread or a map entry as an element, literals of different lengths (`[]` against `[v]`), two or more differing elements, a comment or `#if` inside, a differing element over several lines, and elements written with two types where the position writes none (`[1]` against `[1.5]`, `Int` against `Null<Int>`).
++
++`--fix` joins directly where the position writes the element type (an annotated declaration, a typed parameter, a return type). A parameter typed by a type parameter the call infers does not write it: for `function id<T>(xs: Array<T>)` the literal in `id(c ? [x] : [y])` decides what `T` is, as it does in `new Box(c ? [x] : [y])`, while `new Box<Int>(…)`, a call on a receiver declared `Box<Int>` and the enclosing type's own `T` do. Anywhere else the finding says it needs the compiler oracle: the join is applied only under a `compilerOracle`, reverted when it does not compile, and declined when the differing elements have two types alone (an `Int` joined with a `Dynamic` would compile and change the array's type) or when neither the compiler nor the source gives the type of one of them (`null` has none).
++
++```haxe
++for (path in (v == null ? [a.path] : [v])) read(path);
++// --fix: for (path in [v == null ? a.path : v]) read(path);
++```
++
+ ## `prefer-array-pattern`
+ 
+ A value that tests an array's exact length and then reads its elements by index; a list pattern
+diff --git a/docs/lint-rules.md b/docs/lint-rules.md
+index 92fb61801..205671dac 100644
+--- a/docs/lint-rules.md
++++ b/docs/lint-rules.md
+@@ -205,7 +205,7 @@ branching: if / else, ternaries, switch, boolean logic, guards, conditional-comp
+ | [`identical-operands`](guide/lint/control.md#identical-operands) | any | on | a binary operator (==, !=, <, &&, …) whose two operands are identical |
+ | [`if-false`](guide/lint/control.md#if-false) | any | on | an `#if false … #end` region — dead code — or an `#if true … #end` region — a redundant directive |
+ | [`invert-negated-if-else`](guide/lint/control.md#invert-negated-if-else) | any | on | an if-else, if-expression or ternary with a top-level negated condition — invert the condition and swap the branches |
+-| [`join-branch-call`](guide/lint/control.md#join-branch-call) | any | on | an if/else-if chain whose branches call the same function differing in one argument, collapsible to a single call with an if-expression argument |
++| [`join-branch-call`](guide/lint/control.md#join-branch-call) | any | on | an if/else-if chain whose branches call the same function differing in one argument, collapsible to a single call with an if-expression argument, or a conditional between array literals differing in one element, collapsible to one literal |
+ | [`prefer-array-pattern`](guide/lint/control.md#prefer-array-pattern) | any | on | a length test of a list followed by reads of its elements by index, replaceable with a list pattern |
+ | [`prefer-case-capture-pattern`](guide/lint/control.md#prefer-case-capture-pattern) | any | on | a case guard comparing a pattern binder with a constant, writable as a capture pattern |
+ | [`prefer-case-guard`](guide/lint/control.md#prefer-case-guard) | any | on | a case whose only statement is an else-less if, convertible to a case guard |
+diff --git a/src/anyparse/check/common/control/BranchedArray.hx b/src/anyparse/check/common/control/BranchedArray.hx
+new file mode 100644
+index 000000000..62b4eb155
+--- /dev/null
++++ b/src/anyparse/check/common/control/BranchedArray.hx
+@@ -0,0 +1,303 @@
++package anyparse.check.common.control;
++
++import anyparse.check.Check.TypeOracle;
++import anyparse.check.scan.ElementFit;
++import anyparse.check.scan.IfExpressionChain;
++import anyparse.check.scan.PurityScan;
++import anyparse.check.scan.TailScan;
++import anyparse.query.Constructs;
++import anyparse.query.NominalTypes;
++import anyparse.query.SymbolIndex;
++import anyparse.query.TreePath;
++
++using anyparse.util.Arrays;
++
++/** One conditional whose branches are array literals differing in one element. */
++typedef ArrayJoin = {
++
++	/** The conditional. */
++	final head: QueryNode;
++
++	/** What the joined literal replaces: the conditional with the parentheses around it. */
++	final region: Span;
++
++	/** The literal of each branch, in order. */
++	final literals: Array<QueryNode>;
++
++	/** The index of the element that differs. */
++	final varying: Int;
++
++	/** Whether the position writes the type of the elements (`ElementFit.writesElement`), so that the join cannot change it. */
++	final typed: Bool;
++
++}
++
++/** One file as `BranchedArray` reads it, its parse and its symbols held by the caller. */
++typedef ArrayFile = {
++	final plugin: GrammarPlugin;
++	final file: String;
++	final source: String;
++	final root: QueryNode;
++	final comments: Array<{ from: Int, to: Int, isLine: Bool }>;
++	final blockStmtKind: String;
++	final symbols: () -> Null<SymbolIndex>;
++	final purity: () -> Null<PurityCtx>;
++}
++
++/**
++ * The one answer to "may this conditional between array literals be one literal with the condition at one element", over one
++ * file: `c ? [a, x] : [a, y]` is `[a, c ? x : y]`. What differs is found by `JoinBranchCall.varyingIndex`, as for its calls.
++ *
++ * The elements before the differing one are evaluated before the condition once joined, so each must be pure, and one that reads
++ * storage needs pure conditions that do not name it. The differing elements keep their place under the condition, so what a
++ * null test narrows there stays narrowed.
++ */
++@:nullSafety(Strict) final class BranchedArray {
++
++	private final _plugin: GrammarPlugin;
++	private final _file: String;
++	private final _source: String;
++	private final _root: QueryNode;
++	private final _comments: Array<{ from: Int, to: Int, isLine: Bool }>;
++	private final _shape: RefShape;
++	private final _blockStmtKind: String;
++
++	/** The kinds of an element that is not one value: a map entry, a spread, the loop of a comprehension. */
++	private final _manyValuedKinds: Array<String>;
++
++	private final _symbols: () -> Null<SymbolIndex>;
++	private final _purity: () -> Null<PurityCtx>;
++
++	public function new(of: ArrayFile) {
++		_plugin = of.plugin;
++		_file = of.file;
++		_source = of.source;
++		_root = of.root;
++		_comments = of.comments;
++		_shape = of.plugin.refShape();
++		_blockStmtKind = of.blockStmtKind;
++		_manyValuedKinds = manyValuedKindsOf(_shape);
++		_symbols = of.symbols;
++		_purity = of.purity;
++	}
++
++	/** Every joinable conditional of the file, in document order. */
++	public function all(): Array<ArrayJoin> {
++		final out: Array<ArrayJoin> = [];
++		final ifKinds: Array<String> = _shape.ifExpressionKinds ?? [];
++		function walk(node: QueryNode, parent: Null<QueryNode>): Void {
++			final join: Null<ArrayJoin> = BranchChain.isElseIfLink(node, parent, ifKinds) ? null : at(node);
++			if (join != null) out.push(join);
++			for (c in node.children) walk(c, node);
++		}
++		walk(_root, null);
++		return out;
++	}
++
++	/** The join of the conditional `head`, or null when it is none or must stay. */
++	public function at(head: QueryNode): Null<ArrayJoin> {
++		final chain: Null<IfChain> = branchesOf(head);
++		if (chain == null) return null;
++		final literals: Array<QueryNode> = chain.branches.map(b -> b.stmt).concat([chain.terminal]);
++		final size: Int = literals[0].children.length;
++		if (!literals.foreach(l -> l.kind == _shape.arrayLiteralKind && l.children.length == size && l.children.foreach(isOneValue)))
++			return null;
++		final varying: Int = JoinBranchCall.varyingIndex(literals, 0, _source);
++		if (varying == JoinBranchCall.NO_VARYING) return null;
++		final region: Null<Span> = regionOf(head);
++		final values: Array<QueryNode> = literals.map(l -> l.children[varying]);
++		if (region == null || !isPlainText(region) || !values.foreach(staysShort)) return null;
++		if (!mayPrecede(literals[0].children.slice(0, varying), chain.branches.map(b -> b.cond))) return null;
++		final typed: Bool = expectedElements()?.writesElement(literals[0]) == true;
++		return typed || !namesTwoTypes(values) ? {
++			head: head,
++			region: region,
++			literals: literals,
++			varying: varying,
++			typed: typed
++		} : null;
++	}
++
++	/**
++	 * The edit that writes `join` as one literal: the first branch's, its differing element replaced by the conditional between
++	 * the elements. Null when the grammar builds none.
++	 */
++	public function edit(join: ArrayJoin): Null<FixEdit> {
++		final build: Null<Constructs> = _plugin.constructs();
++		final kept: Null<Span> = trimmed(join.literals[0]);
++		final part: Null<Span> = trimmed(join.literals[0].children[join.varying]);
++		if (build == null || kept == null || part == null) return null;
++		final element: Null<Built> = join.head.kind == _shape.ternaryKind ? chosenElement(join, build) : branchedElement(join, build);
++		final joined: Null<Built> = element == null ? null : build.substituted(_source, kept, part, element, Expression);
++		return joined == null ? null : { span: join.region, text: joined.text };
++	}
++
++	/**
++	 * Why joining may change the type of the elements, null when they provably have one type alone: each has the type `oracle`
++	 * gives it, else the one written. The build that judges the rewrite is no proof, since it lets an `Array<Int>` into an
++	 * `Array<Dynamic>`, so an element with no known type is a reason too.
++	 */
++	public function conflict(join: ArrayJoin, oracle: Null<TypeOracle>): Null<String> {
++		final written: Null<(QueryNode) -> Null<String>> = writtenTypes();
++		final types: Array<Null<String>> = join.literals.map(literal -> {
++			final value: QueryNode = literal.children[join.varying];
++			final type: Null<String> = compiledType(value, oracle) ?? (written == null ? null : written(value));
++			type == null ? null : stored(type);
++		}).distinct();
++		return if (types.contains(null))
++			'no type is known for an element the branches differ in, and the joined literal may change it'
++		else if (types.length > 1)
++			'the branches hold elements of the types ${types.join(' and ')}, which one literal would join into one'
++		else
++			null;
++	}
++
++	/** The conditional as branches and a final value: a ternary, or an if-expression chain ending in an `else`. */
++	private function branchesOf(head: QueryNode): Null<IfChain> {
++		final ifKinds: Array<String> = _shape.ifExpressionKinds ?? [];
++		return head.kind == _shape.ternaryKind || ifKinds.contains(head.kind)
++			? IfExpressionChain.collect(head, ifKinds, _blockStmtKind, 1) : null;
++	}
++
++	private function isOneValue(element: QueryNode): Bool {
++		return !_manyValuedKinds.contains(element.kind);
++	}
++
++	/** Whether a differing element reads well as a branch inside the literal: on one line, and no `if` a following `else` would bind to. */
++	private function staysShort(value: QueryNode): Bool {
++		final span: Null<Span> = trimmed(value);
++		return span != null
++			&& !IfExpressionChain.crossesLine(_source, span.from, span.to)
++			&& !IfExpressionChain.holdsElseLessConditional(value, _source, _shape);
++	}
++
++	/** Whether `region` holds neither a comment nor conditional compilation. */
++	private function isPlainText(region: Span): Bool {
++		return !IfExpressionChain.droppedComment(region, [], _comments)
++			&& !TailScan.hasConditionalCompilation(TailScan.directivesOf(_source, _plugin), region.from, region.to);
++	}
++
++	/** What the joined literal replaces: `head`, or the outermost parentheses that hold nothing else. */
++	private function regionOf(head: QueryNode): Null<Span> {
++		final path: Null<Array<QueryNode>> = TreePath.pathTo(_root, head);
++		if (path == null) return null;
++		var at: Int = path.length - 1;
++		// the root is the module, never parentheses, so the walk ends before the first node
++		while (path[at - 1].kind == _shape.parenKind) at--;
++		return trimmed(path[at]);
++	}
++
++	/** Whether the elements `hoisted` may be evaluated before `conditions` instead of after them. */
++	private function mayPrecede(hoisted: Array<QueryNode>, conditions: Array<QueryNode>): Bool {
++		if (hoisted.length == 0) return true;
++		final purity: Null<PurityCtx> = _purity();
++		if (purity == null) return false;
++		final ctx: PurityCtx = purity;
++		if (!hoisted.foreach(e -> PurityScan.isPure(e, ctx))) return false;
++		final read: Array<String> = hoisted.flatMap(storageOf);
++		return read.length == 0 || conditions.foreach(c -> PurityScan.isPure(c, ctx) && !storageOf(c).exists(name -> read.contains(name)));
++	}
++
++	/** The names of the storage `node` reads: its identifiers, and a member read off the instance itself as its bare name. */
++	private function storageOf(node: QueryNode): Array<String> {
++		final self: Null<String> = _shape.selfReferenceText;
++		final below: Array<String> = node.children.flatMap(storageOf);
++		final name: Null<String> = node.name;
++		if (name == null || name == self) return below;
++		final ofSelf: Bool = node.children.exists(c -> c.name == self);
++		return ofSelf || [_shape.identKind, _shape.stringInterpIdentKind].contains(node.kind) ? below.concat([name]) : below;
++	}
++
++	/** Whether what is written names two types for `values`, each alone: joined, they would have one. */
++	private function namesTwoTypes(values: Array<QueryNode>): Bool {
++		final index: Null<SymbolIndex> = _symbols();
++		final nominal: Null<(QueryNode) -> Null<String>> = CheckScan.typeNominalResolver(_source, _plugin, _root, _file, index);
++		final written: Null<(QueryNode) -> Null<String>> = writtenTypes();
++		if (nominal == null || written == null) return false;
++		final types: Array<Null<String>> = values.map(value -> {
++			final source: Null<String> = written(value);
++			if (source == null)
++				nominal(value)
++			else if (isValueType(source))
++				source
++			else
++				NominalTypes.outerNominalOf(unwrapped(source), _plugin.typeSyntax);
++		});
++		return types.filter(type -> type != null).distinct().length > 1;
++	}
++
++	/** The type the compiler gave `value`, null where `oracle` has none. */
++	private function compiledType(value: QueryNode, oracle: Null<TypeOracle>): Null<String> {
++		final span: Null<Span> = trimmed(value);
++		return span == null
++			? null
++			: switch oracle?.expressionType(_file, span) {
++				case Typed(type): type;
++				case _: null;
++			}
++	}
++
++	/** The reader of the type a value of the file is written with, arguments kept. */
++	private function writtenTypes(): Null<(QueryNode) -> Null<String>> {
++		return CheckScan.typeSourceResolver(_source, _plugin, _root, _file, _symbols());
++	}
++
++	/** `type` as the elements of an array of it are stored: the nullable wrapper counts around a value type alone. */
++	private function stored(type: String): String {
++		return isValueType(type) ? type : unwrapped(type);
++	}
++
++	/** Whether `type`, bare or under the nullable wrapper, is a value type: a static target stores the two forms apart. */
++	private function isValueType(type: String): Bool {
++		return (_shape.nonNullableTypeNames ?? []).contains(unwrapped(type));
++	}
++
++	private function unwrapped(type: String): String {
++		return NominalTypes.unwrapNullable(type, _shape.nullableWrapperTypeNames ?? [], _plugin.typeSyntax);
++	}
++
++	/** The ternary between the differing elements of `join`. */
++	private function chosenElement(join: ArrayJoin, build: Constructs): Null<Built> {
++		final condition: Null<Built> = copied(join.head.children[0], build);
++		final chosen: Null<Built> = copied(join.literals[0].children[join.varying], build);
++		final otherwise: Null<Built> = copied(join.literals[1].children[join.varying], build);
++		return condition == null || chosen == null || otherwise == null ? null : build.choice(condition, chosen, otherwise);
++	}
++
++	/** The if-expression of `join` with each literal replaced by its differing element, the last one first so that no offset moves. */
++	private function branchedElement(join: ArrayJoin, build: Constructs): Null<Built> {
++		final whole: Null<Span> = trimmed(join.head);
++		if (whole == null) return null;
++		var out: Null<Built> = copied(join.head, build);
++		var i: Int = join.literals.length;
++		while (out != null && i-- > 0) {
++			final literal: Null<Span> = trimmed(join.literals[i]);
++			final by: Null<Built> = copied(join.literals[i].children[join.varying], build);
++			if (literal == null || by == null) return null;
++			final part: Span = new Span(literal.from - whole.from, literal.to - whole.from);
++			out = build.substituted(out.text, new Span(0, out.text.length), part, by, Expression);
++		}
++		return out;
++	}
++
++	private function copied(node: QueryNode, build: Constructs): Null<Built> {
++		final span: Null<Span> = trimmed(node);
++		return span == null ? null : build.copied(_source, span, Expression);
++	}
++
++	private function trimmed(node: QueryNode): Null<Span> {
++		final span: Null<Span> = node.span;
++		return span == null ? null : IfExpressionChain.tokenSpan(span, _source, _comments);
++	}
++
++	private function expectedElements(): Null<ElementFit> {
++		final index: Null<SymbolIndex> = _symbols();
++		return index == null ? null : ElementFit.forFile(_plugin, _file, _source, _root, index);
++	}
++
++	private static function manyValuedKindsOf(shape: RefShape): Array<String> {
++		final single: Array<Null<String>> = [shape.mapLiteralEntryKind, shape.spreadKind, shape.whileExprKind];
++		return (shape.iterationBindingKinds ?? []).concat(shape.doWhileLoopKinds ?? []).concat([ for (k in single) if (k != null) k ]);
++	}
++
++}
+diff --git a/src/anyparse/check/common/control/JoinBranchCall.hx b/src/anyparse/check/common/control/JoinBranchCall.hx
+index 529d593aa..98ce5e0a9 100644
+--- a/src/anyparse/check/common/control/JoinBranchCall.hx
++++ b/src/anyparse/check/common/control/JoinBranchCall.hx
+@@ -1,9 +1,14 @@
+ package anyparse.check.common.control;
+ 
++import anyparse.check.Check.RiskyArm;
++import anyparse.check.Check.RiskyCrossFileEdit;
++import anyparse.check.FactsOracle;
++import anyparse.check.common.control.BranchedArray.ArrayJoin;
+ import anyparse.check.scan.IfExpressionChain;
+ import anyparse.check.scan.PurityScan;
+ import anyparse.query.CanonicalEdit;
+ import anyparse.query.IndexScope;
++import anyparse.query.OracleProviders;
+ import anyparse.query.ParseGate;
+ import anyparse.query.SourceComments;
+ import anyparse.query.SymbolIndex;
+@@ -31,11 +36,16 @@ private typedef Seams = {
+ 
+ /** The per-file scan state: the parsed tree, its comment tokens, the resolved seams and the purity scan. */
+ private typedef Ctx = {
++
+ 	var root: QueryNode;
+ 	var source: String;
+ 	var comments: Array<{ from: Int, to: Int, isLine: Bool }>;
+ 	var seams: Seams;
+ 	var purity: () -> Null<PurityCtx>;
++
++	/** The conditionals between array literals of the file. */
++	var arrays: BranchedArray;
++
+ }
+ 
+ /** A matched chain's copied text: the surviving call split around its varying argument, and the (condition, value) pairs. */
+@@ -158,12 +168,23 @@ private typedef Match = {
+  * unify with each other. Not gated -- no type information is available here -- and a chain that
+  * genuinely cannot unify is caught by the compiler, or by the oracle when one is configured.
+  *
++ * ## Array literals
++ *
++ * A conditional value whose branches are array literals of one length differing in one element is the same question over
++ * another carrier: `c ? [a, x] : [a, y]` becomes `[a, c ? x : y]` (`BranchedArray`). A ternary stays a ternary, an
++ * if-expression an if-expression. The edit is safe where the position writes the type of the elements; elsewhere it is the
++ * risky arm, which the compiler oracle confirms and which is declined unless each differing element is known, from the
++ * compiler facts or as written, to have the one type.
++ *
+  * Needs `ifStatementKinds`, `exprStatementKind`, `blockStmtKind` and `callKind`; any unset makes
+  * the check a no-op. `ifExpressionKinds` is OPTIONAL -- unset, only the statement position is
+  * claimed. The purity context additionally needs a symbol index -- without one the check
+  * reports nothing rather than guessing.
+  */
+-@:nullSafety(Strict) final class JoinBranchCall extends RuleBase {
++@:nullSafety(Strict) final class JoinBranchCall extends RuleBase implements RiskyArm {
++
++	/** No argument index varies across the branches -- the branches are identical calls. */
++	public static inline final NO_VARYING: Int = -1;
+ 
+ 	/** The rule id, also the `rule` field of every violation it reports. */
+ 	private static inline final RULE_ID: String = 'join-branch-call';
+@@ -174,14 +195,18 @@ private typedef Match = {
+ 	/** A call node's `children[0]` is its callee; the arguments follow, so a call with one is 2 children. */
+ 	private static inline final CALLEE_INDEX: Int = 0;
+ 
+-	/** No argument index varies across the branches -- the branches are identical calls. */
+-	private static inline final NO_VARYING: Int = -1;
++	/** The finding for array literals in a position that writes the type of their elements. */
++	private static final ARRAY_MESSAGE: String =
++		'these branches are array literals differing in one element and can be one literal with the condition at that element';
++
++	/** The finding where nothing written types the elements: the risky arm's marker, since `fix` and `riskyArmFindings` split on it. */
++	private static final UNTYPED_ARRAY_MESSAGE: String = '$ARRAY_MESSAGE (the fix needs the compiler oracle)';
+ 
+ 	public function new() {
+ 		super(
+ 			RULE_ID,
+ 			'an if/else-if chain whose branches call the same function differing in one argument, collapsible to a single call with an '
+-			+ 'if-expression argument',
++			+ 'if-expression argument, or a conditional between array literals differing in one element, collapsible to one literal',
+ 			RuleCategory.Control
+ 		);
+ 	}
+@@ -195,18 +220,24 @@ private typedef Match = {
+ 			final ctx: Null<Ctx> = contextOf(plugin, entry.source, seams, symbols, entry.file);
+ 			if (ctx == null) continue;
+ 			walk(ctx.root, violations, entry.file, ctx);
++			for (join in ctx.arrays.all()) violations.push({
++				file: entry.file,
++				span: join.head.span,
++				rule: RULE_ID,
++				severity: Severity.Info,
++				message: join.typed ? ARRAY_MESSAGE : UNTYPED_ARRAY_MESSAGE
++			});
+ 		}
+ 		return violations;
+ 	}
+ 
+ 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+-		final seams: Null<Seams> = readSeams(plugin);
+-		if (seams == null || violations.length == 0) return [];
+-		final files: Array<{ file: String, source: String }> = [{ file: violations[0].file, source: source }];
+-		final ctx: Null<Ctx> = contextOf(plugin, source, seams, IndexScope.lazySymbolIndex(files, plugin, index), violations[0].file);
++		for (v in violations) if (isUntypedArray(v))
++			v.declineReason = 'nothing written types the elements, so the joined literal needs the compiler oracle to confirm it compiles';
++		final ctx: Null<Ctx> = fixContextOf(source, violations, plugin, index);
+ 		if (ctx == null) return [];
+ 		final edits: Array<{ span: Span, text: String }> = CheckScan.applyBySpan(
+-			plugin, source, violations, [ for (kind in seams.byKind.keys()) kind ], (node, span) -> {
++			plugin, source, violations, [ for (kind in ctx.seams.byKind.keys()) kind ], (node, span) -> {
+ 				final pos: Null<IfPosition> = positionOf(node, ctx.seams);
+ 				// The index was built from `byKind`'s own keys, so every node reaching here has one.
+ 				if (pos == null) throw new Exception('join-branch-call: no claimed position for indexed kind ${node.kind}');
+@@ -214,12 +245,36 @@ private typedef Match = {
+ 				return m == null ? null : { span: span, text: buildText(m, pos) };
+ 			}
+ 		);
+-		return CanonicalEdit.dropContainedEdits(edits);
++		return CanonicalEdit.dropContainedEdits(edits.concat(arrayEdits(violations.filter(v -> !isUntypedArray(v)), ctx)));
++	}
++
++	public function riskyArmFindings(violations: Array<Violation>): Array<Violation> {
++		return violations.filter(isUntypedArray);
++	}
++
++	/** The joins of literals nothing written types, applied only where the compiler oracle confirms they compile. */
++	public function riskyFix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
++		final ctx: Null<Ctx> = fixContextOf(source, violations, plugin, index);
++		if (ctx == null) return [];
++		final facts: Null<FactsOracle> = OracleProviders.of(plugin).factsForFixRun(plugin, violations[0].file, source);
++		return CanonicalEdit.dropContainedEdits(arrayEdits(violations, ctx, facts));
++	}
++
++	public function riskyCrossFileFindings(violations: Array<Violation>): Array<Violation> {
++		return [];
++	}
++
++	public function riskyCrossFileFix(
++		files: Array<{ file: String, source: String }>, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex
++	): Array<RiskyCrossFileEdit> {
++		return [];
+ 	}
+ 
+ 	/**
+ 	 * Whether THIS rule claims the value-position chain headed by `head` -- its branches are the
+-	 * same call differing in exactly one argument, so it will emit the single-call form.
++	 * same call differing in exactly one argument, so it will emit the single-call form, or array literals
++	 * differing in one element whose type the position writes, so it will emit the one literal. A join
++	 * nothing written types is not claimed: it may be declined, and the site is then the caller's.
+ 	 *
+ 	 * `prefer-ternary-expression` asks before rewriting a 2-branch if-EXPRESSION, because both rules
+ 	 * match that span and only one edit survives: `Cli.computeFileLintEdits` keeps whichever check
+@@ -244,7 +299,30 @@ private typedef Match = {
+ 		if (seams == null) return false;
+ 		final pos: Null<IfPosition> = positionOf(head, seams);
+ 		if (pos == null || pos.statement) return false;
+-		return match(head, ctxOn(plugin, source, root, comments, seams, symbols, file), pos) != null;
++		final ctx: Ctx = ctxOn(plugin, source, root, comments, seams, symbols, file);
++		return match(head, ctx, pos) != null || ctx.arrays.at(head)?.typed == true;
++	}
++
++	/**
++	 * The one answer to "do the branches of a conditional differ in one place": the ONE child index from `from` on whose
++	 * source text differs across `branches`, nodes of one child count, or `NO_VARYING` when none does or several do (not
++	 * expressible as one conditional). A call's callee is compared separately by the caller, so its scan starts past it.
++	 */
++	public static function varyingIndex(branches: Array<QueryNode>, from: Int, source: String): Int {
++		final first: QueryNode = branches[0];
++		var varying: Int = NO_VARYING;
++		for (i in from ... first.children.length) if (!branches.foreach(b ->
++			IfExpressionChain.sameSource(first.children[i], b.children[i], source)
++		)) {
++			if (varying != NO_VARYING) return NO_VARYING;
++			varying = i;
++		}
++		return varying;
++	}
++
++	/** Whether `v` is a finding of the risky arm: a join of array literals nothing written types. */
++	private static inline function isUntypedArray(v: Violation): Bool {
++		return v.message == UNTYPED_ARRAY_MESSAGE;
+ 	}
+ 
+ 	/** The source text of `span`. */
+@@ -308,28 +386,29 @@ private typedef Match = {
+ 	/**
+ 	 * The same context over an ALREADY-parsed tree and comment list. `claims` answers for a foreign
+ 	 * check mid-walk, where re-parsing the file per candidate would be quadratic -- so the two entry
+-	 * points share ONE context builder rather than one of them growing a second lazy-purity closure
+-	 * that could drift from this one.
++	 * points share ONE context builder, and its two readers one lazy purity scan.
+ 	 */
+ 	private static function ctxOn(
+ 		plugin: GrammarPlugin, source: String, root: QueryNode, comments: Array<{ from: Int, to: Int, isLine: Bool }>, seams: Seams,
+ 		symbols: () -> Null<SymbolIndex>, file: String
+ 	): Ctx {
+-		var purity: Null<PurityCtx> = null;
+-		var built: Bool = false;
++		final purity: () -> Null<PurityCtx> = PurityScan.lazyContextOf(plugin, source, root, symbols, file);
+ 		return {
+ 			root: root,
+ 			source: source,
+ 			comments: comments,
+ 			seams: seams,
+-			purity: () -> {
+-				if (!built) {
+-					built = true;
+-					final index: Null<SymbolIndex> = symbols();
+-					purity = index == null ? null : PurityScan.contextOf(plugin, source, root, index, file);
+-				}
+-				return purity;
+-			}
++			purity: purity,
++			arrays: new BranchedArray({
++				plugin: plugin,
++				file: file,
++				source: source,
++				root: root,
++				comments: comments,
++				blockStmtKind: seams.blockStmtKind,
++				symbols: symbols,
++				purity: purity
++			})
+ 		};
+ 	}
+ 
+@@ -373,7 +452,7 @@ private typedef Match = {
+ 		final first: QueryNode = calls[0];
+ 		for (c in calls) if (c.children.length != first.children.length) return null;
+ 		for (c in calls) if (!IfExpressionChain.sameSource(first.children[CALLEE_INDEX], c.children[CALLEE_INDEX], ctx.source)) return null;
+-		final varying: Int = varyingIndex(calls, ctx.source);
++		final varying: Int = varyingIndex(calls, CALLEE_INDEX + 1, ctx.source);
+ 		if (varying == NO_VARYING) return null;
+ 		final purity: Null<PurityCtx> = ctx.purity();
+ 		if (purity == null) return null;
+@@ -395,27 +474,6 @@ private typedef Match = {
+ 		return inner.kind != s.exprStmtKind || inner.children.length != 1 ? null : callWithArguments(inner.children[0], s);
+ 	}
+ 
+-	/**
+-	 * The ONE argument index whose source text differs across `calls`, or `NO_VARYING` when none
+-	 * does (identical calls) or several do (not expressible as one if-expression). The callee is
+-	 * compared separately by the caller, so the scan starts past it.
+-	 */
+-	private static function varyingIndex(calls: Array<QueryNode>, source: String): Int {
+-		final first: QueryNode = calls[0];
+-		var varying: Int = NO_VARYING;
+-		for (i in CALLEE_INDEX + 1...first.children.length) {
+-			var same: Bool = true;
+-			for (c in calls) if (!IfExpressionChain.sameSource(first.children[i], c.children[i], source)) {
+-				same = false;
+-				break;
+-			}
+-			if (same) continue;
+-			if (varying != NO_VARYING) return NO_VARYING;
+-			varying = i;
+-		}
+-		return varying;
+-	}
+-
+ 	/** Whether the parts hoisted out of the branches -- the callee and every argument but `varying` -- are pure. */
+ 	private static function hoistedPure(call: QueryNode, varying: Int, purity: PurityCtx): Bool {
+ 		for (i in 0...call.children.length) if (i != varying && !PurityScan.isPure(call.children[i], purity)) return false;
+@@ -467,4 +525,36 @@ private typedef Match = {
+ 		return '${m.prefix}${IfExpressionChain.buildValue(m.pairs, m.terminal)}${m.suffix}$terminator';
+ 	}
+ 
++	/** The scan context of the one file `violations` lie in, or null when there is nothing to fix in it. */
++	private static function fixContextOf(
++		source: String, violations: Array<Violation>, plugin: GrammarPlugin, index: Null<SymbolIndex>
++	): Null<Ctx> {
++		final seams: Null<Seams> = readSeams(plugin);
++		if (seams == null || violations.length == 0) return null;
++		final file: String = violations[0].file;
++		final symbols: () -> Null<SymbolIndex> = IndexScope.lazySymbolIndex([{ file: file, source: source }], plugin, index);
++		return contextOf(plugin, source, seams, symbols, file);
++	}
++
++	/**
++	 * The joins of the array literals among `violations`. One whose elements `facts` gives two types is declined, the finding
++	 * carrying the reason.
++	 */
++	private static function arrayEdits(violations: Array<Violation>, ctx: Ctx, ?facts: FactsOracle): Array<FixEdit> {
++		final arrays: BranchedArray = ctx.arrays;
++		final byKey: Map<String, ArrayJoin> = [];
++		for (join in arrays.all()) {
++			final span: Null<Span> = join.head.span;
++			if (span != null) byKey[IfExpressionChain.spanKey(span)] = join;
++		}
++		return RunScan.spanEdits(violations, (v, span) -> {
++			final join: Null<ArrayJoin> = byKey[IfExpressionChain.spanKey(span)];
++			if (join == null) return null;
++			final conflict: Null<String> = join.typed ? null : arrays.conflict(join, facts);
++			if (conflict == null) return arrays.edit(join);
++			v.declineReason = conflict;
++			return null;
++		});
++	}
++
+ }
+diff --git a/src/anyparse/check/common/expressions/JoinOverrideChain.hx b/src/anyparse/check/common/expressions/JoinOverrideChain.hx
+index b04998b42..8de7b7581 100644
+--- a/src/anyparse/check/common/expressions/JoinOverrideChain.hx
++++ b/src/anyparse/check/common/expressions/JoinOverrideChain.hx
+@@ -146,8 +146,8 @@ typedef Grown = { var unit: UnitValue; var leafCount: Int; var span: Span; }
+ 	public function fix(source: String, violations: Array<Violation>, plugin: GrammarPlugin, ?index: SymbolIndex): Array<FixEdit> {
+ 		final seams: Null<Seams> = readSeams(plugin);
+ 		if (seams == null || violations.length == 0) return [];
+-		final files: Array<{ file: String, source: String }> = [{ file: violations[0].file, source: source }];
+-		final resolvedIndex: SymbolIndex = IndexScope.projectScopeIndex(plugin, index) ?? IndexScope.over(files, plugin);
++		final resolvedIndex: SymbolIndex = IndexScope.projectScopeIndex(plugin, index)
++			?? IndexScope.over([{ file: violations[0].file, source: source }], plugin);
+ 		final byKey: Map<String, Match> = [];
+ 		for (m in matches(source, plugin, seams, resolvedIndex, violations[0].file)) byKey['${m.declSpan.from}:${m.declSpan.to}'] = m;
+ 		return CanonicalEdit.dropContainedEdits(
+diff --git a/src/anyparse/check/scan/ElementFit.hx b/src/anyparse/check/scan/ElementFit.hx
+index 440e77a3d..1013776c5 100644
+--- a/src/anyparse/check/scan/ElementFit.hx
++++ b/src/anyparse/check/scan/ElementFit.hx
+@@ -91,6 +91,29 @@ private enum ElementExpectation {
+ 		}
+ 	}
+ 
++	/**
++	 * Whether the position of the array literal `literal` writes the type its elements take. Two literals of that position then hold
++	 * elements of one type, and so does a literal whose element chooses between theirs. A type naming a type parameter the call
++	 * around the literal infers is not written: the elements themselves decide it.
++	 */
++	public function writesElement(literal: QueryNode): Bool {
++		final expected: Null<Located> = _binder.expectedTypeOf(literal);
++		return expected != null && switch elementOf(expected) {
++			case Element(type): !isInferred(type);
++			case _: false;
++		}
++	}
++
++	/** Whether `type` names, at any depth, a type parameter the call it is an argument's type of infers, or cannot be read. */
++	private function isInferred(type: Located): Bool {
++		return _binder._index.typeSyntax(type.text)?.descendants().exists(part -> switch part.shape {
++			case Nominal(path, _):
++				final bound: Null<Located> = type.bindings?.get(path);
++				bound == null ? type.inferred?.contains(path) == true : isInferred(bound);
++			case _: false;
++		}) != false;
++	}
++
+ 	/** The element an array literal takes from the type `written`, a nullable wrapper around it peeled. */
+ 	private function elementOf(written: Located): ElementExpectation {
+ 		final bound: Located = WrittenTypeIdentity.boundOf(written);
+diff --git a/src/anyparse/check/scan/IfExpressionChain.hx b/src/anyparse/check/scan/IfExpressionChain.hx
+index 6fc19314c..c32941079 100644
+--- a/src/anyparse/check/scan/IfExpressionChain.hx
++++ b/src/anyparse/check/scan/IfExpressionChain.hx
+@@ -152,6 +152,11 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
+ 		return '${span.from}:${span.to}';
+ 	}
+ 
++	/** Whether `source[from…to)` breaks a line — the one line-boundary question the carry asks. */
++	public static inline function crossesLine(source: String, from: Int, to: Int): Bool {
++		return source.substring(from, to).indexOf('\n') >= 0;
++	}
++
+ 	/**
+ 	 * Recognise the chain rooted at `head`: follow the else-nesting (`children[2]` being
+ 	 * another `if`) to the terminal plain `else`, collecting each branch's single
+@@ -572,11 +577,6 @@ typedef TernaryTail = { var pairs: Array<{ cond: QueryNode, value: QueryNode }>;
+ 		return new Span(span.from, end);
+ 	}
+ 
+-	/** Whether `source[from…to)` breaks a line — the one line-boundary question the carry asks. */
+-	private static inline function crossesLine(source: String, from: Int, to: Int): Bool {
+-		return source.substring(from, to).indexOf('\n') >= 0;
+-	}
+-
+ 	/** Whether `source[at]` is whitespace — the trivia `tokenSpan` walks back over. */
+ 	private static inline function isTrailingSpace(source: String, at: Int): Bool {
+ 		final c: Int = source.fastCodeAt(at);
+diff --git a/src/anyparse/check/scan/OperandBinder.hx b/src/anyparse/check/scan/OperandBinder.hx
+index f37a1a89d..dca5cbd3c 100644
+--- a/src/anyparse/check/scan/OperandBinder.hx
++++ b/src/anyparse/check/scan/OperandBinder.hx
+@@ -18,7 +18,8 @@ using anyparse.util.Groups;
+ 
+ /**
+  * A type and where it is written: at `at` of the binder's file, or — `host` set — of the file declaring a callee, whose
+- * type parameters in scope there `host` names; a type parameter `bindings` holds is the type the call binds it to.
++ * type parameters in scope there `host` names; a type parameter `bindings` holds is the type the call binds it to, and one
++ * only `inferred` holds is written nowhere: the compiler infers it from what is passed.
+  */
+ typedef Located = {
+ 
+@@ -31,6 +32,9 @@ typedef Located = {
+ 	@:optional
+ 	final bindings: Map<String, Located>;
+ 
++	@:optional
++	final inferred: Array<String>;
++
+ }
+ 
+ /** The file of the index a type is written in, and the type parameters in scope where it is. */
+@@ -38,8 +42,8 @@ typedef WrittenHost = { final file: FileInfo; final params: Array<String>; }
+ 
+ /**
+  * The parameter list a call selects (`OperandBinder.calleeParams`): where it is written (`at` of the binder's file, or of
+- * `host`'s), the type parameters the call binds there, and how many parameters come before the first argument's (a static
+- * extension's receiver).
++ * `host`'s), the type parameters the call binds there and the `inferred` ones it leaves to the arguments unbound, and how many
++ * parameters come before the first argument's (a static extension's receiver).
+  */
+ typedef CalleeParams = {
+ 	final params: DeclaredParams;
+@@ -47,6 +51,7 @@ typedef CalleeParams = {
+ 	final host: Null<WrittenHost>;
+ 	final shift: Int;
+ 	final bindings: Map<String, Located>;
++	final inferred: Array<String>;
+ }
+ 
+ /**
+@@ -113,12 +118,7 @@ typedef CalleeParams = {
+ 		element: (_, _) -> null,
+ 		field: (outer, name, b) -> b.anonField(outer, name),
+ 		read: (written, b) -> b._index.typeSyntax(written.text),
+-		part: (of, text, _) -> {
+-			text: text,
+-			at: of.at,
+-			host: of.host,
+-			bindings: of.bindings
+-		}
++		part: (of, text, _) -> WrittenTypeIdentity.partOf(of, text)
+ 	};
+ 
+ 	/** The binding offsets whose unannotated type the walk is reading right now (`TypingHost.reading`). */
+@@ -381,7 +381,7 @@ typedef CalleeParams = {
+ 	 * 4.3.7 tries the lambda against it first), and for a callee `calleeParams` does not read.
+ 	 */
+ 	private function argumentType(call: QueryNode, at: Int): Null<Located> {
+-		final callee: Null<CalleeParams> = OperandCallees.calleeParams(this, call);
++		final callee: Null<CalleeParams> = OperandCallees.calleeParams(this, call, at);
+ 		if (callee == null) return null;
+ 		final params: DeclaredParams = callee.params;
+ 		final index: Int = at + callee.shift;
+@@ -392,7 +392,8 @@ typedef CalleeParams = {
+ 			text: written,
+ 			at: callee.at,
+ 			host: callee.host,
+-			bindings: callee.bindings
++			bindings: callee.bindings,
++			inferred: callee.inferred
+ 		};
+ 	}
+ 
+@@ -413,12 +414,7 @@ typedef CalleeParams = {
+ 	private function anonField(outer: Located, name: String): Null<Located> {
+ 		final peeled: String = NominalTypes.unwrapNullable(outer.text.trim(), _wrappers, _index.typeSyntax);
+ 		final written: Null<String> = CallGraphNames.anonFieldTypeSource(_index.typeSyntax(peeled), name);
+-		return written == null ? null : {
+-			text: written,
+-			at: outer.at,
+-			host: outer.host,
+-			bindings: outer.bindings
+-		};
++		return written == null ? null : WrittenTypeIdentity.partOf(outer, written);
+ 	}
+ 
+ 	/**
+diff --git a/src/anyparse/check/scan/OperandCallees.hx b/src/anyparse/check/scan/OperandCallees.hx
+index 71deeb2fb..f37b89717 100644
+--- a/src/anyparse/check/scan/OperandCallees.hx
++++ b/src/anyparse/check/scan/OperandCallees.hx
+@@ -25,19 +25,19 @@ import anyparse.query.TypeSyntax;
+ 
+ 	/**
+ 	 * The parameter list the call or construction `call` selects, where it is declared, with the type parameters the call
+-	 * binds there — for a callee of ONE signature (no `@:overload`, no macro, no `#if` twin): a bare call to a member of this
+-	 * file, to a local function, or to a member the enclosing type inherits; `recv.m(…)` on a receiver of one declaration —
+-	 * a static off a type name, an instance member off a value, a static extension the file's `using`s supply —; `new T(…)`.
+-	 * Null for every other callee.
++	 * binds there before its argument `at` is typed — for a callee of ONE signature (no `@:overload`, no macro, no `#if` twin):
++	 * a bare call to a member of this file, to a local function, or to a member the enclosing type inherits; `recv.m(…)` on a
++	 * receiver of one declaration — a static off a type name, an instance member off a value, a static extension the file's
++	 * `using`s supply —; `new T(…)`. Null for every other callee.
+ 	 */
+-	public static function calleeParams(binder: OperandBinder, call: QueryNode): Null<CalleeParams> {
++	public static function calleeParams(binder: OperandBinder, call: QueryNode, at: Int): Null<CalleeParams> {
+ 		if (call.kind == binder._shape.newExprKind) return constructionParams(binder, call);
+ 		if (call.kind != binder._shape.callKind || call.children.length == 0) return null;
+ 		final callee: QueryNode = call.children[0];
+ 		if (binder._identKinds.contains(callee.kind)) return bareCallParams(binder, callee, call.children.slice(1));
+ 		final name: Null<String> = callee.name;
+ 		return name == null || callee.kind != binder._shape.fieldAccessKind || callee.children.length != 1
+-			? null : memberCallParams(binder, callee.children[0], name, call);
++			? null : memberCallParams(binder, callee.children[0], name, call, at);
+ 	}
+ 
+ 	/** Whether `a` and `b` are the one declaration: the same file, the same type at the same offset. */
+@@ -90,7 +90,8 @@ import anyparse.query.TypeSyntax;
+ 		final file: FileInfo = fi;
+ 		final type: TypeDeclInfo = owner;
+ 		final host: ResolvedType = { file: file, type: type };
+-		return memberParams(binder, { members: [m], host: host }, [], 0, [], args);
++		final declared: HostedMembers = { members: [m], host: host };
++		return memberParams(binder, declared, ownTypeBindings(declared), 0, [], args);
+ 	}
+ 
+ 	/** The parameters the function `fn` of this file writes, at its declaration, so its type parameters are in scope there. */
+@@ -101,18 +102,19 @@ import anyparse.query.TypeSyntax;
+ 			at: from,
+ 			host: null,
+ 			shift: 0,
+-			bindings: []
++			bindings: [],
++			inferred: binder._declared.ownTypeParamsOf(from)
+ 		};
+ 	}
+ 
+ 	/**
+ 	 * `recv.m(…)` on a receiver of one declaration: its member `m` — a static off a type name (its own type parameters bound by
+-	 * the arguments, `methodBindings`), an instance member off a value (the receiver's written type arguments bound to its
+-	 * type's, `ownerBindings`) — or, where the declaration's closure provably declares no `m`, the static extension the
+-	 * file's `using`s supply (`extensionParams`).
++	 * the arguments before the one at `at`, which the compiler types first, `methodBindings`), an instance member off a value (the
++	 * receiver's written type arguments bound to its type's, `ownerBindings`) — or, where the declaration's closure provably
++	 * declares no `m`, the static extension the file's `using`s supply (`extensionParams`).
+ 	 */
+ 	private static function memberCallParams(
+-		binder: OperandBinder, receiver: QueryNode, name: String, call: QueryNode
++		binder: OperandBinder, receiver: QueryNode, name: String, call: QueryNode, at: Int
+ 	): Null<CalleeParams> {
+ 		final value: Null<Array<ResolvedType>> = switch binder.tierOf(receiver) {
+ 			case Bound(decls): decls;
+@@ -128,8 +130,8 @@ import anyparse.query.TypeSyntax;
+ 		if (declared == null || declared.members.exists(m -> m.isStatic != onType)) return null;
+ 		final args: Array<QueryNode> = call.children.slice(1);
+ 		return onType
+-			? memberParams(binder, declared, [], 0, methodBindings(binder, declared, args), args)
+-			: memberParams(binder, declared, ownerBindings(binder, receiver, owner, declared.host), 0, [], args);
++			? memberParams(binder, declared, [], 0, methodBindings(binder, declared, args.slice(0, at)), args)
++			: memberParams(binder, declared, ownerBindings(binder, receiver, owner, declared), 0, [], args);
+ 	}
+ 
+ 	/**
+@@ -180,6 +182,7 @@ import anyparse.query.TypeSyntax;
+ 		if (m.hasOverloadMeta && signature == null) return null;
+ 		final written: Null<CallSignature> = signature == m.signatures[0] ? null : signature;
+ 		final typeParams: Array<String> = written == null ? m.typeParamNames : written.typeParamNames;
++		final ofType: Array<String> = host.type.typeParamNames;
+ 		final kept: Map<String, Located> = [ for (k => v in bindings) if (!typeParams.contains(k)) k => v ];
+ 		if (written == null) for (k => v in own) kept[k] = v;
+ 		return {
+@@ -187,9 +190,10 @@ import anyparse.query.TypeSyntax;
+ 				? { params: m.paramTypeSources, skippableFrom: m.paramSkippableFrom, rest: m.paramRest }
+ 				: declaredParamsOf(written),
+ 			at: written == null ? m.declFrom : written.at,
+-			host: host.file.file == binder._file ? null : { file: host.file, params: host.type.typeParamNames.concat(typeParams) },
++			host: host.file.file == binder._file ? null : { file: host.file, params: ofType.concat(typeParams) },
+ 			shift: shift,
+-			bindings: kept
++			bindings: kept,
++			inferred: typeParams.concat(ofType)
+ 		};
+ 	}
+ 
+@@ -224,17 +228,23 @@ import anyparse.query.TypeSyntax;
+ 
+ 	/**
+ 	 * The type arguments the receiver `receiver` is written with — a binding this file declares with an annotation naming as
+-	 * many as `owner` has parameters — bound to `owner`'s parameters, when `host`, the type declaring the member called, is
+-	 * `owner` itself: what a supertype's parameters are is what `owner` extends it with, which this does not follow.
++	 * many as `owner` has parameters, or the instance itself, whose type's parameters stand for themselves (`ownTypeBindings`) —
++	 * bound to `owner`'s parameters, when the type declaring the member called, `declared`, is `owner` itself: what a
++	 * supertype's parameters are is what `owner` extends it with, which this does not follow.
+ 	 */
+ 	private static function ownerBindings(
+-		binder: OperandBinder, receiver: QueryNode, owner: ResolvedType, host: ResolvedType
++		binder: OperandBinder, receiver: QueryNode, owner: ResolvedType, declared: HostedMembers
+ 	): Map<String, Located> {
++		if (!sameDeclaration(owner, declared.host)) return [];
++		final span: Null<Span> = receiver.span;
++		final around: Null<ResolvedType> = span == null || receiver.name != binder._shape.selfReferenceText
++			? null : binder.enclosingDeclaration(span);
++		if (around != null && sameDeclaration(around, owner)) return ownTypeBindings(declared);
+ 		final written: Null<Located> = writtenSourceOf(binder, receiver);
+ 		final args: Null<Array<String>> = written == null
+ 			? null
+ 			: binder._index.typeSyntax(NominalTypes.unwrapNullable(written.text.trim(), binder._wrappers, binder._index.typeSyntax))?.argumentTexts();
+-		return written == null || args == null || !sameDeclaration(owner, host) ? [] : bindAll(owner.type.typeParamNames, args, written.at);
++		return written == null || args == null ? [] : bindAll(owner.type.typeParamNames, args, written.at);
+ 	}
+ 
+ 	/**
+@@ -323,6 +333,12 @@ import anyparse.query.TypeSyntax;
+ 		return binder.annotationOf(from);
+ 	}
+ 
++	/** The parameters of the type declaring `declared` bound to themselves: a call on the instance itself is in their scope. */
++	private static function ownTypeBindings(declared: HostedMembers): Map<String, Located> {
++		final names: Array<String> = declared.host.type.typeParamNames;
++		return bindAll(names, names, declared.members[0].declFrom);
++	}
++
+ 	/** `names[i]` bound to `args[i]`, written in this file at `at`; empty when the counts differ. */
+ 	private static function bindAll(names: Array<String>, args: Array<String>, at: Int): Map<String, Located> {
+ 		final out: Map<String, Located> = [];
+diff --git a/src/anyparse/check/scan/WrittenTypeIdentity.hx b/src/anyparse/check/scan/WrittenTypeIdentity.hx
+index 6cfec5715..f4df8acea 100644
+--- a/src/anyparse/check/scan/WrittenTypeIdentity.hx
++++ b/src/anyparse/check/scan/WrittenTypeIdentity.hx
+@@ -112,7 +112,8 @@ import anyparse.query.TypeSyntax;
+ 			text: text,
+ 			at: of.at,
+ 			host: of.host,
+-			bindings: of.bindings
++			bindings: of.bindings,
++			inferred: of.inferred
+ 		};
+ 	}
+ 
+diff --git a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+index d3344b1f2..44de32d76 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+@@ -1361,6 +1361,7 @@ import anyparse.query.GrammarPlugin.RefShape;
+ 		table.assertFalseCalls = ['Assert.isFalse'];
+ 		table.mapExistsMethods = ['exists'];
+ 		table.mapLiteralEntryKind = 'Arrow';
++		table.spreadKind = 'Spread';
+ 		table.finalClassMetaName = '@:final';
+ 		// `@:generic` expands its class per type parameter, so there is no single class to hold a
+ 		// static — Haxe rejects one with "A generic class can't have static fields" (verified 4.3.7).
+diff --git a/src/anyparse/macro/WriterPolicyLowering.hx b/src/anyparse/macro/WriterPolicyLowering.hx
+index 58e5ae383..3e1f0dd09 100644
+--- a/src/anyparse/macro/WriterPolicyLowering.hx
++++ b/src/anyparse/macro/WriterPolicyLowering.hx
+@@ -403,10 +403,11 @@ using anyparse.macro.MetaInspect;
+ 	 * `@:fmt(accessBrackets)` flag name differs from the two opt fields).
+ 	 */
+ 	private static function policyInsideSpace(optFieldName: String, isClose: Bool): Expr {
+-		return buildPolicySwitch(['anyparse', 'format', 'WhitespacePolicy'], optFieldAccess(optFieldName), [{
+-			values: isClose ? ['Before', 'Both'] : ['After', 'Both'],
+-			expr: macro _dt(' ')
+-		}], macro _de());
++		return buildPolicySwitch(
++			['anyparse', 'format', 'WhitespacePolicy'], optFieldAccess(optFieldName),
++			[{ values: [isClose ? 'Before' : 'After', 'Both'], expr: macro _dt(' ') }],
++			macro _de()
++		);
+ 	}
+ 
+ 	/**
+diff --git a/src/anyparse/macro/WriterStarEmitLowering.hx b/src/anyparse/macro/WriterStarEmitLowering.hx
+index 92eda8971..423cef77a 100644
+--- a/src/anyparse/macro/WriterStarEmitLowering.hx
++++ b/src/anyparse/macro/WriterStarEmitLowering.hx
+@@ -1328,10 +1328,11 @@ final class WriterStarEmitLowering {
+ 			{ values: [macro 2], expr: comprField, guard: null }
+ 		];
+ 		final policyExpr: Expr = { expr: ESwitch(macro _abk, kindCases, arrayField), pos: Context.currentPos() };
+-		final spaceSwitch: Expr = buildPolicySwitch(['anyparse', 'format', 'WhitespacePolicy'], macro _abp, [{
+-			values: isClose ? ['Before', 'Both'] : ['After', 'Both'],
+-			expr: macro _dt(' ')
+-		}], macro _de());
++		final spaceSwitch: Expr = buildPolicySwitch(
++			['anyparse', 'format', 'WhitespacePolicy'], macro _abp,
++			[{ values: [isClose ? 'Before' : 'After', 'Both'], expr: macro _dt(' ') }],
++			macro _de()
++		);
+ 		// The classifier is the generated typed predicate of this build's
+ 		// AST family (`AstPreds.arrayBracketKind` plain, `AstPredsT.…`
+ 		// trivia — see `AstPredLowering.predClassParts`); a grammar that
+diff --git a/src/anyparse/query/DeclaredNullity.hx b/src/anyparse/query/DeclaredNullity.hx
+index 85a6866a6..9045f825f 100644
+--- a/src/anyparse/query/DeclaredNullity.hx
++++ b/src/anyparse/query/DeclaredNullity.hx
+@@ -186,6 +186,11 @@ enum abstract Nullity(Int) {
+ 		return readable ? owner : at;
+ 	}
+ 
++	/** The names of the type parameters the function starting at `from` declares itself, none for one that declares none. */
++	public function ownTypeParamsOf(from: Int): Array<String> {
++		return _typeParams[from] ?? [];
++	}
++
+ 	/**
+ 	 * The verdict on the written type `typeSource` as seen from `fromFile` with `typeParams` in scope.
+ 	 * `hops` counts the alias / abstract steps taken to reach it, which decides whether a basic value
+diff --git a/src/anyparse/query/GrammarPlugin.hx b/src/anyparse/query/GrammarPlugin.hx
+index d3104723a..2e07164b5 100644
+--- a/src/anyparse/query/GrammarPlugin.hx
++++ b/src/anyparse/query/GrammarPlugin.hx
+@@ -2245,6 +2245,12 @@ import anyparse.runtime.Span;
+ 	 */
+ 	public var mapLiteralEntryKind: Null<String>;
+ 
++	/**
++	 * The kind of a list entry that stands for SEVERAL values of another list (Haxe `Spread`, `...xs`): a rule that counts the
++	 * entries of a literal or pairs them by position leaves a list holding one alone. Optional; unset means the grammar has none.
++	 */
++	public var spreadKind: Null<String>;
++
+ 	/**
+ 	 * Field names that denote a collection's element count (`length`) — the
+ 	 * `magic-number` check exempts a numeric literal compared against such a
+diff --git a/test/testkit/arms/anyparse.check.common.control.json b/test/testkit/arms/anyparse.check.common.control.json
+index 3b52bd727..9da013825 100644
+--- a/test/testkit/arms/anyparse.check.common.control.json
++++ b/test/testkit/arms/anyparse.check.common.control.json
+@@ -2044,6 +2044,326 @@
+ 			"method": "hasConditionalRegion",
+ 			"force": "false",
+ 			"note": "a conditional-compilation region inside the de-nested run no longer refuses the inversion"
++		},
++		{
++			"name": "M-JBA-NEVER",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "all",
++			"force": "[]",
++			"note": "no conditional between array literals is reported or joined"
++		},
++		{
++			"name": "M-JBA-MANY-VALUED-NONE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "new",
++			"find": "_manyValuedKinds = manyValuedKindsOf(_shape);",
++			"replace": "_manyValuedKinds = [];",
++			"note": "every kind of element counts as one value"
++		},
++		{
++			"name": "M-JBA-ELSE-IF-ASKED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "all",
++			"find": "BranchChain.isElseIfLink(node, parent, ifKinds) ? null : at(node)",
++			"replace": "at(node)",
++			"note": "the tail of a chain is reported beside the chain that holds it"
++		},
++		{
++			"name": "M-JBA-LENGTHS",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "at",
++			"find": "l.children.length == size && ",
++			"replace": "",
++			"note": "literals of different lengths are joined, which drops the elements the first one has not got"
++		},
++		{
++			"name": "M-JBA-UNTYPED-AS-TYPED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "at",
++			"find": "expectedElements()?.writesElement(literals[0]) == true",
++			"replace": "true",
++			"note": "a position that writes no element type counts as one that does, so the join is made with no compiler behind it"
++		},
++		{
++			"name": "M-JBA-COMPREHENSION",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "manyValuedKindsOf",
++			"find": "(shape.iterationBindingKinds ?? []).concat(shape.doWhileLoopKinds ?? [])",
++			"replace": "(shape.doWhileLoopKinds ?? []).copy()",
++			"note": "a comprehension counts as one value, so the condition moves into its loop's place"
++		},
++		{
++			"name": "M-JBA-DO-WHILE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "manyValuedKindsOf",
++			"find": ".concat(shape.doWhileLoopKinds ?? [])",
++			"replace": ".copy()",
++			"note": "the do-while loop of a comprehension counts as one value"
++		},
++		{
++			"name": "M-JBA-MAP-ENTRY",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "manyValuedKindsOf",
++			"find": "shape.mapLiteralEntryKind, ",
++			"replace": "",
++			"note": "a map entry counts as one value, so an entry becomes a branch of a conditional, which does not compile"
++		},
++		{
++			"name": "M-JBA-SPREAD",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "manyValuedKindsOf",
++			"find": "shape.spreadKind, ",
++			"replace": "",
++			"note": "a spread counts as one value, so it becomes a branch of a conditional, which does not compile"
++		},
++		{
++			"name": "M-JBA-WHILE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "manyValuedKindsOf",
++			"find": ", shape.whileExprKind",
++			"replace": "",
++			"note": "the while loop of a comprehension counts as one value"
++		},
++		{
++			"name": "M-JBA-PARENS-KEPT",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "regionOf",
++			"find": "while (path[at - 1].kind == _shape.parenKind) at--;",
++			"replace": "",
++			"note": "the parentheses that held the conditional stay around the joined literal"
++		},
++		{
++			"name": "M-JBA-COMMENT",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "isPlainText",
++			"find": "!IfExpressionChain.droppedComment(region, [], _comments)",
++			"replace": "true",
++			"note": "a comment between or inside the literals is lost with the text the join drops"
++		},
++		{
++			"name": "M-JBA-DIRECTIVE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "isPlainText",
++			"find": "!TailScan.hasConditionalCompilation(TailScan.directivesOf(_source, _plugin), region.from, region.to)",
++			"replace": "true",
++			"note": "literals holding conditional compilation are compared and joined as plain text"
++		},
++		{
++			"name": "M-JBA-HOISTED-NEVER",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"force": "hoisted.length == 0",
++			"note": "only a literal whose first element differs is joined"
++		},
++		{
++			"name": "M-JBA-IMPURE-HOISTED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"find": "if (!hoisted.foreach(e -> PurityScan.isPure(e, ctx))) return false;",
++			"replace": "",
++			"note": "an element with side effects is evaluated before the condition instead of after it"
++		},
++		{
++			"name": "M-JBA-IMPURE-CONDITION",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"find": "PurityScan.isPure(c, ctx) && ",
++			"replace": "",
++			"note": "an element is read before a condition whose call may write it"
++		},
++		{
++			"name": "M-JBA-CONDITION-NAMES",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"find": " && !storageOf(c).exists(name -> read.contains(name))",
++			"replace": "",
++			"note": "an element the condition reads is moved before it"
++		},
++		{
++			"name": "M-JBA-CONSTANTS-READ",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"find": "read.length == 0 || ",
++			"replace": "",
++			"note": "an element that reads no storage is held back by a condition with side effects, which cannot touch it"
++		},
++		{
++			"name": "M-JBA-SELF-MEMBER",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "storageOf",
++			"find": "ofSelf || ",
++			"replace": "",
++			"note": "a member read off the instance itself is not the storage its bare name reads"
++		},
++		{
++			"name": "M-JBA-MULTILINE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "staysShort",
++			"find": "&& !IfExpressionChain.crossesLine(_source, span.from, span.to)",
++			"replace": "",
++			"note": "elements over several lines are packed into a conditional inside the literal"
++		},
++		{
++			"name": "M-JBA-ELSELESS",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "staysShort",
++			"find": "&& !IfExpressionChain.holdsElseLessConditional(value, _source, _shape)",
++			"replace": "",
++			"note": "an element ending in an else-less if takes the else of the conditional it is put in"
++		},
++		{
++			"name": "M-JBA-TYPES-IGNORED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "namesTwoTypes",
++			"force": "false",
++			"note": "elements written with two types are reported as joinable"
++		},
++		{
++			"name": "M-JBA-NULLABLE-AS-BARE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "isValueType",
++			"force": "false",
++			"note": "a nullable value type counts as the bare one, though a static target stores their arrays otherwise"
++		},
++		{
++			"name": "M-JBA-BRANCHED-NONE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "branchedElement",
++			"force": "null",
++			"note": "an if-expression between array literals is reported and never rewritten"
++		},
++		{
++			"name": "M-JBA-CONFLICT-NONE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "conflict",
++			"force": "null",
++			"note": "elements the compiler types apart are joined, as an array of Dynamic takes either"
++		},
++		{
++			"name": "M-JBA-CONFLICT-WRAPPER",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "stored",
++			"find": "isValueType(type) ? type : unwrapped(type)",
++			"replace": "type",
++			"note": "a nullable reference counts as another type than the bare one, so a null-narrowed element is declined"
++		},
++		{
++			"name": "M-JBC-TWO-VARY",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "varyingIndex",
++			"find": "if (varying != NO_VARYING) return NO_VARYING;",
++			"replace": "",
++			"note": "branches differing in two places are joined at the last one, which loses the other"
++		},
++		{
++			"name": "M-JBC-ARRAY-UNCLAIMED",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "claims",
++			"find": " || ctx.arrays.at(head)?.typed == true",
++			"replace": "",
++			"note": "the ternary rule rewrites an if-expression this rule joins, so one site gets two contradictory findings"
++		},
++		{
++			"name": "M-JBC-ARRAY-CLAIMS-UNTYPED",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "claims",
++			"find": "ctx.arrays.at(head)?.typed == true",
++			"replace": "ctx.arrays.at(head) != null",
++			"note": "a site this rule may have to decline is kept from the ternary rule"
++		},
++		{
++			"name": "M-JBC-ARRAY-DECLINE-SILENT",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "fix",
++			"find": "if (isUntypedArray(v))",
++			"replace": "if (false)",
++			"note": "an untyped site left to the compiler oracle says no reason"
++		},
++		{
++			"name": "M-JBC-ARRAY-FIX-UNTYPED",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "fix",
++			"find": "violations.filter(v -> !isUntypedArray(v))",
++			"replace": "violations",
++			"note": "an untyped site is rewritten with no compiler behind it"
++		},
++		{
++			"name": "M-JBC-ARRAY-RISKY-NONE",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "riskyFix",
++			"force": "[]",
++			"note": "an untyped site is never offered to the compiler oracle"
++		},
++		{
++			"name": "M-JBC-ARRAY-FACTS-UNASKED",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "riskyFix",
++			"find": "arrayEdits(violations, ctx, facts)",
++			"replace": "arrayEdits(violations, ctx)",
++			"note": "the rewrite is judged by the build alone, which lets an Int into an array of Dynamic"
++		},
++		{
++			"name": "M-JBC-ARRAY-DECLINE-ALL",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "fix",
++			"find": "if (isUntypedArray(v))",
++			"replace": "if (true)",
++			"note": "a finding the fix acts on is given the reason of one it leaves"
++		},
++		{
++			"name": "M-JBC-ARRAY-FIX-INDEX",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "fix",
++			"find": "fixContextOf(source, violations, plugin, index)",
++			"replace": "fixContextOf(source, violations, plugin, null)",
++			"note": "the fix reads its own file alone, so what the report proved of another file's type is unproved"
++		},
++		{
++			"name": "M-JBC-ARRAY-RISKY-INDEX",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "riskyFix",
++			"find": "fixContextOf(source, violations, plugin, index)",
++			"replace": "fixContextOf(source, violations, plugin, null)",
++			"note": "the risky fix reads its own file alone, so what the report proved of another file's type is unproved"
++		},
++		{
++			"name": "M-JBA-UNPROVEN-PURE",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "mayPrecede",
++			"find": "if (purity == null) return false;",
++			"replace": "if (purity == null) return true;",
++			"note": "with no index to read purity from, every shared element counts as pure"
++		},
++		{
++			"name": "M-JBA-CONFLICT-UNKNOWN",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "conflict",
++			"find": "if (types.contains(null))",
++			"replace": "if (false)",
++			"note": "an element of no known type is joined, so an Int may become a Dynamic with no reason given"
++		},
++		{
++			"name": "M-JBA-COMPILED-UNASKED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "compiledType",
++			"force": "null",
++			"note": "what the compiler typed is not read, so an element typed by nothing written is declined"
++		},
++		{
++			"name": "M-JBA-WRITTEN-UNASKED",
++			"type": "anyparse.check.common.control.BranchedArray",
++			"method": "conflict",
++			"find": "(written == null ? null : written(value))",
++			"replace": "null",
++			"note": "what is written types no element, so a literal or a local the facts hold no type of is declined"
++		},
++		{
++			"name": "M-JBC-ARRAY-TYPED-ASKED",
++			"type": "anyparse.check.common.control.JoinBranchCall",
++			"method": "arrayEdits",
++			"find": "join.typed ? null : ",
++			"replace": "",
++			"note": "a join whose position writes the element type is declined because its elements have two types alone"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.check.scan.json b/test/testkit/arms/anyparse.check.scan.json
+index 01c81a8d6..542407798 100644
+--- a/test/testkit/arms/anyparse.check.scan.json
++++ b/test/testkit/arms/anyparse.check.scan.json
+@@ -830,7 +830,7 @@
+ 			"name": "M-BINDER-CALLEE-MEMBER-OFF",
+ 			"type": "anyparse.check.scan.OperandCallees",
+ 			"method": "calleeParams",
+-			"find": ": memberCallParams(binder, callee.children[0], name, call);",
++			"find": ": memberCallParams(binder, callee.children[0], name, call, at);",
+ 			"replace": ": null;",
+ 			"note": "`recv.m(…)` selects no parameter list, so a lambda handed to a member of another file stays untyped"
+ 		},
+@@ -862,7 +862,7 @@
+ 			"name": "M-BINDER-OWNER-BINDINGS-OFF",
+ 			"type": "anyparse.check.scan.OperandCallees",
+ 			"method": "memberCallParams",
+-			"find": ": memberParams(binder, declared, ownerBindings(binder, receiver, owner, declared.host), 0, [], args);",
++			"find": ": memberParams(binder, declared, ownerBindings(binder, receiver, owner, declared), 0, [], args);",
+ 			"replace": ": memberParams(binder, declared, [], 0, [], args);",
+ 			"note": "the receiver's type arguments bind nothing, so `Box<Use>.each`'s `T` stays unbound"
+ 		},
+@@ -3194,6 +3194,108 @@
+ 			"find": "\n\t\t\t&& BranchChain.hasElse(link)",
+ 			"replace": "",
+ 			"note": "the last rung of a chain, which has no else, is refused"
++		},
++		{
++			"name": "M-ELEMENTFIT-NEVER-WRITTEN",
++			"type": "anyparse.check.scan.ElementFit",
++			"method": "writesElement",
++			"force": "false",
++			"note": "no position counts as writing the type of the elements, so every join waits for the compiler oracle"
++		},
++		{
++			"name": "M-CROSSES-LINE-INSIDE",
++			"type": "anyparse.check.scan.IfExpressionChain",
++			"method": "crossesLine",
++			"find": ">= 0",
++			"replace": "> 0",
++			"note": "a range that begins with a line break counts as one line"
++		},
++		{
++			"name": "M-ELEMENTFIT-INFERRED-WRITTEN",
++			"type": "anyparse.check.scan.ElementFit",
++			"method": "isInferred",
++			"force": "false",
++			"note": "a type parameter the call infers counts as written, so a join decides what it is inferred as"
++		},
++		{
++			"name": "M-ELEMENTFIT-BOUND-UNREAD",
++			"type": "anyparse.check.scan.ElementFit",
++			"method": "isInferred",
++			"find": ": isInferred(bound)",
++			"replace": ": false",
++			"note": "the element of an abstract counts as written though the call infers what the abstract is applied to"
++		},
++		{
++			"name": "M-CALLEES-NOTHING-INFERRED",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "memberParams",
++			"find": "inferred: typeParams.concat(ofType)",
++			"replace": "inferred: []",
++			"note": "a member leaves no type parameter to its arguments"
++		},
++		{
++			"name": "M-CALLEES-TYPE-PARAMS-WRITTEN",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "memberParams",
++			"find": "typeParams.concat(ofType)",
++			"replace": "typeParams",
++			"note": "a parameter of the type counts as written for a construction or a receiver that writes none"
++		},
++		{
++			"name": "M-ELEMENTFIT-BOUND-AS-INFERRED",
++			"type": "anyparse.check.scan.ElementFit",
++			"method": "isInferred",
++			"find": "bound == null ? type.inferred?.contains(path) == true : isInferred(bound)",
++			"replace": "type.inferred?.contains(path) == true",
++			"note": "a parameter the receiver or the construction writes counts as inferred"
++		},
++		{
++			"name": "M-CALLEES-SELF-UNBOUND",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "ownerBindings",
++			"find": "if (around != null && sameDeclaration(around, owner)) return ownTypeBindings(declared);",
++			"replace": "",
++			"note": "a call on the instance itself leaves the parameters of its type to the arguments"
++		},
++		{
++			"name": "M-CALLEES-SELF-ANY-TYPE",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "ownerBindings",
++			"find": " && sameDeclaration(around, owner)",
++			"replace": "",
++			"note": "the underlying value of an abstract is taken for the type the call stands in, whose parameters are others"
++		},
++		{
++			"name": "M-CALLEES-OWN-MEMBER-UNBOUND",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "ownMemberParams",
++			"find": "ownTypeBindings(declared)",
++			"replace": "[]",
++			"note": "a bare call to a member with signature overloads leaves the parameters of its type to the arguments"
++		},
++		{
++			"name": "M-CALLEES-LATER-ARGUMENT-BINDS",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "memberCallParams",
++			"find": "args.slice(0, at)",
++			"replace": "args",
++			"note": "an argument typed after the one asked for binds a type parameter for it"
++		},
++		{
++			"name": "M-CALLEES-SUPERTYPE-BOUND",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "ownerBindings",
++			"find": "if (!sameDeclaration(owner, declared.host)) return [];",
++			"replace": "",
++			"note": "the arguments a subtype is written with bind the parameters of the supertype that declares the member"
++		},
++		{
++			"name": "M-CALLEES-OWN-FILE-FOREIGN",
++			"type": "anyparse.check.scan.OperandCallees",
++			"method": "memberParams",
++			"find": "host.file.file == binder._file ? null : ",
++			"replace": "",
++			"note": "a member of this file is read as one of another, where a name nothing declares is never one type"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..27860915c 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -20602,6 +20602,13 @@
+ 			"find": "absolute.startsWith(here) ? absolute.substr(here.length) : absolute",
+ 			"replace": "absolute",
+ 			"note": "a file under the working directory is named by its absolute path, so a message spells it otherwise than the run that was handed it"
++		},
++		{
++			"name": "M-DECLAREDNULLITY-NO-OWN-PARAMS",
++			"type": "anyparse.query.DeclaredNullity",
++			"method": "ownTypeParamsOf",
++			"force": "[]",
++			"note": "a function of this file leaves none of its type parameters to the arguments"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/mutants/anyparse.check.common.control.json b/test/testkit/mutants/anyparse.check.common.control.json
+new file mode 100644
+index 000000000..28ce065e1
+--- /dev/null
++++ b/test/testkit/mutants/anyparse.check.common.control.json
+@@ -0,0 +1,15 @@
++{
++	"$comment": [
++		"Accepted mutant survivors of package anyparse.check.common.control. Written by dev mutant-accept; format and rules: docs/testing.md, Declared arms."
++	],
++	"mutants": [
++		{
++			"type": "anyparse.check.common.control.BranchedArray",
++			"member": "namesTwoTypes",
++			"operator": "return-true",
++			"site": "ReturnStmt:0",
++			"hash": "fe1a6fd52868a2f9e266ea98440d08cf",
++			"reason": "defensive: a resolver is missing only for a grammar without type information, and the one grammar that names an array literal and a conditional value supplies it"
++		}
++	]
++}
+diff --git a/test/unit/check/BuiltinFixClassCensusTest.hx b/test/unit/check/BuiltinFixClassCensusTest.hx
+index 5b6aefb4c..79e31bdab 100644
+--- a/test/unit/check/BuiltinFixClassCensusTest.hx
++++ b/test/unit/check/BuiltinFixClassCensusTest.hx
+@@ -152,6 +152,7 @@ class BuiltinFixClassCensusTest extends Test {
+ 	public function testTheseAreTheRiskyArmRules(): Void {
+ 		Assert.same([
+ 			'callback-out-param',
++			'join-branch-call',
+ 			'naming',
+ 			'prefer-final-class',
+ 			'redundant-lambda-wrapper',
+diff --git a/test/unit/check/common/control/JoinBranchArrayElementTest.hx b/test/unit/check/common/control/JoinBranchArrayElementTest.hx
+new file mode 100644
+index 000000000..2baefcf4b
+--- /dev/null
++++ b/test/unit/check/common/control/JoinBranchArrayElementTest.hx
+@@ -0,0 +1,493 @@
++package unit.check.common.control;
++
++import anyparse.check.Check.OracleType;
++import anyparse.check.Check.TypeOracle;
++import anyparse.check.Linter;
++import anyparse.check.common.control.BranchedArray;
++import anyparse.check.common.control.JoinBranchCall;
++import anyparse.check.common.control.PreferIfExpressionChain;
++import anyparse.check.common.nullsafety.PreferNullCoalescing;
++import anyparse.check.scan.IfExpressionChain;
++import anyparse.grammar.json.JValue;
++import anyparse.grammar.json.JValueTools;
++import anyparse.grammar.json.JValueWriter;
++import anyparse.grammar.json.JsonFormat;
++import anyparse.query.CachingGrammarPlugin;
++import anyparse.query.CanonicalEdit;
++import anyparse.query.CompilerFacts;
++import anyparse.query.EditJournal;
++import anyparse.query.SymbolIndex;
++
++/** What the risky arm made of a source, and the reason it gave for leaving it. */
++private typedef RiskyRun = { final fixed: String; final reason: Null<String>; };
++
++/** An oracle that types an expression by what its text is. */
++@:nullSafety(Strict) private class TextTypes implements TypeOracle {
++
++	private final _source: String;
++	private final _types: Map<String, String>;
++
++	public function new(source: String, types: Map<String, String>) {
++		_source = source;
++		_types = types;
++	}
++
++	public function localType(file: String, decl: Span, name: String, nameEnd: Int): OracleType {
++		return Declined('not asked here');
++	}
++
++	public function returnType(file: String, fn: Span, name: String, nameEnd: Int): OracleType {
++		return Declined('not asked here');
++	}
++
++	public function paramType(file: String, fn: Span, name: String, index: Int, param: String, nameEnd: Int): OracleType {
++		return Declined('not asked here');
++	}
++
++	public function fieldType(file: String, field: Span, name: String, nameEnd: Int): OracleType {
++		return Declined('not asked here');
++	}
++
++	public function expressionType(file: String, expr: Span): OracleType {
++		final type: Null<String> = _types[_source.substring(expr.from, expr.to)];
++		return type == null ? Declined('no type here') : Typed(type);
++	}
++
++}
++
++/**
++ * The array arm of `join-branch-call`: a conditional between array literals of one length that differ in one element is one
++ * literal with the condition at that element, where the join can change neither an evaluation nor the element type.
++ */
++@:nullSafety(Strict) class JoinBranchArrayElementTest extends Test {
++
++	private static final FILE: String = 'C.hx';
++	private static final TYPED: String = 'final r: Array<Int> = ';
++	private static final SITE: String = 'final r = c ? [p.one()] : [p.two()];';
++
++	@:pin('control')
++	@:killer('M-JBA-NEVER')
++	@:killer('M-ELEMENTFIT-NEVER-WRITTEN')
++	public function testTheConditionMovesToTheOnlyElement(): Void {
++		joins('c ? [a] : [b]', '[c ? a : b]');
++		joins('c\n\t\t\t? [a]\n\t\t\t: [b]', '[c ? a : b]');
++		stays('this.h([a], [b])');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-HOISTED-NEVER')
++	public function testTheElementsTheBranchesShareAreWrittenOnce(): Void {
++		joins('c ? [a, x] : [a, b]', '[a, c ? x : b]');
++		joins('c ? [a, x, 7] : [a, b, 7]', '[a, c ? x : b, 7]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-BRANCHED-NONE')
++	@:killer('M-JBA-ELSE-IF-ASKED')
++	public function testAnIfExpressionKeepsItsFormAroundTheElement(): Void {
++		joins('if (c) [a] else [b]', '[if (c) a else b]');
++		joins('if (c) [1, a] else if (d) [1, b] else [1, x]', '[1, if (c) a else if (d) b else x]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-PARENS-KEPT')
++	public function testTheParenthesesOfTheConditionalGo(): Void {
++		joins('(c ? [a] : [b])', '[c ? a : b]');
++		joins('((c ? [a] : [b]))', '[c ? a : b]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-COMPREHENSION')
++	@:killer('M-JBA-MANY-VALUED-NONE')
++	public function testAComprehensionStays(): Void {
++		stays('c ? [for (i in xs) i] : [for (i in xs) i + 1]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-WHILE')
++	@:killer('M-JBA-DO-WHILE')
++	public function testAComprehensionOfAConditionLoopStays(): Void {
++		stays('c ? [while (d) a] : [while (d) b]');
++		stays('c ? [do a while (d)] : [do b while (d)]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-SPREAD')
++	public function testASpreadStays(): Void {
++		stays('c ? [...xs] : [...ys]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-MAP-ENTRY')
++	public function testAMapLiteralStays(): Void {
++		staysIn('final r: Map<Int, Int> = c ? [1 => a] : [1 => b];');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-LENGTHS')
++	public function testLiteralsOfDifferentLengthsStay(): Void {
++		stays('c ? [a] : [b, x]');
++		stays('c ? [] : [a]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBC-TWO-VARY')
++	public function testTwoDifferingElementsStay(): Void {
++		stays('c ? [a, b] : [b, a]');
++		stays('c ? [a] : [a]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-COMMENT')
++	public function testACommentStaysWithItsLiteral(): Void {
++		stays('c ? [a /* first */] : [b]');
++		stays('c ? [a] /* or */ : [b]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-DIRECTIVE')
++	public function testConditionalCompilationStays(): Void {
++		stays('c ? [a #if js + 1 #end] : [b]');
++	}
++
++	/** The elements before the differing one come before the condition once joined. */
++	@:pin('control')
++	@:killer('M-JBA-IMPURE-HOISTED')
++	public function testASharedElementWithSideEffectsStaysAfterTheCondition(): Void {
++		stays('c ? [g(), a] : [g(), b]');
++		joins('c ? [a, g()] : [b, g()]', '[c ? a : b, g()]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-IMPURE-CONDITION')
++	@:killer('M-JBA-CONSTANTS-READ')
++	public function testASharedReadStaysAfterAConditionWithSideEffects(): Void {
++		stays('g() > 0 ? [v, a] : [v, b]');
++		joins('g() > 0 ? [7, a] : [7, b]', '[7, g() > 0 ? a : b]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-CONDITION-NAMES')
++	@:killer('M-JBA-SELF-MEMBER')
++	public function testASharedElementTheConditionNamesStays(): Void {
++		stays('v > 0 ? [v, a] : [v, b]');
++		stays('this.v > 0 ? [v, a] : [v, b]');
++		joins('this.w > 0 ? [this.v, a] : [this.v, b]', '[this.v, this.w > 0 ? a : b]');
++		joins('q.v > 0 ? [v, a] : [v, b]', '[v, q.v > 0 ? a : b]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-MULTILINE')
++	public function testElementsOverSeveralLinesStay(): Void {
++		stays('c ? [h(\n\t\t\ta\n\t\t)] : [h(\n\t\t\tb\n\t\t)]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-ELSELESS')
++	public function testAnElementAnElseWouldBindToStays(): Void {
++		stays('if (c) [if (d) a] else [b]');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-TYPES-IGNORED')
++	@:killer('M-JBA-NULLABLE-AS-BARE')
++	@:killer('M-JBC-ARRAY-TYPED-ASKED')
++	public function testElementsWrittenWithTwoTypesStayUnlessThePositionTypesThem(): Void {
++		staysIn('final r = c ? [1] : [1.5];');
++		staysIn('final r = c ? [a] : [m];');
++		Assert.equals(1, foundIn('final r = s == null ? [t] : [s];').length, 'a nullable reference is stored as the bare one');
++		Assert.equals(1, foundIn('final r = c ? [xs] : [[1]];').length, 'two arrays');
++		Assert.equals(
++			module('final r: Array<Float> = [c ? 1 : 1.5];'),
++			CheckFixture.fixedSource(new JoinBranchCall(), module('final r: Array<Float> = c ? [1] : [1.5];'))
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-UNTYPED-AS-TYPED')
++	@:killer('M-JBC-ARRAY-DECLINE-SILENT')
++	@:killer('M-JBC-ARRAY-FIX-UNTYPED')
++	public function testASiteNothingTypesIsLeftToTheCompilerOracle(): Void {
++		final source: String = module('final r = c ? [a] : [b];');
++		final check: JoinBranchCall = new JoinBranchCall();
++		final found: Array<Violation> = CheckFixture.violations(check, source);
++		Assert.equals(1, found.length);
++		Assert.stringContains('needs the compiler oracle', found[0]?.message ?? '');
++		Assert.equals(0, CheckFixture.fixOf(check, source, found).length);
++		Assert.stringContains('nothing written types the elements', found[0]?.declineReason ?? '');
++		Assert.equals(1, check.riskyArmFindings(found).length);
++		Assert.stringContains('needs the compiler oracle', foundIn('final r: Dynamic = c ? [a] : [b];')[0]?.message ?? '');
++	}
++
++	/** A finding the fix acts on carries no reason for declining, and a fix asked for nothing writes nothing. */
++	@:pin('control')
++	@:killer('M-JBC-ARRAY-DECLINE-ALL')
++	public function testATypedSiteIsNotDeclined(): Void {
++		final source: String = module('${TYPED}c ? [a] : [b];');
++		final check: JoinBranchCall = new JoinBranchCall();
++		final found: Array<Violation> = CheckFixture.violations(check, source);
++		Assert.equals(1, CheckFixture.fixOf(check, source, found).length);
++		Assert.isNull(found[0]?.declineReason);
++		Assert.equals(0, CheckFixture.fixOf(check, source, []).length);
++	}
++
++	/** A field of a type another file declares is a plain read only for a fix that is handed the project's index. */
++	@:pin('control')
++	@:killer('M-JBC-ARRAY-FIX-INDEX')
++	@:killer('M-JBC-ARRAY-RISKY-INDEX')
++	public function testTheFixReadsTheTypesOfOtherFiles(): Void {
++		Assert.equals(
++			1,
++			fixedAcrossFiles(
++				'final r: Array<Int> = c ? [o.v, a] : [o.v, b];',
++				(check, found, source, index) -> check.fix(source, found, new HaxeQueryPlugin(), index)
++			)
++		);
++		Assert.equals(
++			1,
++			fixedAcrossFiles(
++				'final r = c ? [o.v, a] : [o.v, b];',
++				(check, found, source, index) -> check.riskyFix(source, found, new HaxeQueryPlugin(), index)
++			)
++		);
++	}
++
++	/** Without an index nothing proves a shared read free of side effects, so only a sole element is joined. */
++	@:pin('control')
++	@:killer('M-JBA-UNPROVEN-PURE')
++	public function testASharedReadStaysWithoutAnIndex(): Void {
++		Assert.equals(1, unindexed(module('final r = c ? [a] : [b];')).all().length);
++		Assert.equals(0, unindexed(module('final r = c ? [v, a] : [v, b];')).all().length);
++	}
++
++	/** A range may begin at the line break itself. */
++	@:pin('control')
++	@:killer('M-CROSSES-LINE-INSIDE')
++	public function testARangeBeginningAtALineBreakCrossesALine(): Void {
++		Assert.isTrue(IfExpressionChain.crossesLine('a\nb', 1, 3));
++		Assert.isFalse(IfExpressionChain.crossesLine('a\nb', 2, 3));
++	}
++
++	/** What the condition narrows stays under it, and the parentheses of the iterable go. The source types what the compiler did not. */
++	@:pin('control')
++	@:killer('M-JBC-ARRAY-RISKY-NONE')
++	@:killer('M-JBA-COMPILED-UNASKED')
++	@:killer('M-JBA-WRITTEN-UNASKED')
++	public function testTheRiskyArmJoinsASiteNothingTypes(): Void {
++		riskyJoins(
++			'for (i in (s == null ? [p.one()] : [s])) trace(i);', ['p.one()' => 'String'], 'for (i in [s == null ? p.one() : s]) trace(i);'
++		);
++		riskyJoins('final r = c ? [1] : [p.one()];', ['p.one()' => 'Int'], 'final r = [c ? 1 : p.one()];');
++		riskyJoins(SITE, ['p.one()' => 'Int', 'p.two()' => 'Int'], 'final r = [c ? p.one() : p.two()];');
++	}
++
++	/** The build that judges the rewrite lets an `Int` into an `Array<Dynamic>`, so the compiled types decide first. */
++	@:pin('control')
++	@:killer('M-JBC-ARRAY-FACTS-UNASKED')
++	public function testTheRiskyArmDeclinesElementsTheCompilerTypedApart(): Void {
++		riskyStays(SITE, ['p.one()' => 'Int', 'p.two()' => 'Dynamic'], 'the types Int and Dynamic');
++	}
++
++	/** An element nothing types may be a `Dynamic`, which the build lets into an array of the other element's type. */
++	@:pin('control')
++	@:killer('M-JBA-CONFLICT-UNKNOWN')
++	public function testTheRiskyArmDeclinesAnElementOfNoKnownType(): Void {
++		riskyStays(SITE, ['p.one()' => 'Int'], 'no type is known');
++		riskyStays(SITE, ['p.two()' => 'Int'], 'no type is known');
++		riskyStays('final r = c ? [p.one()] : [null];', ['p.one()' => 'Int'], 'no type is known');
++	}
++
++	/** With no facts for the file only what is written types an element. */
++	@:pin('control')
++	@:killer('M-JBA-CONFLICT-UNKNOWN')
++	@:killer('M-JBA-WRITTEN-UNASKED')
++	public function testWithoutFactsOnlyWhatIsWrittenTypesAnElement(): Void {
++		riskyStays(SITE, null, 'no type is known');
++		riskyStays('final r = c ? [a] : [p.one()];', null, 'no type is known');
++		riskyJoins('final r = c ? [a] : [b];', null, 'final r = [c ? a : b];');
++	}
++
++	@:pin('control')
++	@:killer('M-JBA-CONFLICT-NONE')
++	@:killer('M-JBA-CONFLICT-WRAPPER')
++	public function testTheCompiledTypesOfTheElementsMustBeOne(): Void {
++		Assert.stringContains('the types Int and Dynamic', conflictOf('Int', 'Dynamic') ?? '');
++		Assert.stringContains('the types Null<Int> and Int', conflictOf('Null<Int>', 'Int') ?? '');
++		Assert.isNull(conflictOf('Null<String>', 'String'));
++	}
++
++	/** One owner per site: the ternary rule leaves what this rule joins for certain, and acts where the join may be declined. */
++	@:pin('control')
++	@:killer('M-JBC-ARRAY-UNCLAIMED')
++	@:killer('M-JBC-ARRAY-CLAIMS-UNTYPED')
++	public function testTheTernaryRuleLeavesATypedJoinAlone(): Void {
++		Assert.same(['join-branch-call'], rulesOn('final r: Array<Int> = if (c) [a] else [b];'));
++		Assert.isTrue(rulesOn('final r = if (c) [a] else [b];').contains('prefer-ternary-expression'));
++	}
++
++	/** The neighbours read the inner conditional as any other: a null test becomes `??`, and no rule takes the join apart. */
++	@:pin('control')
++	@:killer('M-JBA-NEVER')
++	public function testTheNeighboursBuildOnTheJoinedLiteral(): Void {
++		final joined: String = CheckFixture.fixedSource(new JoinBranchCall(), module('final r: Array<String> = s == null ? [t] : [s];'));
++		Assert.equals(module('final r: Array<String> = [s == null ? t : s];'), joined);
++		Assert.equals(0, CheckFixture.violations(new PreferIfExpressionChain(), joined).length);
++		Assert.equals(module('final r: Array<String> = [s ?? t];'), CheckFixture.fixedSource(new PreferNullCoalescing(), joined));
++	}
++
++	private function joins(value: String, expected: String): Void {
++		final source: String = module('$TYPED$value;');
++		Assert.equals(1, CheckFixture.violations(new JoinBranchCall(), source).length, value);
++		Assert.equals(module('$TYPED$expected;'), CheckFixture.fixedSource(new JoinBranchCall(), source));
++	}
++
++	private function stays(value: String): Void {
++		staysIn('$TYPED$value;');
++	}
++
++	private function staysIn(statement: String): Void {
++		Assert.equals(0, foundIn(statement).length, statement);
++	}
++
++	private function foundIn(statement: String): Array<Violation> {
++		return CheckFixture.violations(new JoinBranchCall(), module(statement));
++	}
++
++	private function rulesOn(statement: String): Array<String> {
++		final rules: Array<String> = ['join-branch-call', 'prefer-ternary-expression'];
++		return [
++			for (check in Linter.builtins())
++				if (rules.contains(check.id()))
++					for (v in CheckFixture.violations(check, module(statement))) v.rule
++		];
++	}
++
++	/** Why the elements `p.one()` and `p.two()`, compiled as `first` and `second`, may not be joined. */
++	private function conflictOf(first: String, second: String): Null<String> {
++		final source: String = module(SITE);
++		final arrays: BranchedArray = unindexed(source);
++		final join: Null<ArrayJoin> = arrays.all()[0];
++		if (join != null) return arrays.conflict(join, new TextTypes(source, ['p.one()' => first, 'p.two()' => second]));
++		Assert.fail('the site is a join');
++		return null;
++	}
++
++	/** The risky arm turns `statement` into `expected` in a run whose compiler typed the calls `types` holds. */
++	private function riskyJoins(statement: String, types: Null<Map<String, String>>, expected: String): Void {
++		final run: RiskyRun = risky(statement, types);
++		Assert.isNull(run.reason);
++		Assert.equals(module(expected), run.fixed);
++	}
++
++	/** The risky arm leaves `statement` in a run whose compiler typed the calls `types` holds, for a reason that says `reason`. */
++	private function riskyStays(statement: String, types: Null<Map<String, String>>, reason: String): Void {
++		final run: RiskyRun = risky(statement, types);
++		Assert.stringContains(reason, run.reason ?? '');
++		Assert.equals(module(statement), run.fixed);
++	}
++
++	/** What the risky arm makes of `statement` in a run whose compiler typed the calls `types` holds; null for a run with no facts. */
++	private function risky(statement: String, types: Null<Map<String, String>>): RiskyRun {
++		final source: String = module(statement);
++		final facts: Null<CompilerFacts> = types == null
++			? null : CompilerFacts.build([{ name: 'one', text: dump(source, types), file: path -> path }], _ -> source, file -> file);
++		final plugin: CachingGrammarPlugin = new CachingGrammarPlugin(new HaxeQueryPlugin());
++		plugin.editJournal = new EditJournal();
++		plugin.setResolutionScope({
++			declared: true,
++			sources: () -> {
++				report: [{ file: FILE, source: source }],
++				projectRoots: [],
++				library: new LibrarySources([]),
++				rootsMatched: true,
++				rootsAllMatched: true
++			},
++			facts: () -> facts
++		});
++		final check: JoinBranchCall = new JoinBranchCall();
++		final found: Array<Violation> = check.run([{ file: FILE, source: source }], plugin);
++		Assert.equals(1, found.length);
++		final edits: Array<{ span: Span, text: String }> = check.riskyFix(source, check.riskyArmFindings(found), plugin);
++		return { fixed: CanonicalEdit.applyEdits(source, edits), reason: found[0]?.declineReason };
++	}
++
++	/** The joins of `source` read with no index of its types. */
++	private function unindexed(source: String): BranchedArray {
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		return new BranchedArray({
++			plugin: plugin,
++			file: FILE,
++			source: source,
++			root: plugin.parseFile(source),
++			comments: [],
++			blockStmtKind: plugin.refShape().blockStmtKind ?? '',
++			symbols: () -> null,
++			purity: () -> null
++		});
++	}
++
++	/** How many edits `fix` makes of `statement`, whose parameter `o` is of a type a second file declares. */
++	private function fixedAcrossFiles(
++		statement: String, fix: (JoinBranchCall, Array<Violation>, String, SymbolIndex) -> Array<{ span: Span, text: String }>
++	): Int {
++		final source: String = 'class C {\n\tfunction f(c: Bool, a: Int, b: Int, o: Other) {\n\t\t$statement\n\t}\n}\n';
++		final files: Array<{ file: String, source: String }> = [
++			{ file: FILE, source: source },
++			{ file: 'Other.hx', source: 'class Other {\n\tpublic var v: Int;\n}\n' }
++		];
++		final check: JoinBranchCall = new JoinBranchCall();
++		final found: Array<Violation> = CheckFixture.violationsIn(check, files);
++		Assert.equals(1, found.length);
++		return fix(check, found, source, CheckFixture.index(files)).length;
++	}
++
++	/** The compiler's facts of `source`: its class `C` with `f`, whose calls `types` holds by their text each have the type given there. */
++	private static function dump(source: String, types: Map<String, String>): String {
++		function range(from: Int, to: Int): JValue {
++			return JArray([JNumber(from), JNumber(to)]);
++		}
++		final calls: Array<JValue> = [ for (text => type in types) {
++			final from: Int = source.indexOf(text);
++			record([
++				'a' => JString('FInstance'),
++				'rt' => JString(type),
++				'p' => range(from, from + text.length)
++			]);
++		} ];
++		final lines: Array<JValue> = [
++			record(['k' => JString('facts'), 'v' => JNumber(1), 'inline' => JBool(true)]),
++			record([
++				'k' => JString('type'),
++				'id' => JString('C'),
++				'f' => JString(FILE),
++				'p' => range(0, source.length),
++				'kind' => JString('class'),
++				'pack' => JString('')
++			]),
++			record([
++				'k' => JString('node'),
++				'id' => JString('C.f'),
++				'f' => JString(FILE),
++				'p' => range(source.indexOf('(c:'), source.length - 2),
++				'kind' => JString('method'),
++				'owner' => JString('C'),
++				't' => JString('()->Void'),
++				'calls' => JArray(calls)
++			]),
++			record(['k' => JString('end'), 'nodes' => JNumber(1), 'types' => JNumber(1)])
++		];
++		return lines.map(line -> JValueWriter.write(line, JsonFormat.instance.compactWriteOptions)).join('\n');
++	}
++
++	/** A record of the facts holding `entries`, in their order. */
++	private static function record(entries: Map<String, JValue>): JValue {
++		return JObject([ for (key => value in entries) JValueTools.entry(key, value) ]);
++	}
++
++	private static function module(statement: String): String {
++		return 'class Q {\n\tpublic var v: Int;\n}\n\nclass C {\n\tvar v: Int;\n\tvar w: Int;\n\n\tfunction f(c: Bool, d: Bool, a: Int, '
++			+ 'b: Int, x: Int, m: Null<Int>, xs: Array<Int>, ys: Array<Int>, s: Null<String>, t: String, q: Q, p) {\n\t\t$statement\n'
++			+ '\t}\n\n\tfunction g(): Int {\n\t\treturn v++;\n\t}\n\n\tfunction h(n: Int): Int {\n\t\treturn n;\n\t}\n}\n';
++	}
++
++}
+diff --git a/test/unit/check/scan/ElementFitTest.hx b/test/unit/check/scan/ElementFitTest.hx
+new file mode 100644
+index 000000000..5e5e41090
+--- /dev/null
++++ b/test/unit/check/scan/ElementFitTest.hx
+@@ -0,0 +1,154 @@
++package unit.check.scan;
++
++import anyparse.check.scan.ElementFit;
++import anyparse.query.QueryNode;
++
++using Lambda;
++
++/**
++ * `ElementFit.writesElement`: an array literal handed to a call takes its element type from the parameter only where the
++ * source writes that type. A type parameter the call infers is decided by the literal itself, so nothing writes it.
++ */
++@:nullSafety(Strict) class ElementFitTest extends Test {
++
++	private static final FILE: String = 'Box.hx';
++
++	/** A generic class of another file, an abstract an array literal is made into, and the std types the arguments name. */
++	private static final OTHERS: Array<{ file: String, source: String }> = [
++		{
++			file: 'Other.hx',
++			source: 'class Other<T> {\n\tpublic function new(xs: Array<T>) {}\n\n\tpublic function add(xs: Array<T>): Void {}\n\n'
++				+ '\tpublic static function sid<T>(xs: Array<T>): Void {}\n\n'
++				+ '\tpublic static function after<T>(xs: Iterable<T>, ys: Array<T>): Void {}\n\n\tpublic static function before<T>(ys: '
++				+ 'Array<T>, xs: Iterable<T>): Void {}\n\n\tpublic static function many<T>(xs: Many<T>): Void {}\n}\n'
++		},
++		{ file: 'Many.hx', source: 'abstract Many<E>(Array<E>) from Array<E> {}\n' },
++		{ file: 'Kid.hx', source: 'class Kid<T> extends Other<String> {}\n' },
++		{ file: QueryTestHelpers.stdPath('StdTypes.hx'), source: 'typedef Iterable<T> = {\n\tfunction iterator(): Iterator<T>;\n}\n' },
++		{ file: QueryTestHelpers.stdPath('Array.hx'), source: 'extern class Array<T> {\n\tfunction iterator(): Iterator<T>;\n}\n' }
++	];
++
++	@:pin('control')
++	@:killer('M-ELEMENTFIT-INFERRED-WRITTEN')
++	@:killer('M-DECLAREDNULLITY-NO-OWN-PARAMS')
++	public function testAFunctionOfThisFileInfersItsOwnParameter(): Void {
++		Assert.same([false], written('gen([a]);'));
++		Assert.same([false], written('deep([a]);'), 'at any depth');
++		Assert.same([false], written('function loc<V>(xs: Array<V>): Void {}\n\t\tloc([a]);'), 'a local function');
++		Assert.same([true], written('plain([a]);'));
++	}
++
++	@:pin('control')
++	@:killer('M-CALLEES-NOTHING-INFERRED')
++	public function testAStaticOfAnotherFileInfersItsOwnParameter(): Void {
++		Assert.same([false], written('Other.sid([a]);'));
++	}
++
++	@:pin('control')
++	@:killer('M-CALLEES-TYPE-PARAMS-WRITTEN')
++	@:killer('M-ELEMENTFIT-BOUND-AS-INFERRED')
++	public function testAConstructionInfersTheParameterItDoesNotWrite(): Void {
++		Assert.same([false], written('new Other([a]);'));
++		Assert.same([true], written('new Other<Int>([a]);'));
++	}
++
++	@:pin('control')
++	@:killer('M-CALLEES-TYPE-PARAMS-WRITTEN')
++	@:killer('M-ELEMENTFIT-BOUND-AS-INFERRED')
++	public function testAReceiverBindsTheParameterItsTypeWrites(): Void {
++		Assert.same([true], written('o.add([a]);'));
++		Assert.same([false, false], written('final u = new Other([a]);\n\t\tu.add([a]);'), 'the type of `u` is written nowhere');
++		Assert.same([false], written('final other = new Box();\n\t\tother.add([a]);'), 'another instance of the enclosing type');
++	}
++
++	/** The argument of a subtype is not the one its supertype is extended with, though both parameters have one name. */
++	@:pin('control')
++	@:killer('M-CALLEES-SUPERTYPE-BOUND')
++	public function testAReceiverBindsNothingForAMemberOfItsSupertype(): Void {
++		Assert.same([false], written('k.add([a]);'));
++	}
++
++	/** A name no indexed file declares is one type where two places of one file spell it alike. */
++	@:pin('control')
++	@:killer('M-CALLEES-OWN-FILE-FOREIGN')
++	public function testATypeNothingDeclaresFitsAMemberOfItsOwnFile(): Void {
++		Assert.same([Fits([])], verdicts('this.missing([m]);'));
++		Assert.same([Other], verdicts('this.missing([a]);'));
++	}
++
++	@:pin('control')
++	@:killer('M-CALLEES-SELF-UNBOUND')
++	@:killer('M-CALLEES-OWN-MEMBER-UNBOUND')
++	public function testTheEnclosingTypesParameterIsWritten(): Void {
++		Assert.same([true], written('final r: Array<T> = [x];'));
++		Assert.same([true], written('add([x]);'));
++		Assert.same([true], written('this.add([x]);'));
++		Assert.same([true], written('over([x]);'), 'a member with signature overloads');
++		Assert.same([false, true], written('this.pair([a], [x]);'), 'the parameter of the method beside the one of its type');
++	}
++
++	/** Inside an abstract the instance is the underlying value, whose type parameters are not those in scope. */
++	@:pin('control')
++	@:killer('M-CALLEES-SELF-ANY-TYPE')
++	public function testTheInstanceOfAnAbstractBindsNothing(): Void {
++		Assert.same([false], writtenIn('abstract Held<T>(Other<T>) {\n\tpublic function f(a: T): Void {\n\t\tthis.add([a]);\n\t}\n}\n'));
++	}
++
++	/** The compiler types the arguments in order, so one that comes after the literal binds nothing for it. */
++	@:pin('control')
++	@:killer('M-CALLEES-LATER-ARGUMENT-BINDS')
++	public function testOnlyAnArgumentBeforeTheLiteralBindsItsParameter(): Void {
++		Assert.same([true], written('Other.after(ints, [a]);'));
++		Assert.same([false], written('Other.before([a], ints);'));
++	}
++
++	@:pin('control')
++	@:killer('M-ELEMENTFIT-BOUND-UNREAD')
++	public function testTheElementOfAnAbstractIsInferredThroughIt(): Void {
++		Assert.same([false], written('Other.many([a]);'));
++		Assert.same([true], written('final r: Many<Int> = [a];'));
++	}
++
++	/** Whether the position writes the element type, for each array literal of `statement` in a method of a generic class. */
++	private static function written(statement: String): Array<Bool> {
++		return writtenIn(module(statement));
++	}
++
++	/** The same for each array literal of the file `source`. */
++	private static function writtenIn(source: String): Array<Bool> {
++		return asked(source, (fit, literal) -> fit.writesElement(literal));
++	}
++
++	/** How the first element of each array literal of `statement`, in that method, stands to the type its position gives it. */
++	private static function verdicts(statement: String): Array<ElementVerdict> {
++		return asked(module(statement), (fit, literal) -> fit.of(literal, literal.children[0]));
++	}
++
++	/** What `ask` answers for each array literal of the file `source`, in order. */
++	private static function asked<T>(source: String, ask: (ElementFit, QueryNode) -> T): Array<T> {
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		final root: QueryNode = plugin.parseFile(source);
++		final fit: Null<ElementFit> = ElementFit.forFile(
++			plugin, FILE, source, root, CheckFixture.index([{ file: FILE, source: source }].concat(OTHERS))
++		);
++		if (fit == null) return [];
++		final reader: ElementFit = fit;
++		final literalKind: Null<String> = plugin.refShape().arrayLiteralKind;
++		function literals(node: QueryNode): Array<QueryNode> {
++			final below: Array<QueryNode> = node.children.flatMap(literals);
++			return node.kind == literalKind ? [node].concat(below) : below;
++		}
++		return literals(root).map(literal -> ask(reader, literal));
++	}
++
++	/** A generic class with `statement` in its method `f`. */
++	private static function module(statement: String): String {
++		return
++			'class Box<T> {\n\tfunction f(a: Int, x: T, ints: Array<Int>, o: Other<Int>, k: Kid<Int>, m: Missing): Void {\n\t\t$statement'
++				+ '\n\t}\n\n\tfunction add(xs: Array<T>): Void {}\n\n\tfunction pair<U>(us: Array<U>, xs: Array<T>): Void {}\n\n'
++				+ '\t@:overload(function(a: Int, b: Int): Void {})\n\tfunction over(xs: Array<T>): Void {}\n\n'
++				+ '\tfunction missing(ms: Array<Missing>): Void {}\n\n\tstatic function gen<U>(xs: Array<U>): Void {}\n\n'
++				+ '\tstatic function deep<U>(xs: Array<Array<U>>): Void {}\n\n\tstatic function plain(xs: Array<Int>): Void {}\n}\n';
++	}
++
++}
+-- 
+2.43.0
+

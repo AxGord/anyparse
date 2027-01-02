@@ -1,0 +1,33 @@
+session 22e80bbf
+
+VERDICT: FIXES
+
+The shape, evaluation-order, comment, conditional-compilation and multi-line gates hold on every probe. The element type does not: two paths change it, one in the safe fix without an oracle and one under the oracle.
+
+Fixes:
+1. src/anyparse/check/scan/ElementFit.hx, FnMember:writesElement (read by BranchedArray.at as `typed`): `Array<T>` of a callee or constructor whose T the call infers counts as a written element type, so the join goes through the SAFE fix and `claims`, with no oracle, and changes the type. Reproduced with Haxe 4.3.7, a: Int, n: Null<Int>: `id(c ? [a] : [n])` was Array<Int>, after --fix `id([c ? a : n])` is Array<Null<Int>>; `new Box(c ? [a] : [n])` was Box<Int>, becomes Box<Null<Int>>; under @:nullSafety(Strict) `final r = gen(c ? [a] : [n]); final z: Int = r;` compiled and ran before the fix and fails after it (`Null safety: Cannot assign nullable value here`). Answer false when the element type, at any depth, names a type parameter of the callee that the call does not bind, in the callee's own file and in another one; the site is then untyped and goes through namesTwoTypes and the oracle. Keep it true for a parameter the receiver binds (`b.add(...)` on a Box<Int>) and for the enclosing type's own T. Add tests with an arm for: a generic static, a generic constructor, a receiver-bound parameter, the enclosing class's T.
+2. src/anyparse/check/common/control/BranchedArray.hx, FnMember:conflict, and JoinBranchCall.hx, FnMember:arrayEdits: an element the compiler facts do not type is dropped from the comparison, and with no facts at all nothing is compared, so the build alone judges, which the slice's own decisions line says is no proof. Reproduced under a real compilerOracle, p.q(): Int, p.d(): Dynamic: `c ? [p.q() + 1] : [p.d()]` and `c ? [p.d()] : [p.q() + 1]` were Array<Dynamic> and were joined into Array<Int> (the Int against Dynamic case the guide says is declined); `c ? [p.q()] : [null]` was Array<Int> and became Array<Null<Int>>. All were reported as `risky-fix verified: 1 file(s) applied, 0 reverted`. Decline, with a declineReason, when a differing element has a type neither from the facts nor from what is written (the resolvers namesTwoTypes already asks), and compare the types from both sources together; the same when `facts` is null. Elements both typed alike still join (`[1]` against `[p.q()]`, and the queue line's own site). testTheRiskyArmJoinsASiteNothingTypes pins the hole today (no facts, untyped `p.q`, joined): give it facts that type both elements. Add tests with an arm for: one element declined by the facts, a null literal element, no facts for the file.
+3. src/anyparse/check/common/control/JoinBranchCall.hx, FnMember:ctxOn: the hand-written lazy purity closure is PurityScan.lazyContextOf line for line, and with the new `arrays` field one file context now holds two lazy purity contexts built from the same inputs. Use PurityScan.lazyContextOf there and hand the one closure to BranchedArray in place of its own call. In the same file the doc of `claims` still says its branches are the same call: add that a typed array join is claimed and an untyped one is not.
+4. test/unit/check/common/control/JoinBranchArrayElementTest.hx, FnMember:applied: a copy of CanonicalEdit.applyEdits without its end-to-start order. Delete it and call CanonicalEdit.applyEdits.
+5. test/unit/check/common/control/JoinBranchArrayElementTest.hx, FnMember:dump: JSON facts lines spliced by hand (reviewer-brief axis 6: JSON text spliced by hand, a test fixture too, where a writer exists). Build each line as a structure and write it with the JSON writer (haxe.Json.stringify). Other tests that splice facts the same way are no precedent.
+6. [docs] docs/guide/lint/control.md § join-branch-call: after items 1 and 2, say that a parameter typed by a type parameter the call infers does not write the element type, and that the fix is declined also where the compiler gives no type for an element.
+7. [report] report.md: the sentence `Without facts for the file the build is the only judge` and the `leaves silent / may not fix` lists must state the exclusions as they stand after items 1 and 2.
+
+Axes:
+1. Correctness: items 1 and 2. Held on probes: shared elements kept once, a getter before the differing element refused, different lengths and map entries refused, nested conditionals joined with their grouping kept, macro bodies not reported. Census on the tip: the rule alone over src (--no-oracle) reports nothing in 2074 files, so the two macro sites were the only ones and the long one in QueryWalkerLowering stays. The count of 34 same-call ternaries: I found 31 with six patterns of one to three arguments, which fits; calls with more arguments were not searched.
+2. Reuse: item 3, and item 4 for the test helper. One owner for what differs (varyingIndex) is right, and so is the arm rather than a rule. spreadKind is a new slot with no earlier owner; raising the RefShape grant by one member matches the grant's own wording.
+3. Tests: the arms of the array join, M-JBC-TWO-VARY, M-ELEMENTFIT-NEVER-WRITTEN and M-CROSSES-LINE-INSIDE are KILLED in arms.log (40 killed, 0 survived). Missing pins are named in items 1 and 2. The accepted mutant BranchedArray#namesTwoTypes ReturnStmt:0 (return-true where a resolver is missing) is the null-resolver guard, and its defensive reason holds.
+4. Waivers: none in the gate table.
+5. Prose: no measurements in the new comments; the decisions line ends with the slice id; the stale `claims` doc is in item 3.
+6. Design: judged whole: every member of BranchedArray; run, fix, riskyFix, claims, varyingIndex, ctxOn, match, fixContextOf and arrayEdits of JoinBranchCall; ElementFit.writesElement; every member of the test class. Read as diff hunks only: JoinOverrideChain.fix, IfExpressionChain.crossesLine, the two macro functions, the census test. Found: items 3, 4 and 5.
+7. Report: item 7.
+
+Readings: gate PASS at 3e413ec9b: suite 27524 tests, 0F / 0E; corpus 671 pass; fmt 0 moved; lint 0 new; kits row passed, 7 kits, 1083 invocations. I did not run the kits or dev parity myself: the slice touches no command and no kit.
+The generic probe is recorded in probe-additions.json.
+
+Unverified: the preferences-haxe skill does not exist in this session (Unknown skill), so axis 6 was judged by preferences, architecture and the project rules. The file-without-facts case of item 2 rests on the code and on the test that pins it, not on a live run. The sibling library was not available.
+
+pre-existing: none.
+
+<!-- verdict FIXES -->
+<!-- reviewed-tip 3e413ec9b882412e4a2844b612f1e8e5b5e3f52d -->
