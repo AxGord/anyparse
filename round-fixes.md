@@ -1,0 +1,7 @@
+Fix round of this slice, 2027-01-02, in a new cloud session. The code was written in a cloud session (tip b2386faa6) that ended with its fix rounds spent. NO REVIEWER READ IT: the review after this round is the first one, over the whole patch. The worker's last words are in report.md beside this list.
+
+1. The red arm. M-HAXE-VER-RELEASE is a MISMATCH because unit.query.CondResolveVersionTest.testAnExactValueDecidesEachComparison, which claims it, no longer reads a release through HxDefineValues: the static AT_4_3_7 became `new DefineHypothesis('haxe_ver', Exactly('4.307'))`. Let that test take its hypothesis from the text a user writes, `haxe_ver=4.3.7`, inside the test body (the worker named `decides(stated('haxe_ver=4.3.7', false), ...)`), not in a static field: a static read at module load kills the whole process under a mutant.
+2. mutation-auto. The last gate that ran it showed 43 survivors in this slice's own members, 6 errors and 2 unchecked. The round after it answered them with tests, one arm and 3 accepted mutants (test/testkit/mutants/anyparse.query.cli.command.json), and no gate has judged those answers. Read each accepted mutant again: it must be truly equivalent. Survivors in files the slice does not touch are not yours.
+3. Take main in, then run the whole gate. In the run before, the suite, corpus and mutation-auto rows were twice cut at the two-hour limit of that slow machine; no reading of theirs on the last tip exists.
+4. The measurement on the sibling library stays the parent's: do not do it.
+Then the normal end of a fix round.
