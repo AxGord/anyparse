@@ -796,7 +796,8 @@ using StringTools;
 			File.copy(pin, Path.join([repo, 'bin/apq.js']));
 			File.saveContent(Path.join([repo, 'bin/test.js']), HAND_ARM_LISTING);
 			FileSystem.createDirectory(Path.join([repo, '.git/info']));
-			File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n');
+			// the reach maps a run keeps are no part of a commit there, as in this repository
+			File.saveContent(Path.join([repo, '.git/info/exclude']), 'bin/*.js\n.claude/backups/\n');
 			body(repo, base, slot);
 		});
 	}
