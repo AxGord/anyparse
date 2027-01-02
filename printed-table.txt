@@ -1,0 +1,20 @@
+build          passed      1.8s
+arms           passed    515.1s  85 tracks: 85 killed, 0 survived, 0 mismatch, 0 error (M-HAXE-VER-RELEASE, M-HAXE-VER-NUMBER, M-HAXE-VER-RANGE, M-HAXE-VER-EXACT, M-HAXE-VER-ONLY, M-OPAQUE-REGION-HAND-LIST, …); kill run held 1 thread
+suite          passed   3009.9s  27555 tests / 501438 assertions / 0F / 0E (+29 / +174), 1 shard(s); whole suite — apq.json is a build or configuration file  waited 1108s
+lists          passed      3.4s  classes 2059 (+3) pins 10629 (+25) arms 10496 (+29) claims 280 dead 0 bases 6  waited 91s
+corpus         passed      1.0s  671 pass / 231 fail / 42 skip-parse / 0 skip-write / 1 skip-config / 1 malformed (total 946)
+mutation-auto  passed   4267.4s  total: 308 mutant(s), 150 killed (1 hung), 65 survived, 0 accepted, 0 equivalent, 91 not compiled, 2 left to an arm, 0 unchecked, 0 error — wall 4256s (plan 15s, reach 0s, render 37s, build 4203s, runs 0s), thread-seconds 4255 — resumed: 215 verdict(s)
+fmt            passed    303.1s  0 moved (no ANYPARSE_SIBLING_LIB: the sibling library unread)
+lint           passed   1036.1s  0 new on 1228 file(s)
+jvm            passed     33.0s  compiled for --jvm; the round trip and the lint run in a full battery  waited 57s
+infra4         skipped     0.0s  none configured, declared
+scrub          skipped     1.2s  none configured, declared
+artifacts      passed      0.1s  29 touched file(s) checked
+claude-md      passed      0.0s  13995 B (+0), budget 14000 B
+reach          passed     23.0s  29 functions, 0 unreached, 1 files whose changed functions the report cannot name unread
+workflows      skipped     0.0s  no workflow file changed
+kits           passed     79.5s  7 kit(s), 1083 invocations  waited 1037s
+typer probes   passed     56.2s
+decisions      passed      0.0s  1 new line(s)
+frozen         skipped     0.0s  none recorded at --baseline
+porcelain      passed      0.0s

@@ -1,0 +1,2267 @@
+From d55f80f92e1dd6166f4855f86e0280cb012dc486 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 03:17:08 +0000
+Subject: [PATCH] a define's stated value or lower bound decides its
+ comparisons, so resolve-define drops old compiler versions in one command
+
+`apq resolve-define` and `apq cond` knew only that a define is set or not, so every
+`#if (haxe_ver >= 4.2)` stayed undecided. The argument now carries a value:
+`haxe_ver=4.3.7` is the exact one, and `haxe_ver=4.3 --and-up` a lower bound, under which
+a comparison is decided only when every value from the bound up gives the same answer.
+The bound is a flag because an unquoted `haxe_ver>=4.3` is a shell redirection.
+
+`DefineHypothesis` is the one reading of that argument and replaces the name plus polarity
+pair both commands passed down. `CondValues.compare` keeps the one comparator and gains
+the bound (`CondValue.AtLeast`): the order at the bound and every order past it must agree.
+A string literal beside a bound stays open, since two strings compare by characters.
+How a typed value is spelled is the grammar's answer (`RefShape.defineValue`): the Haxe
+compiler spells release 4.3.7 as haxe_ver 4.307, and the reading is echoed on stderr.
+
+A region left standing now says why, and the summary counts the two reasons apart: another
+flag alone decides it, or a test of the define itself has no one answer.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFgBbFMFkehNqsuuXrt
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ apq.json                                      |   2 +-
+ docs/cli-query-tool.md                        |  21 +-
+ docs/decisions.md                             |   1 +
+ docs/guide/commands.md                        |   4 +-
+ docs/guide/editing.md                         |   9 +-
+ .../grammar/haxe/cond/HxDefineValues.hx       |  49 ++++
+ .../grammar/haxe/query/HaxeRefShape.hx        |   2 +
+ src/anyparse/query/CondQuery.hx               |  35 ++-
+ src/anyparse/query/CondRegionLiveness.hx      |  45 +++-
+ src/anyparse/query/CondResolve.hx             |  53 ++--
+ src/anyparse/query/CondValue.hx               |  52 +++-
+ src/anyparse/query/DefineHypothesis.hx        |  89 +++++++
+ src/anyparse/query/GrammarPlugin.hx           |   7 +
+ src/anyparse/query/ReachLiveness.hx           |   6 +-
+ src/anyparse/query/cli/CliArgs.hx             |  19 ++
+ src/anyparse/query/cli/command/CondCommand.hx |  32 ++-
+ .../query/cli/command/ResolveDefineCommand.hx |  95 +++++--
+ .../arms/anyparse.grammar.haxe.cond.json      |  40 +++
+ .../arms/anyparse.query.cli.command.json      |  48 ++++
+ test/testkit/arms/anyparse.query.cli.json     |   8 +
+ test/testkit/arms/anyparse.query.json         | 136 +++++++++++
+ test/unit/cli/ApqCondCliTest.hx               |  92 +++++++
+ test/unit/cli/ApqResolveDefineCliTest.hx      | 219 ++++++++++++++++-
+ .../grammar/haxe/cond/HxDefineValuesTest.hx   |  41 ++++
+ test/unit/query/CondQueryTest.hx              |   7 +-
+ test/unit/query/CondRegionLivenessTest.hx     |   1 +
+ test/unit/query/CondResolveTest.hx            |   4 +-
+ test/unit/query/CondResolveVersionTest.hx     | 231 ++++++++++++++++++
+ test/unit/query/DefineHypothesisTest.hx       |  74 ++++++
+ 29 files changed, 1321 insertions(+), 101 deletions(-)
+ create mode 100644 src/anyparse/grammar/haxe/cond/HxDefineValues.hx
+ create mode 100644 src/anyparse/query/DefineHypothesis.hx
+ create mode 100644 test/unit/grammar/haxe/cond/HxDefineValuesTest.hx
+ create mode 100644 test/unit/query/CondResolveVersionTest.hx
+ create mode 100644 test/unit/query/DefineHypothesisTest.hx
+
+diff --git a/apq.json b/apq.json
+index 239b64d5e..cdd4d20aa 100644
+--- a/apq.json
++++ b/apq.json
+@@ -506,7 +506,7 @@
+ 				"ReachGraph <= 98 members: C2 moved its library-call predicates out (`LibraryCalls`, `ReachProject.declarationOf`); every member left reads the graph growth state.",
+ 				"TypedFactsMacro <= 57 members: C2 moved its type-string printer out (`TypedFactsTypeStrings`); what is left is the fact-record writer, every member of it reading the same fields.",
+ 				"CallGraph <= 67 members: its members are the public question surface 86 files read (C2 and B9 measured it); N13 moved `collectEdges` out (`CallGraphEdges.collect`) and kept that surface unchanged on purpose.",
+-				"RefShape <= 327 members / 3600 lines: the grammar vocabulary a plugin hands every check, one slot per seam a check reads, so it grows a slot at a time. A class only because, as a structure typedef (which this rule does not size), it outgrew the JVM constructor-argument limit (J0, docs/testing.md); nesting its slots in groups is the decomposition, and it moves the read of every consumer.",
++				"RefShape <= 328 members / 3600 lines: the grammar vocabulary a plugin hands every check, one slot per seam a check reads, so it grows a slot at a time. A class only because, as a structure typedef (which this rule does not size), it outgrew the JVM constructor-argument limit (J0, docs/testing.md); nesting its slots in groups is the decomposition, and it moves the read of every consumer.",
+ 				"HxModuleWriteOptions <= 324 members: a record of one writer's knobs with no behaviour of its own, so its size is the option count; a split would turn every generated read into a chain and every clone into several."
+ 			]
+ 		},
+diff --git a/docs/cli-query-tool.md b/docs/cli-query-tool.md
+index 23b8aa469..9b089a578 100644
+--- a/docs/cli-query-tool.md
++++ b/docs/cli-query-tool.md
+@@ -106,7 +106,7 @@ Multi-file by construction: every scope argument is a file, a directory (walked
+ | `lit` | `apq lit [options] <text> <file-or-dir-or-glob>...` | § "`apq lit`" — string-content leaves in every quote spelling by default; `--include-comments` / `--include-directives` / `--any-kind`; mints `Comment` and `Directive` |
+ | `mentions` | `apq mentions [options] <name> <file-or-dir-or-glob>...` | `uses` + `refs` + `lit --any-kind --exact` in three sections, then a FOURTH `# comments` section: the name as a whole identifier inside a doc or plain comment (`CommentMentions`, read from the lexer's comment regions — a string literal holding the word is no hit), each hit `line:col: doc|plain: <source line>`, never mixed into a structural section and not capped by `--limit`; a name written only in comments is a found name (exit 0, no `no uses / refs / lit-leaf` notice); a dotted path is ONE leaf, so a simple name widens to its LAST segment in two places only — a qualified type reference (`uses`) and an import / using (`lit`: `mentions Assets` answers `ImportDecl 'openfl.Assets'`, the hit printing the full path, `SourceText.answersSimpleName`); a dotted query stays exact |
+ | `cases` | `apq cases <Ctor> <file-or-dir-or-glob>... [--flat] [--limit N]` | case-pattern lookup only (`case Ctor:` / `case Ctor(_):` / `case A \| Ctor:`); no `--kind` |
+-| `cond` | `apq cond <DEFINE> <file-or-dir-or-glob>... [options]` | § "`apq cond`" — branch bodies by DIRECTIVE, parse-free, three-valued liveness tags |
++| `cond` | `apq cond <DEFINE>[=<value> [--and-up]] <file-or-dir-or-glob>... [options]` | § "`apq cond`" — branch bodies by DIRECTIVE, parse-free, three-valued liveness tags |
+ | `symbols` | `apq symbols <scope...> [options]` | top-level type declarations across a scope; `--kind` is vocabulary-checked |
+ | `importers` | `apq importers <module> <scope...> [options]` | files importing a module |
+ | `declares` | `apq declares <type> <scope...> [options]` | declaration site(s) of ONE type by simple name or qualified path; more than one row = ambiguous, none = not declared |
+@@ -183,7 +183,7 @@ These introduce NEW code, so the raw text is placed and the WHOLE file is re-emi
+ | `set-comment` | `apq set-comment <file> <line>:<col> (<text> \| --from-file <path> \| -) [--reformat] [--write]` | the comment at a cursor (line run or block) |
+ | `comment-rewrite` | `apq comment-rewrite <find> <replace> <file/dir/glob>... [--regex] [--write] [--list]` | the write-twin of `lit`: a LITERAL find is matched against the NORMALIZED body (line breaks and ` * ` continuations folded to one space), a `--regex` find against the RAW body; a multi-line replacement is re-prefixed and reflowed to the configured width (`--allow-wide` to skip); a find that matches nothing SAYS so; a deletion may not swallow a paragraph separator |
+ | `rewrite` | `apq rewrite <file> <pattern> <replacement> [--reformat] [--write]` | structural search-and-replace; § "`apq rewrite`: a template is a TREE" — refuses a pattern containing `...` |
+-| `resolve-define` | `apq resolve-define <DEFINE> <file/dir/glob>... [--undefined] [--write] [--list]` | § "`apq resolve-define`" — the write-twin of `cond` |
++| `resolve-define` | `apq resolve-define <DEFINE>[=<value> [--and-up]] <file/dir/glob>... [--undefined] [--write] [--list]` | § "`apq resolve-define`" — the write-twin of `cond` |
+ | `typed-options` | `apq typed-options --kit <Type> <file/dir/glob>... [--reformat] [--write]` | § "`apq typed-options`" — a Haxe test's hxformat.json call as the typed edit of an options kit |
+ | `set-modifier` | `apq set-modifier <file> (<line>[:<col>] \| --select '<sel>' \| --match '<pattern>') <change>... [--reformat] [--write]` | flips visibility / modifiers without retyping the member |
+ | `safe-delete` | `apq safe-delete <srcFile> [<member>] --scope <dir> [options]` | removes a member only if unreferenced across the scope; refuses two declarations of one name in the same `#if` branch. Without `<member>` it removes the type (`--type`, default the file's main type): the file when it is the module's only type, its declaration otherwise; refuses and lists every reference (type position, `new`, static access, import / `using`, `#if` branch), a string that may name it at run time, `@:keep` / `@:expose`, an enum constructor (or enum abstract value) named bare, a `using` of the module of a type with a static function (a static extension), and a same-named type elsewhere; comments, directives, the module's ambient import sources and its `move.mirrors` test companions are named, never removed |
+@@ -322,20 +322,21 @@ apq meta --on <decl-kind> <files>    # list every annotation on a kind
+ apq cond FEATURE_X src                      # bodies of every branch of every matching region
+ apq cond FEATURE_X src --active --names     # only what can run with the flag, as symbol names
+ apq cond FEATURE_X src --inactive           # only the branches that cannot run with it
++apq cond haxe_ver=4.3 src --and-up          # what every release from 4.3 up compiles
+ ```
+ 
+ **A branch is not a node — it is delimited by its DIRECTIVES.** A whole region projects as ONE node whose span covers every branch with the constructs flattened into one sibling list, so no selector addresses a branch. `cond` takes a branch's body to be the byte run `[end of its own directive, start of the next directive at the same nesting depth)`, replayed from `CondDirectives.scan` through a depth stack. Three things follow: it is **nest-safe by construction** (an outer branch runs across the whole inner region; a region that itself mentions the define is reported as its own entry too, tagged `nested`); it is **parse-free** (an unparseable file is walked, and so is an expression-position `#if` the grammar projects as a childless `CondSplice*` node — tagged `raw span` and printed verbatim); and **a body never carries a directive**. **Matching is by CONDITION, not by directive text**: `#if (sys || nodejs)` is a site of both flags.
+ 
+ | Tag | Meaning |
+ |---|---|
+-| `[live]` | taken whenever `<DEFINE>` is set |
+-| `[dead]` | never taken when `<DEFINE>` is set |
+-| `[maybe]` | a flag outside the query decides |
++| `[live]` | taken whenever `<DEFINE>` is as stated |
++| `[dead]` | never taken when `<DEFINE>` is as stated |
++| `[maybe]` | a flag outside the query decides, or a value of `<DEFINE>` that is not stated |
+ | `[raw span]` | the body holds text no node covers — printed verbatim; `--names` keeps the source |
+ | `[no parse]` | the FILE has no tree, so every non-blank branch of it is unmodelled for THAT reason — printed verbatim |
+ | `[nested]` | the region sits inside another one |
+ 
+-Liveness is `CondRegionLiveness.branchStep` folded over the region's directives under the hypothesis that `<DEFINE>` is set and every other flag is unknown — the same step the oracle-coverage question uses, so the two cannot disagree. It is three-valued because a positive-only define set cannot prove a flag absent: an `#elseif <DEFINE>` after an `#if other` is `maybe`.
++Liveness is `CondRegionLiveness.branchStep` folded over the region's directives under the hypothesis that `<DEFINE>` is set — or has the value stated, read as § "`apq resolve-define`" says — and every other flag is unknown — the same step the oracle-coverage question uses, so the two cannot disagree. It is three-valued because a positive-only define set cannot prove a flag absent: an `#elseif <DEFINE>` after an `#if other` is `maybe`.
+ 
+ **Options.** `--active` keeps every branch that is not `[dead]`, `--inactive` exactly the `[dead]` ones (neither flag, or both, keeps everything). `--names` prints the distinct `<Kind> <name>` rows of the branch instead of its source: every node whose `name` slot is symbol-shaped — an identifier, a dotted path, or a metadata name written with one of the grammar's own sigils (`MetaCall @:build`, printed WITH the sigil) — while a literal's CONTENT is never a row in either quote spelling (asked by KIND, off the same two fields `lit` reads with the opposite polarity), though its `$name` / `${ … }` children still are. `--max-body N` bounds each body (default 20, `0` = no cap) and names what it dropped; `--limit` counts REGIONS (a region is never half-printed); `--flat` prefixes each head line with the file.
+ 
+@@ -348,9 +349,15 @@ apq resolve-define FEATURE_X src --list          # which files would change
+ apq resolve-define FEATURE_X src/A.hx            # the rewritten file on stdout (preview)
+ apq resolve-define FEATURE_X src --write         # apply
+ apq resolve-define FEATURE_Y src --undefined -w  # retire a flag that is never SET
++apq resolve-define haxe_ver=4.3 --and-up src -w  # drop what only releases before 4.3 compile
++apq resolve-define haxe_ver=4.3.7 src            # fold for one release
+ ```
+ 
+-Retiring a define is a one-time procedure, not a standing policy — an op, not a lint rule (the `if-false` check matches only a literal `#if true` / `#if false`). **DECIDED vs UNDECIDED**: a region carrying a `[maybe]` branch is left as is and reported on stderr by position (`src/popups/Foo.hx:91:3: #if (mobile && X) - left as is: a flag outside the query decides`). **Conditions are never SIMPLIFIED** — `(mobile && X)` does not become `mobile`; that is a rewrite of the condition TEXT with separate failure modes. **`--undefined` is the negative hypothesis**, an assertion the operator signs for: no compile output can prove a flag undefined, so `CondRegionLiveness.evaluate` stays positive-only and only the explicit `evaluateFacts` entry point reads a name as false. A decided region inside a decided one is folded into its parent's replacement and counted separately; inside an undecided one it is folded on its own and the parent stays. A region whose `#if` starts its line and whose `#end` ends one takes those lines with it when nothing is live; a region sharing its lines with code keeps the narrow span and is re-indented by the writer.
++Retiring a define is a one-time procedure, not a standing policy — an op, not a lint rule (the `if-false` check matches only a literal `#if true` / `#if false`). **DECIDED vs UNDECIDED**: a region carrying a `[maybe]` branch is left as is and reported on stderr by position (`src/popups/Foo.hx:91:3: #if (mobile && X) - left as is: a flag outside the query decides`), and the summary counts the reasons apart: a region only another flag keeps (every test of the define is answered — the mixed conditions a rewrite of the text could still shorten), and one a test of the define itself keeps. **Conditions are never SIMPLIFIED** — `(mobile && X)` does not become `mobile`; that is a rewrite of the condition TEXT with separate failure modes. **`--undefined` is the negative hypothesis**, an assertion the operator signs for: no compile output can prove a flag undefined, so `CondRegionLiveness.evaluate` stays positive-only and only the explicit `evaluateFacts` entry point reads a name as false. A decided region inside a decided one is folded into its parent's replacement and counted separately; inside an undecided one it is folded on its own and the parent stays. A region whose `#if` starts its line and whose `#end` ends one takes those lines with it when nothing is live; a region sharing its lines with code keeps the narrow span and is re-indented by the writer.
++
++**A VALUE is a hypothesis too** (`DefineHypothesis`, shared with `cond`). `<DEFINE>=<value>` is the exact value, and a comparison is decided as the compiler decides it (`CondValues`). `--and-up` turns the value into a lower bound, a number or a three-part version, and a comparison is decided only when every value from the bound up gives the same answer: under `haxe_ver=4.3 --and-up`, `(haxe_ver >= 4.2)` and `(haxe_ver > 4.2)` are live, `(haxe_ver < 4.2)` is dead, and `(haxe_ver >= 4.304)` stays. The bound is a flag because `haxe_ver>=4.3` unquoted is a shell redirection into the file `=4.3`; quoted, it is refused with the spelling to use.
++
++How the typed value is read is the grammar's answer (`RefShape.defineValue`) and is echoed on stderr. Haxe spells its own version, `haxe_ver`, as a number with three decimals, so a release `4.3.7` and the number `4.307` are the same value; `4.3` is the number `4.300` (release 4.3.0), and `4.10` is `4.100` (release 4.1.0), which is how the compiler reads `>= 4.10` as well. Any other define keeps its text. Two forms look like versions and are not: a quoted literal (`haxe_ver >= '4.0.0'`) is compared character by character, so an exact value decides it and a bound never does (`10.000` sorts below it); and an unquoted `4.3.4` is no condition the compiler parses, so nothing decides it.
+ 
+ What is refused is the shared write gate's list: a region that was the whole body slot of a brace-less `if` (`BodySlotGuard`), `file is not in canonical form` (run `apq fmt --write` or pass `--reformat`), and a source the grammar cannot parse — the deliberate difference from `cond`, since writing needs a re-parse. Each is a per-file failure: the walk continues, the file is left byte-identical, and the run exits non-zero. Multi-file UX is `comment-rewrite`'s: one file with no flag previews on stdout, a directory or glob lists the paths that would change, `--write` rewrites in place; a walk that matched nothing says so.
+ 
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 2aa662399..c7c76fc9e 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5788,3 +5788,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
+ - scoped anyparse-land lock lets a 2nd land's battery overlap -> no: both candidates open at main HEAD, the 2nd advance refuses after a full battery; a gain needs a candidate stacked on the in-flight one → POOL-LEASE-LOCK-SCOPE
+ - a file lock of dev land's own in place of the pool's anyparse-land -> no: main-commit and release hold the pool's, so a second lock would let them move main mid-land and lose the pool's priority order → LAND-LOCK-IN-PROCESS
++- a quoted `haxe_ver >= '4.0.0'` decided as a version under a lower bound → no: `haxe_ver` and the literal are two strings, compared by characters, and a future `10.000` sorts below `4.0.0`; only an exact value decides it (`version(...)` is the version form) → RESOLVE-DEFINE-BY-VERSION
+diff --git a/docs/guide/commands.md b/docs/guide/commands.md
+index 06f5bc382..9934dc9e2 100644
+--- a/docs/guide/commands.md
++++ b/docs/guide/commands.md
+@@ -59,8 +59,8 @@ regenerate it instead of editing it.
+ | `lit` | Leaf-name probe (string literals, identifiers — prose-in-code) | `--any-kind` `--exact` `--flat` `--include-comments` `--include-directives` `--kind` `--limit` |
+ | `mentions` | Every named-leaf occurrence (uses + refs + lit --any-kind --exact) | `--flat` `--limit` |
+ | `cases` | Precise case-pattern lookup (case Ctor: / case Ctor(_): / case A \| Ctor:) | `--flat` `--limit` |
+-| `cond` | Branch bodies of every #if region mentioning a define | `--active` `--flat` `--inactive` `--names` `--limit` `--max-body` |
+-| `resolve-define` | Fold every #if region a define decides: keep the live branch (write-twin of cond) | `--list` `--reformat` `--undefined` `--write` `-l` `-w` |
++| `cond` | Branch bodies of every #if region mentioning a define | `--active` `--and-up` `--flat` `--inactive` `--names` `--limit` `--max-body` |
++| `resolve-define` | Fold every #if region a define decides: keep the live branch (write-twin of cond) | `--and-up` `--list` `--reformat` `--undefined` `--write` `-l` `-w` |
+ | `typed-options` | Turn a Haxe test's hxformat.json calls into the typed edit of an options kit | `--reformat` `--write` `-w` `--kit` |
+ | `callees` | Transitive call tree FROM a function (approximate call graph) | `--depth` `--format` `--kinds` `--limit` |
+ | `callers` | Transitive call tree INTO a function (approximate call graph) | `--depth` `--format` `--kinds` `--limit` |
+diff --git a/docs/guide/editing.md b/docs/guide/editing.md
+index f28a751b0..8b7ba4d18 100644
+--- a/docs/guide/editing.md
++++ b/docs/guide/editing.md
+@@ -68,9 +68,12 @@ branches are all decided is replaced, from its `#if` marker to the end of its `#
+ of its one live branch — or deleted with its lines when no branch is live, including the
+ expression-position shapes (`x = #if X c ? new A() : #end new B();` folds to
+ `x = c ? new A() : new B();`) that no node-based rewrite can address. `--undefined` states the
+-opposite hypothesis, for a flag that is never set. A region a flag OUTSIDE the query also decides
+-is left alone and reported by position; conditions are never simplified, so `(mobile && X)` never
+-becomes `mobile`. Retiring a define is a one-time procedure rather than a standing policy, which is
++opposite hypothesis, for a flag that is never set. `<DEFINE>=<value>` states the define's exact
++value, and `--and-up` makes it a lower bound: `resolve-define haxe_ver=4.3 --and-up src` drops
++what only releases before 4.3 compile, keeping `#if (haxe_ver >= 4.2)` branches and deleting
++`#if (haxe_ver < 4.2)` ones. A region a flag OUTSIDE the query also decides, or a comparison the
++stated value leaves open, is left alone and reported by position with its reason; conditions are
++never simplified, so `(mobile && X)` never becomes `mobile`. Retiring a define is a one-time procedure rather than a standing policy, which is
+ why it is an op and not a lint rule.
+ 
+ **JSON files are edited by the same ops** — `add-element` (`--after` / `--before` / `--append`
+diff --git a/src/anyparse/grammar/haxe/cond/HxDefineValues.hx b/src/anyparse/grammar/haxe/cond/HxDefineValues.hx
+new file mode 100644
+index 000000000..77b48fdd9
+--- /dev/null
++++ b/src/anyparse/grammar/haxe/cond/HxDefineValues.hx
+@@ -0,0 +1,49 @@
++package anyparse.grammar.haxe.cond;
++
++import anyparse.query.CondValue;
++
++using StringTools;
++
++/**
++ * The Haxe plugin's `RefShape.defineValue`: the one answer to "which value does the compiler give a define an operator types
++ * a value for". Only `haxe_ver` is spelled by the compiler: a release `X.Y.Z` as the number `X.YZZ` with three decimals, so
++ * 4.3.7 is `4.307` and 4.3.0 is `4.300`. Any other define keeps the text it was set to.
++ */
++@:nullSafety(Strict) final class HxDefineValues {
++
++	/** How many steps of the last decimal of `haxe_ver` one major version spans. */
++	private static inline final MAJOR: Int = 1000;
++
++	/** How many of those steps one minor version spans. */
++	private static inline final MINOR: Int = 100;
++
++	/** How many decimals the compiler prints. */
++	private static inline final DECIMALS: Int = 3;
++
++	/** The define the compiler sets to its own version as a number. */
++	private static final VERSION_NUMBER: String = 'haxe_ver';
++
++	/**
++	 * The value the compiler gives `define` for the `typed` one. For `haxe_ver` three parts are a release and anything else the
++	 * number itself (`4.3` is `4.300`, and `4.10` is `4.100`, release 4.1.0, as a condition reads it); null where no release
++	 * has that number.
++	 */
++	public static function read(define: String, typed: String): Null<String> {
++		if (define != VERSION_NUMBER) return typed;
++		return switch CondValues.number(typed) ?? CondValues.version(typed) {
++			case Number(value):
++				final spelled: String = spell(Math.round(value * MAJOR));
++				Std.parseFloat(spelled) == value ? spelled : null;
++			case Version([Num(major), Num(minor), Num(patch)], _) if (minor * MINOR < MAJOR && patch < MINOR):
++				spell(major * MAJOR + minor * MINOR + patch);
++			case _: null;
++		};
++	}
++
++	/** `steps` of the last decimal as the compiler prints them. */
++	private static function spell(steps: Int): String {
++		final decimals: String = '${steps % MAJOR}';
++		return '${Std.int(steps / MAJOR)}.${decimals.lpad('0', DECIMALS)}';
++	}
++
++}
+diff --git a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+index d3344b1f2..a5e96f960 100644
+--- a/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
++++ b/src/anyparse/grammar/haxe/query/HaxeRefShape.hx
+@@ -3,6 +3,7 @@ package anyparse.grammar.haxe.query;
+ import anyparse.grammar.haxe.cond.HxCondExprReader;
+ import anyparse.grammar.haxe.cond.HxCondFlagPairs;
+ import anyparse.grammar.haxe.cond.HxCondPairedIfRegionScan;
++import anyparse.grammar.haxe.cond.HxDefineValues;
+ import anyparse.query.FactKinds;
+ import anyparse.query.GrammarPlugin.EmptyAnswer;
+ import anyparse.query.GrammarPlugin.IterationKey;
+@@ -1207,6 +1208,7 @@ import anyparse.query.GrammarPlugin.RefShape;
+ 		table.conditionEnd = HaxeQueryWalker.conditionEnd;
+ 		table.conditionBlankEnd = HaxeQueryWalker.conditionBlankEnd;
+ 		table.conditionExpr = HxCondExprReader.read;
++		table.defineValue = HxDefineValues.read;
+ 		table.conditionFlagPairs = HxCondFlagPairs.read;
+ 		table.conditionalDirectives = HaxeLexicalRegions.directives;
+ 		table.condDeclPrefixKeywordKinds = ['EnumKw', 'AbstractKw', 'FinalKw'];
+diff --git a/src/anyparse/query/CondQuery.hx b/src/anyparse/query/CondQuery.hx
+index 0f7a60832..7ec95e7ec 100644
+--- a/src/anyparse/query/CondQuery.hx
++++ b/src/anyparse/query/CondQuery.hx
+@@ -22,11 +22,11 @@ typedef CondRegion = { final span: Span; final depth: Int; final branches: Array
+ /**
+  * One DIRECTIVE-DELIMITED branch: the `keyword` as the grammar declares it, the verbatim
+  * `directive` text, `at` — the directive's own span, which is what a hit line's `line:col` names —
++ * `condition`, the span of the condition it carries (null for `#else`),
+  * and `body`, the byte run between this directive and the next one at the same nesting depth.
+  *
+- * `live` is three-valued under the hypothesis the caller stated about the queried define — set,
+- * or explicitly NOT set (true = provably taken, false = provably not, null = a flag outside the
+- * query decides). `raw` says the body holds
++ * `live` is three-valued under the hypothesis the caller stated about the queried define (true =
++ * provably taken, false = provably not, null = what is stated does not decide). `raw` says the body holds
+  * text no projected node covers, so `--names` has nothing to answer with and the source is printed
+  * instead.
+  */
+@@ -34,6 +34,7 @@ typedef CondBranch = {
+ 	final keyword: String;
+ 	final directive: String;
+ 	final at: Span;
++	final condition: Null<Span>;
+ 	final body: Span;
+ 	final live: Null<Bool>;
+ 	final raw: Bool;
+@@ -56,9 +57,8 @@ typedef CondRenderOptions = {
+ private typedef OpenRegion = { final depth: Int; final heads: Array<CondDirective>; final bodies: Array<Span>; };
+ 
+ /**
+- * The grammar's directive vocabulary plus the queried define, gathered once per
+- * `regionsMentioning` call, with the `shape` a condition is read through. `facts` is the hypothesis liveness is folded under: the define
+- * asserted DEFINED by default, asserted UNDEFINED when the caller opts into that polarity.
++ * The grammar's directive vocabulary plus the queried define, gathered once per `regionsMentioning` call, with the `shape` a
++ * condition is read through and the `facts` of the hypothesis liveness is folded under.
+  */
+ private typedef CondSeams = {
+ 	final ifKeyword: String;
+@@ -105,10 +105,9 @@ private typedef CondSeams = {
+  * must not have. A BLANK body is not raw: there is nothing in it to model.
+  *
+  * Liveness is the shared step: `CondRegionLiveness.branchStep` folded over the region's
+- * directives under the hypothesis the caller states about the queried define — IS defined by
+- * default, is NOT defined when the caller opts into the negative polarity — while every other
+- * flag is unknown. `live` means provably taken, `dead` provably not, and `maybe` that a flag outside the
+- * query decides — the three-valued answer a positive-only define set can honestly give.
++ * directives under the hypothesis the caller states about the queried define (`DefineHypothesis`) while every other
++ * flag is unknown. `live` means provably taken, `dead` provably not, and `maybe` that what is stated does not decide: a
++ * flag outside the query does, or a value of the define the hypothesis leaves open.
+  *
+  * Pure: no filesystem, no process, no state between calls.
+  */
+@@ -134,7 +133,7 @@ private typedef CondSeams = {
+ 	private static inline final BODY_INDENT: String = '      ';
+ 
+ 	/**
+-	 * Every conditional-compilation region of `source` whose OWN directives mention `define` as a
++	 * Every conditional-compilation region of `source` whose OWN directives mention the define `hypothesis` is about as a
+ 	 * standalone identifier, in document order, each carrying one entry per branch.
+ 	 *
+ 	 * A region matches on its `#if` and `#elseif` CONDITIONS, so `#if (sys || nodejs)` answers a
+@@ -149,9 +148,8 @@ private typedef CondSeams = {
+ 	 * comes back `raw`, which is the honest degradation: the bodies are still exact, only their
+ 	 * interior is unmodelled.
+ 	 *
+-	 * `undefined` flips the hypothesis liveness is folded under: by default `define` is taken to BE
+-	 * defined, and with it set the define is taken NOT to be — the polarity `apq resolve-define
+-	 * --undefined` needs. Which regions MATCH is unaffected; only their per-branch `live` changes.
++	 * Liveness is folded under the state `hypothesis` asserts. Which regions MATCH does not depend on that state; only their
++	 * per-branch `live` does.
+ 	 *
+ 	 * A region left open at the end of the file is not reported at all, and a stray branch or
+ 	 * closer with no region open is ignored: the same directions `CondDirectives.topLevelBlocks`
+@@ -160,10 +158,10 @@ private typedef CondSeams = {
+ 	 * no slice.
+ 	 */
+ 	public static function regionsMentioning(
+-		source: String, tree: Null<QueryNode>, shape: RefShape, regions: () -> Array<LexRegion>, define: String, undefined: Bool = false
++		source: String, tree: Null<QueryNode>, shape: RefShape, regions: () -> Array<LexRegion>, hypothesis: DefineHypothesis
+ 	): Array<CondRegion> {
+ 		final declared: Null<String> = shape.conditionalIfKeyword;
+-		if (declared == null || declared == '' || define.length == 0) return [];
++		if (declared == null || hypothesis.define.length == 0) return [];
+ 		// Re-bound to a non-null local: strict null-safety narrowing does not reach into an
+ 		// anonymous-structure literal.
+ 		final ifKeyword: String = declared;
+@@ -171,8 +169,8 @@ private typedef CondSeams = {
+ 			ifKeyword: ifKeyword,
+ 			endKeyword: shape.conditionalEndKeyword,
+ 			elseKeywords: shape.conditionalElseKeywords ?? [],
+-			define: define,
+-			facts: undefined ? { defined: [], undefined: [define] } : { defined: [define], undefined: [] },
++			define: hypothesis.define,
++			facts: hypothesis.facts(),
+ 			shape: shape
+ 		};
+ 		final out: Array<CondRegion> = [];
+@@ -292,6 +290,7 @@ private typedef CondSeams = {
+ 				keyword: head.keyword,
+ 				directive: CondDirectives.text(source, head),
+ 				at: head.span,
++				condition: head.condition,
+ 				body: body,
+ 				live: step.live,
+ 				raw: isRawBody(source, tree, body)
+diff --git a/src/anyparse/query/CondRegionLiveness.hx b/src/anyparse/query/CondRegionLiveness.hx
+index a092c7329..f44809ec7 100644
+--- a/src/anyparse/query/CondRegionLiveness.hx
++++ b/src/anyparse/query/CondRegionLiveness.hx
+@@ -35,6 +35,13 @@ typedef DefineFacts = {
+ 	@:optional
+ 	final values: Null<Map<String, String>>;
+ 
++	/**
++	 * The lowest value each define it names may carry, a number or a version: a comparison is decided only where every
++	 * value from that one up gives the same answer (`CondValues.compare`).
++	 */
++	@:optional
++	final atLeast: Null<Map<String, String>>;
++
+ };
+ 
+ private typedef Frame = {
+@@ -237,6 +244,16 @@ private typedef Frame = {
+ 		return tree == null ? null : CondValues.truth(valueOf(tree, facts));
+ 	}
+ 
++	/**
++	 * Whether some test `condition` makes of `define` — the define alone or a comparison it is an operand of — stays unknown
++	 * under `facts`. False for a condition only another flag keeps open, and true for one `shape.conditionExpr` does not read.
++	 */
++	public static function leavesOpen(condition: String, shape: RefShape, define: String, facts: DefineFacts): Bool {
++		final read: Null<(condition: String) -> Null<CondExpr>> = shape.conditionExpr;
++		final tree: Null<CondExpr> = read == null ? null : read(condition);
++		return tree == null || openTest(tree, define, facts);
++	}
++
+ 	/**
+ 	 * The liveness of one conditional branch whose condition evaluates to `value`, together with the
+ 	 * guard it leaves for its later siblings, given the guard its earlier siblings left.
+@@ -411,12 +428,16 @@ private typedef Frame = {
+ 	 * The value of the define `flag` under `facts`. The one asymmetry `evaluate` rests on: a listed flag is PROVED set, an
+ 	 * unlisted one is unknown — reading absence as undefined would let `#if !nothing_special` claim a region the compiler
+ 	 * may never have compiled. A flag the CALLER put in `facts.undefined` is the one way to get an undefined define, and no
+-	 * compile output can produce that list. A set flag's value is known only where `facts.values` holds it.
++	 * compile output can produce that list. A set flag's value is known only where `facts.values` holds it, and bounded
++	 * from below where `facts.atLeast` does.
+ 	 */
+ 	private static function flagValue(flag: String, facts: DefineFacts): Null<CondValue> {
+ 		final value: Null<String> = facts.values?.get(flag);
++		final bound: Null<String> = facts.atLeast?.get(flag);
+ 		return if (value != null)
+ 			Text(value);
++		else if (bound != null)
++			AtLeast(bound);
+ 		else if (facts.defined.contains(flag))
+ 			Set;
+ 		else if (facts.undefined.contains(flag))
+@@ -457,6 +478,28 @@ private typedef Frame = {
+ 		return content.indexOf('\\') >= 0 ? null : CondValues.version(content);
+ 	}
+ 
++	/** Whether a test of `define` in `tree` is unknown under `facts`: a connective holds tests, anything else is one. */
++	private static function openTest(tree: CondExpr, define: String, facts: DefineFacts): Bool {
++		return switch tree {
++			case Not(operand): openTest(operand, define, facts);
++			case And(left, right), Or(left, right):
++				openTest(left, define, facts) || openTest(right, define, facts);
++			case _:
++				names(tree, define) && valueOf(tree, facts) == null;
++		};
++	}
++
++	/** Whether `tree` reads the define `define`. */
++	private static function names(tree: CondExpr, define: String): Bool {
++		return switch tree {
++			case Flag(name): name == define;
++			case Not(operand): names(operand, define);
++			case Compare(_, left, right), And(left, right), Or(left, right):
++				names(left, define) || names(right, define);
++			case Number(_), Text(_), Version(_): false;
++		};
++	}
++
+ 	/** Add to `facts` the flags that `tree` being true (`holds`) or false decides. */
+ 	private static function prove(tree: CondExpr, holds: Bool, facts: DefineFacts): Void {
+ 		switch tree {
+diff --git a/src/anyparse/query/CondResolve.hx b/src/anyparse/query/CondResolve.hx
+index c6ac274c9..d30501c27 100644
+--- a/src/anyparse/query/CondResolve.hx
++++ b/src/anyparse/query/CondResolve.hx
+@@ -3,6 +3,7 @@ package anyparse.query;
+ import anyparse.query.CanonicalEdit.EditResult;
+ import anyparse.query.CondQuery.CondBranch;
+ import anyparse.query.CondQuery.CondRegion;
++import anyparse.query.CondRegionLiveness.DefineFacts;
+ import anyparse.query.GrammarPlugin.RefShape;
+ import anyparse.runtime.Span;
+ 
+@@ -11,10 +12,21 @@ using Lambda;
+ 
+ /**
+  * One conditional-compilation region `CondResolve.resolve` refused to fold: `at` is its OPENING
+- * directive's span, which is what a caller renders as `file:line:col`, and `directive` that
+- * directive's verbatim text.
++ * directive's span, which is what a caller renders as `file:line:col`, `directive` that
++ * directive's verbatim text, and `by` what keeps it open.
+  */
+-typedef UndecidedRegion = { final at: Span; final directive: String; };
++typedef UndecidedRegion = { final at: Span; final directive: String; final by: UndecidedBy; };
++
++/** What keeps a region from being decided. */
++enum UndecidedBy {
++
++	/** Every test of the define is answered, and a flag outside the query decides. */
++	AnotherFlag;
++
++	/** A test of the define itself has no one answer under what is stated about it. */
++	OwnTest;
++
++}
+ 
+ /**
+  * What `CondResolve.resolve` answers: the write `result` for the whole file, how many regions
+@@ -38,12 +50,12 @@ private typedef FoldedRegion = { final text: String; final count: Int; };
+  * ## DECIDED, and what a region that is not gets instead
+  *
+  * A region is DECIDED when every one of its branches is provably live or provably dead under the
+- * hypothesis the caller states — `X is defined`, or `X is not defined` with the negative polarity.
++ * hypothesis the caller states (`DefineHypothesis`): `X` is defined, is not, has one value, or has a value from a bound up.
+  * `CondQuery.regionsMentioning` answers that per branch and this class only reads the verdict, so
+  * the op and the report `apq cond` prints cannot disagree about which branch a define selects.
+  *
+- * A region with a `maybe` branch — `#if (mobile && X)`, or an `#elseif X` after an `#if other`
+- * nothing refuted — is LEFT ALONE and reported by position. Simplifying its condition
++ * A region with a `maybe` branch — `#if (mobile && X)`, an `#elseif X` after an `#if other`
++ * nothing refuted, or a comparison the stated value leaves open — is LEFT ALONE and reported by position. Simplifying its condition
+  * (`(mobile && X)` to `mobile`) is deliberately out of scope: that is a rewrite of the condition
+  * text, a different job with different failure modes, and mixing it in would make a refusal
+  * indistinguishable from a partial edit.
+@@ -74,11 +86,11 @@ private typedef FoldedRegion = { final text: String; final count: Int; };
+ @:nullSafety(Strict) final class CondResolve {
+ 
+ 	/**
+-	 * `source` with every region `define` decides folded to the body of the branch it keeps, the
++	 * `source` with every region `hypothesis` decides folded to the body of the branch it keeps, the
+ 	 * count of regions that folded, and every region left standing.
+ 	 *
+-	 * `undefined` states the negative hypothesis — the define is asserted ABSENT rather than set —
+-	 * which is the polarity a never-defined flag needs. `reformat` waives the canonical-input gate
++	 * `hypothesis` is the define and what the caller asserts about it: set, absent, of one exact
++	 * value, or of a value from a lower bound up. `reformat` waives the canonical-input gate
+ 	 * and `optsJson` is the writer config discovered near the file, both handed straight to
+ 	 * `CanonicalEdit.canonicalize`.
+ 	 *
+@@ -87,19 +99,21 @@ private typedef FoldedRegion = { final text: String; final count: Int; };
+ 	 * a directory scan cost more than the walk it replaces.
+ 	 */
+ 	public static function resolve(
+-		source: String, plugin: GrammarPlugin, define: String, undefined: Bool, reformat: Bool, ?optsJson: String
++		source: String, plugin: GrammarPlugin, hypothesis: DefineHypothesis, reformat: Bool, ?optsJson: String
+ 	): CondResolveResult {
+ 		final shape: RefShape = plugin.refShape();
+ 		// No `tree`: every branch here is delimited by its own directives and spliced as BYTES, so
+ 		// the `raw` flag a tree would answer says nothing this op reads.
+-		final all: Array<CondRegion> = CondQuery.regionsMentioning(
+-			source, null, shape, plugin.lexicalRegions.bind(source), define, undefined
+-		);
++		final all: Array<CondRegion> = CondQuery.regionsMentioning(source, null, shape, plugin.lexicalRegions.bind(source), hypothesis);
+ 		final decided: Array<CondRegion> = all.filter(isDecided);
+ 		final undecided: Array<UndecidedRegion> = [
+ 			for (region in all)
+ 				if (!isDecided(region) && survivesTheFold(region, decided))
+-					{ at: region.branches[0].at, directive: region.branches[0].directive }
++					{
++						at: region.branches[0].at,
++						directive: region.branches[0].directive,
++						by: undecidedBy(source, region, shape, hypothesis)
++					}
+ 		];
+ 		final edits: Array<{ span: Span, text: String }> = [];
+ 		var resolved: Int = 0;
+@@ -125,6 +139,17 @@ private typedef FoldedRegion = { final text: String; final count: Int; };
+ 		return region.branches.foreach(branch -> branch.live != null);
+ 	}
+ 
++	/** What keeps `region` open: a test one of its conditions makes of the define itself, or else another flag alone. */
++	private static function undecidedBy(source: String, region: CondRegion, shape: RefShape, hypothesis: DefineHypothesis): UndecidedBy {
++		final facts: DefineFacts = hypothesis.facts();
++		return region.branches.exists(branch -> {
++			final condition: Null<Span> = branch.condition;
++			condition != null
++				&& CondRegionLiveness.leavesOpen(source.substring(condition.from, condition.to), shape, hypothesis.define, facts);
++		})
++			? OwnTest : AnotherFlag;
++	}
++
+ 	/**
+ 	 * `region`'s replacement text — the body of the branch it keeps, with every decided region
+ 	 * nested in that body folded the same way — and how many regions the whole fold accounted for,
+diff --git a/src/anyparse/query/CondValue.hx b/src/anyparse/query/CondValue.hx
+index 3788d3069..4187bf6cf 100644
+--- a/src/anyparse/query/CondValue.hx
++++ b/src/anyparse/query/CondValue.hx
+@@ -44,7 +44,7 @@ private enum CondOrder {
+ 			case Undefined: false;
+ 			case Truth(b): b;
+ 			case Number(n): n != 0;
+-			case Text(_), Version(_, _), Set: true;
++			case Text(_), Version(_, _), Set, AtLeast(_): true;
+ 		};
+ 	}
+ 
+@@ -80,27 +80,50 @@ private enum CondOrder {
+ 
+ 	/**
+ 	 * The value of comparing `left` with `right` by `op` (`==`, `!=`, `>`, `>=`, `<`, `<=`): a boolean, or null where an
+-	 * operand is unknown, its value would decide a conversion, or the compiler rejects the comparison.
++	 * operand is unknown, its value would decide a conversion, or the compiler rejects the comparison. A lower bound
++	 * (`AtLeast`) is decided only where every value from the bound up gives one answer: the bound's own order holds for it
++	 * and every order further on holds for the values above it. Two strings order by their characters, which no numeric or
++	 * version bound settles (`10.0` sorts below `9.0`), so a bound beside a string is unknown.
+ 	 */
+ 	public static function compare(op: String, left: Null<CondValue>, right: Null<CondValue>): Null<CondValue> {
+ 		if (left == null || right == null) return null;
+-		return switch order(left, right) {
++		return switch [left, right] {
++			case [AtLeast(_), Text(_) | AtLeast(_)], [Text(_), AtLeast(_)]: null;
++			case [AtLeast(bound), _]: decided(op, order(Text(bound), right), 1);
++			case [_, AtLeast(bound)]: decided(op, order(left, Text(bound)), -1);
++			case _: decided(op, order(left, right), 0);
++		};
++	}
++
++	/**
++	 * What `op` answers for operands in `order` and, where `onward` is 1 or -1, for every order past it in that direction
++	 * too: a boolean when all of them agree, else null.
++	 */
++	private static function decided(op: String, order: CondOrder, onward: Int): Null<CondValue> {
++		return switch order {
+ 			case Undecided: null;
+ 			case Never: Truth(op == '!=');
+ 			case Ordered(sign):
+-				switch op {
+-					case '==': Truth(sign == 0);
+-					case '!=': Truth(sign != 0);
+-					case '>': Truth(sign > 0);
+-					case '>=': Truth(sign >= 0);
+-					case '<': Truth(sign < 0);
+-					case '<=': Truth(sign <= 0);
+-					case _: null;
+-				}
++				final answers: Array<Null<Bool>> = [ for (s in -1...2) if (s == sign || (s - sign) * onward > 0) holds(op, s) ];
++				final first: Null<Bool> = answers[0];
++				first == null || answers.exists(answer -> answer != first) ? null : Truth(first);
+ 		};
+ 	}
+ 
+-	/** `cmp` after `eval_binop_exprs` converted the operands. */
++	/** Whether `op` holds for a left operand that orders by `sign` against the right one; null for an unknown operator. */
++	private static function holds(op: String, sign: Int): Null<Bool> {
++		return switch op {
++			case '==': sign == 0;
++			case '!=': sign != 0;
++			case '>': sign > 0;
++			case '>=': sign >= 0;
++			case '<': sign < 0;
++			case '<=': sign <= 0;
++			case _: null;
++		};
++	}
++
++	/** `cmp` after `eval_binop_exprs` converted the operands, neither of them a lower bound (`compare`). */
+ 	private static function order(left: CondValue, right: CondValue): CondOrder {
+ 		final pair: Null<{ left: CondValue, right: CondValue }> = converted(left, right);
+ 		if (pair == null) return Undecided;
+@@ -216,4 +239,7 @@ enum CondValue {
+ 	/** A define known to be set, its value unknown: a string, true, and of no known order against anything but a boolean. */
+ 	Set;
+ 
++	/** A define set to `value`, a number or a version, or to any value above it: a string, and true. */
++	AtLeast(value: String);
++
+ }
+diff --git a/src/anyparse/query/DefineHypothesis.hx b/src/anyparse/query/DefineHypothesis.hx
+new file mode 100644
+index 000000000..b832c5960
+--- /dev/null
++++ b/src/anyparse/query/DefineHypothesis.hx
+@@ -0,0 +1,89 @@
++package anyparse.query;
++
++import anyparse.query.CondRegionLiveness.DefineFacts;
++import anyparse.query.CondValue.CondValues;
++import anyparse.query.GrammarPlugin.RefShape;
++import haxe.Exception;
++
++using anyparse.util.Strings;
++using Lambda;
++
++/** What a caller asserts about one define: that it is set, that it is not, the value it has, or the lowest value it may have. */
++enum DefineState {
++
++	Defined;
++	Undefined;
++	Exactly(value: String);
++
++	/** Set to `value` or to any value above it: a number, or a version by SemVer precedence. */
++	AtLeast(value: String);
++
++}
++
++/**
++ * The one answer to "what does an operator state about a define": the define's name and the state asserted of it, read from
++ * the `NAME` or `NAME=VALUE` argument `apq cond` and `apq resolve-define` share. A hypothesis is signed for by the caller and
++ * never derived from a compiler's output. Pure.
++ */
++@:nullSafety(Strict) final class DefineHypothesis {
++
++	/** The name of the define. */
++	public final define: String;
++
++	/** What is asserted about it, a value spelled as the compiler spells it (`RefShape.defineValue`). */
++	public final state: DefineState;
++
++	public function new(define: String, state: DefineState) {
++		this.define = define;
++		this.state = state;
++	}
++
++	/** The hypothesis as the define set a condition is evaluated under, every other define unknown. */
++	public function facts(): DefineFacts {
++		return switch state {
++			case Undefined: { defined: [], undefined: [define] };
++			case Defined: { defined: [define], undefined: [] };
++			case Exactly(value): { defined: [define], undefined: [], values: [define => value] };
++			case AtLeast(value): { defined: [define], undefined: [], atLeast: [define => value] };
++		};
++	}
++
++	/** The hypothesis in words, for a message: `X is set`, `X is not set`, `X is 4.307`, `X is 4.300 or above`. */
++	public function describe(): String {
++		return switch state {
++			case Undefined: '$define is not set';
++			case Defined: '$define is set';
++			case Exactly(value): '$define is $value';
++			case AtLeast(value): '$define is $value or above';
++		};
++	}
++
++	/**
++	 * The hypothesis `argument` states: a bare name is a define that is set, `undefined` one that is not; `NAME=VALUE` is its
++	 * exact value, and `andUp` turns that value into a lower bound. Throws an `Exception` whose message says what is wrong:
++	 * a name that is none, a polarity and a value together, a bound without a value or whose value has no order, or a value
++	 * the compiler never gives the define.
++	 */
++	public static function read(argument: String, undefined: Bool, andUp: Bool, shape: RefShape): DefineHypothesis {
++		final split: Null<Split> = argument.firstSplit('=');
++		final define: String = split == null ? argument : split.before;
++		if (!define.split('.').foreach(Strings.isIdentifier))
++			throw new Exception(
++				'"$define" is no define name; a value is stated as <DEFINE>=<value>, a lower bound as <DEFINE>=<value> --and-up'
++			);
++		if (split == null) {
++			if (andUp) throw new Exception('--and-up needs the value it starts from: $define=<value> --and-up');
++			return new DefineHypothesis(define, undefined ? Undefined : Defined);
++		}
++		if (undefined) throw new Exception('--undefined says $define is not set, so "$argument" cannot give it a value');
++		final typed: String = split.after;
++		final spelling: Null<(define: String, typed: String) -> Null<String>> = shape.defineValue;
++		final value: Null<String> = spelling == null ? typed : spelling(define, typed);
++		if (value == null) throw new Exception('"$typed" is no value the compiler gives $define');
++		if (!andUp) return new DefineHypothesis(define, Exactly(value));
++		if (CondValues.number(value) == null && CondValues.version(value) == null)
++			throw new Exception('--and-up counts up from a number or a three-part version, got "$typed"');
++		return new DefineHypothesis(define, AtLeast(value));
++	}
++
++}
+diff --git a/src/anyparse/query/GrammarPlugin.hx b/src/anyparse/query/GrammarPlugin.hx
+index d3104723a..1b6764b2b 100644
+--- a/src/anyparse/query/GrammarPlugin.hx
++++ b/src/anyparse/query/GrammarPlugin.hx
+@@ -1483,6 +1483,13 @@ import anyparse.runtime.Span;
+ 	 */
+ 	public var conditionExpr: Null<(condition: String) -> Null<CondExpr>>;
+ 
++	/**
++	 * The value the grammar's compiler gives the define `define` when an operator types `typed` for it, or null when it
++	 * never gives it such a value — what `DefineHypothesis` states a condition is evaluated under. Optional; unset keeps the
++	 * typed text.
++	 */
++	public var defineValue: Null<(define: String, typed: String) -> Null<String>>;
++
+ 	/**
+ 	 * The parentheses of one conditional-compilation condition that hold a single flag and can go without changing how the
+ 	 * condition reads, in source order, read from its delimited text (`conditionEnd`). Which pairs those are is the grammar's
+diff --git a/src/anyparse/query/ReachLiveness.hx b/src/anyparse/query/ReachLiveness.hx
+index c828941e4..f8ba3a224 100644
+--- a/src/anyparse/query/ReachLiveness.hx
++++ b/src/anyparse/query/ReachLiveness.hx
+@@ -169,9 +169,9 @@ typedef ReachBuilds = {
+ 				at = pos.pos + pos.len;
+ 			}
+ 		}
+-		final facts: Array<DefineFacts> = _configurations.map(
+-			c -> { defined: c.defined, undefined: flags.filter(f -> !c.everDefined.contains(f)), values: c.values }
+-		);
++		final facts: Array<DefineFacts> = [
++			for (c in _configurations) { defined: c.defined, undefined: flags.filter(f -> !c.everDefined.contains(f)), values: c.values }
++		];
+ 		final dead: Array<Span> = CondRegionLiveness.deadSpans(source, _shape, facts, regions);
+ 		_dead[file] = dead;
+ 		_directives[file] = directives.map(d -> d.span);
+diff --git a/src/anyparse/query/cli/CliArgs.hx b/src/anyparse/query/cli/CliArgs.hx
+index 852c6bb20..0ed93468a 100644
+--- a/src/anyparse/query/cli/CliArgs.hx
++++ b/src/anyparse/query/cli/CliArgs.hx
+@@ -3,6 +3,7 @@ package anyparse.query.cli;
+ import anyparse.grammar.json.JsonQueryPlugin;
+ import anyparse.grammar.mermaid.MermaidQueryPlugin;
+ import anyparse.macro.GrammarDiscovery;
++import anyparse.query.DefineHypothesis;
+ import anyparse.query.merge.StructuralMerge.MergeShape;
+ import anyparse.runtime.Span;
+ 
+@@ -455,6 +456,24 @@ typedef FileAddress = { final file: String; final line: Int; final col: Null<Int
+ 		return { plugin: plugin, paths: expanded.paths, singleFile: expanded.singleFile };
+ 	}
+ 
++	/**
++	 * The hypothesis a `<DEFINE>` / `<DEFINE>=<value>` argument states, or null after printing to stderr why it states none
++	 * (the caller then exits with a usage error). A stated value is echoed there as it is read, because the compiler may
++	 * spell it otherwise than it was typed: `haxe_ver=4.3.7` is `4.307`. `opName` names the command in those lines.
++	 */
++	public static function statedDefine(
++		opName: String, argument: String, undefined: Bool, andUp: Bool, plugin: GrammarPlugin
++	): Null<DefineHypothesis> {
++		final hypothesis: DefineHypothesis = try {
++			DefineHypothesis.read(argument, undefined, andUp, plugin.refShape());
++		} catch (exception: Exception) {
++			CliIo.stderr('apq $opName: ${exception.message}\n');
++			return null;
++		};
++		if (hypothesis.state.match(Exactly(_) | AtLeast(_))) CliIo.stderr('apq $opName: assuming ${hypothesis.describe()}\n');
++		return hypothesis;
++	}
++
+ 	/** The source-file extension the grammar plugin `--lang lang` reads — the first one it declares; the inverse of `langOfFile`. */
+ 	public static function sourceExtensionOf(lang: String): String {
+ 		return grammarOf(lang).extensions[0];
+diff --git a/src/anyparse/query/cli/command/CondCommand.hx b/src/anyparse/query/cli/command/CondCommand.hx
+index 9aa70de62..effc4765a 100644
+--- a/src/anyparse/query/cli/command/CondCommand.hx
++++ b/src/anyparse/query/cli/command/CondCommand.hx
+@@ -32,13 +32,13 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 	}
+ 
+ 	public function flags(): CliFlags {
+-		return new CliFlags(['--active', '--flat', '--inactive', '--names'], ['--limit', '--max-body']);
++		return new CliFlags(['--active', '--and-up', '--flat', '--inactive', '--names'], ['--limit', '--max-body']);
+ 	}
+ 
+ 	/**
+-	 * `apq cond <DEFINE> <file-or-dir-or-glob>...` — for every conditional-compilation region whose
++	 * `apq cond <DEFINE>[=<value>] <file-or-dir-or-glob>...` — for every conditional-compilation region whose
+ 	 * own `#if` / `#elseif` conditions mention `<DEFINE>`, print each branch's position, its
+-	 * verbatim directive, its liveness under "`<DEFINE>` is set" and its body.
++	 * verbatim directive, its liveness under "`<DEFINE>` is set" — or has that value — and its body.
+ 	 *
+ 	 * The walk shares `CliWalk` with every other read-only query, with one deliberate difference: a
+ 	 * file that fails to parse is NOT skipped. The directive scan is lexical, so the branch bodies
+@@ -52,6 +52,7 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 		var names: Bool = false;
+ 		var active: Bool = false;
+ 		var inactive: Bool = false;
++		var andUp: Bool = false;
+ 		var limit: Int = -1;
+ 		var maxBody: Int = CondQuery.DEFAULT_MAX_BODY;
+ 		var define: Null<String> = null;
+@@ -70,6 +71,8 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 					active = true;
+ 				case '--inactive':
+ 					inactive = true;
++				case '--and-up':
++					andUp = true;
+ 				case '--limit':
+ 					try {
+ 						limit = CliArgs.parseLimit(arg);
+@@ -104,7 +107,6 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 			usage();
+ 			return EXIT_USAGE;
+ 		}
+-		final defineStr: String = define;
+ 
+ 		final io: ResolvedInputs = CliArgs.resolveInputPaths(lang, inputSpecs);
+ 		final paths: Array<String> = io.paths;
+@@ -113,6 +115,9 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 			return EXIT_RUNTIME;
+ 		}
+ 		final plugin: GrammarPlugin = io.plugin;
++		final hypothesis: Null<DefineHypothesis> = CliArgs.statedDefine('cond', define, false, andUp, plugin);
++		if (hypothesis == null) return EXIT_USAGE;
++		final defineStr: String = hypothesis.define;
+ 		final singleFile: Bool = io.singleFile;
+ 		final opts: CondRenderOptions = {
+ 			flat: flat,
+@@ -146,8 +151,9 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 			}
+ 			final tree: Null<QueryNode> = CliWalk.parseWalked('cond', plugin.parseFile, path, source, singleFile, skipEntries);
+ 			CliIo.streamProgress('cond', ++scanned, paths.length, singleFile);
+-			final found: Array<CondRegion> =
+-				CondQuery.regionsMentioning(source, tree, shape, plugin.lexicalRegions.bind(source), defineStr);
++			final found: Array<CondRegion> = CondQuery.regionsMentioning(
++				source, tree, shape, plugin.lexicalRegions.bind(source), hypothesis
++			);
+ 			if (found.length == 0) continue;
+ 			allEntries.push({
+ 				file: path,
+@@ -178,22 +184,26 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 	}
+ 
+ 	public function usage(): Void {
+-		CliIo.sysPrint('Usage: apq cond <DEFINE> <file-or-dir-or-glob>... [options]\n');
++		CliIo.sysPrint('Usage: apq cond <DEFINE>[=<value>] <file-or-dir-or-glob>... [options]\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('For every conditional-compilation region whose own #if / #elseif conditions\n');
+ 		CliIo.sysPrint('mention <DEFINE> as a standalone identifier, print one head line per branch —\n');
+ 		CliIo.sysPrint('its position, its verbatim directive and its tags — with the branch body\n');
+ 		CliIo.sysPrint('indented under it. `#if (sys || nodejs)` answers a query for either name.\n');
+ 		CliIo.sysPrint('\n');
++		CliIo.sysPrint('`<DEFINE>=<value>` also states its value, so a comparison is tagged as the\n');
++		CliIo.sysPrint('compiler decides it: `haxe_ver=4.3.7`, or `haxe_ver=4.3 --and-up` for that\n');
++		CliIo.sysPrint('value and every one above it. `apq resolve-define -h` says how a value is read.\n');
++		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('A branch is NOT a node: a whole #if/#elseif/#else/#end region projects as one\n');
+ 		CliIo.sysPrint('node covering every branch. A branch here is delimited by its DIRECTIVES —\n');
+ 		CliIo.sysPrint('from the end of its own to the start of the next one at the same nesting\n');
+ 		CliIo.sysPrint('depth — so a body never carries a directive and needs no #end hunting.\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Tags:\n');
+-		CliIo.sysPrint('  [live]      taken whenever <DEFINE> is set\n');
+-		CliIo.sysPrint('  [dead]      never taken when <DEFINE> is set\n');
+-		CliIo.sysPrint('  [maybe]     some flag outside the query decides\n');
++		CliIo.sysPrint('  [live]      taken whenever <DEFINE> is as stated\n');
++		CliIo.sysPrint('  [dead]      never taken when <DEFINE> is as stated\n');
++		CliIo.sysPrint('  [maybe]     some flag outside the query decides, or a value not stated\n');
+ 		CliIo.sysPrint('  [raw span]  the body holds text no node covers (an expression-position #if):\n');
+ 		CliIo.sysPrint('              printed verbatim, and --names has nothing to answer with\n');
+ 		CliIo.sysPrint('  [no parse]  the FILE has no tree, so every non-blank branch of it is\n');
+@@ -202,6 +212,8 @@ import anyparse.query.cli.CliWalk.SkipEntry;
+ 		CliIo.sysPrint('              inside that region\'s own branch body\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Options:\n');
++		CliIo.sysPrint('  --and-up        Read <value> as a lower bound: a branch is [live] or [dead]\n');
++		CliIo.sysPrint('                  only where every value from it up gives the same answer\n');
+ 		CliIo.sysPrint('  --active        Keep only branches that can run with <DEFINE> set (not [dead])\n');
+ 		CliIo.sysPrint('  --inactive      Keep only the branches that cannot ([dead]) — the complement\n');
+ 		CliIo.sysPrint('  --names         Print the distinct `<Kind> <name>` rows of the branch instead\n');
+diff --git a/src/anyparse/query/cli/command/ResolveDefineCommand.hx b/src/anyparse/query/cli/command/ResolveDefineCommand.hx
+index 60c2e3e74..be76fdabe 100644
+--- a/src/anyparse/query/cli/command/ResolveDefineCommand.hx
++++ b/src/anyparse/query/cli/command/ResolveDefineCommand.hx
+@@ -8,8 +8,8 @@ import anyparse.runtime.Span.Position;
+ 
+ /**
+  * Parsed options for `apq resolve-define` — `lang`, `write` / `list` / `reformat`, the `undefined`
+- * polarity, the queried `define` and `inputSpecs`. `errExit` non-null means arg parsing hit a
+- * terminal case the caller returns immediately.
++ * polarity, the `andUp` bound, the queried `define` as typed (`<DEFINE>` or `<DEFINE>=<value>`) and `inputSpecs`.
++ * `errExit` non-null means arg parsing hit a terminal case the caller returns immediately.
+  */
+ @:nullSafety(Strict) typedef ResolveDefineOpts = {
+ 	var lang: String;
+@@ -19,6 +19,8 @@ import anyparse.runtime.Span.Position;
+ 	// The negative hypothesis: the define is asserted ABSENT rather than set. An assertion an
+ 	// OPERATOR signs for — no compile output can prove a flag undefined.
+ 	var undefined: Bool;
++	// The value `define` states is a lower bound rather than the exact one.
++	var andUp: Bool;
+ 	var define: Null<String>;
+ 	var inputSpecs: Array<String>;
+ 	// Non-null = parsing hit a terminal case (`-h` -> EXIT_OK, a bad flag -> EXIT_USAGE);
+@@ -28,13 +30,15 @@ import anyparse.runtime.Span.Position;
+ 
+ /**
+  * What the per-file walk accumulated: files `changed`, files that `failed`, `regions` folded
+- * (nested ones counted individually) and one rendered stderr line per region left standing.
++ * (nested ones counted individually), one rendered stderr line per region left standing, and how many of those
++ * a test of the define itself keeps open (`openTests`) — another flag alone keeps the rest.
+  */
+ private typedef ResolveTally = {
+ 	final changed: Int;
+ 	final failed: Int;
+ 	final regions: Int;
+ 	final undecided: Array<String>;
++	final openTests: Int;
+ };
+ 
+ /**
+@@ -54,10 +58,13 @@ private typedef ResolveTally = {
+  */
+ @:nullSafety(Strict) final class ResolveDefineCommand implements CliCommand implements LeadingQuery {
+ 
++	/** The command's name, as the run is typed and as its diagnostics name it. */
++	private static final NAME: String = 'resolve-define';
++
+ 	public function new() {}
+ 
+ 	public function name(): String {
+-		return 'resolve-define';
++		return NAME;
+ 	}
+ 
+ 	public function summary(): String {
+@@ -65,7 +72,7 @@ private typedef ResolveTally = {
+ 	}
+ 
+ 	public function flags(): CliFlags {
+-		return new CliFlags(['--list', '--reformat', '--undefined', '--write', '-l', '-w'], []);
++		return new CliFlags(['--and-up', '--list', '--reformat', '--undefined', '--write', '-l', '-w'], []);
+ 	}
+ 
+ 	public function run(args: Array<String>, ctx: CliContext): Int {
+@@ -83,6 +90,7 @@ private typedef ResolveTally = {
+ 			list: false,
+ 			reformat: false,
+ 			undefined: false,
++			andUp: false,
+ 			define: null,
+ 			inputSpecs: [],
+ 			errExit: code
+@@ -94,12 +102,11 @@ private typedef ResolveTally = {
+ 		if (o.errExit != null) return o.errExit;
+ 		final define: Null<String> = o.define;
+ 		if (define == null || o.inputSpecs.length == 0) {
+-			CliIo.stderr('apq resolve-define: expected <DEFINE> <file/dir/glob>...\n');
++			CliIo.stderr('apq resolve-define: expected <DEFINE>[=<value>] <file/dir/glob>...\n');
+ 			printUsage();
+ 			return EXIT_USAGE;
+ 		}
+ 
+-		final defineStr: String = define;
+ 		final io: ResolvedInputs = CliArgs.resolveInputPaths(o.lang, o.inputSpecs);
+ 		final paths: Array<String> = io.paths;
+ 		if (paths.length == 0) {
+@@ -107,8 +114,11 @@ private typedef ResolveTally = {
+ 			return EXIT_RUNTIME;
+ 		}
+ 
++		final hypothesis: Null<DefineHypothesis> = CliArgs.statedDefine(NAME, define, o.undefined, o.andUp, io.plugin);
++		if (hypothesis == null) return EXIT_USAGE;
++
+ 		final listMode: Bool = o.list || (!o.write && !io.singleFile);
+-		final tally: ResolveTally = resolveFiles(paths, defineStr, io.plugin, io.singleFile, listMode, o, ledger);
++		final tally: ResolveTally = resolveFiles(paths, hypothesis, io.plugin, io.singleFile, listMode, o, ledger);
+ 
+ 		// The undecided report comes AFTER the walk so it is not interleaved with a preview's own
+ 		// stdout, and one line per region rather than one per file: the position is what the reader
+@@ -117,10 +127,11 @@ private typedef ResolveTally = {
+ 		final failed: Int = tally.failed;
+ 		final left: Int = tally.undecided.length;
+ 		final verb: String = o.write ? 'rewrote' : 'would rewrite';
++		final reasons: String = '${left - tally.openTests} by another flag, ${tally.openTests} by ${hypothesis.define} itself';
+ 		CliIo.stderr(
+ 			'apq resolve-define: $verb ${tally.changed} file(s), ${tally.regions} region(s)'
+ 			+ (failed > 0 ? ', $failed failed' : '')
+-			+ (left > 0 ? ', $left region(s) left undecided' : '')
++			+ (left > 0 ? ', $left region(s) left undecided ($reasons)' : '')
+ 			+ '\n'
+ 		);
+ 		// "0 region(s)" reads as "the regions were already folded", which is the one thing it never
+@@ -128,15 +139,15 @@ private typedef ResolveTally = {
+ 		// on the define its CONDITION mentions, so a define spelled differently in the source — or
+ 		// only ever mentioned outside a directive — yields nothing.
+ 		if (tally.regions == 0 && left == 0 && failed == 0) {
+-			CliIo.stderr('apq resolve-define: no #if region in ${paths.length} file(s) mentions "$defineStr"\n');
++			CliIo.stderr('apq resolve-define: no #if region in ${paths.length} file(s) mentions "${hypothesis.define}"\n');
+ 			CliIo.stderr('apq resolve-define: (a region matches on its own #if / #elseif CONDITION — check with `apq cond`)\n');
+ 		}
+ 		return failed > 0 ? EXIT_RUNTIME : EXIT_OK;
+ 	}
+ 
+ 	private static function printUsage(): Void {
+-		CliIo.sysPrint('Usage: apq resolve-define <DEFINE> <file/dir/glob>... [--undefined] [--write] [--list]\n');
+-		CliIo.sysPrint('       [--reformat] [--lang <name>]\n');
++		CliIo.sysPrint('Usage: apq resolve-define <DEFINE>[=<value> [--and-up]] <file/dir/glob>... [--undefined]\n');
++		CliIo.sysPrint('       [--write] [--list] [--reformat] [--lang <name>]\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Retire a conditional-compilation define. Every #if region whose own #if /\n');
+ 		CliIo.sysPrint('#elseif conditions mention <DEFINE> and whose branches are ALL decided under\n');
+@@ -144,11 +155,28 @@ private typedef ResolveTally = {
+ 		CliIo.sysPrint('#end, by the body of its one live branch — or deleted when no branch is live.\n');
+ 		CliIo.sysPrint('The write-twin of apq cond, which shows the same regions read-only.\n');
+ 		CliIo.sysPrint('\n');
++		CliIo.sysPrint('A VALUE. `<DEFINE>=<value>` states the exact value, and a comparison is then\n');
++		CliIo.sysPrint('decided as the compiler decides it. `--and-up` makes the value a lower bound,\n');
++		CliIo.sysPrint('for dropping old versions: a comparison is decided only when it has the same\n');
++		CliIo.sysPrint('answer for every value from the bound up. Under `haxe_ver=4.3 --and-up`\n');
++		CliIo.sysPrint('`(haxe_ver >= 4.2)` is live, `(haxe_ver < 4.2)` dead, `(haxe_ver >= 4.304)`\n');
++		CliIo.sysPrint('undecided. Nothing here needs shell quoting, where `haxe_ver>=4.3` would\n');
++		CliIo.sysPrint('redirect the output into a file.\n');
++		CliIo.sysPrint('\n');
++		CliIo.sysPrint('HOW THE VALUE IS READ. The Haxe compiler spells its own version, haxe_ver, as\n');
++		CliIo.sysPrint('a number with three decimals: release 4.3.7 is 4.307. Type the release\n');
++		CliIo.sysPrint('(`4.3.7`) or the number (`4.307`); `4.3` is the number 4.300, release 4.3.0,\n');
++		CliIo.sysPrint('and `4.10` is 4.100, release 4.1.0. Any other define keeps the text typed. The\n');
++		CliIo.sysPrint('reading is printed on stderr. A quoted literal (`haxe_ver >= \'4.0.0\'`) is\n');
++		CliIo.sysPrint('compared by its characters, so only an exact value decides it: 10.000 sorts\n');
++		CliIo.sysPrint('below 4.0.0.\n');
++		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('DECIDED vs UNDECIDED. A branch is decided when it is provably taken or\n');
+ 		CliIo.sysPrint('provably not; a region is decided when every one of its branches is. A region\n');
+ 		CliIo.sysPrint('with a `maybe` branch — a flag outside the query decides, as in\n');
+-		CliIo.sysPrint('`#if (mobile && X)` or an `#elseif X` after an unrefuted `#if other` — is\n');
+-		CliIo.sysPrint('LEFT AS IS and reported by position on stderr. Conditions are never\n');
++		CliIo.sysPrint('`#if (mobile && X)` or an `#elseif X` after an unrefuted `#if other`, or the\n');
++		CliIo.sysPrint('define\'s own value does — is LEFT AS IS and reported by position and reason\n');
++		CliIo.sysPrint('on stderr, and the summary counts the two reasons apart. Conditions are never\n');
+ 		CliIo.sysPrint('SIMPLIFIED: `(mobile && X)` does not become `mobile`. That is a rewrite of\n');
+ 		CliIo.sysPrint('the condition text, a separate job, and mixing it in would make a refusal\n');
+ 		CliIo.sysPrint('indistinguishable from a partial edit.\n');
+@@ -163,6 +191,7 @@ private typedef ResolveTally = {
+ 		CliIo.sysPrint('is re-indented by the writer like any other emitted code.\n');
+ 		CliIo.sysPrint('\n');
+ 		CliIo.sysPrint('Options:\n');
++		CliIo.sysPrint('  --and-up       Read <value> as a lower bound: that value or any above it\n');
+ 		CliIo.sysPrint('  --undefined    Assert the define is NOT defined instead of defined — the\n');
+ 		CliIo.sysPrint('                 polarity a never-set flag needs. An assertion the operator\n');
+ 		CliIo.sysPrint('                 signs for: no compile output can prove a flag absent\n');
+@@ -188,6 +217,7 @@ private typedef ResolveTally = {
+ 		var list: Bool = false;
+ 		var reformat: Bool = false;
+ 		var undefined: Bool = false;
++		var andUp: Bool = false;
+ 		var define: Null<String> = null;
+ 		final inputSpecs: Array<String> = [];
+ 
+@@ -204,6 +234,8 @@ private typedef ResolveTally = {
+ 					reformat = true;
+ 				case '--undefined':
+ 					undefined = true;
++				case '--and-up':
++					andUp = true;
+ 				case '-h', '--help':
+ 					printUsage();
+ 					return parseExit(EXIT_OK);
+@@ -220,6 +252,7 @@ private typedef ResolveTally = {
+ 			list: list,
+ 			reformat: reformat,
+ 			undefined: undefined,
++			andUp: andUp,
+ 			define: define,
+ 			inputSpecs: inputSpecs,
+ 			errExit: null
+@@ -227,14 +260,15 @@ private typedef ResolveTally = {
+ 	}
+ 
+ 	private static function resolveFiles(
+-		paths: Array<String>, define: String, plugin: GrammarPlugin, singleFile: Bool, listMode: Bool, o: ResolveDefineOpts,
++		paths: Array<String>, hypothesis: DefineHypothesis, plugin: GrammarPlugin, singleFile: Bool, listMode: Bool, o: ResolveDefineOpts,
+ 		ledger: RunLedger
+ 	): ResolveTally {
+-		final op: String = 'resolve-define';
++		final op: String = NAME;
+ 		final undecided: Array<String> = [];
+ 		var changed: Int = 0;
+ 		var failed: Int = 0;
+ 		var regions: Int = 0;
++		var openTests: Int = 0;
+ 		final written: Array<WrittenSource> = [];
+ 		for (path in paths) {
+ 			final source: String = try {
+@@ -244,16 +278,19 @@ private typedef ResolveTally = {
+ 				failed++;
+ 				continue;
+ 			};
+-			// The same pre-filter `apq cond` applies: a define must appear verbatim in the directive
+-			// that mentions it, so a file whose bytes do not hold the word cannot yield a region —
+-			// and skipping it here also skips the canonical gate, which would otherwise refuse a
+-			// drifted file this op was never going to touch.
+-			if (!singleFile && source.indexOf(define) < 0) continue;
++			// The same pre-filter `apq cond` applies: a define must appear verbatim in the directive that
++			// mentions it, so a file whose bytes do not hold the word has no region to fold or report, and
++			// its formatter config is not read or reported on. A single file goes on, because its preview
++			// prints it either way.
++			if (!singleFile && source.indexOf(hypothesis.define) < 0) continue;
+ 			final optsJson: Null<String> = CliArgs.discoverFormatConfig(path, ledger);
+-			final answer: CondResolveResult = CondResolve.resolve(source, plugin, define, o.undefined, o.reformat, optsJson);
++			final answer: CondResolveResult = CondResolve.resolve(source, plugin, hypothesis, o.reformat, optsJson);
+ 			// Reported for a file that FAILED too: a region left standing is a fact about the file,
+ 			// and the write it failed would not have touched it either way.
+-			for (region in answer.undecided) undecided.push(undecidedLine(path, source, region));
++			for (region in answer.undecided) {
++				undecided.push(undecidedLine(path, source, region, hypothesis));
++				if (region.by == OwnTest) openTests++;
++			}
+ 			switch answer.result {
+ 				case Ok(text, rewrites):
+ 					// Counted on the `Ok` arm only. A refused write folded nothing, and
+@@ -292,14 +329,20 @@ private typedef ResolveTally = {
+ 			changed: changed,
+ 			failed: failed,
+ 			regions: regions,
+-			undecided: undecided
++			undecided: undecided,
++			openTests: openTests
+ 		};
+ 	}
+ 
+ 	/** One undecided region as the reader has to see it: where it is, what it says, and why it was left. */
+-	private static function undecidedLine(path: String, source: String, region: UndecidedRegion): String {
++	private static function undecidedLine(path: String, source: String, region: UndecidedRegion, hypothesis: DefineHypothesis): String {
+ 		final at: Position = region.at.lineCol(source);
+-		return '$path:${at.line}:${at.col}: ${region.directive} - left as is: a flag outside the query decides';
++		final why: String = switch [region.by, hypothesis.state] {
++			case [AnotherFlag, _]: 'a flag outside the query decides';
++			case [OwnTest, Defined]: 'the value of ${hypothesis.define} decides, state it as ${hypothesis.define}=<value>';
++			case [OwnTest, _]: 'it has no one answer where ${hypothesis.describe()}';
++		};
++		return '$path:${at.line}:${at.col}: ${region.directive} - left as is: $why';
+ 	}
+ 
+ }
+diff --git a/test/testkit/arms/anyparse.grammar.haxe.cond.json b/test/testkit/arms/anyparse.grammar.haxe.cond.json
+index a535a5b5b..97bd006f8 100644
+--- a/test/testkit/arms/anyparse.grammar.haxe.cond.json
++++ b/test/testkit/arms/anyparse.grammar.haxe.cond.json
+@@ -487,6 +487,46 @@
+ 			"find": "Region(region: HxCondFragmentGroupRegion);",
+ 			"replace": "Region(region: HxCondPairedIfRegion);",
+ 			"note": "a bracket pair may be closed and opened again by a region in it, so an if that stands between the two in one configuration is not seen"
++		},
++		{
++			"name": "M-HAXE-VER-RELEASE",
++			"type": "anyparse.grammar.haxe.cond.HxDefineValues",
++			"method": "read",
++			"find": "spell(major * MAJOR + minor * MINOR + patch);",
++			"replace": "spell(major * MAJOR + minor * MINOR);",
++			"note": "a release loses its patch, so 4.3.7 reads as 4.3.0"
++		},
++		{
++			"name": "M-HAXE-VER-NUMBER",
++			"type": "anyparse.grammar.haxe.cond.HxDefineValues",
++			"method": "spell",
++			"find": "decimals.lpad('0', DECIMALS)",
++			"replace": "decimals",
++			"note": "the decimals lose their leading zeros, so 5.0.0 reads as `5.0`"
++		},
++		{
++			"name": "M-HAXE-VER-RANGE",
++			"type": "anyparse.grammar.haxe.cond.HxDefineValues",
++			"method": "read",
++			"find": " if (minor * MINOR < MAJOR && patch < MINOR):",
++			"replace": ":",
++			"note": "a two-digit minor carries into the major, so 4.10.0 reads as 5.0.0"
++		},
++		{
++			"name": "M-HAXE-VER-EXACT",
++			"type": "anyparse.grammar.haxe.cond.HxDefineValues",
++			"method": "read",
++			"find": "Std.parseFloat(spelled) == value ? spelled : null;",
++			"replace": "spelled;",
++			"note": "a number with more decimals than a release has is rounded to another release"
++		},
++		{
++			"name": "M-HAXE-VER-ONLY",
++			"type": "anyparse.grammar.haxe.cond.HxDefineValues",
++			"method": "read",
++			"find": "if (define != VERSION_NUMBER) return typed;",
++			"replace": "",
++			"note": "every define is spelled as `haxe_ver` is, so `haxe=4.3.7` reads as 4.307"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.cli.command.json b/test/testkit/arms/anyparse.query.cli.command.json
+index 5747b75b0..49605c969 100644
+--- a/test/testkit/arms/anyparse.query.cli.command.json
++++ b/test/testkit/arms/anyparse.query.cli.command.json
+@@ -2199,6 +2199,54 @@
+ 			"find": "if (sources != null) cached.rebuildResolutionIndex(sources);",
+ 			"replace": "",
+ 			"note": "the oracle-assisted phase resolves names over the texts the verified phase before it already rewrote"
++		},
++		{
++			"name": "M-RESOLVE-DEFINE-AND-UP",
++			"type": "anyparse.query.cli.command.ResolveDefineCommand",
++			"method": "parseArgs",
++			"find": "andUp = true;",
++			"replace": "andUp = false;",
++			"note": "`--and-up` is accepted and ignored, so the bound is the exact value"
++		},
++		{
++			"name": "M-RESOLVE-DEFINE-OPEN-TESTS",
++			"type": "anyparse.query.cli.command.ResolveDefineCommand",
++			"method": "resolveFiles",
++			"find": "if (region.by == OwnTest) openTests++;",
++			"replace": "",
++			"note": "the summary counts every region left as another flag's"
++		},
++		{
++			"name": "M-RESOLVE-DEFINE-NO-VALUE-HINT",
++			"type": "anyparse.query.cli.command.ResolveDefineCommand",
++			"method": "undecidedLine",
++			"find": "case [OwnTest, Defined]: 'the value of ${hypothesis.define} decides, state it as ${hypothesis.define}=<value>';",
++			"replace": "",
++			"note": "a comparison under a bare name no longer says that a value can be stated"
++		},
++		{
++			"name": "M-RESOLVE-DEFINE-REFUSED-ARGUMENT",
++			"type": "anyparse.query.cli.command.ResolveDefineCommand",
++			"method": "runResolveDefine",
++			"find": "if (hypothesis == null) return EXIT_USAGE;",
++			"replace": "if (hypothesis == null) return EXIT_OK;",
++			"note": "an argument that states nothing exits as a success"
++		},
++		{
++			"name": "M-RESOLVE-DEFINE-PREFILTER",
++			"type": "anyparse.query.cli.command.ResolveDefineCommand",
++			"method": "resolveFiles",
++			"find": "if (!singleFile && source.indexOf(hypothesis.define) < 0) continue;",
++			"replace": "",
++			"note": "a walk reads and reports on the formatter config of a file the define is not in"
++		},
++		{
++			"name": "M-COND-AND-UP",
++			"type": "anyparse.query.cli.command.CondCommand",
++			"method": "run",
++			"find": "andUp = true;",
++			"replace": "andUp = false;",
++			"note": "`--and-up` is accepted and ignored, so a branch a later release drops reads as dead or live"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.cli.json b/test/testkit/arms/anyparse.query.cli.json
+index 251c6f5c5..5b61f038e 100644
+--- a/test/testkit/arms/anyparse.query.cli.json
++++ b/test/testkit/arms/anyparse.query.cli.json
+@@ -1051,6 +1051,14 @@
+ 			"find": "files.sort(Compare.compareString);",
+ 			"replace": "",
+ 			"note": "which file a decline names follows the order the walk reached the directories in"
++		},
++		{
++			"name": "M-CLI-STATED-DEFINE-SILENT",
++			"type": "anyparse.query.cli.CliArgs",
++			"method": "statedDefine",
++			"find": "if (hypothesis.state.match(Exactly(_) | AtLeast(_)))",
++			"replace": "if (false)",
++			"note": "how a typed value is read is never said"
+ 		}
+ 	]
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..a810f742f 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -20602,6 +20602,142 @@
+ 			"find": "absolute.startsWith(here) ? absolute.substr(here.length) : absolute",
+ 			"replace": "absolute",
+ 			"note": "a file under the working directory is named by its absolute path, so a message spells it otherwise than the run that was handed it"
++		},
++		{
++			"name": "M-COND-BOUND-EVERY-VALUE",
++			"type": "anyparse.query.CondValue",
++			"method": "decided",
++			"find": "if (s == sign || (s - sign) * onward > 0)",
++			"replace": "if (s == sign)",
++			"note": "a lower bound answers as if it were the exact value, so a region a later release decides the other way folds"
++		},
++		{
++			"name": "M-COND-BOUND-TEXT",
++			"type": "anyparse.query.CondValue",
++			"method": "compare",
++			"find": "case [AtLeast(_), Text(_) | AtLeast(_)], [Text(_), AtLeast(_)]: null;",
++			"replace": "case [AtLeast(_), AtLeast(_)]: null;",
++			"note": "a string comparison is decided from the characters of the bound alone, where a value above it may sort below"
++		},
++		{
++			"name": "M-COND-BOUND-READ",
++			"type": "anyparse.query.CondRegionLiveness",
++			"method": "flagValue",
++			"find": "final bound: Null<String> = facts.atLeast?.get(flag);",
++			"replace": "final bound: Null<String> = null;",
++			"note": "a stated lower bound is never read, so the define is set to a value nobody knows and no comparison is decided"
++		},
++		{
++			"name": "M-COND-OPEN-TEST-ANY",
++			"type": "anyparse.query.CondRegionLiveness",
++			"method": "openTest",
++			"find": "names(tree, define) && valueOf(tree, facts) == null;",
++			"replace": "valueOf(tree, facts) == null;",
++			"note": "another flag left unknown counts as a test of the define, so a mixed condition is reported as the value's fault"
++		},
++		{
++			"name": "M-COND-UNDECIDED-BY",
++			"type": "anyparse.query.CondResolve",
++			"method": "undecidedBy",
++			"find": "? OwnTest : AnotherFlag",
++			"replace": "? AnotherFlag : AnotherFlag",
++			"note": "every region left standing is blamed on a flag outside the query, a comparison the value leaves open included"
++		},
++		{
++			"name": "M-COND-RESOLVE-NOT-WRITTEN",
++			"type": "anyparse.query.CondResolve",
++			"method": "resolve",
++			"find": "edits.length == 0 ? Ok(source) : CanonicalEdit.canonicalize(source, edits, reformat, plugin, optsJson)",
++			"replace": "Ok(CanonicalEdit.applyEdits(source, edits))",
++			"note": "the fold is spliced and never goes through the write gate, so a split header keeps its line break and an emptied body slot is not refused"
++		},
++		{
++			"name": "M-COND-RESOLVE-NESTED",
++			"type": "anyparse.query.CondResolve",
++			"method": "fold",
++			"find": "for (nested in outermost(inner))",
++			"replace": "for (nested in outermost([]))",
++			"note": "a decided region inside the kept branch stays as it was written"
++		},
++		{
++			"name": "M-COND-GUARD-DROPPED",
++			"type": "anyparse.query.CondQuery",
++			"method": "buildRegion",
++			"find": "guard = step.guard;",
++			"replace": "",
++			"note": "a branch is judged without the ones before it, so an `#else` after a live branch is live too"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-EXACT",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "facts",
++			"find": "values: [define => value]",
++			"replace": "values: null",
++			"note": "the exact value a caller states is dropped, so the define is only known to be set"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-POLARITY",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "undefined ? Undefined : Defined",
++			"replace": "Defined",
++			"note": "the negative polarity is ignored"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-STATE",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "new",
++			"find": "this.state = state;",
++			"replace": "this.state = Defined;",
++			"note": "the stated polarity, value or bound is lost, so every hypothesis says the define is set"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-SPELLING",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "spelling == null ? typed : spelling(define, typed)",
++			"replace": "typed",
++			"note": "a value keeps the typed text, which the compiler never gives `haxe_ver` for a release"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-NAME",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "if (!define.split('.').foreach(Strings.isIdentifier))",
++			"replace": "if (false)",
++			"note": "a quoted `haxe_ver>=4.3` states the value of a define named `haxe_ver>` and matches nothing"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-VALUE-OF-UNSET",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "if (undefined) throw",
++			"replace": "if (false) throw",
++			"note": "the negative polarity beside a value is silently dropped"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-BOUND-WITHOUT-VALUE",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "if (andUp) throw",
++			"replace": "if (false) throw",
++			"note": "a bound without a value silently states that the define is set"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-BOUND-ORDER",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "if (CondValues.number(value) == null && CondValues.version(value) == null)",
++			"replace": "if (false)",
++			"note": "a value with no order is taken as a bound that decides nothing"
++		},
++		{
++			"name": "M-DEFINE-HYPOTHESIS-IMPOSSIBLE-VALUE",
++			"type": "anyparse.query.DefineHypothesis",
++			"method": "read",
++			"find": "if (value == null) throw new Exception('\"$typed\" is no value the compiler gives $define');",
++			"replace": "if (value == null) return new DefineHypothesis(define, Defined);",
++			"note": "a value the compiler never gives the define is dropped without a word"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/cli/ApqCondCliTest.hx b/test/unit/cli/ApqCondCliTest.hx
+index 56a179a86..6d0eba4ba 100644
+--- a/test/unit/cli/ApqCondCliTest.hx
++++ b/test/unit/cli/ApqCondCliTest.hx
+@@ -48,6 +48,57 @@ import anyparse.query.Cli;
+ 	private static final SRC_MAYBE: String =
+ 		'class C {\n\tfunction f():Void {\n\t\t#if other\n\t\ta();\n\t\t#elseif nodejs\n\t\tb();\n\t\t#else\n\t\tc();\n\t\t#end\n\t}\n}';
+ 
++	/** The usage page, line by line: the tags, the value and the bound are promised here and nowhere else in the tool. */
++	private static final USAGE: Array<String> = [
++		'Usage: apq cond <DEFINE>[=<value>] <file-or-dir-or-glob>... [options]',
++		'',
++		'For every conditional-compilation region whose own #if / #elseif conditions',
++		'mention <DEFINE> as a standalone identifier, print one head line per branch —',
++		'its position, its verbatim directive and its tags — with the branch body',
++		'indented under it. `#if (sys || nodejs)` answers a query for either name.',
++		'',
++		'`<DEFINE>=<value>` also states its value, so a comparison is tagged as the',
++		'compiler decides it: `haxe_ver=4.3.7`, or `haxe_ver=4.3 --and-up` for that',
++		'value and every one above it. `apq resolve-define -h` says how a value is read.',
++		'',
++		'A branch is NOT a node: a whole #if/#elseif/#else/#end region projects as one',
++		'node covering every branch. A branch here is delimited by its DIRECTIVES —',
++		'from the end of its own to the start of the next one at the same nesting',
++		'depth — so a body never carries a directive and needs no #end hunting.',
++		'',
++		'Tags:',
++		'  [live]      taken whenever <DEFINE> is as stated',
++		'  [dead]      never taken when <DEFINE> is as stated',
++		'  [maybe]     some flag outside the query decides, or a value not stated',
++		'  [raw span]  the body holds text no node covers (an expression-position #if):',
++		'              printed verbatim, and --names has nothing to answer with',
++		'  [no parse]  the FILE has no tree, so every non-blank branch of it is',
++		'              unmodelled for THAT reason and not for want of a node',
++		'  [nested]    the region sits inside another one, so its text also appears',
++		'              inside that region\'s own branch body',
++		'',
++		'Options:',
++		'  --and-up        Read <value> as a lower bound: a branch is [live] or [dead]',
++		'                  only where every value from it up gives the same answer',
++		'  --active        Keep only branches that can run with <DEFINE> set (not [dead])',
++		'  --inactive      Keep only the branches that cannot ([dead]) — the complement',
++		'  --names         Print the distinct `<Kind> <name>` rows of the branch instead',
++		'                  of its source. Answers "what does this flag reach" without',
++		'                  paying for the bodies. A [raw span] branch keeps its source.',
++		'  --limit N       Cap rendered REGIONS, so a region is never half-printed',
++		'                  (default: auto-cap at 500)',
++		'  --max-body N    Lines of each branch body (or name rows) to print before the',
++		'                  rest fold into a `… +N more` marker (default: 20, 0 for no',
++		'                  cap). --limit counts REGIONS, so it cannot bound a define',
++		'                  used as a whole-file guard — this is the flag that does.',
++		'  --flat          One `<file>:<line>:<col>:` prefix per head line, no group header',
++		'  --lang <name>   Grammar plugin (default: by file extension)',
++		'  -h, --help      Show this help',
++		'',
++		'The scan is lexical, so an unparseable file is walked rather than skipped: its',
++		'bodies are still exact and come back tagged [raw span].'
++	];
++
+ 	/**
+ 	 * The report is the file's group header followed by one head line per branch — position,
+ 	 * verbatim directive, tags — with the branch's own source indented under it.
+@@ -149,6 +200,38 @@ import anyparse.query.Cli;
+ 		#end
+ 	}
+ 
++	/** `<DEFINE>=<value>` tags each branch of a version chain as that value decides it, and `--and-up` as every later one does. */
++	@:pin('control')
++	@:killer('M-COND-AND-UP')
++	@:killer('M-COND-GUARD-DROPPED')
++	public function testAStatedValueTagsTheBranchesOfAComparison(): Void {
++		#if nodejs
++		final f: String = CliFixture.write(
++			'cond_value',
++			'class C {\n\tfunction f():Void {\n\t\t#if (haxe_ver < 4.2)\n\t\ta();\n\t\t#elseif (haxe_ver >= 4.3)\n\t\tb();\n\t\t#else\n'
++			+ '\t\tc();\n\t\t#end\n\t\t#if (haxe_ver >= 4.304)\n\t\td();\n\t\t#end\n\t}\n}'
++		);
++		final chain: Array<String> = [
++			'#if (haxe_ver < 4.2) [dead]',
++			'#elseif (haxe_ver >= 4.3) [live]',
++			'#else [dead]'
++		];
++		var exact: Array<String> = [];
++		var bound: Array<String> = [];
++		final noted: String = CliFixture.captureStderr(() -> {
++			exact = heads(CliFixture.captureStdout(() -> Cli.run(['cond', 'haxe_ver=4.3', f, '--flat'])), f);
++			bound = heads(CliFixture.captureStdout(() -> Cli.run(['cond', 'haxe_ver=4.3', '--and-up', f, '--flat'])), f);
++			Assert.equals(2, Cli.run(['cond', 'haxe_ver>=4.3', f]));
++		});
++		Assert.same(chain.concat(['#if (haxe_ver >= 4.304) [dead]']), exact);
++		Assert.same(chain.concat(['#if (haxe_ver >= 4.304) [maybe]']), bound);
++		Assert.stringContains('apq cond: assuming haxe_ver is 4.300', noted);
++		FileSystem.deleteFile(f);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
+ 	/**
+ 	 * `--max-body` bounds a branch and NAMES what it dropped. `--limit` cannot do this job: it
+ 	 * counts branches, and the define this command is most often asked about is the one a file uses
+@@ -256,6 +339,15 @@ import anyparse.query.Cli;
+ 		#end
+ 	}
+ 
++	/** The page says what a stated value and a bound do to the tags. */
++	public function testTheUsagePage(): Void {
++		#if nodejs
++		Assert.equals(USAGE.join('\n') + '\n', CliFixture.captureStdout(() -> Cli.run(['cond', '-h'])));
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
+ 	#if nodejs
+ 	/** The captured report as lines, with the trailing empty one dropped. */
+ 	private static function lines(printed: String): Array<String> {
+diff --git a/test/unit/cli/ApqResolveDefineCliTest.hx b/test/unit/cli/ApqResolveDefineCliTest.hx
+index 69e961e16..d2059a3d6 100644
+--- a/test/unit/cli/ApqResolveDefineCliTest.hx
++++ b/test/unit/cli/ApqResolveDefineCliTest.hx
+@@ -4,6 +4,7 @@ package unit.cli;
+ import sys.FileSystem;
+ import sys.io.File;
+ #end
++import anyparse.grammar.haxe.format.HaxeFormatConfigDiagnostics;
+ import anyparse.query.Cli;
+ 
+ /**
+@@ -30,6 +31,75 @@ import anyparse.query.Cli;
+ 	/** A file with no region at all — what the walk must skip without reporting anything. */
+ 	private static final PLAIN: String = fn('a();');
+ 
++	/**
++	 * The usage page: how a value is read, what a bound decides and what stays undecided are promised here.
++	 */
++	private static final USAGE: Array<String> = [
++		'Usage: apq resolve-define <DEFINE>[=<value> [--and-up]] <file/dir/glob>... [--undefined]',
++		'       [--write] [--list] [--reformat] [--lang <name>]',
++		'',
++		'Retire a conditional-compilation define. Every #if region whose own #if /',
++		'#elseif conditions mention <DEFINE> and whose branches are ALL decided under',
++		'the stated hypothesis is replaced, from its #if marker to the end of its',
++		'#end, by the body of its one live branch — or deleted when no branch is live.',
++		'The write-twin of apq cond, which shows the same regions read-only.',
++		'',
++		'A VALUE. `<DEFINE>=<value>` states the exact value, and a comparison is then',
++		'decided as the compiler decides it. `--and-up` makes the value a lower bound,',
++		'for dropping old versions: a comparison is decided only when it has the same',
++		'answer for every value from the bound up. Under `haxe_ver=4.3 --and-up`',
++		'`(haxe_ver >= 4.2)` is live, `(haxe_ver < 4.2)` dead, `(haxe_ver >= 4.304)`',
++		'undecided. Nothing here needs shell quoting, where `haxe_ver>=4.3` would',
++		'redirect the output into a file.',
++		'',
++		'HOW THE VALUE IS READ. The Haxe compiler spells its own version, haxe_ver, as',
++		'a number with three decimals: release 4.3.7 is 4.307. Type the release',
++		'(`4.3.7`) or the number (`4.307`); `4.3` is the number 4.300, release 4.3.0,',
++		'and `4.10` is 4.100, release 4.1.0. Any other define keeps the text typed. The',
++		'reading is printed on stderr. A quoted literal (`haxe_ver >= \'4.0.0\'`) is',
++		'compared by its characters, so only an exact value decides it: 10.000 sorts',
++		'below 4.0.0.',
++		'',
++		'DECIDED vs UNDECIDED. A branch is decided when it is provably taken or',
++		'provably not; a region is decided when every one of its branches is. A region',
++		'with a `maybe` branch — a flag outside the query decides, as in',
++		'`#if (mobile && X)` or an `#elseif X` after an unrefuted `#if other`, or the',
++		'define\'s own value does — is LEFT AS IS and reported by position and reason',
++		'on stderr, and the summary counts the two reasons apart. Conditions are never',
++		'SIMPLIFIED: `(mobile && X)` does not become `mobile`. That is a rewrite of',
++		'the condition text, a separate job, and mixing it in would make a refusal',
++		'indistinguishable from a partial edit.',
++		'',
++		'A decided region NESTED in a decided one is folded into its parent in the',
++		'same pass; a decided region nested in an UNDECIDED one is folded on its own,',
++		'and the parent stays.',
++		'',
++		'WHOLE-LINE DELETION. A region whose #if starts its line and whose #end ends',
++		'one takes those lines with it when nothing is live, so no blank line is left',
++		'behind. A region sharing its lines with code keeps them, and the replacement',
++		'is re-indented by the writer like any other emitted code.',
++		'',
++		'Options:',
++		'  --and-up       Read <value> as a lower bound: that value or any above it',
++		'  --undefined    Assert the define is NOT defined instead of defined — the',
++		'                 polarity a never-set flag needs. An assertion the operator',
++		'                 signs for: no compile output can prove a flag absent',
++		'  --write, -w    Rewrite each file in place (default: stdout for one file,',
++		'                 list of changed paths for a dir / multiple files)',
++		'  --list, -l     Print paths that would change; no rewrite',
++		'  --reformat     Canonicalise the whole file (allow a non-canonical input)',
++		'  --lang <name>  Grammar plugin (default: by file extension)',
++		'  -h, --help     Show this help',
++		'',
++		'The result goes through the shared write gate, so three refusals are the',
++		'same ones every writer-emit op answers: a region that was the whole body slot',
++		'of a brace-less `if` (folding it would silently hand that `if` the next',
++		'statement), a file that is not in canonical form (format it with',
++		'`apq fmt --write`, or pass --reformat), and a source the grammar cannot',
++		'parse. Unlike apq cond, an unparseable file is an error here rather than a',
++		'walk: reading a region needs no tree, writing one needs a re-parse.'
++	];
++
+ 	/** One file, no `--write`: the rewritten source on stdout and nothing but diagnostics on stderr. */
+ 	public function testASingleFilePreviewsOnStdoutAndSaysSoOnStderr(): Void {
+ 		#if nodejs
+@@ -63,7 +133,8 @@ import anyparse.query.Cli;
+ 			() -> printed = CliFixture.captureStdout(() -> Assert.equals(0, Cli.run(['resolve-define', 'X', dir])))
+ 		);
+ 		Assert.equals('$dir/A.hx\n', printed);
+-		Assert.isTrue(noted.indexOf('would rewrite 1 file(s), 1 region(s)') >= 0, noted);
++		// nothing is assumed of a bare name's value and nothing is left undecided, so neither is said
++		Assert.equals('apq resolve-define: would rewrite 1 file(s), 1 region(s)\n', noted);
+ 		CliFixture.removeDir(dir);
+ 		#else
+ 		Assert.pass('non-sys target');
+@@ -124,6 +195,76 @@ import anyparse.query.Cli;
+ 		#end
+ 	}
+ 
++	/**
++	 * A lower bound end to end: the live branches are written, the value is echoed as it is read, and each region left is
++	 * reported with its own reason, which the summary counts apart — a mixed condition only another flag keeps is the one a
++	 * rewrite of its text could still shorten.
++	 */
++	@:pin('control')
++	@:killer('M-RESOLVE-DEFINE-AND-UP')
++	@:killer('M-RESOLVE-DEFINE-OPEN-TESTS')
++	@:killer('M-CLI-STATED-DEFINE-SILENT')
++	public function testALowerBoundFoldsAndCountsWhatIsLeftByReason(): Void {
++		#if nodejs
++		final f: String = CliFixture.write(
++			'resolve_bound',
++			fn(
++				'#if (haxe_ver >= 4.2)\n\t\ta();\n\t\t#end\n\t\t#if (haxe_ver >= 4.2 && js)\n\t\tb();\n\t\t#end\n'
++				+ '\t\t#if (haxe_ver >= 4.304)\n\t\tc();\n\t\t#end'
++			)
++		);
++		final noted: String = CliFixture.captureStderr(() ->
++			Assert.equals(0, Cli.run(['resolve-define', 'haxe_ver=4.3', '--and-up', f, '--write']))
++		);
++		Assert.equals(
++			fn('a();\n\t\t#if (haxe_ver >= 4.2 && js)\n\t\tb();\n\t\t#end\n\t\t#if (haxe_ver >= 4.304)\n\t\tc();\n\t\t#end'),
++			File.getContent(f)
++		);
++		Assert.stringContains('assuming haxe_ver is 4.300 or above', noted);
++		Assert.stringContains('#if (haxe_ver >= 4.2 && js) - left as is: a flag outside the query decides', noted);
++		Assert.stringContains('#if (haxe_ver >= 4.304) - left as is: it has no one answer where haxe_ver is 4.300 or above', noted);
++		Assert.stringContains('2 region(s) left undecided (1 by another flag, 1 by haxe_ver itself)', noted);
++		FileSystem.deleteFile(f);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** A comparison under a bare name is left because no value is stated, and the report says to state one. */
++	@:pin('control')
++	@:killer('M-RESOLVE-DEFINE-NO-VALUE-HINT')
++	public function testAComparisonUnderABareNameAsksForTheValue(): Void {
++		#if nodejs
++		final f: String = CliFixture.write('resolve_no_value', fn('#if (haxe_ver >= 4.2)\n\t\ta();\n\t\t#end'));
++		final noted: String = CliFixture.captureStderr(
++			() -> CliFixture.captureStdout(() -> Assert.equals(0, Cli.run(['resolve-define', 'haxe_ver', f, '--list'])))
++		);
++		Assert.stringContains('left as is: the value of haxe_ver decides, state it as haxe_ver=<value>', noted);
++		FileSystem.deleteFile(f);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** An argument that states nothing is a usage error, and the file stays as it was. */
++	@:pin('control')
++	@:killer('M-RESOLVE-DEFINE-REFUSED-ARGUMENT')
++	public function testAnArgumentThatStatesNothingIsAUsageError(): Void {
++		#if nodejs
++		final f: String = CliFixture.write('resolve_refused', BRANCHED);
++		final noted: String = CliFixture.captureStderr(() -> {
++			Assert.equals(2, Cli.run(['resolve-define', 'X>=4.3', f, '--write']));
++			Assert.equals(2, Cli.run(['resolve-define', 'X=4.3', '--undefined', f, '--write']));
++			Assert.equals(2, Cli.run(['resolve-define', 'X', '--and-up', f, '--write']));
++		});
++		Assert.stringContains('apq resolve-define: "X>" is no define name', noted);
++		Assert.equals(BRANCHED, File.getContent(f));
++		FileSystem.deleteFile(f);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
+ 	/**
+ 	 * A run that matched NOTHING says so, rather than reporting `0 region(s)` — which reads as
+ 	 * "they were already folded", the one thing it never means.
+@@ -155,6 +296,82 @@ import anyparse.query.Cli;
+ 		#end
+ 	}
+ 
++	/** A walk reads on past a file that does not name the define, and takes one whose very first characters do. */
++	public function testADirectoryWalkFindsAOneLetterDefine(): Void {
++		#if nodejs
++		final dir: String = CliFixture.writeDir('resolve_letter', [
++			{ name: 'C.hx', source: fn('#if c\n\t\ta();\n\t\t#end') },
++			{ name: 'B.hx', source: 'enum E {}\n' }
++		]);
++		var printed: String = '';
++		final noted: String = CliFixture.captureStderr(
++			() -> printed = CliFixture.captureStdout(() -> Assert.equals(0, Cli.run(['resolve-define', 'c', dir])))
++		);
++		Assert.equals('$dir/C.hx\n', printed);
++		Assert.stringContains('would rewrite 1 file(s), 1 region(s)', noted);
++		CliFixture.removeDir(dir);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** One named file is previewed whole even where the define is nowhere in it, so a redirected preview is never empty. */
++	public function testASingleFileWithoutTheDefineIsStillPreviewed(): Void {
++		#if nodejs
++		final f: String = CliFixture.write('resolve_absent', PLAIN);
++		var printed: String = '';
++		final noted: String = CliFixture.captureStderr(
++			() -> printed = CliFixture.captureStdout(() -> Assert.equals(0, Cli.run(['resolve-define', 'absent', f])))
++		);
++		Assert.equals(PLAIN, printed);
++		Assert.stringContains('no #if region in 1 file(s) mentions "absent"', noted);
++		FileSystem.deleteFile(f);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** The page states how a value is read and what a bound decides, and a call without a scope is told what was expected. */
++	public function testTheUsagePageAndTheMissingScope(): Void {
++		#if nodejs
++		Assert.equals(USAGE.join('\n') + '\n', CliFixture.captureStdout(() -> Cli.run(['resolve-define', '-h'])));
++		final noted: String = CliFixture.captureStderr(() ->
++			CliFixture.captureStdout(() -> Cli.run(['resolve-define', 'X=4.3', '--lang', 'haxe']))
++		);
++		Assert.stringContains('apq resolve-define: expected <DEFINE>[=<value>] <file/dir/glob>...\n', noted);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
++	/** A walk reads no formatter config for a file the define is not in, so it says nothing about the settings of one. */
++	@:pin('control')
++	@:killer('M-RESOLVE-DEFINE-PREFILTER')
++	public function testAWalkSaysNothingOfTheConfigOfAFileWithoutTheDefine(): Void {
++		#if nodejs
++		final dir: String = CliFixture.writeDir('resolve_config', [
++			{ name: 'A.hx', source: BRANCHED },
++			{ name: 'B.hx', source: PLAIN },
++			{ name: 'hxformat.json', source: '{"wrapping": {"bogusKnob": 1}}' }
++		]);
++		CliFixture.withEnvironment([HaxeFormatConfigDiagnostics.SILENCE_VAR => null], () -> {
++			final noted: (define: String) -> String = define ->
++				CliFixture.captureStderr(() ->
++					CliFixture.captureStdout(
++						() -> Assert.equals(0, Cli.run(['resolve-define', define, dir, '--list', '--reformat', '--lang', 'haxe']))
++					)
++				);
++			Assert.stringContains('bogusKnob', noted('X'), 'the config of a file with the define is reported on');
++			final absent: String = noted('absent');
++			Assert.stringContains('no #if region in 2 file(s) mentions "absent"', absent);
++			Assert.equals(-1, absent.indexOf('bogusKnob'), absent);
++		});
++		CliFixture.removeDir(dir);
++		#else
++		Assert.pass('non-sys target');
++		#end
++	}
++
+ 	/** `body` as the one statement run of a canonical single-method class. */
+ 	private static inline function fn(body: String): String {
+ 		return 'class C {\n\n\tfunction f():Void {\n\t\t$body\n\t}\n\n}\n';
+diff --git a/test/unit/grammar/haxe/cond/HxDefineValuesTest.hx b/test/unit/grammar/haxe/cond/HxDefineValuesTest.hx
+new file mode 100644
+index 000000000..ebeab2a47
+--- /dev/null
++++ b/test/unit/grammar/haxe/cond/HxDefineValuesTest.hx
+@@ -0,0 +1,41 @@
++package unit.grammar.haxe.cond;
++
++import anyparse.grammar.haxe.cond.HxDefineValues;
++
++/** `HxDefineValues` — the value the Haxe compiler gives a define an operator types a value for. */
++@:nullSafety(Strict) class HxDefineValuesTest extends utest.Test {
++
++	/** `haxe_ver` of release 4.3.7 is `4.307`: a release is read as its number, and a number keeps three decimals. */
++	@:pin('control')
++	@:killer('M-HAXE-VER-RELEASE')
++	@:killer('M-HAXE-VER-NUMBER')
++	public function testHaxeVerIsANumberWithThreeDecimals(): Void {
++		Assert.equals('4.307', HxDefineValues.read('haxe_ver', '4.3.7'));
++		Assert.equals('4.307', HxDefineValues.read('haxe_ver', '4.307'));
++		Assert.equals('4.307', HxDefineValues.read('haxe_ver', '4.3.7-rc.1'));
++		Assert.equals('4.300', HxDefineValues.read('haxe_ver', '4.3'));
++		Assert.equals('4.300', HxDefineValues.read('haxe_ver', '4.3.0'));
++		Assert.equals('4.310', HxDefineValues.read('haxe_ver', '4.3.10'));
++		Assert.equals('4.100', HxDefineValues.read('haxe_ver', '4.10'));
++		Assert.equals('5.000', HxDefineValues.read('haxe_ver', '5'));
++	}
++
++	/** No release has more decimals, a two-digit minor or a three-digit patch: the number would be another release's. */
++	@:pin('control')
++	@:killer('M-HAXE-VER-RANGE')
++	@:killer('M-HAXE-VER-EXACT')
++	public function testAValueNoReleaseHasIsNone(): Void {
++		Assert.isNull(HxDefineValues.read('haxe_ver', '4.3075'));
++		Assert.isNull(HxDefineValues.read('haxe_ver', '4.10.0'));
++		Assert.isNull(HxDefineValues.read('haxe_ver', '4.3.100'));
++		Assert.isNull(HxDefineValues.read('haxe_ver', 'latest'));
++	}
++
++	@:pin('control')
++	@:killer('M-HAXE-VER-ONLY')
++	public function testAnyOtherDefineKeepsItsText(): Void {
++		Assert.equals('4.3.7', HxDefineValues.read('haxe', '4.3.7'));
++		Assert.equals('fast', HxDefineValues.read('mode', 'fast'));
++	}
++
++}
+diff --git a/test/unit/query/CondQueryTest.hx b/test/unit/query/CondQueryTest.hx
+index c6464df62..25bf717af 100644
+--- a/test/unit/query/CondQueryTest.hx
++++ b/test/unit/query/CondQueryTest.hx
+@@ -1,6 +1,7 @@
+ package unit.query;
+ 
+ import anyparse.query.CondQuery;
++import anyparse.query.DefineHypothesis;
+ import anyparse.query.GrammarPlugin.RefShape;
+ import anyparse.query.QueryNode;
+ import anyparse.runtime.Span;
+@@ -363,6 +364,8 @@ using StringTools;
+ 	public function testASourceWithNoRegionYieldsNothing(): Void {
+ 		Assert.equals(0, regionsOf('class C {\n\tvar x:Int = 0;\n}', 'nodejs').length);
+ 		Assert.equals(0, regionsOf(FLAT, '').length, 'an empty define matches nothing rather than everything');
++		// between `(` and `!` an empty name would stand alone
++		Assert.equals(0, regionsOf(fn('#if (!nodejs)\n\t\ta();\n\t\t#end'), '').length, 'nor where two signs meet');
+ 	}
+ 
+ 	private static inline function fn(body: String): String {
+@@ -381,7 +384,9 @@ using StringTools;
+ 	private static function regionsOf(source: String, define: String, withTree: Bool = true): Array<CondRegion> {
+ 		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
+ 		final tree: Null<QueryNode> = withTree ? plugin.parseFile(source) : null;
+-		return CondQuery.regionsMentioning(source, tree, plugin.refShape(), plugin.lexicalRegions.bind(source), define);
++		return CondQuery.regionsMentioning(
++			source, tree, plugin.refShape(), plugin.lexicalRegions.bind(source), new DefineHypothesis(define, Defined)
++		);
+ 	}
+ 
+ 	/**
+diff --git a/test/unit/query/CondRegionLivenessTest.hx b/test/unit/query/CondRegionLivenessTest.hx
+index 61f24ca15..deb0de3dc 100644
+--- a/test/unit/query/CondRegionLivenessTest.hx
++++ b/test/unit/query/CondRegionLivenessTest.hx
+@@ -201,6 +201,7 @@ import anyparse.runtime.Span;
+ 	@:killer('M-COND-EXPR-SHAPE')
+ 	public function testTheConditionIsReadByTheShapesReader(): Void {
+ 		final shape: RefShape = new RefShape('Ident', [], [], [], [], []);
++		Assert.isTrue(CondRegionLiveness.leavesOpen('a', shape, 'a', { defined: ['a'], undefined: [] }), 'no reader, no answer');
+ 		Assert.isNull(CondRegionLiveness.evaluate('a', shape, ['a']));
+ 		shape.conditionExpr = condition -> condition == 'yes' ? CondExpr.Flag('a') : null;
+ 		Assert.equals(true, CondRegionLiveness.evaluate('yes', shape, ['a']));
+diff --git a/test/unit/query/CondResolveTest.hx b/test/unit/query/CondResolveTest.hx
+index 95db71b3b..e6519fe63 100644
+--- a/test/unit/query/CondResolveTest.hx
++++ b/test/unit/query/CondResolveTest.hx
+@@ -2,6 +2,7 @@ package unit.query;
+ 
+ import anyparse.query.CanonicalEdit.EditResult;
+ import anyparse.query.CondResolve;
++import anyparse.query.DefineHypothesis;
+ import anyparse.runtime.Span.Position;
+ 
+ /**
+@@ -211,7 +212,8 @@ import anyparse.runtime.Span.Position;
+ 
+ 	/** The op over one in-memory source, with the polarity and the reformat flag the fixture is about. */
+ 	private static function fold(source: String, undefined: Bool, reformat: Bool): CondResolveResult {
+-		return CondResolve.resolve(source, new HaxeQueryPlugin(), 'X', undefined, reformat);
++		final hypothesis: DefineHypothesis = new DefineHypothesis('X', undefined ? Undefined : Defined);
++		return CondResolve.resolve(source, new HaxeQueryPlugin(), hypothesis, reformat);
+ 	}
+ 
+ 	/** The rewritten source, failing the assertion with the refusal text when the op declined. */
+diff --git a/test/unit/query/CondResolveVersionTest.hx b/test/unit/query/CondResolveVersionTest.hx
+new file mode 100644
+index 000000000..4e9eb3107
+--- /dev/null
++++ b/test/unit/query/CondResolveVersionTest.hx
+@@ -0,0 +1,231 @@
++package unit.query;
++
++import anyparse.query.CondRegionLiveness;
++import anyparse.query.CondResolve;
++import anyparse.query.DefineHypothesis;
++import anyparse.query.GrammarPlugin.RefShape;
++
++/**
++ * `CondResolve` under a define's VALUE: the exact one, and a lower bound. What each comparison answers is the Haxe
++ * compiler's own answer for a define of that value (`haxe -D x=<value> --interp`, and its `haxe_ver` where it has the value);
++ * under the bound, the one answer it gives for every value from there up. Fixtures are canonical under the writer's compiled
++ * defaults, as in `CondResolveTest`.
++ */
++@:nullSafety(Strict) class CondResolveVersionTest extends Test {
++
++	private static final SHAPE: RefShape = new HaxeQueryPlugin().refShape();
++
++	/** Dropping every release before 4.3.0. */
++	private static final FROM_4_3: DefineHypothesis = new DefineHypothesis('haxe_ver', AtLeast('4.300'));
++
++	/** The release 4.3.7 and no other. */
++	private static final AT_4_3_7: DefineHypothesis = new DefineHypothesis('haxe_ver', Exactly('4.307'));
++
++	@:pin('control')
++	@:killer('M-COND-BOUND-EVERY-VALUE')
++	@:killer('M-COND-BOUND-READ')
++	public function testALowerBoundDecidesWhereEveryValueAboveItAgrees(): Void {
++		decides(FROM_4_3, [
++			{ condition: '(haxe_ver >= 4.2)', answer: true },
++			{ condition: '(haxe_ver > 4.2)', answer: true },
++			{ condition: '(haxe_ver < 4.2)', answer: false },
++			{ condition: '(haxe_ver <= 4.2)', answer: false },
++			{ condition: '(haxe_ver == 4.2)', answer: false },
++			{ condition: '(haxe_ver != 4.2)', answer: true },
++			{ condition: '(haxe_ver >= 4.10)', answer: true },
++			{ condition: '(haxe_ver >= 4.100)', answer: true },
++			{ condition: '(haxe_ver >= 4.000)', answer: true },
++			{ condition: '(4.2 <= haxe_ver)', answer: true },
++			{ condition: '(4.2 > haxe_ver)', answer: false },
++			{ condition: '(haxe_ver >= 4.3)', answer: true },
++			{ condition: '(haxe_ver < 4.3)', answer: false },
++			{ condition: '(4.3 > haxe_ver)', answer: false },
++			{ condition: 'haxe_ver', answer: true },
++			{ condition: '!haxe_ver', answer: false },
++			// the bound itself and the values above it disagree
++			{ condition: '(haxe_ver > 4.3)', answer: null },
++			{ condition: '(haxe_ver <= 4.3)', answer: null },
++			{ condition: '(haxe_ver == 4.3)', answer: null },
++			{ condition: '(haxe_ver != 4.3)', answer: null },
++			{ condition: '(4.3 < haxe_ver)', answer: null },
++			{ condition: '(haxe_ver >= 4.304)', answer: null },
++			{ condition: '(4.304 <= haxe_ver)', answer: null },
++			{ condition: '(haxe_ver == haxe_ver)', answer: null },
++			{ condition: '(haxe_ver >= 4.3.4)', answer: null }
++		]);
++	}
++
++	/** Two strings compare by their characters: `4.300` and `5.000` sort above `4.0.0`, and `10.000` below it. */
++	@:pin('control')
++	@:killer('M-COND-BOUND-TEXT')
++	public function testALowerBoundDecidesNoStringComparison(): Void {
++		decides(FROM_4_3, [
++			{ condition: "(haxe_ver >= '4.0.0')", answer: null },
++			{ condition: "(haxe_ver < '4.0.0')", answer: null },
++			{ condition: "('4.0.0' <= haxe_ver)", answer: null }
++		]);
++	}
++
++	/** A bound that is a version counts up by SemVer precedence, and is no number. */
++	@:pin('control')
++	@:killer('M-COND-BOUND-EVERY-VALUE')
++	public function testAVersionIsALowerBoundToo(): Void {
++		decides(stated('haxe=4.3.0', true), [
++			{ condition: '(haxe >= version("4.2.0"))', answer: true },
++			{ condition: '(haxe >= version("4.3.0-rc.1"))', answer: true },
++			{ condition: '(haxe < version("4.3.0"))', answer: false },
++			{ condition: '(haxe >= version("4.3.4"))', answer: null },
++			{ condition: '(haxe >= 4.2)', answer: null }
++		]);
++	}
++
++	/** The exact value decides each comparison as the compiler of that release does, the string ones included. */
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-EXACT')
++	@:killer('M-HAXE-VER-RELEASE')
++	public function testAnExactValueDecidesEachComparison(): Void {
++		// read here from the text a user types: a static would read it at module load, where a failure takes every test down
++		decides(stated('haxe_ver=4.3.7', false), [
++			{ condition: '(haxe_ver >= 4.2)', answer: true },
++			{ condition: '(haxe_ver < 4.2)', answer: false },
++			{ condition: '(haxe_ver >= 4.10)', answer: true },
++			{ condition: '(haxe_ver >= 4.100)', answer: true },
++			{ condition: '(haxe_ver >= 4.000)', answer: true },
++			{ condition: '(haxe_ver > 4.3)', answer: true },
++			{ condition: '(haxe_ver >= 4.304)', answer: true },
++			{ condition: '(haxe_ver == 4.307)', answer: true },
++			{ condition: "(haxe_ver >= '4.0.0')", answer: true },
++			{ condition: '(haxe_ver >= 4.3.4)', answer: null }
++		]);
++		// release 4.3.0 is `4.300`, which sorts above `4.3.0` where the typed `4.3` would sort below it
++		decides(stated('haxe_ver=4.3', false), [{ condition: "(haxe_ver >= '4.3.0')", answer: true }]);
++	}
++
++	/** A declaration whose header a region splits folds to one header line. */
++	@:pin('control')
++	@:killer('M-COND-RESOLVE-NOT-WRITTEN')
++	@:killer('M-COND-BOUND-READ')
++	public function testAHeaderSplitByARegionFoldsToOneLine(): Void {
++		final body: String = ' Foo(Int) {\n\n\tvar A = 1;\n\n}\n';
++		folds('enum abstract$body', '#if (haxe_ver >= 4.2) enum #else @:enum #end\nabstract$body');
++		folds('enum abstract$body', '#if (haxe_ver >= 4.2)\nenum\n#else\n@:enum\n#end\nabstract$body');
++		final type: String = 'class Foo {\n\n\tpublic function f():Void;\n\n}\n';
++		folds('extern $type', '#if (haxe_ver >= 4.2) extern #else @:extern #end $type');
++		folds(
++			'class Foo {\n\n\tpublic extern inline function f():Void {}\n\n}\n',
++			'class Foo {\n\n\tpublic #if (haxe_ver >= 4.2) extern #else @:extern #end inline function f():Void {}\n\n}\n'
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-BOUND-READ')
++	public function testAnExpressionPositionRegionFoldsByItsValue(): Void {
++		folds(
++			fn('x = Std.isOfType(a, B);\n\t\treturn 1;'),
++			fn('x = #if (haxe_ver < 4.2) Std.is(a, B) #else Std.isOfType(a, B) #end;\n\t\treturn #if (haxe_ver >= 4.2) 1 #else 2 #end;')
++		);
++	}
++
++	@:pin('control')
++	@:killer('M-COND-BOUND-READ')
++	public function testAnElseifChainKeepsItsOneLiveBranch(): Void {
++		final chain: String = fn('#if (haxe_ver < 4.1)\n\t\ta();\n\t\t#elseif (haxe_ver >= 4.2)\n\t\tb();\n\t\t#else\n\t\tc();\n\t\t#end');
++		folds(fn('b();'), chain);
++		// a first branch the bound leaves open keeps the whole chain, and the exact value folds it
++		final open: String = fn('#if (haxe_ver >= 4.304)\n\t\ta();\n\t\t#elseif (haxe_ver >= 4.2)\n\t\tb();\n\t\t#end');
++		final answer: CondResolveResult = resolve(open, FROM_4_3);
++		Assert.equals(open, textOf(answer));
++		Assert.equals(1, answer.undecided.length);
++		Assert.equals(fn('a();'), textOf(resolve(open, AT_4_3_7)));
++	}
++
++	@:pin('control')
++	@:killer('M-COND-RESOLVE-NESTED')
++	public function testANestedRegionIsFoldedWithItsParent(): Void {
++		final source: String = fn(
++			'#if (haxe_ver >= 4.0)\n\t\ta();\n\t\t#if (haxe_ver < 4.2)\n\t\told();\n\t\t#else\n\t\tb();\n\t\t#end\n\t\t#end'
++		);
++		final answer: CondResolveResult = resolve(source, FROM_4_3);
++		Assert.equals(fn('a();\n\t\tb();'), textOf(answer));
++		Assert.equals(2, answer.resolved);
++	}
++
++	/** A dead region that is the whole body of a brace-less `if` is refused: the `if` would take the next statement in. */
++	@:pin('control')
++	@:killer('M-COND-RESOLVE-NOT-WRITTEN')
++	public function testADeadRegionThatIsABracelessBodyIsRefused(): Void {
++		final source: String = fn('if (flag) #if (haxe_ver < 4.2)\n\t\ta();\n\t\t#end\n\t\tb();');
++		Assert.stringContains('refused: ', textOf(resolve(source, FROM_4_3)));
++		Assert.stringContains('empty body', textOf(resolve(source, FROM_4_3)));
++	}
++
++	/** What keeps a region: another flag once every test of the define is answered, else the define's own test. */
++	@:pin('control')
++	@:killer('M-COND-UNDECIDED-BY')
++	@:killer('M-COND-OPEN-TEST-ANY')
++	public function testAnUndecidedRegionSaysWhatKeepsIt(): Void {
++		keeps(AnotherFlag, '#if (haxe_ver >= 4.2 && js)', FROM_4_3);
++		keeps(AnotherFlag, '#if (!(haxe_ver < 4.2) && js)', FROM_4_3);
++		keeps(OwnTest, '#if (haxe_ver >= 4.304)', FROM_4_3);
++		keeps(OwnTest, '#if (js && haxe_ver >= 4.304)', FROM_4_3);
++		keeps(OwnTest, '#if (haxe_ver >= 4.304 && js)', FROM_4_3);
++		keeps(OwnTest, '#if (js || haxe_ver >= 4.304)', FROM_4_3);
++		keeps(AnotherFlag, '#if (js || haxe_ver < 4.2)', FROM_4_3);
++		keeps(OwnTest, '#if !(haxe_ver >= 4.304)', FROM_4_3);
++		keeps(OwnTest, '#if (4.304 <= haxe_ver)', FROM_4_3);
++		// a test of the other flag is not the define's, and a comparison that holds the define in an operand is
++		keeps(AnotherFlag, '#if (haxe_ver >= 4.2 && js == 1)', FROM_4_3);
++		keeps(OwnTest, '#if ((js && haxe_ver) == other)', FROM_4_3);
++		keeps(OwnTest, '#if ((!haxe_ver) == js)', FROM_4_3);
++		// no reader of the condition says what it tests
++		keeps(OwnTest, '#if (haxe_ver >= 4.3.4)', FROM_4_3);
++		keeps(OwnTest, '#if (haxe_ver >= 4.2)', stated('haxe_ver', false));
++		// an `#else` carries no condition to ask
++		final chain: String = fn('#if js\n\t\ta();\n\t\t#elseif (haxe_ver >= 4.2)\n\t\tb();\n\t\t#else\n\t\tc();\n\t\t#end');
++		Assert.same([AnotherFlag], resolve(chain, FROM_4_3).undecided.map(region -> region.by));
++		// a mixed condition the define alone refutes is dead whatever the other flag is
++		final refuted: CondResolveResult = resolve(fn('#if (haxe_ver < 4.2 && js)\n\t\ta();\n\t\t#end\n\t\tb();'), FROM_4_3);
++		Assert.equals(fn('b();'), textOf(refuted));
++	}
++
++	private static inline function fn(body: String): String {
++		return 'class C {\n\n\tfunction f():Int {\n\t\t$body\n\t}\n\n}\n';
++	}
++
++	private static function stated(argument: String, andUp: Bool): DefineHypothesis {
++		return DefineHypothesis.read(argument, false, andUp, new HaxeQueryPlugin().refShape());
++	}
++
++	private static function resolve(source: String, hypothesis: DefineHypothesis): CondResolveResult {
++		return CondResolve.resolve(source, new HaxeQueryPlugin(), hypothesis, false);
++	}
++
++	private static function decides(
++		hypothesis: DefineHypothesis, rows: Array<{ final condition: String; final answer: Null<Bool>; }>
++	): Void {
++		for (row in rows)
++			Assert.equals(
++				row.answer, CondRegionLiveness.evaluateFacts(row.condition, SHAPE, hypothesis.facts()),
++				'${row.condition} where ${hypothesis.describe()}'
++			);
++	}
++
++	private static function folds(expected: String, source: String): Void {
++		Assert.equals(expected, textOf(resolve(source, FROM_4_3)));
++	}
++
++	private static function keeps(by: UndecidedBy, opening: String, hypothesis: DefineHypothesis): Void {
++		final source: String = fn('$opening\n\t\ta();\n\t\t#end');
++		final answer: CondResolveResult = resolve(source, hypothesis);
++		Assert.equals(source, textOf(answer));
++		Assert.same([by], answer.undecided.map(region -> region.by), '$opening where ${hypothesis.describe()}');
++	}
++
++	private static function textOf(answer: CondResolveResult): String {
++		return switch answer.result {
++			case Ok(text, _): text;
++			case Err(message): 'refused: $message';
++		};
++	}
++
++}
+diff --git a/test/unit/query/DefineHypothesisTest.hx b/test/unit/query/DefineHypothesisTest.hx
+new file mode 100644
+index 000000000..fdcc55299
+--- /dev/null
++++ b/test/unit/query/DefineHypothesisTest.hx
+@@ -0,0 +1,74 @@
++package unit.query;
++
++import anyparse.query.DefineHypothesis;
++import anyparse.query.GrammarPlugin.RefShape;
++import haxe.Exception;
++
++/** `DefineHypothesis.read` — what a `NAME` or `NAME=VALUE` argument states, and what it refuses to state. */
++@:nullSafety(Strict) class DefineHypothesisTest extends Test {
++
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-POLARITY')
++	@:killer('M-DEFINE-HYPOTHESIS-STATE')
++	public function testABareNameIsADefineThatIsSetOrNot(): Void {
++		Assert.same(Defined, read('mobile').state);
++		Assert.same(Undefined, read('mobile', true).state);
++		Assert.equals('target.sys', read('target.sys').define);
++	}
++
++	/** A value is spelled as the grammar's compiler spells it, and a grammar that says nothing keeps the typed text. */
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-SPELLING')
++	public function testAValueIsSpelledByTheGrammar(): Void {
++		Assert.same(Exactly('4.307'), read('haxe_ver=4.3.7').state);
++		Assert.equals('haxe_ver', read('haxe_ver=4.3.7').define);
++		Assert.same(AtLeast('4.300'), read('haxe_ver=4.3', false, true).state);
++		final bare: RefShape = new RefShape('Ident', [], [], [], [], []);
++		Assert.same(Exactly('4.3.7'), DefineHypothesis.read('haxe_ver=4.3.7', false, false, bare).state);
++	}
++
++	/** The comparison a shell would take for a redirection is refused when it arrives quoted, and the spelling is named. */
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-NAME')
++	public function testAComparisonIsNoDefineName(): Void {
++		refuses('--and-up', 'haxe_ver>=4.3');
++		refuses('no define name', 'haxe_ver>4.3');
++		refuses('no define name', '');
++	}
++
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-VALUE-OF-UNSET')
++	public function testADefineThatIsNotSetHasNoValue(): Void {
++		refuses('is not set', 'haxe_ver=4.3', true);
++	}
++
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-BOUND-WITHOUT-VALUE')
++	public function testABoundNeedsAValue(): Void {
++		refuses('needs the value', 'haxe_ver', false, true);
++	}
++
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-BOUND-ORDER')
++	public function testABoundNeedsAValueWithAnOrder(): Void {
++		refuses('a number or a three-part version', 'mode=fast', false, true);
++		Assert.same(AtLeast('9.2.0'), read('openfl=9.2.0', false, true).state);
++	}
++
++	@:pin('control')
++	@:killer('M-DEFINE-HYPOTHESIS-IMPOSSIBLE-VALUE')
++	public function testAValueTheCompilerNeverGivesIsRefused(): Void {
++		refuses('no value the compiler gives haxe_ver', 'haxe_ver=latest');
++	}
++
++	private static function read(argument: String, undefined: Bool = false, andUp: Bool = false): DefineHypothesis {
++		return DefineHypothesis.read(argument, undefined, andUp, new HaxeQueryPlugin().refShape());
++	}
++
++	private static function refuses(reason: String, argument: String, undefined: Bool = false, andUp: Bool = false): Void {
++		final answer: String = try read(argument, undefined, andUp).describe() catch (exception: Exception) 'refused: ${exception.message}';
++		Assert.stringContains('refused: ', answer);
++		Assert.stringContains(reason, answer);
++	}
++
++}
+-- 
+2.43.0
+
