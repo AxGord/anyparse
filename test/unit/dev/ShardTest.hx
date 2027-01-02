@@ -58,6 +58,7 @@ if (mode === 'orphan') {
   const c = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio: 'ignore' });
   c.unref(); fs.writeFileSync(path.join(__dirname, 'orphan.pid'), String(c.pid));
 }
+if (mode === 'long') Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
 if (mode === 'stall' && hit) {
   fs.writeFileSync(process.env.APQ_TEST_PROGRESS, 'unit.Fake.testStuck');
   return setInterval(() => {}, 1000);
@@ -517,6 +518,16 @@ process.exitCode = failed;
 			Assert.stringContains('was killed by SIGTERM', run.killed ?? '');
 			Assert.equals(run.killed, run.signalled);
 		});
+	}
+
+	/** Two hours are no limit for a shard that is not silent: only a bound far above an honest suite ends it. */
+	@:pin('control')
+	@:killer('M-SHARD-WALL-OF-AN-HONEST-RUN')
+	public function testAShardIsNotCutForARunOfTwoHours(): Void {
+		TempDir.with(dir -> FastHours.with(1000, () -> {
+			final run: Ran = runFake(dir, 'long', 1, false);
+			Assert.equals(0, run.status, run.printed.join('\n'));
+		}));
 	}
 
 	/** `dev shard` over the fake runner in `dir` in `mode`; a kept work directory is removed again. */

@@ -148,20 +148,31 @@ typedef RecordedAnswer = { var status: Int; var out: String; var err: String; }
 	 * a process group of its own, `argv[2]` the job as JSON (`cmd`, `args`, `shell`). The job's streams are the tether's,
 	 * its stdin is a pipe the driver alone holds, and its exit status is the job's (127 when the job could not be
 	 * launched, a shell's status for a signal when one ended it). Once that pipe closes — the driver is gone, by whatever
-	 * means — or a SIGINT, SIGTERM or SIGHUP reaches it, the tether kills its whole group (the job and everything the job
-	 * started), or the job alone when it leads no group, and exits. Holds no single
+	 * means — or a SIGINT, SIGTERM or SIGHUP reaches it, the tether ends its whole group (the job and everything the job
+	 * started), or the job alone when it leads no group, and exits: a SIGTERM, then a SIGKILL of what its grace leaves alive.
+	 * A lease wrapper passes the SIGTERM on to the command it runs in a group of its own, which a SIGKILL of the
+	 * wrapper would leave running. The grace is shorter than the driver's, whose own SIGKILL would cut it. Holds no single
 	 * quote and no backslash: the driver carries it inside a single-quoted literal.
 	 */
 	private static inline final TETHER: String = 'const cp = require("child_process");'
 		+ 'const lead = process.argv[1] === "1"; const job = JSON.parse(process.argv[2]);'
 		+ 'const c = cp.spawn(job.cmd, job.args, { shell: job.shell === true, stdio: ["ignore", "inherit", "inherit"] });'
-		+ 'let ended = false; function end() { if (ended) return; ended = true;'
-		+ ' try { if (lead) process.kill(-process.pid, "SIGKILL"); else c.kill("SIGKILL"); }'
-		+ ' catch (err) { try { c.kill("SIGKILL"); } catch (ignored) {} } process.exit(1); }'
+		+ 'const GRACE = 1500; let ended = false, gone = false;'
+		+ 'function kill(s) { try { if (lead) process.kill(-process.pid, s); else c.kill(s); }'
+		+ ' catch (err) { try { c.kill(s); } catch (ignored) {} } }'
+		+ 'function alone() { if (!lead) return true;'
+		+ ' const ps = cp.spawnSync("ps", ["-A", "-o", "pid=,pgid=,stat="], { encoding: "utf8" }); if (ps.status !== 0) return false;'
+		+ ' return !ps.stdout.split(require("os").EOL).map(l => l.split(" ").filter(f => f !== "")).some(f => Number(f[1]) === process.pid'
+		+ ' && Number(f[0]) !== process.pid && Number(f[0]) !== ps.pid && !f[2].startsWith("'
+		+ ProcessLiveness.ENDED
+		+ '")); }'
+		+ 'function end() { if (ended) return; ended = true; kill("SIGTERM"); const until = Date.now() + GRACE;'
+		+ ' setInterval(() => { if (Date.now() < until && !(gone && alone())) return; kill("SIGKILL"); process.exit(1); }, 50); }'
 		+ 'process.stdin.on("end", end); process.stdin.on("close", end); process.stdin.on("error", end); process.stdin.resume();'
 		+ 'for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, end);'
 		+ 'c.on("error", () => process.exit(127));'
-		+ 'c.on("exit", (code, sig) => process.exit(code === null ? 128 + (require("os").constants.signals[sig] || 0) : code));';
+		+ 'c.on("exit", (code, sig) => { gone = true; if (!ended)'
+		+ ' process.exit(code === null ? 128 + (require("os").constants.signals[sig] || 0) : code); });';
 
 	/**
 	 * The node program `runAll` drives its jobs with: reads the jobs as JSON from the file `argv[5]` names and deletes

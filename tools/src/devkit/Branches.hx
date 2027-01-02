@@ -53,8 +53,11 @@ typedef BranchNeeds = {
 	/** The time(1) whose `-l` writes the resource usage of the whole process tree it waited for. */
 	public static final TIME: String = '/usr/bin/time';
 
-	/** How long the reason of a step whose branch left no report may grow. */
+	/** How long the reason of a step whose branch left no report may grow when it is the first error line of the branch. */
 	private static inline final WHY_WIDTH: Int = 100;
+
+	/** How long that reason may grow when the process driver says it: the limit that cut the branch and the whole step it stood at. */
+	private static inline final CUT_WIDTH: Int = 260;
 
 	/** Milliseconds in a second. */
 	private static inline final MS_PER_SECOND: Float = 1000;
@@ -67,6 +70,11 @@ typedef BranchNeeds = {
 		return '$report.time';
 	}
 
+	/** The file a branch names each step it starts in, beside its report: its watch reads it, and a cut quotes it. */
+	public static inline function progressFile(report: String): String {
+		return '$report.progress';
+	}
+
 	/**
 	 * Run every branch of `branches` as the process `command` makes of its steps, which leaves its report for the run `id`
 	 * at `report(steps)`; add the steps to `into` in `order` and answer the counts the branches read.
@@ -76,7 +84,7 @@ typedef BranchNeeds = {
 		report: Array<String> -> String, into: Summary
 	): Map<String, Int> {
 		for (names in branches)
-			for (stale in [report(names), usageFile(report(names))])
+			for (stale in [report(names), usageFile(report(names)), progressFile(report(names))])
 				if (FileSystem.exists(stale)) FileSystem.deleteFile(stale);
 		final spawned: Float = Date.now().getTime();
 		final runs: Array<Result> = Pool.of(branches.length).map(branches, command);
@@ -132,13 +140,13 @@ typedef BranchNeeds = {
 	}
 
 	/**
-	 * Why the branch whose process ended as `ran` left no report, at most `WHY_WIDTH` characters. How the process failed comes
-	 * first, and its tail is kept (a cut for silence names the row it stood in there, after any wrapper's long path); a process
-	 * that failed no way says its first error line, head first.
+	 * Why the branch whose process ended as `ran` left no report. How the process failed comes first, and its last `CUT_WIDTH`
+	 * characters are kept (a cut names its limit and the step it stood at there, after any wrapper's long path); a process that
+	 * failed no way says its first error line, at most `WHY_WIDTH` characters, head first.
 	 */
 	public static function reasonOf(ran: Result): String {
 		final failure: String = ran.failure;
-		if (failure != '') return failure.length > WHY_WIDTH ? '…${failure.substr(failure.length - WHY_WIDTH)}' : failure;
+		if (failure != '') return failure.length > CUT_WIDTH ? '…${failure.substr(failure.length - CUT_WIDTH)}' : failure;
 		if (ran.killed) return MachineMemory.killed(ran.signal);
 		final first: String = ran.firstError();
 		return first.length > WHY_WIDTH ? '${first.substr(0, WHY_WIDTH)}…' : first;

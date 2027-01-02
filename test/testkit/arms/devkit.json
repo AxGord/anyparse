@@ -227,8 +227,8 @@
 			"name": "M-BRANCHES-CPU-STALE",
 			"type": "devkit.Branches",
 			"method": "run",
-			"find": "for (stale in [report(names), usageFile(report(names))])",
-			"replace": "for (stale in [report(names)])",
+			"find": "usageFile(report(names)), ",
+			"replace": "",
 			"note": "a usage file an earlier run left is read as this branch cpu"
 		},
 		{
@@ -745,6 +745,22 @@
 			"find": "if (_waited > 0) recorded.wait = _waited;",
 			"replace": "",
 			"note": "a row that waited says nothing of it, and its time no longer adds up to the wall"
+		},
+		{
+			"name": "M-BRANCHES-CUT-LOSES-ITS-LIMIT",
+			"type": "devkit.Branches",
+			"method": "reasonOf",
+			"find": "failure.length > CUT_WIDTH ? '…${failure.substr(failure.length - CUT_WIDTH)}'",
+			"replace": "failure.length > WHY_WIDTH ? '…${failure.substr(failure.length - WHY_WIDTH)}'",
+			"note": "the row of a cut branch whose step has a long name does not say which limit cut it"
+		},
+		{
+			"name": "M-BRANCHES-KEEPS-OLD-PROGRESS",
+			"type": "devkit.Branches",
+			"method": "run",
+			"find": ", progressFile(report(names))]",
+			"replace": "]",
+			"note": "a branch cut before its first row is said to stand in the last row of an earlier gate"
 		}
 	]
 }

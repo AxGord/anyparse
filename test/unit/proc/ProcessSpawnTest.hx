@@ -40,6 +40,18 @@ using StringTools;
 	 */
 	private static inline final HARD_KILL_WAIT_MS: Int = 5000;
 
+	/** How long a cut job may be silent: past a loaded host's lateness in starting its command. */
+	private static inline final SILENCE_MS: Int = 3000;
+
+	/**
+	 * A wrapper that runs its command in a group of its own and passes a signal on to it, a moment late: one SIGKILLed at once never
+	 * does. The pid is announced only once the handlers exist, so no SIGTERM lands between the two.
+	 */
+	private static final FORWARDER: String = 'const cp = require("child_process");const c = cp.spawn("sleep", ["30"], { detached: true, '
+		+ 'stdio: "ignore" });for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () '
+		+ '=> setTimeout(() => { try { process.kill(-c.pid, s); } catch (err) {} }, 200));'
+		+ 'c.on("exit", code => process.exit(code === null ? 1 : code));require("fs").writeFileSync("child.txt", String(c.pid));';
+
 	/** A run that PRODUCED a verdict carries no `failure`, whatever it exited with. */
 	public function testASuccessfulRunCarriesNoFailure(): Void {
 		final run: ProcessRun = ProcessSpawn.run(['--version'], null, ROOMY);
@@ -275,14 +287,8 @@ using StringTools;
 	@:killer('M-DRIVER-KILLS-WITHOUT-GRACE')
 	public function testAKilledJobForwardsItsEndToItsOwnGroup(): Void {
 		#if nodejs
-		// the pid is announced only once the handlers exist: a SIGTERM that lands between the two would kill the forwarder
-		// by default and leave its command running, which is the test's own race, not the driver's
-		final forwarder: String = 'const cp = require("child_process");const c = cp.spawn("sleep", ["30"], {'
-			+ ' detached: true, stdio: "ignore" });'
-			+ 'for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, () => { try { process.kill(-c.pid, s); } catch (err) {} });'
-			+ 'c.on("exit", code => process.exit(code === null ? 1 : code));require("fs").writeFileSync("child.txt", String(c.pid));';
 		final shell: String = 'exec \'${js.Node.process.execPath}\' forward.js';
-		final died: Bool = childDiesWithDriver('spawnforward', [{ name: 'forward.js', source: forwarder }], shell);
+		final died: Bool = childDiesWithDriver('spawnforward', [{ name: 'forward.js', source: FORWARDER }], shell);
 		Assert.isTrue(died, 'the command the job started in its own group died with the driver');
 		#else
 		Assert.pass('the process driver needs the node target');
@@ -436,17 +442,78 @@ using StringTools;
 		#end
 	}
 
+	/** A tethered job whose driver was SIGKILLed ends by its tether alone, and its wrapper still passes that end on to its own group. */
+	@:pin('control')
+	@:killer('M-TETHER-KILLS-WITHOUT-GRACE')
+	public function testATetheredWrapperPassesTheEndOfItsDriverOn(): Void {
+		#if nodejs
+		final shell: String = 'exec \'${js.Node.process.execPath}\' forward.js';
+		final died: Bool = childDiesWithDriver('spawntether', [{ name: 'forward.js', source: FORWARDER }], shell, KILL_WAIT_MS, true);
+		Assert.isTrue(died, 'the command the tethered job started in its own group died with the driver');
+		#else
+		Assert.pass('the process driver needs the node target');
+		#end
+	}
+
+	/** A tethered job that ignores the SIGTERM is SIGKILLed by its tether, with no driver left to do it. */
+	@:pin('control')
+	@:killer('M-TETHER-NO-HARD-KILL')
+	public function testATetheredJobIgnoringTheTermIsKilledAfterTheGrace(): Void {
+		#if nodejs
+		final died: Bool = childDiesWithDriver(
+			'spawntetherstubborn', [], "trap '' TERM; sleep 30 & echo $! > child.txt; wait", KILL_WAIT_MS, true
+		);
+		Assert.isTrue(died, 'the job\'s child died once the grace was out');
+		#else
+		Assert.pass('the process driver needs the node target');
+		#end
+	}
+
+	/** A tethered wrapper cut for its silence leaves the command of its own group no longer running than itself. */
+	@:pin('control')
+	@:killer('M-TETHER-KILLS-WITHOUT-GRACE')
+	public function testATetheredWrapperCutForSilencePassesItOn(): Void {
+		#if nodejs
+		final dir: String = CliFixture.writeDir('spawnsilent', [{ name: 'forward.js', source: FORWARDER }]);
+		final run: ProcessRun = ProcessSpawn.runAll([{
+			cmd: js.Node.process.execPath,
+			args: ['forward.js'],
+			cwd: dir,
+			timeout: ProcessSpawn.IDLE_ONLY,
+			idle: SILENCE_MS,
+			tethered: true
+		}], ROOMY, 1)[0];
+		Assert.stringContains('made no progress for 3 s', run.failure);
+		final child: Null<Int> = waitForPid('$dir/child.txt');
+		Assert.notNull(child, 'the wrapper started its command');
+		if (child != null) {
+			final left: Array<Int> = ProcessProbe.awaitGone([child], HARD_KILL_WAIT_MS);
+			ProcessProbe.killAll(left);
+			Assert.same([], left, 'the command outlived the wrapper that was cut');
+		}
+		CliFixture.removeDir(dir);
+		#else
+		Assert.pass('the process driver needs the node target');
+		#end
+	}
+
 	/**
 	 * Start the process driver on the one shell job `shell` in a fresh directory holding `files`, wait for the job to write
 	 * its child's pid to `child.txt`, SIGTERM the driver, and answer whether the child was gone within `waitMs`; false when
-	 * it never started or was alive then, when it is SIGKILLed here.
+	 * it never started or was alive then, when it is SIGKILLed here. A `tethered` job's driver is SIGKILLed instead, so its
+	 * tether alone can end it.
 	 */
 	private static function childDiesWithDriver(
-		prefix: String, files: Array<{ name: String, source: String }>, shell: String, waitMs: Int = KILL_WAIT_MS
+		prefix: String, files: Array<{ name: String, source: String }>, shell: String, waitMs: Int = KILL_WAIT_MS, tethered: Bool = false
 	): Bool {
 		#if nodejs
 		final dir: String = CliFixture.writeDir(prefix, files);
-		sys.io.File.saveContent('$dir/jobs.json', ProcessSpawn.jobsText([{ args: [], cwd: dir, shell: shell }]));
+		sys.io.File.saveContent('$dir/jobs.json', ProcessSpawn.jobsText([{
+			args: [],
+			cwd: dir,
+			shell: shell,
+			tethered: tethered
+		}]));
 		final driver: js.node.child_process.ChildProcess = js.node.ChildProcess.spawn(
 			js.Node.process.execPath, ProcessSpawn.driverArgs(1, ROOMY, false, { result: '', jobs: '$dir/jobs.json' }), { stdio: 'ignore' }
 		);
@@ -456,7 +523,7 @@ using StringTools;
 			CliFixture.removeDir(dir);
 			return false;
 		}
-		driver.kill('SIGTERM');
+		driver.kill(tethered ? 'SIGKILL' : 'SIGTERM');
 		final died: Bool = ProcessProbe.awaitGone([child], waitMs).length == 0;
 		if (!died) js.Syntax.code('process.kill({0}, "SIGKILL")', child);
 		CliFixture.removeDir(dir);

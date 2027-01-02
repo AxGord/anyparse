@@ -723,9 +723,9 @@ states:
     env:
       GATE_FLAGS: "{{context.gate_flags}}"
       FIX_ROUNDS: "{{visits.fix}}"
-    # A wide move pulls in a thousand arms beside a loaded suite. Every branch has its own no-progress watchdog, so this
-    # bound stops only a gate that still moves: under load the arms phase may start on one thread.
-    timeout: 9000000
+    # The last bound of a gate that moves for ever, far above an honest one on a machine of few threads: `dev.BranchWatch`
+    # cuts each branch for its silence alone, so nothing under this line bounds the length of a run.
+    timeout: 36000000
     # No step lease: slice-gate leases each branch itself (suite/lint/infra, then the arms on one to two
     # threads), so an outer lease would hold threads through phases that do not use them.
     context_set:

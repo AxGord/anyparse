@@ -6868,12 +6868,12 @@
 			"note": "An isolated proof must retain the exact fixture failure after a restart."
 		},
 		{
-			"name": "M-GATE-AUTO-WALL-CAP",
+			"name": "M-GATE-BRANCH-WALL-CAP",
 			"type": "dev.BranchWatch",
 			"method": "watchBranch",
-			"find": "automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs",
-			"replace": "wallMs",
-			"note": "A progressing automatic branch must outlive the ordinary wall limit."
+			"find": "timeout(ProcessSpawn.IDLE_ONLY)",
+			"replace": "timeout(OWN_LEASE_WAIT_MS)",
+			"note": "a branch that keeps moving is cut by the length of its run"
 		},
 		{
 			"name": "M-GATE-AUTO-NO-IDLE",
@@ -6932,12 +6932,12 @@
 			"note": "A nested automatic command must not publish into its caller's gate store."
 		},
 		{
-			"name": "M-GATE-ORDINARY-WALL-CAP",
+			"name": "M-GATE-BRANCH-AWAITS-FIRST-ROW",
 			"type": "dev.BranchWatch",
 			"method": "watchBranch",
-			"find": "automatic ? anyparse.proc.ProcessSpawn.IDLE_ONLY : wallMs",
-			"replace": "anyparse.proc.ProcessSpawn.IDLE_ONLY",
-			"note": "Ordinary gate branches must retain their wall deadline even while progressing."
+			"find": "leasesItself), progress)",
+			"replace": "leasesItself), progress, true)",
+			"note": "a branch that hangs before its first row is never cut, since nothing bounds its length"
 		},
 		{
 			"name": "M-GATE-BRANCH-DROPS-THREADS",
@@ -6983,9 +6983,9 @@
 			"name": "M-GATE-AUTO-UNTETHERED",
 			"type": "dev.BranchWatch",
 			"method": "watchBranch",
-			"find": "automatic ? watched.tethered() : watched",
-			"replace": "watched",
-			"note": "Automatic branches must die with their driver."
+			"find": ".tethered()",
+			"replace": "",
+			"note": "a branch outlives the driver that was killed for not answering"
 		},
 		{
 			"name": "M-REACH-FIXTURES-CERTIFY-INCOMPLETE",
@@ -9922,7 +9922,7 @@
 			"name": "M-BRANCH-WATCH-OWN-LEASE-WAIT",
 			"type": "dev.BranchWatch",
 			"method": "idleOf",
-			"find": "if (leasesItself) return BRANCH_TIMEOUT_MS;",
+			"find": "if (leasesItself) return OWN_LEASE_WAIT_MS;",
 			"replace": "",
 			"note": "a branch waiting for the pool inside its own process is cut as silent"
 		},
@@ -11678,6 +11678,14 @@
 			"find": "_plan.cache, _plan.arrival)",
 			"replace": "_plan.cache)",
 			"note": "a run that waits for its base opens with nothing compared"
+		},
+		{
+			"name": "M-SHARD-WALL-OF-AN-HONEST-RUN",
+			"type": "dev.Shard",
+			"method": "started",
+			"find": ".timeout(SHARD_TIMEOUT_MS)",
+			"replace": ".timeout(2 * 60 * 60 * MS_PER_SECOND)",
+			"note": "a suite shard that keeps starting tests on a slow machine is cut by the length of its run"
 		}
 	]
 }

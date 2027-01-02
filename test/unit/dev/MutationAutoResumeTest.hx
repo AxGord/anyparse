@@ -154,8 +154,7 @@ import unit.cli.CliFixture;
 	@:access(dev.SliceGate)
 	@:access(devkit.Command)
 	@:pin('control')
-	@:killer('M-GATE-AUTO-WALL-CAP', 'M-GATE-AUTO-NO-IDLE')
-	@:killer('M-GATE-ORDINARY-WALL-CAP', 'M-AUTO-COUNT-STREAM-ACTIVITY', 'M-GATE-AUTO-UNTETHERED')
+	@:killer('M-GATE-AUTO-NO-IDLE', 'M-AUTO-COUNT-STREAM-ACTIVITY', 'M-GATE-AUTO-UNTETHERED')
 	public function testMutationAutoBranchUsesVerdictIdleWindow(): Void {
 		TempDir.with(dir -> {
 			// silence is the subject, so its window is real time: the runs overlap, each on a progress file of its own
@@ -184,11 +183,11 @@ import unit.cli.CliFixture;
 				final rows: Array<String> = [dev.SliceGate.AUTO_ROW];
 				final stuckAt: String = still('stuck');
 				final stuck: Command = devkit.Command.of(['node', worker, stuckAt, 'stuck', '3500']);
-				final stalled: Command = dev.BranchWatch.watchBranch(stuck, rows, stuckAt, 250);
+				final stalled: Command = dev.BranchWatch.watchBranch(stuck, rows, stuckAt);
 				final stalledRun: PendingRuns = stalled.background();
 				final noisyAt: String = still('noisy');
 				final noisy: Command = devkit.Command.of(['node', worker, noisyAt, 'noisy', '3500']);
-				final chatty: Command = dev.BranchWatch.watchBranch(noisy, rows, noisyAt, 250).leasedUnder(['env']);
+				final chatty: Command = dev.BranchWatch.watchBranch(noisy, rows, noisyAt).leasedUnder(['env']);
 				final chattyRun: PendingRuns = chatty.background();
 				final ordinaryAt: String = still('ordinary');
 				final spoken: Command = devkit.Command.of(['node', worker, ordinaryAt, 'noisy', '1400'])
@@ -196,16 +195,13 @@ import unit.cli.CliFixture;
 					.watched(1000, ordinaryAt);
 				final spokenRun: PendingRuns = spoken.background();
 				final moving: Command = devkit.Command.of(['node', worker, progress, 'moving', '1400']);
-				final watched: Command = dev.BranchWatch.watchBranch(moving, rows, progress, 250).leasedUnder(['env']);
-				Assert.isTrue(watched._tethered, 'an automatic branch must end when its driver dies');
+				final watched: Command = dev.BranchWatch.watchBranch(moving, rows, progress).leasedUnder(['env']);
+				Assert.isTrue(watched._tethered, 'a branch must end when its driver dies');
 				final finished: Result = watched.run();
 				Assert.isTrue(finished.ok, finished.failure);
 				Assert.stringContains('finished', finished.out);
 				Assert.stringContains('verdict ', File.getContent(progress));
-				final bounded: Command = dev.BranchWatch.watchBranch(moving, ['suite'], progress, 250);
-				Assert.isFalse(bounded._tethered, 'ordinary rows keep their existing process ownership');
-				final ordinary: Result = bounded.run();
-				Assert.stringContains('timed out after 250 ms', ordinary.failure);
+				Assert.isTrue(dev.BranchWatch.watchBranch(moving, ['suite'], progress)._tethered, 'whatever its rows');
 				final unbounded: Int = anyparse.proc.ProcessSpawn.IDLE_ONLY;
 				Assert.equals(0, anyparse.proc.ProcessSpawn.driverBound([{
 					args: [],

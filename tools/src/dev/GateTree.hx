@@ -2,6 +2,7 @@ package dev;
 
 import anyparse.util.Compare;
 import dev.ShardPlan;
+import devkit.Branches;
 import devkit.Cmd.cmd;
 import devkit.Command;
 import devkit.Result;
@@ -162,7 +163,7 @@ typedef ChangedPaths = { var paths: Array<String>; var moved: Map<String, String
 	 * (`MutationSlot.PROGRESS_VAR`). A branch that stops rewriting it is stalled.
 	 */
 	public inline function branchProgress(first: String): String {
-		return '${branchReport(first)}.progress';
+		return Branches.progressFile(branchReport(first));
 	}
 
 	/** `git <args>` in the tree, its standard output; a failure throws. */

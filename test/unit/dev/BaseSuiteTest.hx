@@ -307,7 +307,7 @@ using StringTools;
 	@:pin('control')
 	@:killer('M-BASESUITE-SHOWS-NO-SIGN', 'M-SHARD-SIGN-IGNORED')
 	public function testTheWatchOfTheBaseBranchCutsASilentSuiteAndNoMovingOne(): Void {
-		final limitMs: Int = 2000;
+		final limitMs: Int = 3000;
 		final cutOf: (step: String) -> String = step -> {
 			var cut: String = '';
 			TempDir.with(dir -> withCache(dir.file('cache'), () -> {
@@ -317,10 +317,11 @@ using StringTools;
 						'test-js.hxml' => '--version',
 						'bin/apq.js' => '',
 						'bin/test.js' => 'if(process.argv.includes("--list-classes")){${BatteryTest.GREEN_RUNNER}}else{let n=0;const '
-						+ 'at=setInterval(()=>{if(++n===12){clearInterval(at);${BatteryTest.GREEN_RUNNER}}else{$step}},300);}'
+						+ 'at=setInterval(()=>{if(++n===18){clearInterval(at);${BatteryTest.GREEN_RUNNER}}else{$step}},300);}'
 					]);
 					final progress: String = gate.branchProgress(BaseSuite.ROW);
 					FileSystem.createDirectory(Path.directory(progress));
+					File.saveContent(progress, BaseSuite.ROW);
 					gate.options.sign = new BranchSign(progress, BaseSuite.ROW);
 					final done: String = dir.file('done');
 					final waiting: String = 'setInterval(()=>{if(require("fs").existsSync(process.argv[1]))process.exit(0)},50)';
@@ -336,7 +337,7 @@ using StringTools;
 		final starts: String = 'require("fs").writeFileSync(process.env.APQ_TEST_PROGRESS,"unit.Fake.test"+n)';
 		Assert.equals('', cutOf(starts));
 		final stuck: String = cutOf('if(n===1)$starts');
-		Assert.stringContains('made no progress for 2 s', stuck);
+		Assert.stringContains('made no progress for 3 s', stuck);
 		Assert.stringContains('last started: base: unit.Fake.test1', stuck);
 	}
 

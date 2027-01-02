@@ -2391,7 +2391,8 @@ states:
       SLICE: "{{context.slice}}"
       WT: "{{context.wt}}"
       GATE_FLAGS: "{{context.gate_flags}}"
-    timeout: 14400000
+    # As `gate` in slice-worker.yaml, with the baseline before it: a last bound, never the length of an honest run.
+    timeout: 43200000
     max_output: 16384
     cases:
       "0": review

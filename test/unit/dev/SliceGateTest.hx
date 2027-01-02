@@ -409,11 +409,11 @@ private typedef CorpusFacts = { var fork: Bool; var snapshot: Bool; }
 	@:pin('guard')
 	public function testABranchThatStopsMovingIsCutAndNamesItsRow(): Void {
 		// silence is the subject, so each of the two gates waits its window out in real time
-		final armsOnly: GateRan = gateRun(GROWN_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 1000);
-		final all: GateRan = gateRun(BASE_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 1000);
+		final armsOnly: GateRan = gateRun(GROWN_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 3000);
+		final all: GateRan = gateRun(BASE_REGISTRY, [], GRAPH_HXQ, STALLED_SELF, 3000);
 		for (first in ['suite', 'lists', 'lint', 'jvm', 'infra4', 'kits', 'arms']) {
 			final log: String = (first == 'arms' ? armsOnly : all).rowLogs[first] ?? '';
-			Assert.stringContains('made no progress for 1 s', log, first);
+			Assert.stringContains('made no progress for 3 s', log, first);
 			Assert.stringContains('last started: $first', log, first);
 		}
 		final minute: Int = 60 * 1000;

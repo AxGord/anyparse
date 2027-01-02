@@ -241,10 +241,10 @@ typedef Summarised = {
 	public static inline final WEIGHTS: String = 'bin/.suite-timings.tsv';
 
 	/**
-	 * What one shard may run before it is killed. The process driver bounds its own wait by its jobs' timeouts, and a
-	 * shard that outlives this one is wedged, not slow.
+	 * The last bound of a shard that starts tests for ever: `IDLE_MS` cuts one that stands, so this is far above a whole
+	 * suite on one shard of the slowest machine, and no honest run meets it. The process driver bounds its own wait by it.
 	 */
-	private static inline final SHARD_TIMEOUT_MS: Int = 2 * 60 * 60 * 1000;
+	private static inline final SHARD_TIMEOUT_MS: Int = 8 * 60 * 60 * 1000;
 
 	/**
 	 * How long a shard may run with no sign of life — no output and no new test started — before it is killed and its

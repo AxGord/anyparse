@@ -128,7 +128,7 @@ using Lambda;
 	 */
 	public function testACutBranchNamesItsRowBehindAWrappersLongPath(): Void {
 		TempDir.with(dir -> {
-			final wrapperDir: String = dir.file('a-directory-whose-name-is-long-enough-to-push-the-row-past-the-reason-width-of-a-step');
+			final wrapperDir: String = dir.file('a-directory-long-enough-to-push-the-row-past-the-width-of-a-cut'.rpad('-', 240));
 			sys.FileSystem.createDirectory(wrapperDir);
 			final wrapper: String = Path.join([wrapperDir, 'wf-run']);
 			final script: Array<String> = [
@@ -152,7 +152,7 @@ using Lambda;
 			switch outcome {
 				case NotRun(why):
 					Assert.stringContains('last started: lint', why);
-					Assert.isTrue(why.length < 300, why);
+					Assert.isFalse(why.contains('a-directory'), 'the reason is bounded: $why');
 				case _: Assert.fail('$outcome');
 			}
 		});
@@ -588,6 +588,21 @@ using Lambda;
 		Assert.equals('2-6', asked(18, 'slots'));
 		Assert.equals('2-4', asked(18, 'parses'));
 		Assert.equals('2-5', asked(10, 'slots'), 'its part of a budget smaller than both knees');
+	}
+
+	/** What the process driver says is quoted whole up to the width of a cut, and only a longer one loses its head. */
+	@:access(devkit.Branches)
+	public function testAReasonAsLongAsACutIsQuotedWhole(): Void {
+		final whyOf: String -> String = failure -> Branches.reasonOf(new Result('node', {
+			status: null,
+			out: '',
+			err: '',
+			failure: failure,
+			overflowed: false
+		}));
+		final whole: String = ''.rpad('x', Branches.CUT_WIDTH);
+		Assert.equals(whole, whyOf(whole));
+		Assert.equals('…$whole', whyOf('head$whole'));
 	}
 
 }
