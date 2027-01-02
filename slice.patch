@@ -1,0 +1,253 @@
+From 474ac8ec7a21387e83b20cf8734dd501f575d6b3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 23:20:24 +0000
+Subject: [PATCH] the index of a range loop is typed as an integer where the
+ reach analysis reads implicit calls, so prefer-keyvalue-loop fixes a loop
+ that also reads xs[i + 1]
+
+prefer-keyvalue-loop reported `for (i in 0...xs.length)` over a parameter `xs` whose body reads xs[i] and xs[i + 1], and its fix withheld the edit. The neighbour read itself was never the gate: the fix re-spells only xs[i] and keeps i as the key. Without compiler facts ImplicitSites.typeOf gave the loop index no type, so `i + 1` counted as a possible string conversion of any value, and MemberReach had to assume that some toString changes the array.
+
+ImplicitSites.rangeIndexType now answers the integer type for a name bound by a loop over an interval, unless an indexed member overloads the interval operator. The element binder of a container and a name inside a macro quotation stay untyped. Both arms of the rule gain the fix: `for (i => flag in flags) if (flag && flags[i + 1])`, and a body opening with `final flag = flags[i];`.
+
+A collection whose name has no singular (`short`) stays report-only with that reason, as the rule's guide says; a test holds it beside the same loop over a plural name.
+
+Tests: PreferKeyValueLoopNeighbourReadTest, four rows of ImplicitSitesTest, one of PreferKeyValueLoopCheckTest. Arms: M-SITES-RANGE-INDEX-UNTYPED, M-SITES-RANGE-INDEX-ANY-ITERABLE, M-SITES-RANGE-INDEX-OVERLOADED.
+
+Claude-Session: https://claude.ai/code/session_01UL1cFe2K6Ep2H9SwFrvdHV
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ docs/decisions.md                             |  1 +
+ src/anyparse/query/ImplicitSites.hx           | 19 +++++++-
+ test/testkit/arms/anyparse.query.json         | 24 ++++++++++
+ .../loops/PreferKeyValueLoopCheckTest.hx      | 13 +++++
+ .../PreferKeyValueLoopNeighbourReadTest.hx    | 47 +++++++++++++++++++
+ test/unit/query/ImplicitSitesTest.hx          | 43 +++++++++++++++++
+ 6 files changed, 145 insertions(+), 2 deletions(-)
+ create mode 100644 test/unit/check/common/loops/PreferKeyValueLoopNeighbourReadTest.hx
+
+diff --git a/docs/decisions.md b/docs/decisions.md
+index 7d9f9f6b4..89e6166c3 100644
+--- a/docs/decisions.md
++++ b/docs/decisions.md
+@@ -5786,3 +5786,4 @@ over-wide COMMENT lines, 41 single long literals (unbreakable, left).
+ - deriving `RefShape.andLowerPrecedenceKinds` from this parser alone → it reads `switch (x) {…} && z` and `{…} && z` as an `And`, which Haxe 4.3.7 refuses (`Expected ) or , or :`), so those kinds are listed by the compiler fact, not by the parse → AND-JOIN-IF-SWITCH-OPERAND-BARE
+ - an index target of a map of maps pins `[]` as a declared binding does → Haxe 4.3.7 types the value of an abstract's index write by itself, so `h[k] = []` there is an Array and does not compile; only an Array container types it (IndexWriteLiteral) → MAP-LITERAL-INDEX-TARGET-PINS-TYPE
+ - a lint rule for an append after a call whose closure writes the local → no: the tree holds no exposed site; -D analyzer-no-user-var-fusion closes the append of a user variable, not a value an inlined call, an inlined constructor or a single-case pattern variable carries (haxe#13293) → HAXE-ANALYZER-APPEND-READS-EARLY
++- prefer-keyvalue-loop declining a loop because it reads xs[i + 1] → the fix always kept i for it; with no compiler facts the untyped range index made i + 1 a possible toString call (ImplicitSites.rangeIndexType types it), and a name with no singular (short) stays report-only → PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ
+diff --git a/src/anyparse/query/ImplicitSites.hx b/src/anyparse/query/ImplicitSites.hx
+index 3ab03f9de..8004417cd 100644
+--- a/src/anyparse/query/ImplicitSites.hx
++++ b/src/anyparse/query/ImplicitSites.hx
+@@ -2,6 +2,7 @@ package anyparse.query;
+ 
+ import anyparse.ds.Set;
+ import anyparse.query.GrammarPlugin.RefShape;
++import anyparse.query.LoopBinders.LoopBinding;
+ import anyparse.runtime.Span;
+ 
+ using Lambda;
+@@ -93,16 +94,17 @@ typedef ImplicitSite = {
+ 	/**
+ 	 * The static type of the expression `node` of `tree` (the text of `file` is `source`), as far as the declarations
+ 	 * say: a literal's, the enclosing type for the self reference, a declared binding's or field path's, a call
+-	 * chain's declared return. Null when not known.
++	 * chain's declared return, the index of a loop over an interval (`rangeIndexType`). Null when not known.
+ 	 */
+ 	public function typeOf(file: String, tree: QueryNode, source: String, node: QueryNode): Null<String> {
+ 		final literal: Null<String> = (_shape.literalTypeNames ?? [])[node.kind];
+ 		if (literal != null) return literal;
+ 		// the self reference, a binding, a path and a call chain: the shared walk
+-		return try
++		final walked: Null<String> = try
+ 			NominalTypes.expressionTypeNominal(node, tree, _shape, declaredOf(file, source), _index, file, null, true)
+ 		catch (exception: haxe.Exception)
+ 			null;
++		return walked ?? rangeIndexType(tree, node);
+ 	}
+ 
+ 	/** The sites of `tree` (the text of `file` is `source`) inside `span`, in document order. */
+@@ -288,4 +290,17 @@ typedef ImplicitSite = {
+ 			segment.children[0];
+ 	}
+ 
++	/**
++	 * The integer type when the identifier `node` of `tree` names the index of a loop over an interval, else null: the loop
++	 * declares no type for it, and the language's own interval yields integers. Null too when some indexed member overloads
++	 * the interval operator, whose values may then be of any type.
++	 */
++	private function rangeIndexType(tree: QueryNode, node: QueryNode): Null<String> {
++		final interval: Null<String> = _shape.intervalKind;
++		if (interval == null || _overloaded.has(interval)) return null;
++		final from: Null<Int> = TypeResolver.identBindingFrom(node, tree, _shape);
++		final binding: Null<LoopBinding> = from == null ? null : LoopBinders.bindingAt(tree, from, _shape);
++		return binding?.iterable.kind == interval ? _shape.coreValueTypes?.integer : null;
++	}
++
+ }
+diff --git a/test/testkit/arms/anyparse.query.json b/test/testkit/arms/anyparse.query.json
+index 87bf9eed6..4cced15cd 100644
+--- a/test/testkit/arms/anyparse.query.json
++++ b/test/testkit/arms/anyparse.query.json
+@@ -20602,6 +20602,30 @@
+ 			"find": "absolute.startsWith(here) ? absolute.substr(here.length) : absolute",
+ 			"replace": "absolute",
+ 			"note": "a file under the working directory is named by its absolute path, so a message spells it otherwise than the run that was handed it"
++		},
++		{
++			"name": "M-SITES-RANGE-INDEX-UNTYPED",
++			"type": "anyparse.query.ImplicitSites",
++			"method": "typeOf",
++			"find": "return walked ?? rangeIndexType(tree, node);",
++			"replace": "return walked;",
++			"note": "the index of a range loop is of any type, so `xs[i + 1]` may run any `toString` and `prefer-keyvalue-loop` withholds its fix for a parameter `xs`"
++		},
++		{
++			"name": "M-SITES-RANGE-INDEX-ANY-ITERABLE",
++			"type": "anyparse.query.ImplicitSites",
++			"method": "rangeIndexType",
++			"find": "binding?.iterable.kind == interval",
++			"replace": "binding != null",
++			"note": "the element of any container reads as an integer, so a string conversion of an object is missed"
++		},
++		{
++			"name": "M-SITES-RANGE-INDEX-OVERLOADED",
++			"type": "anyparse.query.ImplicitSites",
++			"method": "rangeIndexType",
++			"find": "interval == null || _overloaded.has(interval)",
++			"replace": "interval == null",
++			"note": "an overloaded interval operator's values read as integers, whatever its iterator yields"
+ 		}
+ 	]
+ }
+diff --git a/test/unit/check/common/loops/PreferKeyValueLoopCheckTest.hx b/test/unit/check/common/loops/PreferKeyValueLoopCheckTest.hx
+index a23e78968..7b67365e7 100644
+--- a/test/unit/check/common/loops/PreferKeyValueLoopCheckTest.hx
++++ b/test/unit/check/common/loops/PreferKeyValueLoopCheckTest.hx
+@@ -546,6 +546,19 @@ class PreferKeyValueLoopCheckTest extends Test {
+ 		Assert.isTrue(text.indexOf('items[i]') == -1, text);
+ 	}
+ 
++	/**
++	 * A neighbour read is no reason of its own: a collection whose name has no singular leaves the finding report-only with
++	 * that reason, and the same loop over a plural name keeps the index as the key.
++	 */
++	@:pin('guard')
++	public function testNeighbourReadFollowsTheBinderName(): Void {
++		final body: String = 'for (i in 0...NAME.length) if (NAME[i] == NAME[i + 1]) sink.use(i);';
++		final nameless: String = wrapSink(body.replace('NAME', 'stuff'), '\n\n\tfinal stuff:Array<Item> = [];');
++		Assert.equals('no singular of `stuff` names the element', declineOf(nameless));
++		final text: String = fixedText(wrapSink(body.replace('NAME', 'items')));
++		Assert.isTrue(text.indexOf('for (i => item in items) if (item == items[i + 1]) sink.use(i);') >= 0, text);
++	}
++
+ 	private function wrapFn(body: String): String {
+ 		return 'class C {\n\tfunction f(items:Array<Item>):Void {\n\t\t$body\n\t}\n}';
+ 	}
+diff --git a/test/unit/check/common/loops/PreferKeyValueLoopNeighbourReadTest.hx b/test/unit/check/common/loops/PreferKeyValueLoopNeighbourReadTest.hx
+new file mode 100644
+index 000000000..f747a084c
+--- /dev/null
++++ b/test/unit/check/common/loops/PreferKeyValueLoopNeighbourReadTest.hx
+@@ -0,0 +1,47 @@
++package unit.check.common.loops;
++
++import anyparse.check.common.loops.PreferKeyValueLoop;
++import anyparse.query.CanonicalEdit;
++
++/**
++ * `prefer-keyvalue-loop` over a body that reads a NEIGHBOUR of the element (`xs[i + 1]`): the index stays bound as the
++ * key, so the finding has a fix, which re-spells `xs[i]` alone. The collection is a parameter, so the fix has to prove
++ * that nothing the body runs changes an array; the arithmetic over the index runs nothing.
++ */
++@:nullSafety(Strict) class PreferKeyValueLoopNeighbourReadTest extends Test {
++
++	/** A type whose string conversion changes an array of the collection's type: what a `+` over an unknown value may run. */
++	private static inline final LOG: String = '\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n'
++		+ '\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn \'\';\n\t}\n}';
++
++	@:pin('control')
++	@:killer('M-SITES-RANGE-INDEX-UNTYPED')
++	public function testNeighbourReadKeepsTheIndexAsTheKey(): Void {
++		final text: String = fixedText('if (flags[i] && flags[i + 1]) return i;');
++		Assert.isTrue(text.indexOf('for (i => flag in flags) if (flag && flags[i + 1]) return i;') >= 0, text);
++	}
++
++	@:pin('control')
++	@:killer('M-SITES-RANGE-INDEX-UNTYPED')
++	public function testOpenerWithANeighbourReadIsFixed(): Void {
++		final text: String = fixedText('{\n\t\t\tfinal flag:Bool = flags[i];\n\t\t\tif (flag && flags[i + 1]) return i;\n\t\t}');
++		Assert.isTrue(text.indexOf('for (i => flag in flags) {\n\t\t\tif (flag && flags[i + 1]) return i;') >= 0, text);
++	}
++
++	/** The canonical text after the fix of the loop over the parameter `flags` whose body is `body`, asserting the finding stands. */
++	private function fixedText(body: String): String {
++		final src: String = 'class C {\n\tpublic static function f(flags:Array<Bool>, log:Log):Int {\n'
++			+ '\t\tfor (i in 0...flags.length) $body\n\t\treturn -1;\n\t}\n}$LOG';
++		final check: PreferKeyValueLoop = new PreferKeyValueLoop();
++		final vs: Array<Violation> = CheckFixture.violations(check, src);
++		Assert.equals(1, vs.length);
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		return switch CanonicalEdit.canonicalize(
++			src, CheckFixture.fixOf(check, src, vs, QueryTestHelpers.projectPlugin([{ file: 'C.hx', source: src }])), true, plugin
++		) {
++			case Ok(text): '$text\n${vs[0].declineReason}';
++			case Err(message): 'fix canonicalize Err: $message';
++		};
++	}
++
++}
+diff --git a/test/unit/query/ImplicitSitesTest.hx b/test/unit/query/ImplicitSitesTest.hx
+index fdfb3701d..fba28060f 100644
+--- a/test/unit/query/ImplicitSitesTest.hx
++++ b/test/unit/query/ImplicitSitesTest.hx
+@@ -31,4 +31,47 @@ import anyparse.runtime.Span;
+ 		Assert.same(['d'], landed);
+ 	}
+ 
++	/**
++	 * The index of a loop over an interval is an integer, which the loop writes nowhere: read as of any type, every
++	 * `xs[i + 1]` was a string conversion that may run any `toString` of the program.
++	 */
++	@:pin('control')
++	@:killer('M-SITES-RANGE-INDEX-UNTYPED')
++	public function testARangeLoopIndexIsAnInteger(): Void {
++		Assert.same([['Int', 'Int'], ['Int']], conversions("for (i in 0...xs.length) if (xs[i + 1]) trace('${i}');"));
++	}
++
++	/** A binder over a container is its element, of whatever type: only an interval makes it an integer. */
++	@:pin('control')
++	@:killer('M-SITES-RANGE-INDEX-ANY-ITERABLE')
++	public function testAnElementBinderIsNoRangeIndex(): Void {
++		Assert.same([[null, 'Int']], conversions('for (x in xs) use(x + 1);'));
++	}
++
++	/** Where a member overloads the interval operator, `a...b` may yield values of any type. */
++	@:pin('control')
++	@:killer('M-SITES-RANGE-INDEX-OVERLOADED')
++	public function testAnOverloadedIntervalTypesNoIndex(): Void {
++		final day: String =
++			'\n\nabstract Day(Int) {\n\t@:op(A...B) static function range(a: Day, b: Day): Iterator<Dynamic> return null;\n}\n';
++		Assert.same([[null, 'Int']], conversions('for (i in 0...3) use(i + 1);', day));
++	}
++
++	/** A name of reified code is a piece of the syntax tree it builds, never the index it spells. */
++	@:pin('guard')
++	public function testAReifiedNameIsNoRangeIndex(): Void {
++		Assert.same([[null, 'Int']], conversions('for (i in 0...3) use(macro i + 1);'));
++	}
++
++	/** The operand types of each string conversion `statement` may run in a method over `xs: Array<Bool>`, landings left out. */
++	private function conversions(statement: String, declarations: String = ''): Array<Array<Null<String>>> {
++		final source: String = 'class C {\n\tfunction f(xs: Array<Bool>): Void {\n\t\t$statement\n\t}\n}$declarations';
++		final plugin: HaxeQueryPlugin = new HaxeQueryPlugin();
++		final sites: ImplicitSites = new ImplicitSites(plugin, CheckFixture.index([{ file: 'C.hx', source: source }], plugin));
++		return [
++			for (s in sites.sitesIn('C.hx', plugin.parseFile(source), source, new Span(0, source.length)))
++				if (s.family == Text && s.landing != true) s.types
++		];
++	}
++
+ }
+-- 
+2.43.0
+

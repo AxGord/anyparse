@@ -1,0 +1,75 @@
+apq lint: --lang haxe (run 1 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint --fix: 9 edit(s) in 4 file(s) over 2 pass(es)
+apq lint --fix: 153 reported finding(s) in 1 rule(s) got NO edit from their own check:
+  prefer-keyvalue-loop 153 of 157: fix DECLINED, 131 distinct reason(s) over 153 finding(s)
+      10× the body runs code that may replace an element or grow the collection while the loop runs: its value is shared at src/anyparse/check/common/control/CollapseNestedSwitch.hx:417 and code at /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/tools/src/devkit/Command.hx:198 may change it
+      4× the type of `branch.children` is not resolved, so it is not provably an Array
+      4× the type of `xs` is not resolved, so it is not provably an Array
+      ... +128 more reason(s), 135 finding(s)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 1 produced an edit, 0 reported and got none, 0 were never asked, 0 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: prefer-keyvalue-loop
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/grammar/JsonRoundTripTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/grammar/JsonRoundTripTest.hx
+...
+  				JObject([])
+  			])
+  		];
+- 		for (i in 0...cases.length) roundTrip(cases[i], 'case[$i]');
++ 		for (i => cas in cases) roundTrip(cas, 'case[$i]');
+  	}
+  
+  	public function testRandomCases(): Void {
+...
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/DeleteBlankLineSliceTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/DeleteBlankLineSliceTest.hx
+...
+  		final lines: Array<String> = text.split('\n');
+  		var start: Int = -1;
+  		var end: Int = -1;
+- 		for (i in 0...lines.length) {
+- 			if (start < 0 && lines[i].indexOf(before) >= 0) {
++ 		for (i => line in lines) {
++ 			if (start < 0 && line.indexOf(before) >= 0) {
+  				start = i;
+- 			} else if (start >= 0 && lines[i].indexOf(after) >= 0) {
++ 			} else if (start >= 0 && line.indexOf(after) >= 0) {
+  				end = i;
+  				break;
+  			}
+...
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/SetDocSliceTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/SetDocSliceTest.hx
+...
+  	/** The 1-based line number of the first line containing `needle`. */
+  	private function lineOf(text: String, needle: String): Int {
+  		final lines: Array<String> = text.split('\n');
+- 		for (i in 0...lines.length) if (lines[i].indexOf(needle) >= 0) return i + 1;
++ 		for (i => line in lines) if (line.indexOf(needle) >= 0) return i + 1;
+  		return 1;
+  	}
+  
+...
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/ThinArrowParamBindingSliceTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/ThinArrowParamBindingSliceTest.hx
+...
+  
+  	/** The index of the hit whose own span starts where `span` does, or `-1`. */
+  	private static function indexOfSpan(hits: Array<RefHit>, span: Span): Int {
+- 		for (i in 0...hits.length) if (hits[i].span.from == span.from) return i;
++ 		for (i => hit in hits) if (hit.span.from == span.from) return i;
+  		return -1;
+  	}
+  
+...
+apq lint: --lang json (run 2 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint: resolutionRoots: /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/src, /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/tools/src match no .hx — the project's own sources are then absent from the resolution scope exactly as if the key were never declared, and the checks that prove a cross-file rewrite safe answer from the report scope alone. A relative entry resolves against the declaring apq.json's directory
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 0 produced an edit, 0 reported and got none, 0 were never asked, 1 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: none — this run rewrote nothing, so it stands as evidence about no rule at all
+apq lint: --lang mermaid (run 3 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es)
+apq lint --fix: rule census — of the 1 rule(s) this run was given, 0 produced an edit, 0 reported and got none, 0 were never asked, 1 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: none — this run rewrote nothing, so it stands as evidence about no rule at all

@@ -1,0 +1,78 @@
+apq lint: --lang haxe (run 1 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint --fix: 6 edit(s) in 3 file(s) over 2 pass(es), 1 risky-fix rule(s) left report-only (no compiler oracle for this run)
+apq lint --fix: 108 reported finding(s) in 4 rule(s) got NO edit from their own check:
+  scratch-field 59 of 60: fix DECLINED — a read is not preceded by a write of the same call on every path, so the field may carry a value from one call to the next
+  redundant-map-exists 45: fix DECLINED, 2 distinct reason(s) over 45 finding(s)
+      43× the value census could not rule out a stored null, so testing the once-read local against null would skip the branch for that key
+      2× the value census could not rule out a stored null, so map[key] ?? default would change the result for that key
+  redundant-map-iter-key 3: fix DECLINED — the body may change the map, whose keyValueIterator() re-reads each value by key while iterator() does not: the map is not named by a bare identifier
+  prefer-value-loop 1: fix DECLINED — the type of `node.children` is not resolved, so it is not provably an Array
+apq lint --fix: 1 rule(s) are absent from this ledger — the risky-fix path never ran them this run (prefer-read-only-array); the summary line above says why, and is their whole verdict.
+apq lint --fix: rule census — of the 7 rule(s) this run was given, 2 produced an edit, 3 reported and got none, 1 were never asked, 1 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: scratch-field, unused-loop-binder
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/src/anyparse/macro/ShapeBuilder.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/src/anyparse/macro/ShapeBuilder.hx
+...
+  	private final _inFlight: Array<String> = [];
+  	private final _formatInfo: Null<FormatReader.FormatInfo>;
+  
+- 	private var _rootName: String = '';
+- 
+  	public function new(?formatInfo: FormatReader.FormatInfo) {
+  		_formatInfo = formatInfo;
+  	}
+  
+  	public function build(root: Type): ShapeResult {
+- 		_rootName = qualifiedName(root);
+- 		enqueue(_rootName, root);
++ 		final rootName: String = qualifiedName(root);
++ 		enqueue(rootName, root);
+  		// Format-declared utility types that Lowering emits calls to
+  		// from generated code — enqueue eagerly so the rules exist
+  		// even when no user field references them directly:
+...
+  			_shaped[job.name] = node;
+  			_inFlight.pop();
+  		}
+- 		return { root: _rootName, rules: _shaped };
++ 		return { root: rootName, rules: _shaped };
+  	}
+  
+  	private function enqueue(name: String, t: Type): Void {
+...
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/grammar/haxe/HxFunctionLambdaBodyWidthSliceTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/grammar/haxe/HxFunctionLambdaBodyWidthSliceTest.hx
+...
+  
+  	/** `n` copies of `ch` — the long bodies these fixtures need without a `StringTools` static call. */
+  	private static inline function repeat(ch: String, n: Int): String {
+- 		return [ for (i in 0...n) ch ].join('');
++ 		return [ for (_ in 0...n) ch ].join('');
+  	}
+  
+  }
+...
+--- /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/SymbolIndexRunMemoSliceTest.hx
++++ /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/test/unit/query/SymbolIndexRunMemoSliceTest.hx
+...
+  		final granting: String = 'package p;\n@:allow(p.Other)\nclass A {\n\tprivate var x: Int = 1;\n}';
+  		final plain: String = 'package p;\nclass B {\n\tprivate var x: Int = 1;\n}';
+  		final index: SymbolIndex = build([{ file: 'p/A.hx', source: granting }, { file: 'p/B.hx', source: plain }]);
+- 		for (i in 0...3) {
++ 		for (_ in 0...3) {
+  			Assert.isTrue(index.text.sourceCarriesAllowGrant(granting));
+  			Assert.isFalse(index.text.sourceCarriesAllowGrant(plain));
+  		}
+...
+apq lint: --lang json (run 2 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint: resolutionRoots: /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/src, /home/user/.wt/anyparse/PREFER-KEYVALUE-LOOP-NEIGHBOUR-READ/tools/src match no .hx — the project's own sources are then absent from the resolution scope exactly as if the key were never declared, and the checks that prove a cross-file rewrite safe answer from the report scope alone. A relative entry resolves against the declaring apq.json's directory
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es), 1 risky-fix rule(s) left report-only (no compiler oracle for this run)
+apq lint --fix: rule census — of the 7 rule(s) this run was given, 0 produced an edit, 0 reported and got none, 1 were never asked, 6 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: none — this run rewrote nothing, so it stands as evidence about no rule at all
+apq lint: --lang mermaid (run 3 of 3)
+apq lint --fix: compiler oracle SKIPPED (--no-oracle) — no safe-pass revert net, risky fixes stay report-only, oracle-assisted fixes are inert
+apq lint --fix: 0 edit(s) in 0 file(s) over 1 pass(es), 1 risky-fix rule(s) left report-only (no compiler oracle for this run)
+apq lint --fix: rule census — of the 7 rule(s) this run was given, 0 produced an edit, 0 reported and got none, 1 were never asked, 6 reported nothing at all. Comparing what this run wrote against another engine is evidence about the first group and about none of the other three.
+  exercised: none — this run rewrote nothing, so it stands as evidence about no rule at all

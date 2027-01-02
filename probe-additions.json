@@ -1,0 +1,95 @@
+{
+ "area": "lint-fix",
+ "invocations": [
+  {
+   "name": "range-index-neighbour-read",
+   "note": "the change of the slice: the loop is fixed and keeps i for flags[i + 1]; the base declined it. The tip is right.",
+   "argv": [
+    "apq",
+    "lint",
+    "src",
+    "--rule",
+    "prefer-keyvalue-loop",
+    "--no-oracle",
+    "--fix",
+    "--verbose"
+   ],
+   "files": {
+    "src/A.hx": "class A {\n\tpublic static function f(flags:Array<Bool>, box:Box, logs:Array<Log>, log:Log):Int {\n\t\tvar n:Int = 0;\n\t\tfor (i in 0...flags.length) if (flags[i] && flags[i + 1]) return i;\n\t\treturn n;\n\t}\n}\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn '';\n\t}\n}\n\nenum Box {\n\tSome(i:Log);\n\tNone;\n}\n",
+    "apq.json": "{\"resolutionRoots\":[\"src\"],\"rules\":{\"prefer-keyvalue-loop\":{\"enabled\":true}}}\n"
+   }
+  },
+  {
+   "name": "range-index-shadowed-by-capture",
+   "note": "a case capture named as the outer range index holds a Log, whose toString changes an Array<Bool>: the fix must stay declined. The tip is right (a guard no test holds).",
+   "argv": [
+    "apq",
+    "lint",
+    "src",
+    "--rule",
+    "prefer-keyvalue-loop",
+    "--no-oracle",
+    "--fix",
+    "--verbose"
+   ],
+   "files": {
+    "src/A.hx": "class A {\n\tpublic static function f(flags:Array<Bool>, box:Box, logs:Array<Log>, log:Log):Int {\n\t\tvar n:Int = 0;\n\t\tfor (i in 0...3) switch box {\n\t\t\tcase Some(i): for (j in 0...flags.length) if (flags[j] && j > 0 && '' + i == '') n++;\n\t\t\tcase None:\n\t\t}\n\t\treturn n;\n\t}\n}\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn '';\n\t}\n}\n\nenum Box {\n\tSome(i:Log);\n\tNone;\n}\n",
+    "apq.json": "{\"resolutionRoots\":[\"src\"],\"rules\":{\"prefer-keyvalue-loop\":{\"enabled\":true}}}\n"
+   }
+  },
+  {
+   "name": "range-index-shadowed-by-local",
+   "note": "an unannotated local named as the outer range index holds a Log: the fix must stay declined. The tip is right (a guard no test holds).",
+   "argv": [
+    "apq",
+    "lint",
+    "src",
+    "--rule",
+    "prefer-keyvalue-loop",
+    "--no-oracle",
+    "--fix",
+    "--verbose"
+   ],
+   "files": {
+    "src/A.hx": "class A {\n\tpublic static function f(flags:Array<Bool>, box:Box, logs:Array<Log>, log:Log):Int {\n\t\tvar n:Int = 0;\n\t\tfor (i in 0...3) {\n\t\t\tfinal i = log;\n\t\t\tfor (j in 0...flags.length) if (flags[j] && j > 0 && '' + i == '') n++;\n\t\t}\n\t\treturn n;\n\t}\n}\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn '';\n\t}\n}\n\nenum Box {\n\tSome(i:Log);\n\tNone;\n}\n",
+    "apq.json": "{\"resolutionRoots\":[\"src\"],\"rules\":{\"prefer-keyvalue-loop\":{\"enabled\":true}}}\n"
+   }
+  },
+  {
+   "name": "range-index-shadowed-by-lambda-param",
+   "note": "a lambda parameter named as the outer range index holds a Log: the fix must stay declined. The tip is right (a guard no test holds).",
+   "argv": [
+    "apq",
+    "lint",
+    "src",
+    "--rule",
+    "prefer-keyvalue-loop",
+    "--no-oracle",
+    "--fix",
+    "--verbose"
+   ],
+   "files": {
+    "src/A.hx": "class A {\n\tpublic static function f(flags:Array<Bool>, box:Box, logs:Array<Log>, log:Log):Int {\n\t\tvar n:Int = 0;\n\t\tfor (i in 0...3) logs.map(i -> {\n\t\t\tfor (j in 0...flags.length) if (flags[j] && j > 0 && '' + i == '') n++;\n\t\t});\n\t\treturn n;\n\t}\n}\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn '';\n\t}\n}\n\nenum Box {\n\tSome(i:Log);\n\tNone;\n}\n",
+    "apq.json": "{\"resolutionRoots\":[\"src\"],\"rules\":{\"prefer-keyvalue-loop\":{\"enabled\":true}}}\n"
+   }
+  },
+  {
+   "name": "range-index-shadowed-by-element-binder",
+   "note": "an inner element binder named as the outer range index holds a Log: the fix must stay declined. The tip is right (a guard no test holds).",
+   "argv": [
+    "apq",
+    "lint",
+    "src",
+    "--rule",
+    "prefer-keyvalue-loop",
+    "--no-oracle",
+    "--fix",
+    "--verbose"
+   ],
+   "files": {
+    "src/A.hx": "class A {\n\tpublic static function f(flags:Array<Bool>, box:Box, logs:Array<Log>, log:Log):Int {\n\t\tvar n:Int = 0;\n\t\tfor (i in 0...3) for (i in logs) for (j in 0...flags.length) if (flags[j] && j > 0 && '' + i == '') n++;\n\t\treturn n;\n\t}\n}\n\nclass Log {\n\tfinal seen:Array<Bool> = [];\n\n\tpublic function new() {}\n\n\tpublic function toString():String {\n\t\tseen.push(true);\n\t\treturn '';\n\t}\n}\n\nenum Box {\n\tSome(i:Log);\n\tNone;\n}\n",
+    "apq.json": "{\"resolutionRoots\":[\"src\"],\"rules\":{\"prefer-keyvalue-loop\":{\"enabled\":true}}}\n"
+   }
+  }
+ ]
+}
