@@ -70,7 +70,8 @@ private typedef Landing = {
 	@:pin('control')
 	@:killer('M-LAND-HOLD-WAIT-UNREAD')
 	public function testTheWaitIsARowOfItsOwnAheadOfTheSteps(): Void {
-		final run: Landing = land(_ -> ['sleep 1']);
+		// longer than the wait `LandLock.hold` keeps silent about, however fast the stand-in starts
+		final run: Landing = land(_ -> ['sleep 2']);
 		Assert.equals(0, run.status, run.output);
 		final first: Null<LedgerRow> = run.rows[0];
 		Assert.equals(LandHold.STEP, first?.row);
